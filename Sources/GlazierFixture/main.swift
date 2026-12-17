@@ -11,6 +11,9 @@ import VirtualDisplayAPI
 // when set up, then runs until killed. With --virtual-display the last two numbers must match, or the
 // window is on a real screen. The virtual display goes away when this process exits, however it exits.
 // Signal USR1 toggles the window in and out of native full screen, which gives it a Space of its own.
+// On a terminate or interrupt signal it leaves full screen first, then exits. A kill signal cannot be
+// caught, so never send one while the window is in full screen on a virtual display:
+// docs/research/virtual-display.md "Killing a full-screen fixture on a virtual display leaves its Space behind".
 
 /// Tests that capture the window compare against this colour, so it must not follow the system appearance.
 let fixtureColor = NSColor(srgbRed: 0.10, green: 0.60, blue: 0.50, alpha: 1)
@@ -28,10 +31,12 @@ final class Fixture: NSObject, NSApplicationDelegate {
     private var window: NSWindow?
     /// Releasing this object removes the display, so it is held for the life of the process.
     private var virtualDisplay: CGVirtualDisplay?
-    private var fullScreenSignal: DispatchSourceSignal?
+    private var signals: [DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        listenForFullScreenSignal()
+        listen(for: SIGUSR1) { fixture.toggleFullScreen() }
+        listen(for: SIGTERM) { fixture.leaveFullScreenThenExit() }
+        listen(for: SIGINT) { fixture.leaveFullScreenThenExit() }
         guard options.contains("--virtual-display") else {
             Task { await showWindow(on: nil) }
             return
@@ -52,17 +57,26 @@ final class Fixture: NSObject, NSApplicationDelegate {
         NSScreen.screens.first { $0.displayID == display.displayID }
     }
 
-    private func listenForFullScreenSignal() {
-        // The default action for USR1 ends the process, so it has to be ignored before a dispatch source can see it.
-        signal(SIGUSR1, SIG_IGN)
-        let source = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
-        source.setEventHandler { MainActor.assumeIsolated { fixture.toggleFullScreen() } }
+    private func listen(for signalNumber: Int32, _ handler: @escaping @MainActor () -> Void) {
+        // A dispatch source only sees a signal whose default action has been switched off.
+        signal(signalNumber, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: signalNumber, queue: .main)
+        source.setEventHandler { MainActor.assumeIsolated(handler) }
         source.resume()
-        fullScreenSignal = source
+        signals.append(source)
     }
 
     func toggleFullScreen() {
         window?.toggleFullScreen(nil)
+    }
+
+    func leaveFullScreenThenExit() {
+        guard let window, window.styleMask.contains(.fullScreen) else { exit(0) }
+        let left = NSWindow.didExitFullScreenNotification
+        NotificationCenter.default.addObserver(forName: left, object: window, queue: .main) { _ in exit(0) }
+        window.toggleFullScreen(nil)
+        // If the transition never reports back, exiting anyway beats a fixture that cannot be stopped.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { exit(0) }
     }
 
     private func makeVirtualDisplay() -> CGVirtualDisplay? {
@@ -72,6 +86,7 @@ final class Fixture: NSObject, NSApplicationDelegate {
         descriptor.maxPixelsWide = 1280
         descriptor.maxPixelsHigh = 800
         descriptor.sizeInMillimeters = CGSize(width: 345, height: 215)
+        // The same numbers every run, so macOS treats it as the same display each time.
         descriptor.vendorID = 0x474C
         descriptor.productID = 0x5A52
         descriptor.serialNum = 1

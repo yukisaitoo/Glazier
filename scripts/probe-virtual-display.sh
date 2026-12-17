@@ -26,7 +26,16 @@ snapshot before
 
 "$(swift build --disable-sandbox --show-bin-path)/GlazierFixture" --virtual-display >"$DIR/fixture.out" &
 FIXTURE=$!
-trap 'kill "$FIXTURE" 2>/dev/null || true' EXIT
+# The fixture leaves full screen before it exits, which takes a few seconds. Waiting for it matters:
+# see docs/research/virtual-display.md "Killing a full-screen fixture on a virtual display leaves its Space behind".
+stop_fixture() {
+  kill "$FIXTURE" 2>/dev/null || return 0
+  for _ in $(seq 1 80); do
+    kill -0 "$FIXTURE" 2>/dev/null || return 0
+    sleep 0.1
+  done
+}
+trap stop_fixture EXIT
 for _ in $(seq 1 100); do
   grep -qE "^(ready|failed)" "$DIR/fixture.out" 2>/dev/null && break
   sleep 0.1
@@ -49,7 +58,7 @@ if [[ "$*" == *"--full-screen"* ]]; then
   snapshot full-screen --compare-to "$DIR/during.json" --ignore-pid "$FIXTURE"
 fi
 
-kill "$FIXTURE"
+stop_fixture
 sleep 2
 snapshot after --compare-to "$DIR/before.json" --ignore-pid "$FIXTURE"
 echo "Results in $DIR"

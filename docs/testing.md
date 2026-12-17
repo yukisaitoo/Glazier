@@ -70,7 +70,7 @@ Each ends as a research entry with a clear yes or no. Status is tracked in `proj
 
 | # | Question | Decides |
 | --- | --- | --- |
-| 1 | Can a virtual display host the fixture windows and its own Spaces? | Half answered, see `research/virtual-display.md`. It gets its own Spaces. But attaching it changes the built-in screen's resolution, so it is not polite yet, and no window has been placed on it yet. Until that changes, a Space switch is T5. |
-| 2 | Can Accessibility move a window, and can it be captured by ID, without it taking focus? | Yes to both, see `research/live-testing.md`. Captured colours do not match drawn colours, so tests must not compare exact colours. |
+| 1 | Can a virtual display host the fixture windows and its own Spaces? | Yes, but not politely, see `research/virtual-display.md`. Windows can be placed, moved and captured there, and it gets its own Spaces. But attaching it changes the built-in screen's resolution, and full screen there takes keyboard focus. Until the resolution change is solved it is not a T4 tool, and a Space switch is T5. |
+| 2 | Can Accessibility move a window, and can it be captured by ID, without it taking focus? | Yes to both, see `research/live-testing.md`. A capture's pixels are in the display's colour space, so tests must not compare a captured colour with a drawn one. |
 | 3 | Do offscreen renders match what appears on screen? | Answered for SwiftUI and plain AppKit views: see `research/offscreen-rendering.md`. Open for the switcher panel's materials. |
 | 4 | Only if 1 fails: can a macOS virtual machine host T5 on this Mac? | Whether T5 ever touches the real session. |

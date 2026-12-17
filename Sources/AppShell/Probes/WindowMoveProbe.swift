@@ -138,11 +138,12 @@ enum WindowMoveProbe {
                 result.errors.append("ScreenCaptureKit does not list a window for process \(pid)")
                 return
             }
-            let configuration = SCStreamConfiguration()
-            configuration.width = Int(window.frame.width * 2)
-            configuration.height = Int(window.frame.height * 2)
-            configuration.showsCursor = false
             let filter = SCContentFilter(desktopIndependentWindow: window)
+            let configuration = SCStreamConfiguration()
+            // Pixels per point differ by display: 2 on the built-in screen, 1 on the fixture's virtual display.
+            configuration.width = Int(window.frame.width * CGFloat(filter.pointPixelScale))
+            configuration.height = Int(window.frame.height * CGFloat(filter.pointPixelScale))
+            configuration.showsCursor = false
             let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
             let bitmap = NSBitmapImageRep(cgImage: image)
             var capture = Capture(pixelWidth: image.width, pixelHeight: image.height, path: path)

@@ -2,7 +2,7 @@
 
 A display with no hardware behind it, made with private CoreGraphics classes. The hope: put test windows and test Spaces there, so live tests never touch the real screen.
 
-**Where this stands (2026-12-17): not yet usable for polite tests.** It can be created and it gets its own Spaces, but attaching it changes the built-in screen's resolution on this Mac, and no test window has been placed on it yet.
+**Where this stands (2026-12-17): it works as a place for windows, but it is not polite and not yet safe.** A test window can be put there, moved and captured. But attaching the display changes the built-in screen's resolution on this Mac, a full-screen window there takes keyboard focus, and killing the fixture while it is in full screen there left a stray Space on the real display.
 
 The tools: `GlazierFixture --virtual-display` creates one. `scripts/probe-virtual-display.sh` snapshots the desktop before, during and after. Declarations are in `Sources/VirtualDisplayAPI`.
 
@@ -47,15 +47,43 @@ All entries: **Verified on:** macOS 27.2, 2026-12-17, a MacBook with only its bu
 - **Relied on by:** The verdict above. A whole-screen resolution change is the opposite of polite.
 - **Possible way out, not tried:** with the display attached, set the built-in display back to the owner's resolution and save it permanently. If the cause is right, macOS would remember it for this pair of displays, because the identifier is stable. That writes a display preference, so it needs the owner's say-so.
 
-## A window aimed at the new display can land on the main one
+## A window must be created for the screen, not just at coordinates on it
 
-- **Rule:** A window created with global coordinates inside the new screen's frame (the screen reported x from -1280 to 0, and the window asked for x = -1040) came up on the main display at x = 80, with the right y. Both runs. The screen's frame was the same when first seen and one second later, so this is not the arrangement still settling.
-- **How verified:** `VERIFIED (command)` for the observation, two runs of `scripts/probe-virtual-display.sh` with a fixture that created its window without naming a screen. `UNVERIFIED` for the cause, which is not known.
-- **Relied on by:** `GlazierFixture` now passes the screen to the window initialiser, falls back to `setFrameOrigin`, and prints which worked. **That fix has not been run with a virtual display yet.** The script stops if the window is not on the virtual display.
+- **Rule:** A window created with global coordinates inside the new screen's frame came up on the main display instead (asked for x = -1040, got x = 80, right y). Passing the screen to the initialiser, `NSWindow(contentRect:styleMask:backing:defer:screen:)` with a rect relative to that screen, put it on the virtual display at x = -1040.
+- **Evidence:** Two runs without the screen argument landed on the main display. One run with it landed on the virtual display: the fixture printed `note placed by the initialiser` and reported the same display ID for the window and the virtual display. The screen's frame was identical when first seen and a second later, so the first failure was not the arrangement still settling. Why global coordinates fail is not known.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-virtual-display.sh`, first lines of output.
+- **Relied on by:** `GlazierFixture`. The script stops if the two display IDs differ.
+
+## Accessibility moves a window on the virtual display exactly as on a real one
+
+- **Rule:** The fixture window on the virtual display was moved and resized through Accessibility. The frames read back through Accessibility and from the window server matched the request (x went from -1040 to -980). The front app on the real screen did not change.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-virtual-display.sh`, `move.json`. One run.
+- **Relied on by:** T4 snapping tests, if the display becomes usable.
+
+## A window on the virtual display can be captured, at that display's scale
+
+- **Rule:** Capture by window ID works there. The virtual display is created at one pixel per point, so a 400 by 302 point window is 400 by 302 pixels. The image is tagged with the virtual display's own colour space.
+- **Evidence:** The capture showed the whole fixture window. The probe at the time asked for twice the point size, so the window filled the top-left quarter of the image and the rest was empty. The probe now sizes the image with `SCContentFilter.pointPixelScale`.
+- **How verified:** `VERIFIED (command)` for capture working: `move.json.png` looked at. `UNVERIFIED` for the corrected sizing on a virtual display: it was checked on the real screen only, where the scale is 2.
+- **Relied on by:** T4 tests that look at a window, if the display becomes usable.
+
+## A full-screen window there gets a Space on that display only, but takes focus
+
+- **Rule:** Putting the fixture window into full screen on the virtual display added a full-screen Space (type 4) to the virtual display's list and made it current there. The real display's Space list and current Space did not change. But the fixture became the front app, so the keyboard was pointing at a window nobody could see until the fixture exited.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-virtual-display.sh --full-screen`, `full-screen.json`, fields `displaySpaces` and `frontmost`. One run.
+- **Relied on by:** The plan to test Space switching there. Two Spaces on a display nobody looks at is what that needs. Taking focus makes it a hands-off step all the same.
+
+## Killing a full-screen fixture on a virtual display leaves its Space behind
+
+- **Rule:** The fixture was killed while its window was in full screen on the virtual display. The display vanished with it, and the full-screen Space moved to the real display's list and stayed there, with no window in it. On a real display the same kill removed the Space cleanly (see `live-testing.md`), so it is the display disappearing at the same moment that strands it.
+- **Evidence:** `after.json` and a further snapshot some seconds later both listed a fourth Space of type 4 on the built-in display, with the ID the virtual display's full-screen Space had.
+- **How verified:** `VERIFIED (command)` for the stray Space: `scripts/probe-virtual-display.sh --full-screen` as the script was on that run. `UNVERIFIED (inferred)` for the cause.
+- **Relied on by:** `GlazierFixture` now leaves full screen before exiting on a terminate or interrupt signal, and the script waits for it. **That has not been run on a virtual display.** A kill signal that cannot be caught would still strand the Space.
+- **How to clear a stray Space:** not established. Restarting the Dock (`killall Dock`) is the usual way to make macOS rebuild its Spaces, but it was not tried here.
 
 ## Not yet known
 
-- Whether the fixed placement works.
-- Whether Accessibility can move a window on the virtual display, and whether it can be captured there.
-- Whether a full-screen window there gets a second Space on that display only.
-- Whether a Space switch can be aimed at the virtual display. InstantSpaceSwitcher switches the display under the pointer (`ISS: ISS.c:162-196`), so it may need the pointer moved there, which would make it a hands-off test anyway.
+- Whether leaving full screen before exit avoids the stray Space.
+- Whether the resolution change can be avoided. See the possible way out above.
+- Whether a Space switch can be aimed at the virtual display. InstantSpaceSwitcher switches the display under the pointer (`ISS: ISS.c:162-196`), so it may need the pointer moved there.
+- What happens to the pointer and to window focus if the owner moves the pointer onto the invisible display.

@@ -54,12 +54,13 @@ The tools: `GlazierFixture` opens one plain window in a separate process. A dev 
 - **Relied on by:** T4 tests that check what a window looks like. `Switcher` thumbnails.
 - **Limits of the evidence:** One window, on the current Space, on one display. Not tried: a window on another Space, a minimised window, a full-screen window. How long a capture takes was not measured.
 
-## A captured colour does not match the colour that was drawn
+## A capture's pixels are in the display's colour space
 
-- **Rule:** The fixture fills its window with sRGB (0.10, 0.60, 0.50). The centre pixel of the capture read back, converted to sRGB, as (0.34, 0.65, 0.58). The cause is not known. A colour space difference between the display and the capture is the likely one.
-- **How verified:** `VERIFIED (command)` for the mismatch: `scripts/probe-window-move.sh`, fields `centreRed`, `centreGreen`, `centreBlue`. `UNVERIFIED (inferred)` for the cause.
-- **Verified on:** macOS 27.2, 2026-12-17, built-in display.
-- **Relied on by:** any test that reads a capture. Do not compare exact colours until this is understood. Compare shapes, sizes, or one capture against another.
+- **Rule:** The image from a window capture is tagged with the colour space of the display the window is on: "Display P3" on the built-in screen, the display's own profile on a virtual one. The pixel numbers are in that space. The fixture draws sRGB (0.10, 0.60, 0.50), and the capture on the built-in screen holds (0.34, 0.65, 0.58).
+- **Evidence:** The colour space name was read from each PNG. The same sRGB colour written in Display P3 has a much higher red value, which is the direction and rough size of the difference seen. The exact expected numbers were not worked out.
+- **How verified:** `VERIFIED (command)` for the tags and the numbers: `scripts/probe-window-move.sh`, fields `centreRed`, `centreGreen`, `centreBlue`, and the colour profile of the PNG. `UNVERIFIED (inferred)` that the colour space fully explains the difference. The probe's own conversion to sRGB did not change the numbers, and why is not known.
+- **Verified on:** macOS 27.2, 2026-12-17.
+- **Relied on by:** any test that reads a capture. Do not compare a captured colour against a drawn colour. Compare shapes, sizes, or one capture against another from the same display.
 
 ## The Screen Recording grant arrived some minutes after it was asked for
 
