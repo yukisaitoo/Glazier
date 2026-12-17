@@ -40,18 +40,34 @@ The tools: `GlazierFixture` opens one plain window in a separate process. A dev 
 ## Capturing a window by ID needs Screen Recording
 
 - **Rule:** Without the grant, `SCShareableContent` fails with error -3801, "The user declined TCCs for application, window, display capture".
-- **How verified:** `VERIFIED (command)`: the probe run above, field `errors`.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-window-move.sh` run before the grant existed, field `errors`.
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Relied on by:** `Switcher` thumbnails, and any T4 test that checks a picture of a window.
 
-## Asking for Screen Recording from an app that quits at once does not get it granted
+## A window can be captured while it is behind other windows
 
-- **Rule:** `CGRequestScreenCaptureAccess()` followed straight away by the app quitting did not lead to a grant. The same launch's Accessibility request did. Whether the Screen Recording prompt never showed, or showed and was not acted on, is not known.
-- **Evidence:** `scripts/probe-permissions.sh --request` on 2026-12-17: Accessibility became true within a minute, Screen Recording stayed false for nine more.
-- **How verified:** `UNVERIFIED (inferred)`. One run, and the owner's side of it was not observed.
-- **Relied on by:** `Permissions` in Phase 1. The onboarding window stays open while it waits, so this may not arise there.
+- **Rule:** `SCScreenshotManager.captureImage` with a filter for one window (`SCContentFilter(desktopIndependentWindow:)`) returns that whole window, title bar included, even when another window covers it. Nothing is brought forward to do it.
+- **Evidence:** Experiment. The fixture window sat at the back (index 1 of 2) behind a browser window. The capture came back at 800 by 604 pixels for a 400 by 302 point window, showing the full window with nothing of the browser in it. The front app and the stack index were unchanged afterwards.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-window-move.sh`, field `capture`, and the PNG written beside the JSON.
+- **Verified on:** macOS 27.2, 2026-12-17.
+- **Recheck when:** a macOS update.
+- **Relied on by:** T4 tests that check what a window looks like. `Switcher` thumbnails.
+- **Limits of the evidence:** One window, on the current Space, on one display. Not tried: a window on another Space, a minimised window, a full-screen window. How long a capture takes was not measured.
+
+## A captured colour does not match the colour that was drawn
+
+- **Rule:** The fixture fills its window with sRGB (0.10, 0.60, 0.50). The centre pixel of the capture read back, converted to sRGB, as (0.34, 0.65, 0.58). The cause is not known. A colour space difference between the display and the capture is the likely one.
+- **How verified:** `VERIFIED (command)` for the mismatch: `scripts/probe-window-move.sh`, fields `centreRed`, `centreGreen`, `centreBlue`. `UNVERIFIED (inferred)` for the cause.
+- **Verified on:** macOS 27.2, 2026-12-17, built-in display.
+- **Relied on by:** any test that reads a capture. Do not compare exact colours until this is understood. Compare shapes, sizes, or one capture against another.
+
+## The Screen Recording grant arrived some minutes after it was asked for
+
+- **Rule:** None yet. This is an observation. `scripts/probe-permissions.sh --request` asked for both grants and the app then quit. Accessibility was granted within a minute. Screen Recording was still missing nine minutes later and present a few minutes after that. Whether its prompt showed at once and waited, or only showed later, was not observed.
+- **How verified:** `UNVERIFIED (inferred)`. One run.
+- **Relied on by:** `Permissions` in Phase 1 should find out whether an app must stay running for the Screen Recording prompt to show.
 
 ## Not yet known
 
-- Whether a capture by window ID works while the window is behind others, and what it costs. Blocked on the Screen Recording grant.
+- What a capture costs in time, and whether it works for a window on another Space.
 - Whether any of this holds on a virtual display (spike 1).

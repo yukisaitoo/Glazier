@@ -70,6 +70,6 @@ Each ends as a research entry with a clear yes or no. Status is tracked in `proj
 | # | Question | Decides |
 | --- | --- | --- |
 | 1 | Can a virtual display host the fixture windows and its own Spaces? | Whether snapping and space switching reach T4 or need T5. |
-| 2 | Can Accessibility move a window, and can it be captured by ID, without it taking focus? | Moving: yes, see `research/live-testing.md`. Capture: open, needs the Screen Recording grant. |
+| 2 | Can Accessibility move a window, and can it be captured by ID, without it taking focus? | Yes to both, see `research/live-testing.md`. Captured colours do not match drawn colours, so tests must not compare exact colours. |
 | 3 | Do offscreen renders match what appears on screen? | Answered for SwiftUI and plain AppKit views: see `research/offscreen-rendering.md`. Open for the switcher panel's materials. |
 | 4 | Only if 1 fails: can a macOS virtual machine host T5 on this Mac? | Whether T5 ever touches the real session. |

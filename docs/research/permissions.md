@@ -17,7 +17,8 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 
 - **Rule:** The grant is stored against the app's "designated requirement", a rule derived from its code signature. With an ad-hoc signature that rule is a hash of the binary, so every rebuild loses the grant. With a stable certificate the rule names the certificate and bundle ID, so the grant survives rebuilds.
 - **Evidence:** `ISS: dist/build.sh` (prints the designated requirement and warns for ad-hoc).
-- **How verified:** `UNVERIFIED (read in source)`. Phase 1 verifies it for Glazier by granting once, rebuilding, and checking the grant with `doctor`.
+- **How verified:** `VERIFIED (command)`. Accessibility was granted to a build with code hash `e9e62f3a…`. After a rebuild the hash was `69159aa8…` and `scripts/probe-permissions.sh` still reported `"accessibility" : true`. Both builds were signed with `Local Self-Signed`, and `scripts/build.sh` printed the same designated requirement for both. To repeat: grant, commit anything (the commit hash is stamped into the bundle, which changes the code hash), `scripts/build.sh`, `scripts/probe-permissions.sh`. The ad-hoc half of the rule is `UNVERIFIED (read in source)`.
+- **Verified on:** macOS 27.2, 2026-12-17.
 - **Relied on by:** `scripts/build.sh` signs with the `Local Self-Signed` certificate when it is in the keychain.
 
 ## A grant is judged on the process that launched the app
