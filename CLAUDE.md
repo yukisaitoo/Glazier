@@ -1,0 +1,59 @@
+# Glazier
+
+One menu bar app for macOS 27 that snaps windows, switches windows and switches Spaces instantly. Built from AltTab, Rectangle and InstantSpaceSwitcher. GPL-3.0.
+
+**Read `project/HANDOFF.md` first.** It says what phase the project is in and what to do next. Before ending a session, update it and the active task doc in the same commit as the code.
+
+## Commands
+
+- `scripts/check.sh`: build, lint, test. Run before every commit.
+- `scripts/build.sh`: build and sign `build/Glazier Dev.app`. Start it with `open`, never by running the binary.
+- `scripts/render.sh <dir>`: write offscreen UI renders as PNGs for review.
+- Don't open Xcode to develop. There is no Xcode project.
+
+## Where things are
+
+- `docs/architecture.md`: modules and the two rules (pure decisions, one owner for shared things).
+- `docs/testing.md`: the test tiers. Use the lowest tier that proves the claim. Never take over the keyboard, pointer or screen without saying so first and letting the owner start it.
+- `docs/research/`: facts about macOS the code depends on. Read the relevant file before touching a private API, Accessibility or an event tap.
+- `docs/design.md`: how the UI should look and read.
+- `docs/upstream.md`: where code came from.
+- `project/`: tracking docs for the build-out. Temporary.
+
+## Code
+
+- Swift 6 mode, strict concurrency, warnings are errors. 4-space indent.
+- SwiftUI for Settings and onboarding. AppKit for everything else. No Interface Builder.
+- Put decision logic in pure code that takes plain values and returns a result or a list of effects. Test it in a sibling test file. System calls go in a thin shell around it.
+- Shared things have one owner: windows and Spaces in `DesktopModel`, hotkeys and event taps in `Input`, private symbols in `PrivateAPI`. A feature never goes around them.
+- Favour low latency. Reuse objects. Use observer APIs, don't poll. Nothing on the main thread waits on another app.
+- Aim for compact code. Use guard clauses to keep the happy path unindented. Don't separate groups of statements inside a method with blank lines: if a block needs a comment to be followable, make it a named method. Don't wrap a single call in a one-caller helper.
+- Folders group files that change together.
+
+## Naming
+
+- A file is named for the main type in it. Its tests are `<Type>Tests.swift`.
+- A type is named for what it is or decides, never for how it is built or tested. No project prefix.
+- Pure decision code ends in `Layout` (sizes and positions), `Policy` (whether, when or how often) or `Resolver` (works out an answer from facts), unless a more exact noun exists.
+- Apple's types keep Apple's spelling (`AXUIElement`, `CGSSpaceID`). Our own types write the abbreviation as a word: `Ax`, `Ws`, `Cgs`.
+- "Focus" means bringing a window forward. The highlighted tile is "selected". "Space" with a capital is Apple's virtual desktop.
+
+## Comments and research notes
+
+The general comment rules are in the user-level instructions. In this repo:
+
+- A fact about macOS gets a one-line comment stating the rule, plus the name of its entry in `docs/research/`. The comment must make sense alone. The entry holds the evidence and how it was verified.
+- When you learn such a fact, write the entry in the same commit. Use the template in `docs/research/README.md`. Be exact about its status: do not write `VERIFIED` unless a named test or a stated command showed it.
+- Prefer measured evidence over recollection.
+
+## Tests
+
+- New tests use Swift Testing. Tests carried over from AltTab stay XCTest.
+- A UI change comes with an offscreen render test, and the renders are looked at before and after.
+- Tests never read or write real settings. Dev builds use the bundle ID `com.yukisaitoo.Glazier.dev`.
+
+## Identity
+
+- Bundle ID `com.yukisaitoo.Glazier`. Signed with the `Local Self-Signed` certificate, hardened runtime, no sandbox, not notarized.
+- Code derived from AltTab stays inside `DesktopModel`, `Switcher` and `Permissions`. Record every port in `docs/upstream.md` and keep `NOTICES.md` current.
+- No file in the repo holds an absolute path.
