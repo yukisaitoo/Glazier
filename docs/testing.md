@@ -14,6 +14,7 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 | `scripts/build.sh` | Build, bundle and sign `build/Glazier Dev.app`. Add `--release` for `build/Glazier.app`. | under a minute |
 | `scripts/render.sh <dir>` | Write the offscreen UI renders as PNGs into a folder, for visual review. | seconds |
 | `scripts/probe-permissions.sh` | Print which permissions the dev build holds. `--request` makes macOS show its prompts. | seconds |
+| `scripts/probe-virtual-display.sh` | **Disruptive.** Adds a virtual display for about 10 seconds. The built-in screen's resolution changes while it is attached. Ask first. | about 20 seconds |
 | `scripts/probe-window-move.sh` | T4. The dev build moves, resizes and captures a fixture window and reports whether focus changed. One small window opens at the back for a few seconds. | about 10 seconds |
 
 `--disable-sandbox` is there because SwiftPM's own sandbox cannot nest inside an already sandboxed shell.
@@ -52,7 +53,7 @@ Use the lowest tier that can prove the claim.
 | A settings pane's look | T3 | `OffscreenRenderer` in `TestSupport`. |
 | The switcher panel's look and layout | T1 for layout numbers, T3 for the picture. |
 | A snap actually moves a real window | T4 | Fixture window, control channel, read the frame back. |
-| A Space switch actually happens | T4 if the virtual display spike works, else T5. |
+| A Space switch actually happens | T5 for now. T4 only if the virtual display becomes usable. |
 | A key press reaches the app | T5 | |
 | Trackpad swipe override | T5 | A faked swipe is exactly what the tap is built to ignore. |
 | Dock hover previews | T5 | Needs the real pointer over the Dock. |
@@ -69,7 +70,7 @@ Each ends as a research entry with a clear yes or no. Status is tracked in `proj
 
 | # | Question | Decides |
 | --- | --- | --- |
-| 1 | Can a virtual display host the fixture windows and its own Spaces? | Whether snapping and space switching reach T4 or need T5. |
+| 1 | Can a virtual display host the fixture windows and its own Spaces? | Half answered, see `research/virtual-display.md`. It gets its own Spaces. But attaching it changes the built-in screen's resolution, so it is not polite yet, and no window has been placed on it yet. Until that changes, a Space switch is T5. |
 | 2 | Can Accessibility move a window, and can it be captured by ID, without it taking focus? | Yes to both, see `research/live-testing.md`. Captured colours do not match drawn colours, so tests must not compare exact colours. |
 | 3 | Do offscreen renders match what appears on screen? | Answered for SwiftUI and plain AppKit views: see `research/offscreen-rendering.md`. Open for the switcher panel's materials. |
 | 4 | Only if 1 fails: can a macOS virtual machine host T5 on this Mac? | Whether T5 ever touches the real session. |

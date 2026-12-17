@@ -19,6 +19,14 @@ import Testing
             == .windowMove(pid: 123, output: "/tmp/a.json"))
     }
 
+    @Test func parsesDesktopSnapshot() throws {
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "desktop-snapshot", "--out", "/tmp/a.json"])
+            == .desktopSnapshot(compareTo: nil, ignoringProcess: nil, output: "/tmp/a.json"))
+        let options = ["--compare-to", "/tmp/b.json", "--ignore-pid", "7", "--out", "/tmp/a.json"]
+        let compared = ["Glazier", "--probe", "desktop-snapshot"] + options
+        #expect(try ProbeCommand.parse(compared) == .desktopSnapshot(compareTo: "/tmp/b.json", ignoringProcess: 7, output: "/tmp/a.json"))
+    }
+
     @Test(arguments: [
         ["Glazier", "--probe"],
         ["Glazier", "--probe", "--out", "/tmp/a.json"],

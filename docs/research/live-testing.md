@@ -67,7 +67,16 @@ The tools: `GlazierFixture` opens one plain window in a separate process. A dev 
 - **How verified:** `UNVERIFIED (inferred)`. One run.
 - **Relied on by:** `Permissions` in Phase 1 should find out whether an app must stay running for the Screen Recording prompt to show.
 
+## Full screen takes over the display and the focus
+
+- **Rule:** When a background process puts its window into native full screen, macOS creates a full-screen Space (type 4) on that window's display, makes it the current Space, and makes the process the front app. Killing the process undoes all three: the Space is removed, the previous Space is current again, and the previous app is in front.
+- **Evidence:** Found by accident. The fixture window was meant to be on a virtual display and was on the real one. The owner's screen switched to the fixture for about five seconds.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-virtual-display.sh --full-screen` at a time when the window was on the main display. `full-screen.json` showed a fourth Space of type 4 as current and the fixture in front. `after.json` showed the original three Spaces, the original current Space and the original front app.
+- **Verified on:** macOS 27.2, 2026-12-17.
+- **Recheck when:** a macOS update.
+- **Relied on by:** Test design. Full screen on a real display is a T5 action. Nothing may send the fixture the full-screen signal unless its window is confirmed to be on a virtual display, which `scripts/probe-virtual-display.sh` now checks.
+
 ## Not yet known
 
 - What a capture costs in time, and whether it works for a window on another Space.
-- Whether any of this holds on a virtual display (spike 1).
+- Whether any of this holds on a virtual display. See `virtual-display.md`.

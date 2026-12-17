@@ -2,7 +2,9 @@
 
 Every private or undocumented symbol the three source apps use. This is the checklist for `PrivateAPI`, the one module allowed to declare them, and for the `doctor` command, which should probe each one read-only.
 
-All rows: **How verified:** `UNVERIFIED (read in source)`. **Recheck when:** any macOS update.
+All rows: **How verified:** `UNVERIFIED (read in source)`, except where the table says otherwise. **Recheck when:** any macOS update.
+
+Declared in `Sources/PrivateAPI` and called by Glazier so far: `CGSMainConnectionID` and `CGSCopyManagedDisplaySpaces`. Both link with no extra framework search path and work on macOS 27.2 (`VERIFIED (command)`, see `spaces.md` "The Space list is an array of per-display dictionaries").
 
 ## Symbols
 

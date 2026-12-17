@@ -21,9 +21,10 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | `DesktopModel` | planned | The only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
 | `Permissions` | planned | The permission flow. |
 | `Settings` | planned | Typed settings under prefixed keys. One-time import from the three source apps. |
-| `PrivateAPI` | planned | Every private symbol, declared once. |
+| `PrivateAPI` | exists | Every private symbol the app calls, declared once, in a C header. |
 | `TestSupport` | exists | Offscreen renderer. Later the fake desktop and recorded traces. Linked by tests and dev tools only. |
-| `GlazierFixture` (executable) | exists | A separate process with one plain window, for live tests to move and capture. |
+| `GlazierFixture` (executable) | exists | A separate process with one plain window, for live tests to move and capture. Can create a virtual display. |
+| `VirtualDisplayAPI` | exists | Declarations of the private virtual display classes. Linked by `GlazierFixture` only, never by the app. |
 
 ## Two rules
 

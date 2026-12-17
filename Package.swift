@@ -9,9 +9,11 @@ let package = Package(
     platforms: [.macOS("27.0")],
     targets: [
         .executableTarget(name: "Glazier", dependencies: ["AppShell"], swiftSettings: strict),
-        .target(name: "AppShell", swiftSettings: strict),
+        .target(name: "AppShell", dependencies: ["PrivateAPI"], swiftSettings: strict),
+        .target(name: "PrivateAPI"),
+        .target(name: "VirtualDisplayAPI"),
         .target(name: "TestSupport", swiftSettings: strict),
-        .executableTarget(name: "GlazierFixture", swiftSettings: strict),
+        .executableTarget(name: "GlazierFixture", dependencies: ["VirtualDisplayAPI"], swiftSettings: strict),
         .testTarget(name: "AppShellTests", dependencies: ["AppShell"], swiftSettings: strict),
         .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict)
     ],

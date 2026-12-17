@@ -7,6 +7,8 @@ enum ProbeRunner {
         switch command {
         case .permissions(let request, let output):
             write(PermissionProbe.run(request: request), to: output)
+        case .desktopSnapshot(let earlier, let ignored, let output):
+            write(DesktopSnapshotProbe.run(compareTo: earlier, ignoringProcesses: ignored.map { [$0] } ?? []), to: output)
         case .windowMove(let pid, let output):
             write(await WindowMoveProbe.run(pid: pid, capturePath: output + ".png"), to: output)
         }
