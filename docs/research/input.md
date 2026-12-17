@@ -25,7 +25,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** ISS defaults to Control Option Command Left and Right for previous and next Space. Rectangle uses the same keys for previous and next display.
 - **Evidence:** `ISS: HotkeyConfiguration.swift:41-42, 137`. `Rectangle: Rectangle/WindowAction/WindowAction.swift:707-761`. The ISS report inferred the clash, and the Rectangle report confirmed Control Option Command arrows are among its defaults.
-- **Relied on by:** `Input` conflict detection, and the choice of Glazier's own defaults in Phase 1.
+- **Relied on by:** `Input` conflict detection. Glazier's default for Spaces is Control Command with Left and Right, which avoids the clash.
 
 ## Recording a shortcut must pause every hotkey
 
