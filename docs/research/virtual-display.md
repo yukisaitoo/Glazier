@@ -79,7 +79,7 @@ All entries: **Verified on:** macOS 27.2, 2026-12-17, a MacBook with only its bu
 - **Evidence:** `after.json` and a further snapshot some seconds later both listed a fourth Space of type 4 on the built-in display, with the ID the virtual display's full-screen Space had.
 - **How verified:** `VERIFIED (command)` for the stray Space: `scripts/probe-virtual-display.sh --full-screen` as the script was on that run. `UNVERIFIED (inferred)` for the cause.
 - **Relied on by:** `GlazierFixture` now leaves full screen before exiting on a terminate or interrupt signal, and the script waits for it. **That has not been run on a virtual display.** A kill signal that cannot be caught would still strand the Space.
-- **How to clear a stray Space:** not established. Restarting the Dock (`killall Dock`) is the usual way to make macOS rebuild its Spaces, but it was not tried here.
+- **How to clear a stray Space:** not established. Restarting the Dock (`killall Dock`) does not clear it: the Space was still listed afterwards. It is saved in the `com.apple.spaces` preferences, under the main monitor's `Spaces`, as a tile with `appName = GlazierFixture`, `TileType = Unknown` and no window, so the Dock reads it back in when it starts (`VERIFIED (command)`: `killall Dock`, then the desktop snapshot probe, then `defaults export com.apple.spaces -`). Not yet tried: the exit button on the Space's thumbnail in Mission Control, logging out, removing the saved entry.
 
 ## Not yet known
 
