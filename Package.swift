@@ -1,0 +1,17 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+// Applied to every target, so a warning fails `swift build` and `swift test` alike.
+let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
+
+let package = Package(
+    name: "Glazier",
+    platforms: [.macOS("27.0")],
+    targets: [
+        .executableTarget(name: "Glazier", dependencies: ["AppShell"], swiftSettings: strict),
+        .target(name: "AppShell", swiftSettings: strict),
+        .target(name: "TestSupport", swiftSettings: strict),
+        .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict)
+    ],
+    swiftLanguageModes: [.v6]
+)

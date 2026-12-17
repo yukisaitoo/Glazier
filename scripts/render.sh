@@ -1,0 +1,14 @@
+#!/bin/bash
+# Write every offscreen UI render as a PNG into a folder, for visual review. Shows no windows.
+set -euo pipefail
+if [[ $# -ne 1 ]]; then
+  echo "Usage: $0 <output folder>" >&2
+  exit 1
+fi
+mkdir -p "$1"
+OUT="$(cd "$1" && pwd)"
+cd "$(dirname "$0")/.."
+
+GLAZIER_RENDER_DIR="$OUT" swift test --disable-sandbox --filter RenderGallery 2>&1 | grep -E "✔|✘|error" || true
+echo "Renders in $OUT:"
+ls "$OUT"

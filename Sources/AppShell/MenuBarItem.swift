@@ -1,0 +1,39 @@
+import AppKit
+
+@MainActor
+final class MenuBarItem: NSObject {
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+
+    override init() {
+        super.init()
+        let image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "Glazier")
+        // A template image is tinted by the menu bar, so it follows light, dark and tinted menu bars.
+        image?.isTemplate = true
+        statusItem.button?.image = image
+        statusItem.menu = makeMenu()
+    }
+
+    private func makeMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(item("About Glazier", #selector(showAbout)))
+        menu.addItem(.separator())
+        menu.addItem(item("Quit Glazier", #selector(quit), key: "q"))
+        return menu
+    }
+
+    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = self
+        return item
+    }
+
+    @objc private func showAbout() {
+        // An accessory app is never frontmost by itself, so the panel would open behind other apps.
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(nil)
+    }
+
+    @objc private func quit() {
+        NSApp.terminate(nil)
+    }
+}
