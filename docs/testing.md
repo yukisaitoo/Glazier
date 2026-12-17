@@ -13,6 +13,8 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 | `swift test --disable-sandbox --filter <Name>` | One test or suite. | seconds |
 | `scripts/build.sh` | Build, bundle and sign `build/Glazier Dev.app`. Add `--release` for `build/Glazier.app`. | under a minute |
 | `scripts/render.sh <dir>` | Write the offscreen UI renders as PNGs into a folder, for visual review. | seconds |
+| `scripts/probe-permissions.sh` | Print which permissions the dev build holds. `--request` makes macOS show its prompts. | seconds |
+| `scripts/probe-window-move.sh` | T4. The dev build moves, resizes and captures a fixture window and reports whether focus changed. One small window opens at the back for a few seconds. | about 10 seconds |
 
 `--disable-sandbox` is there because SwiftPM's own sandbox cannot nest inside an already sandboxed shell.
 
@@ -68,6 +70,6 @@ Each ends as a research entry with a clear yes or no. Status is tracked in `proj
 | # | Question | Decides |
 | --- | --- | --- |
 | 1 | Can a virtual display host the fixture windows and its own Spaces? | Whether snapping and space switching reach T4 or need T5. |
-| 2 | Can Accessibility move a window, and can it be captured by ID, without it taking focus? | How polite T4 is. |
+| 2 | Can Accessibility move a window, and can it be captured by ID, without it taking focus? | Moving: yes, see `research/live-testing.md`. Capture: open, needs the Screen Recording grant. |
 | 3 | Do offscreen renders match what appears on screen? | Answered for SwiftUI and plain AppKit views: see `research/offscreen-rendering.md`. Open for the switcher panel's materials. |
 | 4 | Only if 1 fails: can a macOS virtual machine host T5 on this Mac? | Whether T5 ever touches the real session. |

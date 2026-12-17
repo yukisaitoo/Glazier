@@ -1,0 +1,25 @@
+#if DEBUG
+import AppKit
+
+@MainActor
+enum ProbeRunner {
+    static func run(_ command: ProbeCommand) async {
+        switch command {
+        case .permissions(let request, let output):
+            write(PermissionProbe.run(request: request), to: output)
+        case .windowMove(let pid, let output):
+            write(await WindowMoveProbe.run(pid: pid, capturePath: output + ".png"), to: output)
+        }
+    }
+
+    private static func write(_ result: some Encodable, to path: String) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        do {
+            try encoder.encode(result).write(to: URL(fileURLWithPath: path))
+        } catch {
+            FileHandle.standardError.write(Data("probe: could not write \(path): \(error)\n".utf8))
+        }
+    }
+}
+#endif

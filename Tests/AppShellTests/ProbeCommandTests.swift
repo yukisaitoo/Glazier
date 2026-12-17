@@ -1,0 +1,33 @@
+@testable import AppShell
+import Testing
+
+@Suite struct ProbeCommandTests {
+    @Test func ordinaryLaunchIsNotAProbe() throws {
+        #expect(try ProbeCommand.parse(["Glazier"]) == nil)
+        #expect(try ProbeCommand.parse(["Glazier", "-NSDocumentRevisionsDebugMode", "YES"]) == nil)
+    }
+
+    @Test func parsesPermissions() throws {
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "permissions", "--out", "/tmp/a.json"])
+            == .permissions(request: false, output: "/tmp/a.json"))
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "permissions", "--request", "--out", "/tmp/a.json"])
+            == .permissions(request: true, output: "/tmp/a.json"))
+    }
+
+    @Test func parsesWindowMove() throws {
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "window-move", "--pid", "123", "--out", "/tmp/a.json"])
+            == .windowMove(pid: 123, output: "/tmp/a.json"))
+    }
+
+    @Test(arguments: [
+        ["Glazier", "--probe"],
+        ["Glazier", "--probe", "--out", "/tmp/a.json"],
+        ["Glazier", "--probe", "permissions"],
+        ["Glazier", "--probe", "window-move", "--out", "/tmp/a.json"],
+        ["Glazier", "--probe", "window-move", "--pid", "abc", "--out", "/tmp/a.json"],
+        ["Glazier", "--probe", "nonsense", "--out", "/tmp/a.json"]
+    ])
+    func rejectsAMalformedProbe(arguments: [String]) {
+        #expect(throws: ProbeCommand.ArgumentError.self) { try ProbeCommand.parse(arguments) }
+    }
+}

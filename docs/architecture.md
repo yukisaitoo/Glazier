@@ -11,7 +11,7 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | Module | Status | Owns |
 | --- | --- | --- |
 | `Glazier` (executable) | exists | `main`. Nothing else. |
-| `AppShell` | exists | Start-up order, the menu bar item, quit handling. |
+| `AppShell` | exists | Start-up order, the menu bar item, quit handling. In dev builds, the `--probe` checks. |
 | `SettingsUI` | planned | The SwiftUI settings window and onboarding. |
 | `Switcher` | planned | Switcher panel, tiles, thumbnails, selection, Dock previews, app windows panel. |
 | `Snapping` | planned | Layout specs, frame maths, repeat-press cycling, the frame-setting chain, drag-to-snap and its preview. |
@@ -23,6 +23,7 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | `Settings` | planned | Typed settings under prefixed keys. One-time import from the three source apps. |
 | `PrivateAPI` | planned | Every private symbol, declared once. |
 | `TestSupport` | exists | Offscreen renderer. Later the fake desktop and recorded traces. Linked by tests and dev tools only. |
+| `GlazierFixture` (executable) | exists | A separate process with one plain window, for live tests to move and capture. |
 
 ## Two rules
 

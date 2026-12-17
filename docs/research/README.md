@@ -50,3 +50,4 @@ Evidence lines name files in the three source apps. Paths are relative to each a
 | [permissions.md](permissions.md) | Accessibility and Screen Recording grants, signing, how a grant is judged. |
 | [main-thread.md](main-thread.md) | What blocks the main thread and why it matters to event taps. |
 | [offscreen-rendering.md](offscreen-rendering.md) | Drawing views to an image with no window on screen. |
+| [live-testing.md](live-testing.md) | What a test can do to a real window without disturbing the person using the Mac. |

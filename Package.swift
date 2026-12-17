@@ -11,6 +11,8 @@ let package = Package(
         .executableTarget(name: "Glazier", dependencies: ["AppShell"], swiftSettings: strict),
         .target(name: "AppShell", swiftSettings: strict),
         .target(name: "TestSupport", swiftSettings: strict),
+        .executableTarget(name: "GlazierFixture", swiftSettings: strict),
+        .testTarget(name: "AppShellTests", dependencies: ["AppShell"], swiftSettings: strict),
         .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict)
     ],
     swiftLanguageModes: [.v6]

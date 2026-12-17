@@ -6,3 +6,8 @@ included:
   - Sources
   - Tests
   - Package.swift
+
+identifier_name:
+  excluded:
+    - x
+    - y
