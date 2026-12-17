@@ -1,0 +1,44 @@
+# Design
+
+How Glazier should look, read and behave. The bar is Apple's own apps, and where Apple's are confusing, clearer than that.
+
+This file is a starting point written in Phase 0. Phase 1 fills in the settings layout and onboarding once there are renders to look at.
+
+## Principles
+
+1. **It should feel built in.** Standard controls, system fonts, system colours, SF Symbols, the system's materials. No custom chrome where a standard control exists. A person who knows System Settings already knows Glazier's settings.
+2. **One of everything.** One menu bar item, one settings window, one onboarding, one Shortcuts page. Never three of anything because the code came from three apps.
+3. **Say what it does, in the user's words.** "Move window to the left half", not "Left Half action". No internal names, no private API names, no "experimental".
+4. **A setting earns its place.** Every setting is a choice a real person would want to make. Tuning values stay out of the window. If a default is right for nearly everyone, it is not a setting.
+5. **Never leave the user stuck.** Every permission step says why it is needed and what stops working without it. Every shortcut conflict says what it conflicts with and offers the fix.
+6. **Fast is part of the design.** The switcher appears and a snap lands with no visible delay. Visible work first, bookkeeping after.
+7. **Works for everyone.** Settings and onboarding are fully usable with VoiceOver and the keyboard. Respect Reduce Motion, Increase Contrast and larger text sizes.
+
+## Words
+
+- "Space" with a capital means Apple's virtual desktop. The app never calls anything else a space.
+- "Focus" means bringing a window forward. The highlighted tile in the switcher is "selected".
+- "Snap" means placing a window in a layout. "Layout" is the place it goes (left half, top right quarter).
+- Shortcuts are written with key symbols in the UI and spelled out in documents.
+
+## Settings layout (proposal, to confirm in Phase 1)
+
+A sidebar, as System Settings has:
+
+| Page | Holds |
+| --- | --- |
+| General | Launch at login, menu bar item, which of the three features are on. |
+| Window Snapping | Layout shortcuts, drag to snap, gaps, repeat behaviour, ignored apps. |
+| Window Switcher | Shortcut, appearance, what is shown, Dock previews, exceptions. |
+| Spaces | Shortcuts, instant or smooth, trackpad swipe, space number box. |
+| Shortcuts | Every shortcut in the app in one list, with conflicts flagged. |
+| Permissions | What is granted, what each grant enables, a button to open the right System Settings pane. |
+| About | Version, licence, the projects Glazier is built on. |
+
+## Onboarding (proposal)
+
+One window. Step 1 Accessibility, required, with one sentence on why. Step 2 Screen Recording, optional, shown only as "needed for window thumbnails". Then a short page of the default shortcuts. The window tracks the grant live and moves on by itself.
+
+## How design is checked
+
+Every pane and panel has an offscreen render (see `docs/testing.md`, tier T3) in light, dark, large text and increased contrast. A UI change is reviewed by looking at those renders before and after, against the principles above.

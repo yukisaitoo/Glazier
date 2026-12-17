@@ -1,0 +1,52 @@
+# Research notes
+
+Facts about macOS that the code depends on and that the code itself cannot show: private API behaviour, Accessibility quirks, measured timings, differences between OS versions. They live here so the code can carry one-line comments instead of paragraphs.
+
+A code comment states the rule in one line and names the entry, for example `See docs/research/input.md "Carbon hotkeys share one ID space"`. The comment must make sense without opening the doc. The doc holds the proof.
+
+## Entry template
+
+```markdown
+## <Rule as a short present-tense sentence>
+
+- **Rule:** the fact, in present tense.
+- **Evidence:** where it came from. A source app file and line, Apple documentation, or an experiment.
+- **How verified:** the exact command, or the name of the automated test that enforces it.
+- **Verified on:** macOS version and date.
+- **Recheck when:** what would make it stale. Usually a macOS update.
+- **Relied on by:** the modules that depend on it.
+```
+
+## Verification status
+
+Every entry's "How verified" line starts with one of these, so they can be searched:
+
+| Status | Meaning |
+| --- | --- |
+| `UNVERIFIED (read in source)` | Taken from reading one of the three source apps. Nobody has checked it in this project yet. Treat as a strong lead, not a fact. |
+| `UNVERIFIED (inferred)` | A conclusion drawn from the source, not stated by it. Weakest kind. |
+| `VERIFIED (test: <name>)` | An automated test in this repo fails if the rule stops holding. Best kind. |
+| `VERIFIED (command)` | Checked by hand with the command given. Goes stale silently, so the date matters. |
+
+An entry moves up this table as the project touches it. Code must not rely on an `UNVERIFIED` entry without the task doc saying so.
+
+## Source references
+
+Evidence lines name files in the three source apps. Paths are relative to each app's repo root, at the commits listed in `docs/upstream.md`:
+
+- `AltTab:` the fork of alt-tab-macos
+- `ISS:` the fork of InstantSpaceSwitcher
+- `Rectangle:` upstream Rectangle
+
+## Index
+
+| File | Covers |
+| --- | --- |
+| [private-api-inventory.md](private-api-inventory.md) | Every private symbol the three apps use, and how each is declared. |
+| [spaces.md](spaces.md) | How Spaces are listed, how the instant switch works, Mission Control detection. |
+| [window-server.md](window-server.md) | Window server notifications and queries. The one-owner rules. |
+| [accessibility.md](accessibility.md) | Reading and setting window frames, observers, timeouts, apps that resist. |
+| [input.md](input.md) | Hotkeys, event taps, the system's own shortcuts. |
+| [permissions.md](permissions.md) | Accessibility and Screen Recording grants, signing, how a grant is judged. |
+| [main-thread.md](main-thread.md) | What blocks the main thread and why it matters to event taps. |
+| [offscreen-rendering.md](offscreen-rendering.md) | Drawing views to an image with no window on screen. |

@@ -1,0 +1,73 @@
+# How Glazier is verified
+
+The aim: prove behaviour without taking over the keyboard, the pointer or the screen of the person using the Mac. Hands-off runs are a last resort.
+
+The lever is design, not tooling. Decisions live in pure code that takes plain values and returns effects. System calls sit at a thin edge. So most behaviour can be proven with no live desktop.
+
+## Commands
+
+| Command | What it does | Time |
+| --- | --- | --- |
+| `scripts/check.sh` | Build with warnings as errors, lint, run every T1 to T3 test. Run before every commit. | seconds |
+| `swift test --disable-sandbox` | Tests only. | seconds |
+| `swift test --disable-sandbox --filter <Name>` | One test or suite. | seconds |
+| `scripts/build.sh` | Build, bundle and sign `build/Glazier Dev.app`. Add `--release` for `build/Glazier.app`. | under a minute |
+| `scripts/render.sh <dir>` | Write the offscreen UI renders as PNGs into a folder, for visual review. | seconds |
+
+`--disable-sandbox` is there because SwiftPM's own sandbox cannot nest inside an already sandboxed shell.
+
+## Tiers
+
+Use the lowest tier that can prove the claim.
+
+| Tier | What it proves | Touches the live session? |
+| --- | --- | --- |
+| **T0 Compiler** | Strict concurrency, lint, warnings as errors. | No |
+| **T1 Pure logic** | Snap geometry on fake displays, repeat-press cycling, switcher ordering and filtering, space index maths, hotkey matching and conflict detection, settings encode and migrate, permission flow. | No |
+| **T2 Simulated desktop** | A fake desktop replays scripted and recorded event traces in every ordering: a window appears, an app hangs, the Space changes mid-action. Proves the trackers and coordinators. | No |
+| **T3 Offscreen render** | Settings panes, switcher panel, snap preview and space number box drawn to PNG with no window on screen. Light, dark, large text, increased contrast. | No |
+| **T4 Live but polite** | Real window server, touching only what the test owns: a fixture app with its own windows, driven through the control channel, which calls the same dispatcher a hotkey does. Results are read back through Accessibility and capture by window ID. Includes `doctor`, which probes every private API read-only. | Windows may appear. Keyboard and pointer are untouched. |
+| **T5 Hands-off** | Real key presses through the tap, real focus changes, Mission Control, trackpad gestures, Dock hover. | Yes |
+
+## Rules
+
+1. **Every claim names its tier.** A task doc lists what was verified and at which tier. Nothing is "done" without one.
+2. **T5 needs a written reason.** A behaviour may only be verified at T5 if the task doc says why T1 to T4 cannot cover it.
+3. **T5 is batched and announced.** One short scripted run at a milestone. The person is told first what it will do and how long it takes, and starts it themselves.
+4. **No fake keystrokes below T5.** "Key press leads to action" is split in two: key to action is a pure function (T1), and action to effect goes through the control channel (T4). T5 only proves that macOS delivers the key to the tap.
+5. **Dev builds are isolated.** They use the bundle ID `com.yukisaitoo.Glazier.dev` and so their own settings. Tests never read or write the settings of a release build or of the three source apps.
+6. **Launch through `open`.** A permission grant is judged on the launching process (see `research/permissions.md`).
+7. **A research entry is only `VERIFIED` when it names the test or command.**
+
+## How each kind of thing is tested
+
+| Thing | Tier | How |
+| --- | --- | --- |
+| Frame maths for a snap | T1 | Plain rects and value-type displays in, rect out. Settings passed in as a struct. |
+| What a repeated shortcut does | T1 | Last action and count in, next layout out. |
+| Which window the switcher shows and in what order | T1, T2 | AltTab's reducer tests and simulator, carried over. |
+| Hotkey conflicts | T1 | Registry is a pure table. |
+| A settings pane's look | T3 | `OffscreenRenderer` in `TestSupport`. |
+| The switcher panel's look and layout | T1 for layout numbers, T3 for the picture. |
+| A snap actually moves a real window | T4 | Fixture window, control channel, read the frame back. |
+| A Space switch actually happens | T4 if the virtual display spike works, else T5. |
+| A key press reaches the app | T5 | |
+| Trackpad swipe override | T5 | A faked swipe is exactly what the tap is built to ignore. |
+| Dock hover previews | T5 | Needs the real pointer over the Dock. |
+
+## What the source apps already give us
+
+- **AltTab:** about 1,160 pure tests and a scenario simulator (`TestInteractionModel`, `TestScenarioSimulator`, `RealWorldScenariosTests`) that replays event orderings, including traces captured from a real Mac. None touch the session. They come across with the engine in Phase 3. Its snapshot mode is the hands-off tool this project replaces with T3.
+- **Rectangle:** about 817 tests, but they run inside the app and read real settings and real screens. The maths is ported so it takes settings and displays as values, and the tests are rewritten against that.
+- **ISS:** four small pure suites. They come across as they are.
+
+## Open spikes
+
+Each ends as a research entry with a clear yes or no. Status is tracked in `project/tasks/00-foundations.md` while the project runs.
+
+| # | Question | Decides |
+| --- | --- | --- |
+| 1 | Can a virtual display host the fixture windows and its own Spaces? | Whether snapping and space switching reach T4 or need T5. |
+| 2 | Can Accessibility move a window, and can it be captured by ID, without it taking focus? | How polite T4 is. |
+| 3 | Do offscreen renders match what appears on screen? | Answered for SwiftUI and plain AppKit views: see `research/offscreen-rendering.md`. Open for the switcher panel's materials. |
+| 4 | Only if 1 fails: can a macOS virtual machine host T5 on this Mac? | Whether T5 ever touches the real session. |

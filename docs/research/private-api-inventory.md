@@ -1,0 +1,46 @@
+# Private API inventory
+
+Every private or undocumented symbol the three source apps use. This is the checklist for `PrivateAPI`, the one module allowed to declare them, and for the `doctor` command, which should probe each one read-only.
+
+All rows: **How verified:** `UNVERIFIED (read in source)`. **Recheck when:** any macOS update.
+
+## Symbols
+
+| Family | Symbols | Used by | Declared how |
+| --- | --- | --- | --- |
+| Connection | `CGSMainConnectionID` | AltTab, ISS | AltTab: `@_silgen_name` in `src/macos/api-wrappers/`. ISS: `weak_import` in `Sources/ISS/cgs_private.h:12-15`, with a NULL check at `ISS.c:49-53`. |
+| Spaces, read | `CGSCopyManagedDisplaySpaces`, `CGSManagedDisplayGetCurrentSpace`, `CGSGetActiveSpace`, `CGSCopySpacesForWindows`, `CGSCopyWindowsWithOptionsAndTags` | AltTab, ISS | AltTab: `SkyLight.framework.swift:38-80`. ISS: `cgs_private.h`. |
+| Window properties | `CGSCopyWindowProperty`, `CGSCopyActiveMenuBarDisplayIdentifier` | AltTab | `@_silgen_name` |
+| Window capture | `CGSHWCaptureWindowList` | AltTab, only below macOS 26 | `@_silgen_name`. Not needed here: macOS 27 uses ScreenCaptureKit. |
+| Focus | `_SLPSSetFrontProcessWithOptions`, `SLSSpaceSetFrontPSN`, `SLPSPostEventRecordTo` | AltTab | `SkyLight.framework.swift:98-129` |
+| Notifications | `SLSRegisterConnectionNotifyProc`, `SLSRequestNotificationsForWindows` | AltTab | `SkyLight.framework.swift:141-157` |
+| Window query | `SLSWindowQueryWindows` and about ten `SLSWindowIterator*` getters | AltTab | `SkyLight.framework.swift:159-225`. `GetBounds` is bound through `dlsym` with the C calling convention because of a struct-return problem on Intel. Apple Silicon only here, so the plain binding may be enough. |
+| System shortcuts | `CGSSetSymbolicHotKeyEnabled` | AltTab | `SkyLight.framework.swift:82-92` |
+| Accessibility | `_AXUIElementGetWindow`, `_AXUIElementCreateWithRemoteToken` | AltTab, Rectangle | AltTab: `@_silgen_name`. Rectangle: bridging header. |
+| Process | `GetProcessForPID`, `GetProcessInformation` | AltTab | `@_silgen_name` |
+| Permission checks | `TCCAccessPreflight`, `TCCAccessCheckAuditToken` | AltTab | `dlsym`, `SystemPermissions.swift:118-165` |
+
+SkyLight is linked through a framework search path into `/System/Library/PrivateFrameworks` (AltTab `config/base.xcconfig`).
+
+## Undocumented event data
+
+| What | Values | Used by |
+| --- | --- | --- |
+| CGEvent types | 29 (Gesture), 30 (DockControl) | ISS `cgs_private.h:21-55` |
+| CGEvent fields | 55, 110 to 169 | ISS, same file |
+| CGEvent fields | 40, 50, 51, 83 | AltTab `WindowAttentionEvents.swift` |
+| CGEvent type | 13 (clicks, on the annotated session tap) | AltTab `WindowAttentionEvents.swift:65-79` |
+| Serialized event field ID | 4205, a raw IOHID data block appended to the event's bytes | ISS `event_serialize.c:57,113-146` |
+| Window server notification numbers | 804, 806, 807, 808, 811, 815, 816, 1325, 1326, 1329, 1401 | AltTab `windowserver/WsNotification.swift` |
+| Dock window layers | 18 and 20, used to detect Mission Control | ISS `OverlayDetectionTests.swift:5-7`. Captured on macOS 26.2, not rechecked on 27. |
+
+## Undocumented but not private
+
+| What | Used by |
+| --- | --- |
+| Reading `com.apple.WindowManager` and `com.apple.dock` preferences (Stage Manager, Dock position) | Rectangle `Utilities/StageUtil.swift` |
+| The Dock's Accessibility tree, to detect Mission Control and correct the visible frame | Rectangle `Utilities/MissionControl.swift`, `ScreenDetection.swift:344-353` |
+| The Darwin notification `com.apple.tcc.access.changed` | AltTab `SystemPermissions.swift:6-22` |
+| The natural scrolling setting, watched through a distributed notification | ISS `ISS.c:385-411` |
+
+Rectangle uses no CGS or SkyLight calls at all.

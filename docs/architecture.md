@@ -1,0 +1,60 @@
+# Architecture
+
+Glazier is one menu bar app that does three jobs on one shared model of the desktop: window snapping, window switching and instant Space switching.
+
+This file describes the intended shape. A module marked *planned* does not exist yet. Remove the mark when it lands.
+
+## Modules
+
+All code lives in one Swift package. Dependencies point downward in this table.
+
+| Module | Status | Owns |
+| --- | --- | --- |
+| `Glazier` (executable) | exists | `main`. Nothing else. |
+| `AppShell` | exists | Start-up order, the menu bar item, quit handling. |
+| `SettingsUI` | planned | The SwiftUI settings window and onboarding. |
+| `Switcher` | planned | Switcher panel, tiles, thumbnails, selection, Dock previews, app windows panel. |
+| `Snapping` | planned | Layout specs, frame maths, repeat-press cycling, the frame-setting chain, drag-to-snap and its preview. |
+| `SpaceSwitching` | planned | The C core that fakes the swipe, its Swift wrapper, gesture override, the space number box. |
+| `Actions` | planned | The list of every user action and the one dispatcher. A hotkey, a gesture, a menu item and the control channel all end in the same call. |
+| `Input` | planned | The only hotkey registry and the only event-tap service. |
+| `DesktopModel` | planned | The only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
+| `Permissions` | planned | The permission flow. |
+| `Settings` | planned | Typed settings under prefixed keys. One-time import from the three source apps. |
+| `PrivateAPI` | planned | Every private symbol, declared once. |
+| `TestSupport` | exists | Offscreen renderer. Later the fake desktop and recorded traces. Linked by tests and dev tools only. |
+
+## Two rules
+
+1. **Decisions are pure. System calls are at the edge.** A feature works out what to do from plain values (rects, displays, settings, window lists) and returns effects. A thin shell runs the effects. Pure decision types end in `Layout`, `Policy` or `Resolver`.
+2. **Shared things have one owner.** A feature asks `DesktopModel` for windows and Spaces and asks `Input` for keys and gestures. It never registers its own hotkey, creates its own tap, or asks the window server for notifications.
+
+The second rule is forced by macOS, not by taste. See the one-owner entries in `research/window-server.md`, `research/accessibility.md` and `research/input.md`.
+
+## One key press, end to end
+
+```
+key press
+  -> Input: Carbon hotkey fires, registry maps it to an Action
+  -> Actions: dispatcher checks the action is allowed now (feature on, app not ignored, Mission Control closed)
+  -> feature module: pure code turns (action, desktop snapshot, settings) into effects
+  -> feature shell: runs the effects through DesktopModel's schedulers
+  -> DesktopModel: sees the result arrive as window server events
+```
+
+The control channel enters at the second line. That is why a test can prove everything below the hotkey without pressing a key.
+
+## Threads
+
+| Thread | Runs | Rule |
+| --- | --- | --- |
+| Main | AppKit, SwiftUI, model state | Nothing that waits on another app. |
+| Input | Every event tap | Callbacks decide fast and hand work elsewhere. |
+| Accessibility observers | One observer per app | Carried over from AltTab. |
+| Schedulers | Accessibility and window server calls | Fixed lanes, a cap per app. Features reuse them and add no queues. |
+
+New modules use Swift 6 mode with strict concurrency. The engine carried over from AltTab keeps Swift 5 mode inside `DesktopModel`: its threading is hand-tuned and measured.
+
+## Where code came from
+
+See `docs/upstream.md`. Code derived from AltTab stays inside `DesktopModel`, `Switcher` and `Permissions`.

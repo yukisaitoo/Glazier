@@ -1,0 +1,72 @@
+# Spaces
+
+How macOS Spaces are read and switched. All entries: **Verified on:** not yet. **Recheck when:** any macOS update.
+
+## An instant switch is a faked trackpad swipe sent to the Dock
+
+- **Rule:** There is no call that switches Space. The switch is made by posting a three-phase swipe (began, changed, ended) as DockControl events (type 30), each with a companion Gesture event (type 29), to the session event tap. Progress is set to the smallest value the Dock accepts (0.000016) and fling velocity to 9999, so the Dock commits the switch with nothing left to animate.
+- **Evidence:** `ISS: Sources/ISS/ISS.c:425-475`. Field values were copied from traces of another tool (`ISS.c:433`).
+- **How verified:** `UNVERIFIED (read in source)`. The installed InstantSpaceSwitcher does work on this Mac (macOS 27.2).
+- **Relied on by:** `SpaceSwitching`.
+
+## Each faked event needs a raw HID block appended to its bytes
+
+- **Rule:** The Dock ignores the swipe unless the serialized event carries an IOHID data block under field ID 4205. The code only accepts serialized event format version 2 and checks struct sizes exactly.
+- **Evidence:** `ISS: Sources/ISS/event_serialize.c:46-57, 113-146`.
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Recheck when:** any macOS update. This is the most fragile piece in the app. A format change breaks it silently.
+- **Relied on by:** `SpaceSwitching`. A `doctor` probe should check the format version before the first switch.
+
+## A switch is only finished when the active-space notification arrives
+
+- **Rule:** After posting the swipe, the switch counts as done only when `NSWorkspace.activeSpaceDidChangeNotification` fires. Until then a new switch request is refused, for up to 1 second.
+- **Evidence:** `ISS: ISS.c:39-47, 484-493`.
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Relied on by:** `SpaceSwitching`. Hazard: any Space change clears the pending switch, including one caused by the switcher focusing a window on another Space (`ISS.c:707-718`). The shared model must tell these apart.
+
+## A window that shows on every Space can break the instant switch
+
+- **Rule:** When a window that appears on all Spaces "belongs" to the target Space (FaceTime does this), the switch must use progress 0.25 instead of the minimum.
+- **Evidence:** `ISS: ISS.c:271-280, 339-380`.
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Relied on by:** `SpaceSwitching`.
+
+## Swipe direction follows the natural scrolling setting
+
+- **Rule:** The sign of the faked swipe depends on the user's natural scrolling setting, which can change while the app runs.
+- **Evidence:** `ISS: ISS.c:385-411`.
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Relied on by:** `SpaceSwitching`.
+
+## The Space list is only correct when displays have separate Spaces
+
+- **Rule:** `CGSCopyManagedDisplaySpaces` returns a correct per-display list only when "Displays have separate Spaces" is on in System Settings.
+- **Evidence:** `AltTab: src/macos/api-wrappers/SkyLight.framework.swift:40-42`.
+- **How verified:** `UNVERIFIED (read in source)`. The setting is on for this Mac (`defaults read com.apple.spaces spans-displays` prints 0).
+- **Relied on by:** `DesktopModel`, `SpaceSwitching`.
+
+## Fronting a window on another Space makes macOS run its own animated switch
+
+- **Rule:** `_SLPSSetFrontProcessWithOptions` on a window in another Space makes macOS slide to that Space. Afterwards the Space that was left can show the wrong front app, which `SLSSpaceSetFrontPSN` repairs.
+- **Evidence:** `AltTab: src/window-model/Window.swift:343-398, 494-499`.
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Relied on by:** `Switcher`. Phase 6 replaces the slide with an instant switch followed by the focus.
+
+## Window create and destroy events during a Space transition are noise
+
+- **Rule:** While a Space transition is in progress, the window server reports creates and destroys that are not real. The reducer ignores them. Its timing assumes the animated switch.
+- **Evidence:** `AltTab: src/window-model/WindowEventReducer.swift:41-46`.
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Relied on by:** `DesktopModel`. Open question for Phase 3: an instant switch makes the transition far shorter. `UNVERIFIED (inferred)` that the timing then needs retuning.
+
+## Mission Control cannot be detected from the Dock's Accessibility notifications on macOS 27
+
+- **Rule:** The Dock's `AXExpose*` notifications no longer fire on macOS 27. Mission Control is detected from its overlay windows instead.
+- **Evidence:** `AltTab: src/macos/MissionControl.swift:5-20`. ISS detects it by counting Dock windows at layers 18 and 20 (`ISS: OverlayDetectionTests.swift:5-7`, data from macOS 26.2).
+- **How verified:** `UNVERIFIED (read in source)`. The two apps use different methods. Phase 3 picks one.
+- **Relied on by:** `DesktopModel`. Snapping and space switching both pause while Mission Control is open.
+
+## Not carried over yet
+
+- ISS upstream has a branch `window-hold-switch-staging` (9 commits) that carries a held or dragged window across an instant switch. Worth reading for Phase 6.
+- ISS upstream has jump to Space N and last-used Space. The fork removed them. The switch mechanism is one step at a time.

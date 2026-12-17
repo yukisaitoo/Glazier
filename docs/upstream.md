@@ -1,0 +1,34 @@
+# Where the code came from
+
+Glazier is built from three projects. This file records the exact commit each port started from, so a later upstream fix can be compared against it. Fixes that follow a macOS update are the main reason to keep watching.
+
+## Base commits
+
+| Project | Repo | Base commit | Licence |
+| --- | --- | --- | --- |
+| AltTab, the owner's fork | `yukisaitoo/alt-tab-macos` | `31ebe155` | GPL-3.0 |
+| AltTab, upstream of that fork | `lwouis/alt-tab-macos` | `950c1a4e` (11.10.2). The fork is 53 commits past it and no longer merges upstream. | GPL-3.0 |
+| InstantSpaceSwitcher, the owner's fork | `yukisaitoo/InstantSpaceSwitcher` | `e911ae9` | MIT |
+| InstantSpaceSwitcher, upstream | `jurplel/InstantSpaceSwitcher` | `2b883a9`. The fork is 21 commits ahead, 0 behind. | MIT |
+| Rectangle | `rxhanson/Rectangle` | `634b790` (after 2.0.5) | MIT |
+
+To see what upstream changed since a base, in a checkout of that project:
+
+```
+git fetch origin && git log --oneline <base commit>..origin/HEAD -- <path>
+```
+
+## Which module came from where
+
+Filled in as each module lands. A module not listed is original to Glazier.
+
+| Glazier module | Came from | Source paths | Ported in commit |
+| --- | --- | --- | --- |
+| *(none yet)* | | | |
+
+Rule: code derived from AltTab stays inside `DesktopModel`, `Switcher` and `Permissions`. That keeps it clear which modules are GPL by origin and which are original or MIT by origin.
+
+## Upstream work worth a look later
+
+- InstantSpaceSwitcher upstream, branch `window-hold-switch-staging`: carries a held or dragged window across an instant switch.
+- InstantSpaceSwitcher upstream: jump to Space N and last-used Space, both removed in the fork.
