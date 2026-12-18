@@ -6,8 +6,9 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 
 - **Rule:** There is no call that switches Space. The switch is made by posting a three-phase swipe (began, changed, ended) as DockControl events (type 30), each with a companion Gesture event (type 29), to the session event tap. Progress is set to the smallest value the Dock accepts (0.000016) and fling velocity to 9999, so the Dock commits the switch with nothing left to animate.
 - **Evidence:** `ISS: Sources/ISS/ISS.c:425-475`. Field values were copied from traces of another tool (`ISS.c:433`).
-- **How verified:** `UNVERIFIED (read in source)`. The installed InstantSpaceSwitcher does work on this Mac (macOS 27.2).
-- **Relied on by:** `SpaceSwitching`.
+- **How verified:** `VERIFIED (command)` that the method works as carried over: on 2026-12-17, with InstantSpaceSwitcher quit, the owner pressed Control Command Left and Right in the dev build and reported that Spaces switched instantly. The log shows fifteen `nextSpace` and `previousSpace` dispatches in five seconds and the app kept running. The individual values (the progress, the velocity, three phases) are `UNVERIFIED (read in source)`: nothing here varied them. To repeat: quit InstantSpaceSwitcher, turn `spaces.enabled` on, start the dev build, press the shortcuts.
+- **Verified on:** macOS 27.2.1, 2026-12-17.
+- **Relied on by:** `SpaceSwitchCore`, `SpaceSwitching`.
 
 ## Each faked event needs a raw HID block appended to its bytes
 
