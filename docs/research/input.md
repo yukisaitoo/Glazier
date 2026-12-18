@@ -76,7 +76,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** ISS marks its own synthetic events with `0x495353` in the event source user data field and lets them pass its tap. Real hardware swipes have source process 0.
 - **Evidence:** `ISS: ISS.c:622`.
-- **Relied on by:** `Input`, `SpaceSwitching`. One tag for the whole app, checked by every tap.
+- **Relied on by:** `Input` (`SyntheticEvent.tag`, Glazier's one tag, `0x474C5A52`), `SpaceSwitchCore`, which writes it into the swipes it posts and lets events that carry it through. Every later tap checks the same tag.
 
 ## Invalidate a tap's port before releasing it
 

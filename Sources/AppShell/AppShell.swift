@@ -6,6 +6,7 @@ import Permissions
 import ServiceManagement
 import Settings
 import SettingsUI
+import SpaceSwitching
 
 /// Starts the app and never returns.
 @MainActor
@@ -30,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var permissions: PermissionTracker?
     private var hotkeys: HotkeyRegistry?
     private var eventTaps: EventTapService?
+    private var spaceSwitcher: SpaceSwitcher?
     private var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
     private var hasStarted = false
@@ -81,8 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hasStarted = true
             menuBarItem?.offersSetup = false
             onboarding.close()
-            hotkeys = registerHotkeys()
             eventTaps = EventTapService()
+            startSpaceSwitching()
+            hotkeys = registerHotkeys()
         case .showOnboarding:
             menuBarItem?.offersSetup = true
             if !onboarding.isVisible { showOnboarding() }
@@ -159,7 +162,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.shortcutRows = Action.allCases.map { action in
             let id = action.rawValue
             let advice = ShortcutAdvice.text(problems: problems[id] ?? [], failure: hotkeys?.failures[id], titles: titles)
-            return .init(id: id, title: action.title, shortcut: table.shortcuts[id], advice: advice)
+            // Read from the settings, not from the table: the table leaves out a feature that is off.
+            return .init(id: id, title: action.title, shortcut: settings.value(action.shortcutKey), advice: advice)
         }
     }
 
@@ -200,8 +204,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow.model.loginItem = loginItem
     }
 
+    private func startSpaceSwitching() {
+        let spaceSettings = SpaceSettings(from: settings)
+        guard spaceSettings.isEnabled, let eventTaps else { return }
+        let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "spaces")
+        guard let switcher = SpaceSwitcher(taps: eventTaps, settings: spaceSettings) else {
+            return log.error("macOS refused the gesture tap, so Space switching is off")
+        }
+        spaceSwitcher = switcher
+        dispatcher.setHandler(for: .previousSpace) { switcher.switchSpace(.left) }
+        dispatcher.setHandler(for: .nextSpace) { switcher.switchSpace(.right) }
+        log.info("space switching started")
+    }
+
+    /// The shortcuts to register: every action that has one, leaving out those of a feature that is off.
     private var hotkeyTable: HotkeyTable {
-        let shortcuts = Action.allCases.compactMap { action in settings.value(action.shortcutKey).map { (action.rawValue, $0) } }
+        let spacesAreOn = SpaceSettings(from: settings).isEnabled
+        let active = Action.allCases.filter { $0.feature != .spaces || spacesAreOn }
+        let shortcuts = active.compactMap { action in settings.value(action.shortcutKey).map { (action.rawValue, $0) } }
         return HotkeyTable(Dictionary(uniqueKeysWithValues: shortcuts))
     }
 

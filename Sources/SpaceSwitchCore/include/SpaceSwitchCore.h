@@ -14,7 +14,7 @@ void ssc_start(int64_t syntheticEventTag, const char *logSubsystem);
 
 // Give every event of the gesture tap (types 29 and 30) to this. Returns the event to pass on, or NULL to
 // swallow it. Also give it the "tap was disabled" events, after the tap has been switched back on.
-CGEventRef ssc_handle_event(CGEventType type, CGEventRef event);
+CGEventRef ssc_handle_event(CGEventType type, CGEventRef event) CF_RETURNS_NOT_RETAINED;
 
 // Call when the user changes the natural scrolling setting.
 void ssc_natural_scrolling_changed(void);

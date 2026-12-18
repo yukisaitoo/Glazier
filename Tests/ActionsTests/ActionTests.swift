@@ -16,6 +16,13 @@ import Testing
         #expect(HotkeyTable(Dictionary(uniqueKeysWithValues: defaults)).problems().isEmpty)
     }
 
+    @Test func theSpaceActionsAreOnControlCommandArrows() {
+        #expect(Action.previousSpace.shortcutKey.defaultValue == Shortcut(keyCode: 123, modifiers: [.control, .command]))
+        #expect(Action.nextSpace.shortcutKey.defaultValue == Shortcut(keyCode: 124, modifiers: [.control, .command]))
+        #expect(Action.previousSpace.feature == .spaces)
+        #expect(Action.openSettings.feature == nil)
+    }
+
     @Test func theTestActionIsOnControlOptionCommandG() {
         #expect(Action.test.shortcutKey.defaultValue == Shortcut(keyCode: 5, modifiers: [.control, .option, .command]))
     }

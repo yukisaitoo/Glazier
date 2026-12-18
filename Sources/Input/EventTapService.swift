@@ -8,6 +8,8 @@ import Foundation
 public final class EventTapService {
     /// Called on the tap thread for every event the tap sees. Return the event to let it through, or nil to
     /// swallow it. It must return fast: see docs/research/input.md "An active event tap is disabled by macOS if its callback is slow".
+    /// It is also called, with what it returns ignored, when macOS has disabled the tap and the service has
+    /// switched it back on: the type is then `.tapDisabledByTimeout` or `.tapDisabledByUserInput`.
     public typealias Handler = @Sendable (CGEventType, CGEvent) -> CGEvent?
 
     /// One running tap.
@@ -76,6 +78,12 @@ public final class EventTapService {
         CFRunLoopWakeUp(runLoop)
     }
 
+    /// Runs `work` on the tap thread, after anything already waiting there.
+    public func perform(_ work: @escaping @Sendable () -> Void) {
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue, work)
+        CFRunLoopWakeUp(runLoop)
+    }
+
     public func removeAll() {
         taps.forEach(remove)
     }
@@ -108,6 +116,7 @@ private func eventTapCallback(
     // Nothing switches it back on but the tap itself.
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
         if let port = context.port { CGEvent.tapEnable(tap: port, enable: true) }
+        _ = context.handler(type, event)
         return Unmanaged.passUnretained(event)
     }
     return context.handler(type, event).map(Unmanaged.passUnretained)
