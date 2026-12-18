@@ -9,4 +9,4 @@ How SwiftUI's own views behave on macOS, where the code had to work around it.
 - **How verified:** `VERIFIED (command)` by the owner's hands, not by a test: build `ab7c980`, open Settings from the menu bar icon, try to close the sidebar. No automated check exists. A capture of the window at the back cannot show it.
 - **Verified on:** macOS 27.2.1, 2026-12-17.
 - **Recheck when:** a macOS update, if a real split view is ever wanted back.
-- **Relied on by:** `SettingsUI` (`SettingsView` is a plain row of a sidebar-style list, a divider and the page, with no split view).
+- **Relied on by:** `SettingsUI` (`SettingsView` is a plain row of a sidebar-style list, a divider and the page, with no split view). The owner confirmed on 2026-12-17 that this version (`9b79596`) cannot be collapsed and shows no resize cursor.
