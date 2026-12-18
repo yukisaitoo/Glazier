@@ -1,10 +1,13 @@
+import Actions
 import AppKit
 
 @MainActor
 final class MenuBarItem: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let dispatcher: Dispatcher
 
-    override init() {
+    init(dispatcher: Dispatcher) {
+        self.dispatcher = dispatcher
         super.init()
         let image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "Glazier")
         // A template image is tinted by the menu bar, so it follows light, dark and tinted menu bars.
@@ -16,6 +19,9 @@ final class MenuBarItem: NSObject {
     private func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.addItem(item("About Glazier", #selector(showAbout)))
+        #if DEBUG
+        menu.addItem(item(Action.test.title, #selector(runTestAction)))
+        #endif
         menu.addItem(.separator())
         menu.addItem(item("Quit Glazier", #selector(quit), key: "q"))
         return menu
@@ -32,6 +38,12 @@ final class MenuBarItem: NSObject {
         NSApp.activate()
         NSApp.orderFrontStandardAboutPanel(nil)
     }
+
+    #if DEBUG
+    @objc private func runTestAction() {
+        dispatcher.dispatch(.test, from: .menu)
+    }
+    #endif
 
     @objc private func quit() {
         NSApp.terminate(nil)

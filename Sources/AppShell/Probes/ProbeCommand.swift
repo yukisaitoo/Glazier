@@ -1,10 +1,12 @@
 #if DEBUG
 import Foundation
 
-/// A one-shot check a dev build runs instead of starting the menu bar app:
-/// `open -n -g -W "build/Glazier Dev.app" --args --probe <name> --out <file> ...`.
+/// A one-shot job a dev build does instead of starting the menu bar app:
+/// `open -n -g -W "build/Glazier Dev.app" --args --probe <name> --out <file> ...`, or `--action <name> --out <file>`
+/// to run an action in the copy that is already running.
 /// The result is written to the file as JSON, because an app started through `open` has no terminal to print to.
 enum ProbeCommand: Equatable {
+    case sendAction(name: String, output: String)
     case permissions(request: Bool, output: String)
     case windowMove(pid: Int32, output: String)
     case desktopSnapshot(compareTo: String?, ignoringProcess: Int32?, output: String)
@@ -13,13 +15,15 @@ enum ProbeCommand: Equatable {
         let message: String
     }
 
-    /// Returns nil when the arguments do not ask for a probe at all.
+    /// Returns nil when the arguments ask for neither a probe nor an action.
     static func parse(_ arguments: [String]) throws(ArgumentError) -> ProbeCommand? {
-        guard let name = value(after: "--probe", in: arguments) else {
-            if arguments.contains("--probe") { throw ArgumentError(message: "--probe needs a name") }
-            return nil
+        for flag in ["--probe", "--action"] where arguments.contains(flag) && value(after: flag, in: arguments) == nil {
+            throw ArgumentError(message: "\(flag) needs a name")
         }
+        let action = value(after: "--action", in: arguments)
+        guard let name = value(after: "--probe", in: arguments) ?? action else { return nil }
         guard let output = value(after: "--out", in: arguments) else { throw ArgumentError(message: "--out <file> is required") }
+        if let action { return .sendAction(name: action, output: output) }
         switch name {
         case "permissions":
             return .permissions(request: arguments.contains("--request"), output: output)

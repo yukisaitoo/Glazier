@@ -15,7 +15,10 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 | `scripts/render.sh <dir>` | Write the offscreen UI renders as PNGs into a folder, for visual review. | seconds |
 | `scripts/probe-permissions.sh` | Print which permissions the dev build holds. `--request` makes macOS show its prompts. | seconds |
 | `scripts/probe-virtual-display.sh` | **Disruptive.** Adds a virtual display for about 10 seconds. The built-in screen's resolution changes while it is attached. Ask first. | about 20 seconds |
+| `scripts/action.sh <name>` | T4. Runs an action in the dev build that is already running, through the control channel, and prints the reply. No keys, no windows. Start the dev build first with `open -g "build/Glazier Dev.app"`. | about a second |
 | `scripts/probe-window-move.sh` | T4. The dev build moves, resizes and captures a fixture window and reports whether focus changed. One small window opens at the back for a few seconds. | about 10 seconds |
+
+The dev build logs under its bundle ID. To read the last few minutes: `/usr/bin/log show --last 5m --info --predicate 'subsystem == "com.yukisaitoo.Glazier.dev"' --style compact`. Give the full path, because `log` is also a zsh builtin.
 
 `--disable-sandbox` is there because SwiftPM's own sandbox cannot nest inside an already sandboxed shell.
 

@@ -11,12 +11,12 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | Module | Status | Owns |
 | --- | --- | --- |
 | `Glazier` (executable) | exists | `main`. Nothing else. |
-| `AppShell` | exists | Start-up order, the menu bar item, quit handling. In dev builds, the `--probe` checks. |
+| `AppShell` | exists | Start-up order, the menu bar item, quit handling, wiring hotkeys to the dispatcher. In dev builds, the `--probe` checks and the control channel. |
 | `SettingsUI` | planned | The SwiftUI settings window and onboarding. |
 | `Switcher` | planned | Switcher panel, tiles, thumbnails, selection, Dock previews, app windows panel. |
 | `Snapping` | planned | Layout specs, frame maths, repeat-press cycling, the frame-setting chain, drag-to-snap and its preview. |
 | `SpaceSwitching` | planned | The C core that fakes the swipe, its Swift wrapper, gesture override, the space number box. |
-| `Actions` | planned | The list of every user action and the one dispatcher. A hotkey, a gesture, a menu item and the control channel all end in the same call. |
+| `Actions` | exists | The list of every user action and the one dispatcher. A hotkey, a gesture, a menu item and the control channel all end in the same call. |
 | `Input` | exists | The only hotkey registry. Later the only event-tap service. |
 | `DesktopModel` | planned | The only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
 | `Permissions` | planned | The permission flow. |

@@ -9,6 +9,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - `scripts/check.sh`: build, lint, test. Run before every commit.
 - `scripts/build.sh`: build and sign `build/Glazier Dev.app`. Start it with `open`, never by running the binary.
 - `scripts/render.sh <dir>`: write offscreen UI renders as PNGs for review.
+- `scripts/action.sh <name>`: run an action in the running dev build through the control channel. No keys, no windows.
 - `scripts/probe-*.sh`: live checks run by the dev build (`--probe`). They open a fixture window, so say so before running one. `probe-virtual-display.sh` changes the screen resolution while it runs: never run it without the owner's go-ahead for that run.
 - Don't open Xcode to develop. There is no Xcode project.
 

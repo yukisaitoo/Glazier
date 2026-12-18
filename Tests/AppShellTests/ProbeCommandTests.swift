@@ -27,7 +27,15 @@ import Testing
         #expect(try ProbeCommand.parse(compared) == .desktopSnapshot(compareTo: "/tmp/b.json", ignoringProcess: 7, output: "/tmp/a.json"))
     }
 
+    @Test func parsesAnAction() throws {
+        let parsed = try ProbeCommand.parse(["Glazier", "--action", "test", "--out", "/tmp/a.json"])
+        #expect(parsed == .sendAction(name: "test", output: "/tmp/a.json"))
+    }
+
     @Test(arguments: [
+        ["Glazier", "--action"],
+        ["Glazier", "--action", "--out", "/tmp/a.json"],
+        ["Glazier", "--action", "test"],
         ["Glazier", "--probe"],
         ["Glazier", "--probe", "--out", "/tmp/a.json"],
         ["Glazier", "--probe", "permissions"],

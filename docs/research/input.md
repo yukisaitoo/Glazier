@@ -87,3 +87,12 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** Not an OS fact. Rectangle unbinds every hotkey when an ignored app is frontmost (`General/ApplicationToggle.swift:31-48`). AltTab's exceptions switch off only AltTab's own hotkeys. In one app, each ignore list is scoped to its own feature's actions.
 - **Relied on by:** `Input`, `Actions`.
+
+## A distributed notification is held back from an inactive app
+
+- **Rule:** `DistributedNotificationCenter` holds notifications back from an app that is not the active app and hands them over when it becomes active. A menu-bar-only app is rarely active. Posting with `deliverImmediately: true` delivers at once whatever the receiver's state.
+- **Evidence:** Apple's documentation of the centre's suspended state and of `postNotificationName(_:object:userInfo:deliverImmediately:)`, from memory, not re-read for this entry. Experiment here: the control channel posts both its request and its reply this way. A copy started with `open -n -g` (never active) and the running menu-bar-only copy exchanged a request and a reply, with a dictionary of strings and a number as user info.
+- **How verified:** `VERIFIED (command)` for delivery with the flag: start the dev build with `open -g "build/Glazier Dev.app"`, then `scripts/action.sh test` prints `"outcome" : "ran"`. `UNVERIFIED (inferred)` for the held-back half: posting without the flag was not tried.
+- **Verified on:** macOS 27.2, 2026-12-17.
+- **Recheck when:** any macOS update.
+- **Relied on by:** `AppShell` (`ControlChannel`, dev builds only).
