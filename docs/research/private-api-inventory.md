@@ -29,6 +29,8 @@ SkyLight is linked through a framework search path into `/System/Library/Private
 
 ## Undocumented event data
 
+The CGEvent types, fields and phase values that Space switching uses (types 29 and 30, field 55, fields 110 to 169) are declared in `Sources/PrivateAPI/include/PrivateAPI.h`.
+
 | What | Values | Used by |
 | --- | --- | --- |
 | CGEvent types | 29 (Gesture), 30 (DockControl) | ISS `cgs_private.h:21-55` |
@@ -37,7 +39,7 @@ SkyLight is linked through a framework search path into `/System/Library/Private
 | CGEvent type | 13 (clicks, on the annotated session tap) | AltTab `WindowAttentionEvents.swift:65-79` |
 | Serialized event field ID | 4205, a raw IOHID data block appended to the event's bytes | ISS `event_serialize.c:57,113-146` |
 | Window server notification numbers | 804, 806, 807, 808, 811, 815, 816, 1325, 1326, 1329, 1401 | AltTab `windowserver/WsNotification.swift` |
-| Dock window layers | 18 and 20, used to detect Mission Control | ISS `OverlayDetectionTests.swift:5-7`. Captured on macOS 26.2, not rechecked on 27. With Mission Control closed, `scripts/doctor.sh` on macOS 27.2.1 found no on-screen window owned by "Dock" at all (`dock window layers` was empty). Not looked at with Mission Control open. |
+| Dock window layers | 18 and 20, used to detect Mission Control | ISS `OverlayDetectionTests.swift:5-7`. Captured on macOS 26.2, not rechecked on 27. With Mission Control closed, `scripts/doctor.sh` on macOS 27.2.1 found no on-screen window owned by "Dock" on one run and two at layer -2147483603 on a later run the same day. ISS's tests expect one "wallpaper" Dock window per display at layer -2147483624, which was not seen. Not looked at with Mission Control open. |
 
 ## Undocumented but not private
 

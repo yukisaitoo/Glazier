@@ -2,6 +2,7 @@
 import AppKit
 import Input
 import PrivateAPI
+import SpaceSwitchCore
 
 /// Reads everything the app depends on that a macOS update could take away, and changes nothing: the
 /// permissions, each private call, an event tap, the system's shortcut list. Run through `scripts/doctor.sh`.
@@ -24,7 +25,7 @@ enum DoctorProbe {
     /// `keyTap` adds a check that listens to the keyboard for a moment. macOS may answer it with a permission
     /// prompt, so it only runs when asked for.
     static func run(keyTap: Bool) async -> Result {
-        var checks = spaceChecks() + [permissionCalls(), eventTap(), systemShortcuts(), dockWindows()]
+        var checks = spaceChecks() + [eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), dockWindows()]
         if keyTap { checks.append(listenOnlyKeyTap()) }
         return Result(
             macOS: ProcessInfo.processInfo.operatingSystemVersionString,
@@ -60,6 +61,13 @@ enum DoctorProbe {
         // 7 means every kind of Space.
         let spaces = CGSCopySpacesForWindows(connection, 7, [number] as CFArray) as? [UInt64] ?? []
         return Check(name: name, passed: !spaces.isEmpty && listed.isSuperset(of: spaces), detail: "window \(number) is on \(spaces)")
+    }
+
+    /// A Space switch is a faked swipe with extra bytes appended to its serialized form. That only works for the
+    /// format the core knows. See docs/research/spaces.md "Each faked event needs a raw HID block appended to its bytes".
+    private static func eventFormat() -> Check {
+        let known = ssc_event_format_is_known()
+        return Check(name: "serialized event format is the known one", passed: known, detail: known ? "version 2" : "not version 2")
     }
 
     private static func permissionCalls() -> Check {

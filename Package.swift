@@ -11,7 +11,7 @@ let package = Package(
         .executableTarget(name: "Glazier", dependencies: ["AppShell"], swiftSettings: strict),
         .target(
             name: "AppShell",
-            dependencies: ["SettingsUI", "Actions", "Input", "Permissions", "Settings", "PrivateAPI"],
+            dependencies: ["SettingsUI", "Actions", "Input", "Permissions", "Settings", "SpaceSwitchCore", "PrivateAPI"],
             swiftSettings: strict
         ),
         .target(name: "SettingsUI", dependencies: ["Input", "Permissions", "Settings"], swiftSettings: strict),
@@ -19,6 +19,7 @@ let package = Package(
         .target(name: "Input", dependencies: ["Settings"], swiftSettings: strict),
         .target(name: "Permissions", dependencies: ["Settings", "PrivateAPI"], swiftSettings: strict),
         .target(name: "Settings", swiftSettings: strict),
+        .target(name: "SpaceSwitchCore", dependencies: ["PrivateAPI"]),
         .target(name: "PrivateAPI"),
         .target(name: "VirtualDisplayAPI"),
         .target(name: "TestSupport", swiftSettings: strict),
@@ -31,6 +32,7 @@ let package = Package(
         .testTarget(
             name: "SettingsUITests", dependencies: ["SettingsUI", "Input", "Permissions", "Settings", "TestSupport"], swiftSettings: strict
         ),
+        .testTarget(name: "SpaceSwitchCoreTests", dependencies: ["SpaceSwitchCore"], swiftSettings: strict),
         .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict)
     ],
     swiftLanguageModes: [.v6]

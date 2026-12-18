@@ -31,6 +31,54 @@ extern CFArrayRef CGSCopySpacesForWindows(CGSConnectionID connection, int mask, 
 /// Whether all four calls above exist on this macOS.
 bool SpaceCallsAreAvailable(void);
 
+/// The `mask` for CGSCopySpacesForWindows that means every kind of Space.
+enum {
+    kCGSAllSpacesMask = 7,
+};
+
+// Undocumented CGEvent fields and values, used to read and to post Dock swipes.
+// See docs/research/spaces.md "An instant switch is a faked trackpad swipe sent to the Dock".
+
+enum {
+    kCGSEventTypeField = 55,
+    kCGEventGestureHIDType = 110,
+    kCGEventGestureSwipeMask = 115,
+    kCGEventGestureSwipeMotion = 123,
+    kCGEventGestureSwipeProgress = 124,
+    kCGEventGestureSwipePositionX = 125,
+    kCGEventGestureSwipePositionY = 126,
+    kCGEventGestureSwipeVelocityX = 129,
+    kCGEventGestureSwipeVelocityY = 130,
+    kCGEventGesturePhase = 132,
+    kCGEventGesturePhaseAlias = 134,
+    kCGEventGestureZoomDeltaY = 138,
+    // Real swipes carry a mach timestamp here
+    kCGEventGestureSwipeMachTimestamp = 169,
+};
+
+// See IOHIDEventType enum in IOHIDFamily
+enum {
+    kIOHIDEventTypeVelocity = 9,
+    kIOHIDEventTypeDockSwipe = 23,
+};
+
+typedef uint32_t CGSEventType;
+enum {
+    kCGSEventGesture = 29,
+    kCGSEventDockControl = 30,
+};
+
+typedef CF_ENUM(uint8_t, CGSGesturePhase) {
+    kCGSGesturePhaseBegan = 1,
+    kCGSGesturePhaseChanged = 2,
+    kCGSGesturePhaseEnded = 4,
+    kCGSGesturePhaseCancelled = 8,
+};
+
+enum {
+    kCGGestureMotionHorizontal = 1,
+};
+
 // The two calls below are looked up by name in the private TCC framework when first used, so the app still
 // links and runs if a macOS update removes them.
 

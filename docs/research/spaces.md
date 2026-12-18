@@ -13,9 +13,10 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 
 - **Rule:** The Dock ignores the swipe unless the serialized event carries an IOHID data block under field ID 4205. The code only accepts serialized event format version 2 and checks struct sizes exactly.
 - **Evidence:** `ISS: Sources/ISS/event_serialize.c:46-57, 113-146`.
-- **How verified:** `UNVERIFIED (read in source)`.
-- **Recheck when:** any macOS update. This is the most fragile piece in the app. A format change breaks it silently.
-- **Relied on by:** `SpaceSwitching`. A `doctor` probe should check the format version before the first switch.
+- **How verified:** `UNVERIFIED (read in source)` that the Dock needs the block. `VERIFIED (command)` that a serialized event on this Mac starts with format version 2: `scripts/doctor.sh`, check `serialized event format is the known one`.
+- **Verified on:** macOS 27.2.1, 2026-12-17, format version only.
+- **Recheck when:** any macOS update. This is the most fragile piece in the app. A format change breaks it silently, so run `scripts/doctor.sh` after an update.
+- **Relied on by:** `SpaceSwitchCore` (`event_serialize.c`, and `ssc_event_format_is_known` for the check).
 
 ## A switch is only finished when the active-space notification arrives
 

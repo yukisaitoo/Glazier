@@ -1,0 +1,66 @@
+#ifndef SPACE_SWITCH_CORE_H
+#define SPACE_SWITCH_CORE_H
+
+#include <ApplicationServices/ApplicationServices.h>
+#include <stdbool.h>
+
+// The core keeps its state in file-level variables with no locking. Every function below that touches that
+// state must be called on one thread, the one the gesture tap runs on. The two "detected in window list"
+// functions and ssc_space_position_in_display touch no state and may be called anywhere.
+
+// Call once, before anything else. `syntheticEventTag` is written into every event the core posts, so taps
+// can tell them from real input. `logSubsystem` names the log the core writes to.
+void ssc_start(int64_t syntheticEventTag, const char *logSubsystem);
+
+// Give every event of the gesture tap (types 29 and 30) to this. Returns the event to pass on, or NULL to
+// swallow it. Also give it the "tap was disabled" events, after the tap has been switched back on.
+CGEventRef ssc_handle_event(CGEventType type, CGEventRef event);
+
+// Call when the user changes the natural scrolling setting.
+void ssc_natural_scrolling_changed(void);
+
+// Whether a serialized CGEvent has the format the core knows how to extend. If not, no switch can be posted.
+bool ssc_event_format_is_known(void);
+
+typedef enum {
+    SSCDirectionLeft = 0,
+    SSCDirectionRight = 1
+} SSCDirection;
+
+// Returns true if a switch was posted and awaits confirmation. Returns false if the move is out
+// of bounds, the previous switch is unconfirmed, space info is unavailable, or posting failed
+// (which may leave a partly posted gesture).
+bool ssc_switch(SSCDirection direction);
+
+// Replaces native horizontal Dock swipes with instant switches.
+void ssc_set_swipe_override(bool enabled);
+
+// When enabled, switches play a fast Dock slide instead of jumping instantly.
+void ssc_set_smooth_switching(bool enabled);
+
+// Called once each switch is confirmed, on the thread that calls ssc_space_did_change;
+// newSpaceIndex is zero-based. Pass NULL to clear.
+typedef void (*SSCSwitchCallback)(unsigned int newSpaceIndex);
+void ssc_set_switch_callback(SSCSwitchCallback callback);
+
+// Called on the calling thread just before a switch is posted. Pass NULL to clear.
+typedef void (*SSCSwitchWillPostCallback)(void);
+void ssc_set_switch_will_post_callback(SSCSwitchWillPostCallback callback);
+
+// Call from activeSpaceDidChangeNotification to confirm the in-flight switch.
+void ssc_space_did_change(void);
+
+// When disabled, ssc_is_mission_control_active and the Exposé check always report inactive.
+void ssc_set_overlay_detection_enabled(bool enabled);
+bool ssc_is_mission_control_active(void);
+
+// Classify a CGWindowListCopyWindowInfo result. Public so tests can feed fixtures.
+bool ssc_is_expose_detected_in_window_list(CFArrayRef windowList);
+bool ssc_is_mission_control_detected_in_window_list(CFArrayRef windowList);
+
+// Find the active space in one CGSCopyManagedDisplaySpaces entry, falling back to
+// globalActiveSpace when the display has no current space. Public so tests can feed fixtures.
+bool ssc_space_position_in_display(CFDictionaryRef display, uint64_t globalActiveSpace,
+                                   unsigned int *outIndex, unsigned int *outCount);
+
+#endif /* SPACE_SWITCH_CORE_H */
