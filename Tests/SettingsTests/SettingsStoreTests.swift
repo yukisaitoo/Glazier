@@ -80,13 +80,19 @@ import Testing
         }
     }
 
-    /// A preferences domain that belongs to one test, emptied before and after it. The name is stable per test,
-    /// so repeated runs reuse one domain.
+    /// A preferences domain that belongs to one test, emptied before and after it.
     private func withTemporaryDefaults(_ name: String = #function, _ body: (UserDefaults) -> Void) throws {
         let suite = "GlazierTests.SettingsStore.\(name)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
-        defer { defaults.removePersistentDomain(forName: suite) }
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            // Emptying a domain leaves an empty file in the user's Preferences folder, so the file is removed too.
+            // Synchronize first, so no write is still pending when it is removed.
+            CFPreferencesAppSynchronize(suite as CFString)
+            let file = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Preferences/\(suite).plist")
+            try? FileManager.default.removeItem(at: file)
+        }
         body(defaults)
     }
 }
