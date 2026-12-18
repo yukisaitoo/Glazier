@@ -144,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Action.allCases.forEach { self.settings.reset($0.shortcutKey) }
             shortcutsChanged()
         }
+        model.setSpaces = { [weak self] in self?.applySpaceSettings($0) }
         model.setRecording = { [weak self] in self?.hotkeys?.isPaused = $0 }
         model.grant = { [weak self] in self?.grant($0) }
         dispatcher.setHandler(for: .openSettings) { [weak self] in
@@ -156,6 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let model = settingsWindow.model
         model.loginItem = loginItem
         model.showsMenuBarItem = settings.value(MenuBarItem.isShownKey)
+        model.spaces = SpaceSettings(from: settings)
         let table = hotkeyTable
         let problems = table.problems(systemShortcuts: SystemShortcuts.enabled())
         let titles = Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0.rawValue, $0.title) })
@@ -215,6 +217,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dispatcher.setHandler(for: .previousSpace) { switcher.switchSpace(.left) }
         dispatcher.setHandler(for: .nextSpace) { switcher.switchSpace(.right) }
         log.info("space switching started")
+    }
+
+    /// Saves the settings and makes the running app match them: the gesture tap, the two handlers and the hotkeys.
+    private func applySpaceSettings(_ spaceSettings: SpaceSettings) {
+        spaceSettings.write(to: settings)
+        if !spaceSettings.isEnabled, let spaceSwitcher {
+            spaceSwitcher.stop()
+            self.spaceSwitcher = nil
+            dispatcher.removeHandler(for: .previousSpace)
+            dispatcher.removeHandler(for: .nextSpace)
+        }
+        if let spaceSwitcher { spaceSwitcher.update(spaceSettings) } else if hasStarted { startSpaceSwitching() }
+        shortcutsChanged()
     }
 
     /// The shortcuts to register: every action that has one, leaving out those of a feature that is off.

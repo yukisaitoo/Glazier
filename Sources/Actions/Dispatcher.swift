@@ -19,6 +19,10 @@ public final class Dispatcher {
         handlers[action] = handler
     }
 
+    public func removeHandler(for action: Action) {
+        handlers[action] = nil
+    }
+
     @discardableResult
     public func dispatch(_ action: Action, from source: Action.Source) -> Outcome {
         let outcome: Outcome = handlers[action] == nil ? .noHandler : .ran

@@ -25,6 +25,15 @@ import Testing
         #expect(ran == ["second"])
     }
 
+    @Test func aRemovedHandlerNoLongerRuns() {
+        let dispatcher = Dispatcher()
+        var runs = 0
+        dispatcher.setHandler(for: .nextSpace) { runs += 1 }
+        dispatcher.removeHandler(for: .nextSpace)
+        #expect(dispatcher.dispatch(.nextSpace, from: .hotkey) == .noHandler)
+        #expect(runs == 0)
+    }
+
     @Test func aHandlerOnlyRunsForItsOwnAction() {
         let dispatcher = Dispatcher()
         var runs = 0

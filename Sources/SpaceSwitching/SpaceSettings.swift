@@ -21,10 +21,24 @@ public struct SpaceSettings: Equatable, Sendable {
     public static let overridesSwipeKey = SettingKey(.spaces, "swipeOverride", default: false)
     public static let detectsOverlaysKey = SettingKey(.spaces, "overlayDetection", default: true)
 
+    public init(isEnabled: Bool, isSmooth: Bool, overridesSwipe: Bool, detectsOverlays: Bool) {
+        self.isEnabled = isEnabled
+        self.isSmooth = isSmooth
+        self.overridesSwipe = overridesSwipe
+        self.detectsOverlays = detectsOverlays
+    }
+
     public init(from store: SettingsStore) {
         isEnabled = store.value(Self.isEnabledKey)
         isSmooth = store.value(Self.isSmoothKey)
         overridesSwipe = store.value(Self.overridesSwipeKey)
         detectsOverlays = store.value(Self.detectsOverlaysKey)
+    }
+
+    public func write(to store: SettingsStore) {
+        store.set(isEnabled, for: Self.isEnabledKey)
+        store.set(isSmooth, for: Self.isSmoothKey)
+        store.set(overridesSwipe, for: Self.overridesSwipeKey)
+        store.set(detectsOverlays, for: Self.detectsOverlaysKey)
     }
 }

@@ -23,14 +23,14 @@ This file is a starting point written in Phase 0. Phase 1 fills in the settings 
 
 ## Settings layout
 
-A sidebar, as System Settings has. General, Shortcuts, Permissions and About are built. The three feature pages arrive with their features. The owner has not yet looked at the built pages: renders are in `build/renders` after `scripts/render.sh build/renders`.
+A sidebar, as System Settings has. General, Spaces, Shortcuts, Permissions and About are built. The three feature pages arrive with their features. The owner has not yet looked at the built pages: renders are in `build/renders` after `scripts/render.sh build/renders`.
 
 | Page | Holds |
 | --- | --- |
 | General | Open at Login, Show in Menu Bar. Later, which of the three features are on. |
 | Window Snapping | Layout shortcuts, drag to snap, gaps, repeat behaviour, ignored apps. |
 | Window Switcher | Shortcut, appearance, what is shown, Dock previews, exceptions. |
-| Spaces | Shortcuts, instant or smooth, trackpad swipe, space number box. |
+| Spaces | Switch Spaces Instantly (the whole feature), Jump or Slide Quickly, Trackpad Swipes Jump Too. Later the space number box. Its shortcuts are on the Shortcuts page. |
 | Shortcuts | Every shortcut in the app in one list. Click one to record a new one, press Delete while recording to remove it. A shortcut with a problem gets one sentence under it that says what is wrong and what to do. Restore Defaults. |
 | Permissions | What is granted, what each grant enables, and a Grant Permission button for one that is missing. |
 | About | Version, licence, the projects Glazier is built on. |

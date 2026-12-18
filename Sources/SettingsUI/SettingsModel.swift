@@ -1,9 +1,11 @@
 import Observation
 import Permissions
 import Settings
+import SpaceSwitching
 
 public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     case general
+    case spaces
     case shortcuts
     case permissions
     case about
@@ -13,6 +15,7 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .general: "General"
+        case .spaces: "Spaces"
         case .shortcuts: "Shortcuts"
         case .permissions: "Permissions"
         case .about: "About"
@@ -22,6 +25,7 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     var symbol: String {
         switch self {
         case .general: "gearshape"
+        case .spaces: "rectangle.3.group"
         case .shortcuts: "keyboard"
         case .permissions: "lock.shield"
         case .about: "info.circle"
@@ -63,12 +67,14 @@ public final class SettingsModel {
     public var loginItem = LoginItem.off
     public var showsMenuBarItem = true
     public var shortcutRows: [ShortcutRow] = []
+    public var spaces = SpaceSettings(isEnabled: false, isSmooth: false, overridesSwipe: false, detectsOverlays: true)
     public var accessibility = PermissionStatus.notGranted
     public var screenRecording = PermissionStatus.notGranted
     public var version = ""
 
     public var setLoginItem: (Bool) -> Void = { _ in }
     public var setShowsMenuBarItem: (Bool) -> Void = { _ in }
+    public var setSpaces: (SpaceSettings) -> Void = { _ in }
     public var setShortcut: (_ id: String, Shortcut?) -> Void = { _, _ in }
     public var restoreDefaultShortcuts: () -> Void = {}
     /// Called when a shortcut field starts and stops listening for keys.

@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Settings
 import SettingsUI
+import SpaceSwitching
 import SwiftUI
 import Testing
 import TestSupport
@@ -18,6 +19,7 @@ import TestSupport
         model.accessibility = .granted
         model.screenRecording = .skipped
         model.version = "Version 0.1.0 (abc1234)"
+        model.spaces = SpaceSettings(isEnabled: true, isSmooth: false, overridesSwipe: true, detectsOverlays: true)
         // Key codes 123 and 124 are the left and right arrow keys.
         let taken = Shortcut(keyCode: 123, modifiers: [.control, .command])
         let advice = "“Next Space” uses this shortcut too. Change one of them."

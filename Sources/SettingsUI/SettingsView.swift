@@ -18,6 +18,7 @@ public struct SettingsView: View {
             Group {
                 switch model.page ?? .general {
                 case .general: GeneralPage(model: model)
+                case .spaces: SpacesPage(model: model)
                 case .shortcuts: ShortcutsPage(model: model)
                 case .permissions: PermissionsPage(model: model)
                 case .about: AboutPage(version: model.version)
