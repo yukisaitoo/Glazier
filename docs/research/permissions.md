@@ -47,7 +47,7 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 
 - **Rule:** macOS shows a permission's prompt only while the app has no entry in that permission's list in System Settings. Once it has one, switched on or off, the request returns without showing anything, so the app must open the list itself. The private `TCCAccessPreflight` tells the two apart: it answers 2 while there is no entry and 0 once there is.
 - **Evidence:** `AltTab: src/macos/SystemPermissions.swift:97-115`, comments, "measured on macOS 27".
-- **How verified:** `UNVERIFIED (read in source)`, except: `scripts/probe-permissions.sh` printed 0 for both `tccPreflightAccessibility` and `tccPreflightScreenRecording` on a build that holds both grants (`VERIFIED (command)`). The answer 2, and an entry that is switched off, were not seen here.
+- **How verified:** `UNVERIFIED (read in source)`, except: `scripts/probe-permissions.sh` printed 0 for both `tccPreflightAccessibility` and `tccPreflightScreenRecording` on a build that holds both grants (`VERIFIED (command)`). The answer 2, and an entry that is switched off, were not seen here. One observation does not fit "0 means the app has an entry": for `kTCCServiceListenEvent` the call answered 0 while the owner saw no Glazier Dev entry in the Input Monitoring list (2026-12-17). So 0 may mean "allowed", not "listed". The code only tests for 2, which both readings agree means no entry.
 - **Verified on:** macOS 27.2, 2026-12-17, granted state only.
 - **Relied on by:** `Permissions` (`PermissionTracker.request`, `PermissionReader.hasNoEntry`).
 
@@ -77,7 +77,8 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 
 - **Rule:** On macOS 27 the list in System Settings, Privacy & Security, that used to be called "Accessibility" is called "Device Control and Data Access". The settings pane is still opened with `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`, and Screen Recording with `?Privacy_ScreenCapture`.
 - **Evidence:** `AltTab: src/secondary-windows/permission-window/PermissionsWindow.swift:113-120` for the name. `AltTab: src/macos/SystemPermissions.swift:153, 224` for the two addresses.
-- **How verified:** `UNVERIFIED (read in source)`. Nobody has looked at the pane in this project. The owner sees it the first time they use onboarding.
+- **How verified:** The owner looked on 2026-12-17 and reported the name as "Device Controls and Data Access", with an s. The fork's string is "Device Control". Not settled which is exact: the report was typed from memory of the pane. The address for the pane is `VERIFIED (command)`: `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"` opened the right list for the owner's toggle test.
+- **Verified on:** macOS 27.2.1, 2026-12-17.
 - **Relied on by:** `Permissions` (`OnboardingView` titles the step "Device Control". `PermissionTracker.request` opens the two addresses).
 
 ## The sandbox must be off
