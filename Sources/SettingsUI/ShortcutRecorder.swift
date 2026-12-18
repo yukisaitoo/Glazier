@@ -4,31 +4,34 @@ import Input
 import Settings
 import SwiftUI
 
-/// A field that shows a shortcut and records a new one when clicked.
+/// A button that shows a shortcut and records a new one when clicked.
 struct ShortcutRecorder: NSViewRepresentable {
-    let title: String
+    /// The action the shortcut is for, read out by VoiceOver.
+    let actionName: String
     let shortcut: Shortcut?
     let onChange: (Shortcut?) -> Void
     let onRecording: (Bool) -> Void
+    /// Called with the reason when a typed shortcut is turned down, and with nil when that no longer applies.
+    let onRejection: (String?) -> Void
 
     func makeNSView(context: Context) -> ShortcutRecorderControl {
         ShortcutRecorderControl()
     }
 
     func updateNSView(_ control: ShortcutRecorderControl, context: Context) {
-        control.title = title
+        control.setAccessibilityLabel(actionName)
         control.onChange = onChange
         control.onRecording = onRecording
+        control.onRejection = onRejection
         if control.shortcut != shortcut { control.shortcut = shortcut }
     }
 }
 
-final class ShortcutRecorderControl: NSView {
+/// A standard push button, so macOS draws it, gives it keyboard focus and lets VoiceOver press it.
+final class ShortcutRecorderControl: NSButton {
     private static weak var active: ShortcutRecorderControl?
-
-    var title = "" {
-        didSet { setAccessibilityLabel(title) }
-    }
+    /// Wide enough for "Record Shortcut", the longest title the button usually has.
+    private static let minimumWidth: CGFloat = 130
 
     var shortcut: Shortcut? {
         didSet { refresh() }
@@ -36,11 +39,13 @@ final class ShortcutRecorderControl: NSView {
 
     var onChange: (Shortcut?) -> Void = { _ in }
     var onRecording: (Bool) -> Void = { _ in }
+    var onRejection: (String?) -> Void = { _ in }
 
     private var isRecording = false {
         didSet {
             guard isRecording != oldValue else { return }
             refresh()
+            onRejection(nil)
             if isRecording { startRecording() } else { stopRecording() }
         }
     }
@@ -49,8 +54,11 @@ final class ShortcutRecorderControl: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        setAccessibilityElement(true)
-        setAccessibilityRole(.button)
+        bezelStyle = .push
+        // Stays drawn as pressed for as long as it is recording.
+        setButtonType(.pushOnPushOff)
+        target = self
+        action = #selector(startRecordingFromClick)
         refresh()
     }
 
@@ -59,35 +67,21 @@ final class ShortcutRecorderControl: NSView {
         fatalError("init(coder:) is not used")
     }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: 150, height: 22) }
-
-    // Like a standard button: it takes keyboard focus only when Keyboard navigation is on in System Settings.
-    override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled }
-    override var canBecomeKeyView: Bool { acceptsFirstResponder }
-    override var focusRingMaskBounds: NSRect { bounds }
-
-    override func drawFocusRingMask() {
-        outline.fill()
+    // Shortcuts differ in length, and a column of buttons of one width reads better than a ragged one.
+    override var intrinsicContentSize: NSSize {
+        let size = super.intrinsicContentSize
+        return NSSize(width: max(size.width, Self.minimumWidth), height: size.height)
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        // A field removed while recording would otherwise leave every hotkey paused.
+        // A button removed while recording would otherwise leave every hotkey paused.
         if window == nil { isRecording = false }
     }
 
-    override func mouseDown(with event: NSEvent) {
+    // A click while recording never gets here: the monitor takes it and cancels.
+    @objc private func startRecordingFromClick() {
         isRecording = true
-    }
-
-    override func keyDown(with event: NSEvent) {
-        let starts = [kVK_Space, kVK_Return].contains(Int(event.keyCode)) && Self.modifiers(of: event).isEmpty
-        if !isRecording, starts { isRecording = true } else { super.keyDown(with: event) }
-    }
-
-    override func accessibilityPerformPress() -> Bool {
-        isRecording = true
-        return true
     }
 
     private func startRecording() {
@@ -104,7 +98,7 @@ final class ShortcutRecorderControl: NSView {
                 return nil
             }
             isRecording = false
-            // A click on this field only cancels. Anywhere else it also does its usual job.
+            // A click on this button only cancels. Anywhere else it also does its usual job.
             return event.window == window && bounds.contains(convert(event.locationInWindow, from: nil)) ? nil : event
         }
     }
@@ -125,8 +119,11 @@ final class ShortcutRecorderControl: NSView {
             return onChange(nil)
         }
         let candidate = Shortcut(keyCode: UInt32(event.keyCode), modifiers: modifiers)
-        let isUsable = ShortcutLabel.keyName(candidate.keyCode) != nil && HotkeyTable(["candidate": candidate]).problems().isEmpty
-        guard isUsable else { return NSSound.beep() }
+        let problems = HotkeyTable(["candidate": candidate]).problems()["candidate"] ?? []
+        guard ShortcutLabel.keyName(candidate.keyCode) != nil, problems.isEmpty else {
+            onRejection(ShortcutAdvice.text(problems: problems, failure: nil, titles: [:]))
+            return NSSound.beep()
+        }
         isRecording = false
         onChange(candidate)
     }
@@ -141,28 +138,9 @@ final class ShortcutRecorderControl: NSView {
         return modifiers
     }
 
-    private var text: String {
-        if isRecording { return "Type Shortcut" }
-        return shortcut.map(ShortcutLabel.text) ?? "Record Shortcut"
-    }
-
     private func refresh() {
-        needsDisplay = true
+        title = isRecording ? "Type Shortcut" : shortcut.map(ShortcutLabel.text) ?? "Record Shortcut"
+        state = isRecording ? .on : .off
         setAccessibilityValue(isRecording ? "Recording" : shortcut.map(ShortcutLabel.text) ?? "None")
-    }
-
-    private var outline: NSBezierPath {
-        NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 5, yRadius: 5)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        (isRecording ? NSColor.selectedControlColor.withAlphaComponent(0.3) : NSColor.controlBackgroundColor).setFill()
-        outline.fill()
-        NSColor.separatorColor.setStroke()
-        outline.stroke()
-        let color = shortcut == nil && !isRecording ? NSColor.secondaryLabelColor : NSColor.labelColor
-        let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: color]
-        let size = text.size(withAttributes: attributes)
-        text.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2), withAttributes: attributes)
     }
 }

@@ -45,7 +45,7 @@ Renders of each page are in `build/renders` after `scripts/render.sh build/rende
 | Window Snapping | Layout shortcuts, drag to snap, gaps, repeat behaviour, ignored apps. |
 | Window Switcher | Shortcut, appearance, what is shown, Dock previews, exceptions. |
 | Spaces | Switch Spaces instantly (the whole feature), Transition (None or Quick slide), Also apply to trackpad swipes. Later the space number box. Its shortcuts are on the Shortcuts page. |
-| Shortcuts | Every shortcut in the app in one list. Click one to record a new one, press Delete while recording to remove it. A shortcut with a problem gets one sentence under it that says what is wrong and what to do. Restore Defaults. |
+| Shortcuts | Every shortcut in the app in one list. Each is a standard button: click it to record a new one, and click the small cross beside it to remove it. A shortcut with a problem gets one sentence under it that says what is wrong and what to do, and so does a shortcut that was just typed and turned down. Restore Defaults. |
 | Permissions | What is granted, what each grant enables, and an Open System Settings button for one that is missing. |
 | About | Version, license, the projects Glazier is built on. |
 
