@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settingsWindow = SettingsWindow()
     private var permissions: PermissionTracker?
     private var hotkeys: HotkeyRegistry?
+    private var eventTaps: EventTapService?
     private var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
     private var hasStarted = false
@@ -81,11 +82,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menuBarItem?.offersSetup = false
             onboarding.close()
             hotkeys = registerHotkeys()
+            eventTaps = EventTapService()
         case .showOnboarding:
             menuBarItem?.offersSetup = true
             if !onboarding.isVisible { showOnboarding() }
         case .relaunch:
-            // Every hotkey and, once there are any, every event tap stops before anything else happens.
+            // Every event tap and hotkey stops before anything else happens.
+            eventTaps?.removeAll()
             hotkeys = nil
             relaunch()
         case .nothing:
@@ -115,7 +118,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func relaunch() {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, _ in
+        // @Sendable: the completion runs off the main thread, and without it Swift takes the block for main-actor
+        // code and stops the app there.
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { @Sendable _, _ in
             Task { @MainActor in NSApp.terminate(nil) }
         }
     }

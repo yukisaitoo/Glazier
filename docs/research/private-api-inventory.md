@@ -6,7 +6,7 @@ All rows: **How verified:** `UNVERIFIED (read in source)`, except where the tabl
 
 Declared in `Sources/PrivateAPI` and called by Glazier so far:
 
-- `CGSMainConnectionID` and `CGSCopyManagedDisplaySpaces`. Both link with no extra framework search path and work on macOS 27.2 (`VERIFIED (command)`, see `spaces.md` "The Space list is an array of per-display dictionaries").
+- `CGSMainConnectionID`, `CGSCopyManagedDisplaySpaces`, `CGSGetActiveSpace` and `CGSCopySpacesForWindows`, as weak imports with `SpaceCallsAreAvailable` to check for them. All four link with no extra framework search path and answer on macOS 27.2.1 (`VERIFIED (command)`: `scripts/doctor.sh`). On 2026-12-17 it reported the active Space as the built-in display's current Space, and a window's Space as one in the Space list. See also `spaces.md` "The Space list is an array of per-display dictionaries".
 - `TCCAccessCheckAuditToken` and `TCCAccessPreflight`, behind `TccCheckOwnAccess` and `TccPreflight`. They are looked up with `dlsym` in `/System/Library/PrivateFrameworks/TCC.framework/TCC` at first use, so nothing is linked. Both are found and answer on macOS 27.2 (`VERIFIED (command)`: `scripts/probe-permissions.sh`, see `permissions.md`).
 
 ## Symbols
@@ -37,7 +37,7 @@ SkyLight is linked through a framework search path into `/System/Library/Private
 | CGEvent type | 13 (clicks, on the annotated session tap) | AltTab `WindowAttentionEvents.swift:65-79` |
 | Serialized event field ID | 4205, a raw IOHID data block appended to the event's bytes | ISS `event_serialize.c:57,113-146` |
 | Window server notification numbers | 804, 806, 807, 808, 811, 815, 816, 1325, 1326, 1329, 1401 | AltTab `windowserver/WsNotification.swift` |
-| Dock window layers | 18 and 20, used to detect Mission Control | ISS `OverlayDetectionTests.swift:5-7`. Captured on macOS 26.2, not rechecked on 27. |
+| Dock window layers | 18 and 20, used to detect Mission Control | ISS `OverlayDetectionTests.swift:5-7`. Captured on macOS 26.2, not rechecked on 27. With Mission Control closed, `scripts/doctor.sh` on macOS 27.2.1 found no on-screen window owned by "Dock" at all (`dock window layers` was empty). Not looked at with Mission Control open. |
 
 ## Undocumented but not private
 

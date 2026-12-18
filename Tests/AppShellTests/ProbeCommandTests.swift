@@ -34,6 +34,13 @@ import Testing
         #expect(try ProbeCommand.parse(plain) == .settingsWindow(page: "general", output: "/tmp/a.json"))
     }
 
+    @Test func parsesDoctor() throws {
+        let plain = ["Glazier", "--probe", "doctor", "--out", "/tmp/a.json"]
+        #expect(try ProbeCommand.parse(plain) == .doctor(keyTap: false, output: "/tmp/a.json"))
+        let withKeyTap = ["Glazier", "--probe", "doctor", "--key-tap", "--out", "/tmp/a.json"]
+        #expect(try ProbeCommand.parse(withKeyTap) == .doctor(keyTap: true, output: "/tmp/a.json"))
+    }
+
     @Test func parsesAnAction() throws {
         let parsed = try ProbeCommand.parse(["Glazier", "--action", "test", "--out", "/tmp/a.json"])
         #expect(parsed == .sendAction(name: "test", output: "/tmp/a.json"))

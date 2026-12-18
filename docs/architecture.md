@@ -17,7 +17,7 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | `Snapping` | planned | Layout specs, frame maths, repeat-press cycling, the frame-setting chain, drag-to-snap and its preview. |
 | `SpaceSwitching` | planned | The C core that fakes the swipe, its Swift wrapper, gesture override, the space number box. |
 | `Actions` | exists | The list of every user action and the one dispatcher. A hotkey, a gesture, a menu item and the control channel all end in the same call. |
-| `Input` | exists | The only hotkey registry. Later the only event-tap service. |
+| `Input` | exists | The only hotkey registry and the only event-tap service. |
 | `DesktopModel` | planned | The only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
 | `Permissions` | exists | The permission flow, what to do when a permission changes, the one owner of permission state, and the onboarding window. Onboarding lives here and not in `SettingsUI` because it follows AltTab's. |
 | `Settings` | exists | Typed settings under prefixed keys, and the shortcut value type. Later the one-time import from the three source apps. |
@@ -54,6 +54,8 @@ The control channel enters at the second line. That is why a test can prove ever
 | Input | Every event tap | Callbacks decide fast and hand work elsewhere. |
 | Accessibility observers | One observer per app | Carried over from AltTab. |
 | Schedulers | Accessibility and window server calls | Fixed lanes, a cap per app. Features reuse them and add no queues. |
+
+A closure handed to an API that runs it on another thread is marked `@Sendable`. Without the mark, a closure written inside main-actor code counts as main-actor code, and Swift stops the app the moment another thread runs it. The compiler does not warn when the API takes a plain block.
 
 New modules use Swift 6 mode with strict concurrency. The engine carried over from AltTab keeps Swift 5 mode inside `DesktopModel`: its threading is hand-tuned and measured.
 

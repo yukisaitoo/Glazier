@@ -16,6 +16,7 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 | `scripts/probe-permissions.sh` | Print which permissions the dev build holds. `--request` makes macOS show its prompts. | seconds |
 | `scripts/probe-virtual-display.sh` | **Disruptive.** Adds a virtual display for about 10 seconds. The built-in screen's resolution changes while it is attached. Ask first. | about 20 seconds |
 | `scripts/action.sh <name>` | T4. Runs an action in the dev build that is already running, through the control channel, and prints the reply. No keys, no windows. Start the dev build first with `open -g "build/Glazier Dev.app"`. | about a second |
+| `scripts/doctor.sh` | T4. A copy of the dev build reads its permissions, calls each private API, creates and removes one event tap that sees no keyboard or pointer input, and prints a report. Changes nothing, shows nothing. With `--key-tap` it also listens to the keyboard for a moment, which may make macOS show a permission prompt: ask first. | about 5 seconds |
 | `scripts/probe-settings-window.sh [page]` | T4. A copy of the dev build shows the real settings window behind every other window for about a second, captures it and quits. It does not become the front app. | about 5 seconds |
 | `scripts/probe-window-move.sh` | T4. The dev build moves, resizes and captures a fixture window and reports whether focus changed. One small window opens at the back for a few seconds. | about 10 seconds |
 

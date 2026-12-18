@@ -68,7 +68,9 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 
 - **Rule:** `CGEventTapCreate` fails until the grant exists. ISS retries every second.
 - **Evidence:** `ISS: AppDelegate.swift:62-66`.
-- **Relied on by:** `Input` creates taps when `Permissions` reports the grant, driven by the notification above.
+- **How verified:** `VERIFIED (command)` for the granted half: `scripts/doctor.sh` reports `an event tap can be created` as passed, for a tap on the session that can swallow events, on a build that holds Accessibility and not Input Monitoring. `UNVERIFIED (read in source)` that creation fails without the grant.
+- **Verified on:** macOS 27.2.1, 2026-12-17.
+- **Relied on by:** `Input` (`EventTapService.add` returns nil when macOS refuses). `AppShell` creates the service only once `Permissions` reports the grant.
 
 ## macOS 27 renamed the Accessibility list
 

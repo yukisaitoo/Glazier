@@ -1,0 +1,107 @@
+#if DEBUG
+import AppKit
+import Input
+import PrivateAPI
+
+/// Reads everything the app depends on that a macOS update could take away, and changes nothing: the
+/// permissions, each private call, an event tap, the system's shortcut list. Run through `scripts/doctor.sh`.
+@MainActor
+enum DoctorProbe {
+    struct Check: Encodable {
+        let name: String
+        let passed: Bool
+        let detail: String
+    }
+
+    struct Result: Encodable {
+        let macOS: String
+        let commit: String
+        let permissions: PermissionProbe.Result
+        let checks: [Check]
+        let allPassed: Bool
+    }
+
+    /// `keyTap` adds a check that listens to the keyboard for a moment. macOS may answer it with a permission
+    /// prompt, so it only runs when asked for.
+    static func run(keyTap: Bool) async -> Result {
+        var checks = spaceChecks() + [permissionCalls(), eventTap(), systemShortcuts(), dockWindows()]
+        if keyTap { checks.append(listenOnlyKeyTap()) }
+        return Result(
+            macOS: ProcessInfo.processInfo.operatingSystemVersionString,
+            commit: Bundle.main.infoDictionary?["GitCommitHash"] as? String ?? "not bundled",
+            permissions: await PermissionProbe.run(request: false),
+            checks: checks, allPassed: checks.allSatisfy(\.passed)
+        )
+    }
+
+    private static func spaceChecks() -> [Check] {
+        guard SpaceCallsAreAvailable() else { return [Check(name: "space calls exist", passed: false, detail: "at least one is missing")] }
+        let connection = CGSMainConnectionID()
+        let displays = CGSCopyManagedDisplaySpaces(connection) as? [[String: Any]] ?? []
+        let listed = Set(displays.flatMap { $0["Spaces"] as? [[String: Any]] ?? [] }.compactMap { $0["ManagedSpaceID"] as? UInt64 })
+        let current = Set(displays.compactMap { ($0["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? UInt64 })
+        let active = CGSGetActiveSpace(connection)
+        return [
+            Check(name: "space calls exist", passed: true, detail: "all four"),
+            Check(name: "window server connection", passed: connection != 0, detail: "\(connection)"),
+            Check(name: "space list", passed: !listed.isEmpty, detail: "\(displays.count) displays, \(listed.count) Spaces"),
+            Check(name: "active space is a current space", passed: current.contains(active), detail: "\(active) of \(current.sorted())"),
+            spacesOfAWindow(connection, among: listed)
+        ]
+    }
+
+    private static func spacesOfAWindow(_ connection: CGSConnectionID, among listed: Set<UInt64>) -> Check {
+        let name = "spaces of a window are in the space list"
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let ordinary = windows.first { $0[kCGWindowLayer as String] as? Int == 0 }
+        guard let number = ordinary?[kCGWindowNumber as String] as? Int else {
+            return Check(name: name, passed: false, detail: "no window on screen")
+        }
+        // 7 means every kind of Space.
+        let spaces = CGSCopySpacesForWindows(connection, 7, [number] as CFArray) as? [UInt64] ?? []
+        return Check(name: name, passed: !spaces.isEmpty && listed.isSuperset(of: spaces), detail: "window \(number) is on \(spaces)")
+    }
+
+    private static func permissionCalls() -> Check {
+        let answers = [
+            TccCheckOwnAccess("kTCCServiceAccessibility" as CFString), TccPreflight("kTCCServiceAccessibility" as CFString),
+            TccPreflight("kTCCServiceScreenCapture" as CFString)
+        ]
+        return Check(name: "permission calls exist", passed: !answers.contains(Int32(TccUnavailable)), detail: "\(answers)")
+    }
+
+    /// Creates a tap and removes it. The tap asks only for tablet proximity events, which no keyboard, mouse or
+    /// trackpad sends, so it sees none of the user's input.
+    private static func eventTap() -> Check {
+        let service = EventTapService()
+        let mask = CGEventMask(1) << CGEventType.tabletProximity.rawValue
+        let tap = service.add(at: .cgSessionEventTap, events: mask, canSwallow: true) { _, event in event }
+        tap.map(service.remove)
+        return Check(name: "an event tap can be created", passed: tap != nil, detail: tap == nil ? "macOS refused" : "created and removed")
+    }
+
+    /// Whether a tap that only listens to key presses can be created with the permissions the app holds.
+    /// The tap ignores what it sees and is removed at once.
+    private static func listenOnlyKeyTap() -> Check {
+        let service = EventTapService()
+        let mask = CGEventMask(1) << CGEventType.keyDown.rawValue
+        let tap = service.add(at: .cgSessionEventTap, events: mask, canSwallow: false) { _, event in event }
+        tap.map(service.remove)
+        let detail = "input monitoring held: \(CGPreflightListenEventAccess())"
+        return Check(name: "a listen-only keyboard tap can be created", passed: tap != nil, detail: detail)
+    }
+
+    private static func systemShortcuts() -> Check {
+        let count = SystemShortcuts.enabled().count
+        return Check(name: "system shortcut list", passed: count > 0, detail: "\(count) enabled")
+    }
+
+    /// Not a pass or fail: the layers of the Dock's on-screen windows, which is what Mission Control detection reads.
+    private static func dockWindows() -> Check {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let ofTheDock = windows.filter { $0[kCGWindowOwnerName as String] as? String == "Dock" }
+        let layers = ofTheDock.compactMap { $0[kCGWindowLayer as String] as? Int }.sorted()
+        return Check(name: "dock window layers", passed: true, detail: "\(layers)")
+    }
+}
+#endif

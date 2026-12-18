@@ -11,6 +11,7 @@ enum ProbeCommand: Equatable {
     case windowMove(pid: Int32, output: String)
     case desktopSnapshot(compareTo: String?, ignoringProcess: Int32?, output: String)
     case settingsWindow(page: String, output: String)
+    case doctor(keyTap: Bool, output: String)
 
     struct ArgumentError: Error, Equatable {
         let message: String
@@ -25,6 +26,10 @@ enum ProbeCommand: Equatable {
         guard let name = value(after: "--probe", in: arguments) ?? action else { return nil }
         guard let output = value(after: "--out", in: arguments) else { throw ArgumentError(message: "--out <file> is required") }
         if let action { return .sendAction(name: action, output: output) }
+        return try probe(named: name, arguments, output: output)
+    }
+
+    private static func probe(named name: String, _ arguments: [String], output: String) throws(ArgumentError) -> ProbeCommand {
         switch name {
         case "permissions":
             return .permissions(request: arguments.contains("--request"), output: output)
@@ -36,6 +41,8 @@ enum ProbeCommand: Equatable {
         case "desktop-snapshot":
             let ignored = value(after: "--ignore-pid", in: arguments).flatMap(Int32.init)
             return .desktopSnapshot(compareTo: value(after: "--compare-to", in: arguments), ignoringProcess: ignored, output: output)
+        case "doctor":
+            return .doctor(keyTap: arguments.contains("--key-tap"), output: output)
         case "settings-window":
             return .settingsWindow(page: value(after: "--page", in: arguments) ?? "general", output: output)
         default:

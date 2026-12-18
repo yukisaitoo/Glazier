@@ -1,0 +1,114 @@
+import CoreGraphics
+import Foundation
+
+/// The app's only owner of event taps. Every tap runs on this service's one thread, never on the main run loop:
+/// a tap that can swallow events stalls them system-wide while its callback waits.
+/// See docs/research/main-thread.md "A stalled main thread kills every tap that runs on it".
+@MainActor
+public final class EventTapService {
+    /// Called on the tap thread for every event the tap sees. Return the event to let it through, or nil to
+    /// swallow it. It must return fast: see docs/research/input.md "An active event tap is disabled by macOS if its callback is slow".
+    public typealias Handler = @Sendable (CGEventType, CGEvent) -> CGEvent?
+
+    /// One running tap.
+    public struct Tap {
+        fileprivate let port: CFMachPort
+        fileprivate let source: CFRunLoopSource
+        fileprivate let context: Unmanaged<TapContext>
+    }
+
+    private let runLoop: CFRunLoop
+    private var taps: [Tap] = []
+
+    public init() {
+        let ready = DispatchSemaphore(value: 0)
+        let started = StartedRunLoop()
+        // @Sendable: without it Swift takes the block for main-actor code and stops the app when the new thread runs it.
+        let thread = Thread { @Sendable in
+            started.runLoop = CFRunLoopGetCurrent()
+            // A run loop with nothing to wait on returns at once. This port keeps it waiting until a tap is added.
+            RunLoop.current.add(NSMachPort(), forMode: .common)
+            ready.signal()
+            CFRunLoopRun()
+        }
+        thread.name = "Glazier event taps"
+        thread.qualityOfService = .userInteractive
+        thread.start()
+        ready.wait()
+        // The thread sets the run loop before it signals.
+        runLoop = started.runLoop ?? CFRunLoopGetMain()
+    }
+
+    /// Starts a tap, or returns nil when macOS will not create it. That is what happens without Accessibility:
+    /// see docs/research/permissions.md "An event tap cannot be created before Accessibility is granted".
+    public func add(
+        at location: CGEventTapLocation, events: CGEventMask, canSwallow: Bool, handler: @escaping Handler
+    ) -> Tap? {
+        let context = Unmanaged.passRetained(TapContext(handler))
+        let port = CGEvent.tapCreate(
+            tap: location, place: .headInsertEventTap, options: canSwallow ? .defaultTap : .listenOnly,
+            eventsOfInterest: events, callback: eventTapCallback, userInfo: context.toOpaque()
+        )
+        guard let port, let source = CFMachPortCreateRunLoopSource(nil, port, 0) else {
+            context.release()
+            return nil
+        }
+        // Set before the source is added, so the callback never runs without it.
+        context.takeUnretainedValue().port = port
+        CFRunLoopAddSource(runLoop, source, .commonModes)
+        CFRunLoopWakeUp(runLoop)
+        let tap = Tap(port: port, source: source, context: context)
+        taps.append(tap)
+        return tap
+    }
+
+    public func remove(_ tap: Tap) {
+        guard let index = taps.firstIndex(where: { $0.port === tap.port }) else { return }
+        taps.remove(at: index)
+        CGEvent.tapEnable(tap: tap.port, enable: false)
+        CFRunLoopRemoveSource(runLoop, tap.source, .commonModes)
+        // Without this the tap can linger. See docs/research/input.md "Invalidate a tap's port before releasing it".
+        CFMachPortInvalidate(tap.port)
+        // Released on the tap thread, after any callback already running there has returned.
+        // @Sendable: without it Swift takes the block for main-actor code and stops the app when the tap thread runs it.
+        let context = tap.context
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { @Sendable in context.release() }
+        CFRunLoopWakeUp(runLoop)
+    }
+
+    public func removeAll() {
+        taps.forEach(remove)
+    }
+
+    public var count: Int { taps.count }
+}
+
+/// What the C callback needs: the handler, and the tap's own port so it can switch the tap back on.
+private final class TapContext: @unchecked Sendable {
+    let handler: EventTapService.Handler
+    /// Written once on the main actor before the tap's source joins the run loop, then only read on the tap thread.
+    var port: CFMachPort?
+
+    init(_ handler: @escaping EventTapService.Handler) {
+        self.handler = handler
+    }
+}
+
+/// Carries the tap thread's run loop back to the thread that started it.
+private final class StartedRunLoop: @unchecked Sendable {
+    var runLoop: CFRunLoop?
+}
+
+private func eventTapCallback(
+    proxy: CGEventTapProxy, type: CGEventType, event: CGEvent, userInfo: UnsafeMutableRawPointer?
+) -> Unmanaged<CGEvent>? {
+    guard let userInfo else { return Unmanaged.passUnretained(event) }
+    let context = Unmanaged<TapContext>.fromOpaque(userInfo).takeUnretainedValue()
+    // macOS switches a tap off when its callback was too slow, or on some user input, and tells the tap so.
+    // Nothing switches it back on but the tap itself.
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        if let port = context.port { CGEvent.tapEnable(tap: port, enable: true) }
+        return Unmanaged.passUnretained(event)
+    }
+    return context.handler(type, event).map(Unmanaged.passUnretained)
+}

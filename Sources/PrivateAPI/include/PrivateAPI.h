@@ -5,14 +5,31 @@
 #define GLAZIER_PRIVATE_API_H
 
 #include <CoreFoundation/CoreFoundation.h>
+#include <stdbool.h>
+#include <stdint.h>
 
 typedef int CGSConnectionID;
+typedef uint64_t CGSSpaceID;
+
+// The four window server calls are weak imports: if a macOS update removes one, the app still launches, and
+// `SpaceCallsAreAvailable` says so. Calling one that is missing crashes, so check first.
 
 /// This process's connection to the window server.
-extern CGSConnectionID CGSMainConnectionID(void);
+extern CGSConnectionID CGSMainConnectionID(void) __attribute__((weak_import));
 
 /// One dictionary per display, each listing that display's Spaces and its current Space.
-extern CFArrayRef CGSCopyManagedDisplaySpaces(CGSConnectionID connection) CF_RETURNS_RETAINED;
+extern CFArrayRef CGSCopyManagedDisplaySpaces(CGSConnectionID connection) CF_RETURNS_RETAINED __attribute__((weak_import));
+
+/// The Space the user is on, on the display that has keyboard focus.
+extern CGSSpaceID CGSGetActiveSpace(CGSConnectionID connection) __attribute__((weak_import));
+
+/// The Spaces the given windows are on, as numbers. `windowIDs` is an array of window numbers.
+/// A `mask` of 7 means every kind of Space.
+extern CFArrayRef CGSCopySpacesForWindows(CGSConnectionID connection, int mask, CFArrayRef windowIDs)
+    CF_RETURNS_RETAINED __attribute__((weak_import));
+
+/// Whether all four calls above exist on this macOS.
+bool SpaceCallsAreAvailable(void);
 
 // The two calls below are looked up by name in the private TCC framework when first used, so the app still
 // links and runs if a macOS update removes them.

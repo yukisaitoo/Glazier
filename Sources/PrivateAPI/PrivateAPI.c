@@ -5,6 +5,11 @@
 #include <mach/mach.h>
 #include <stdbool.h>
 
+bool SpaceCallsAreAvailable(void) {
+    return &CGSMainConnectionID != NULL && &CGSCopyManagedDisplaySpaces != NULL
+        && &CGSGetActiveSpace != NULL && &CGSCopySpacesForWindows != NULL;
+}
+
 static void *tccSymbol(const char *name) {
     static void *framework;
     static dispatch_once_t once;

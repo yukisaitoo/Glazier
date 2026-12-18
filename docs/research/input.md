@@ -33,7 +33,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** None of the three apps asks for Input Monitoring. Hotkeys go through Carbon, and the keyboard tap AltTab adds is listen-only on the session tap.
 - **Evidence:** `AltTab: KeyboardEvents.swift:203-210`. ISS has no keyboard tap.
-- **How verified:** `UNVERIFIED (inferred)` for the claim that a listen-only session tap for keys never needs Input Monitoring on macOS 27.
+- **How verified:** `UNVERIFIED (inferred)` for the claim that a listen-only session tap for keys never needs Input Monitoring on macOS 27. `scripts/doctor.sh --key-tap` checks it, and has not been run: macOS may answer with a permission prompt, so it waits for the owner's go-ahead.
 - **Relied on by:** `Permissions` onboarding asks for Accessibility and, optionally, Screen Recording only.
 
 ## The default shortcuts of ISS and Rectangle collide
@@ -58,7 +58,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** A tap that can swallow events stops every matching event system-wide while its callback runs. If the callback takes too long, macOS disables the tap and sends a "disabled by timeout" event. The tap must re-enable itself.
 - **Evidence:** `ISS: ISS.c:610-620`.
-- **Relied on by:** `Input` runs taps on their own thread, never the main run loop. See `main-thread.md`.
+- **Relied on by:** `Input` (`EventTapService`) runs taps on their own thread, never the main run loop, and its callback switches a disabled tap back on. See `main-thread.md`. The switch-back has never been seen to run here.
 
 ## Taps in use today
 
