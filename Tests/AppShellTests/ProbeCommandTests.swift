@@ -34,6 +34,14 @@ import Testing
         #expect(try ProbeCommand.parse(plain) == .settingsWindow(page: "general", output: "/tmp/a.json"))
     }
 
+    @Test func parsesAccessibilityOutline() throws {
+        let arguments = ["Glazier", "--probe", "accessibility-outline", "--pid", "42", "--depth", "6", "--out", "/tmp/a.json"]
+        #expect(try ProbeCommand.parse(arguments) == .accessibilityOutline(pid: 42, depth: 6, output: "/tmp/a.json"))
+        #expect(throws: ProbeCommand.ArgumentError.self) {
+            try ProbeCommand.parse(["Glazier", "--probe", "accessibility-outline", "--out", "/tmp/a.json"])
+        }
+    }
+
     @Test func parsesDoctor() throws {
         let plain = ["Glazier", "--probe", "doctor", "--out", "/tmp/a.json"]
         #expect(try ProbeCommand.parse(plain) == .doctor(keyTap: false, output: "/tmp/a.json"))

@@ -12,6 +12,8 @@ enum ProbeRunner {
             write(await PermissionProbe.run(request: request), to: output)
         case .desktopSnapshot(let earlier, let ignored, let output):
             write(DesktopSnapshotProbe.run(compareTo: earlier, ignoringProcesses: ignored.map { [$0] } ?? []), to: output)
+        case .accessibilityOutline(let pid, let depth, let output):
+            write(AccessibilityOutlineProbe.run(pid: pid, depth: depth), to: output)
         case .doctor(let keyTap, let output):
             write(await DoctorProbe.run(keyTap: keyTap), to: output)
         case .settingsWindow(let page, let output):

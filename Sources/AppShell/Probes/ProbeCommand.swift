@@ -12,6 +12,7 @@ enum ProbeCommand: Equatable {
     case desktopSnapshot(compareTo: String?, ignoringProcess: Int32?, output: String)
     case settingsWindow(page: String, output: String)
     case doctor(keyTap: Bool, output: String)
+    case accessibilityOutline(pid: Int32, depth: Int, output: String)
 
     struct ArgumentError: Error, Equatable {
         let message: String
@@ -41,6 +42,11 @@ enum ProbeCommand: Equatable {
         case "desktop-snapshot":
             let ignored = value(after: "--ignore-pid", in: arguments).flatMap(Int32.init)
             return .desktopSnapshot(compareTo: value(after: "--compare-to", in: arguments), ignoringProcess: ignored, output: output)
+        case "accessibility-outline":
+            guard let pid = value(after: "--pid", in: arguments).flatMap(Int32.init) else {
+                throw ArgumentError(message: "accessibility-outline needs --pid <process id>")
+            }
+            return .accessibilityOutline(pid: pid, depth: value(after: "--depth", in: arguments).flatMap(Int.init) ?? 4, output: output)
         case "doctor":
             return .doctor(keyTap: arguments.contains("--key-tap"), output: output)
         case "settings-window":
