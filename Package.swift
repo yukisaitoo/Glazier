@@ -9,7 +9,11 @@ let package = Package(
     platforms: [.macOS("27.0")],
     targets: [
         .executableTarget(name: "Glazier", dependencies: ["AppShell"], swiftSettings: strict),
-        .target(name: "AppShell", dependencies: ["Actions", "Input", "Permissions", "Settings", "PrivateAPI"], swiftSettings: strict),
+        .target(
+            name: "AppShell",
+            dependencies: ["Actions", "Input", "Permissions", "Settings", "PrivateAPI"],
+            swiftSettings: strict
+        ),
         .target(name: "Actions", dependencies: ["Settings"], swiftSettings: strict),
         .target(name: "Input", dependencies: ["Settings"], swiftSettings: strict),
         .target(name: "Permissions", dependencies: ["Settings", "PrivateAPI"], swiftSettings: strict),

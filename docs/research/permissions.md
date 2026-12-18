@@ -70,6 +70,13 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 - **Evidence:** `ISS: AppDelegate.swift:62-66`.
 - **Relied on by:** `Input` creates taps when `Permissions` reports the grant, driven by the notification above.
 
+## macOS 27 renamed the Accessibility list
+
+- **Rule:** On macOS 27 the list in System Settings, Privacy & Security, that used to be called "Accessibility" is called "Device Control and Data Access". The settings pane is still opened with `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`, and Screen Recording with `?Privacy_ScreenCapture`.
+- **Evidence:** `AltTab: src/secondary-windows/permission-window/PermissionsWindow.swift:113-120` for the name. `AltTab: src/macos/SystemPermissions.swift:153, 224` for the two addresses.
+- **How verified:** `UNVERIFIED (read in source)`. Nobody has looked at the pane in this project. The owner sees it the first time they use onboarding.
+- **Relied on by:** `Permissions` (`OnboardingView` titles the step "Device Control". `PermissionTracker.request` opens the two addresses).
+
 ## The sandbox must be off
 
 - **Rule:** Accessibility control of other apps and the private window server calls do not work in a sandboxed app. All three source apps ship unsandboxed. This rules out the Mac App Store.

@@ -11,15 +11,15 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | Module | Status | Owns |
 | --- | --- | --- |
 | `Glazier` (executable) | exists | `main`. Nothing else. |
-| `AppShell` | exists | Start-up order, the menu bar item, quit handling, wiring hotkeys to the dispatcher. In dev builds, the `--probe` checks and the control channel. |
-| `SettingsUI` | planned | The SwiftUI settings window and onboarding. |
+| `AppShell` | exists | Start-up order (permissions first, then hotkeys), the menu bar item, quit handling, relaunch when Accessibility is lost, wiring hotkeys to the dispatcher. In dev builds, the `--probe` checks and the control channel. |
+| `SettingsUI` | planned | The SwiftUI settings window. |
 | `Switcher` | planned | Switcher panel, tiles, thumbnails, selection, Dock previews, app windows panel. |
 | `Snapping` | planned | Layout specs, frame maths, repeat-press cycling, the frame-setting chain, drag-to-snap and its preview. |
 | `SpaceSwitching` | planned | The C core that fakes the swipe, its Swift wrapper, gesture override, the space number box. |
 | `Actions` | exists | The list of every user action and the one dispatcher. A hotkey, a gesture, a menu item and the control channel all end in the same call. |
 | `Input` | exists | The only hotkey registry. Later the only event-tap service. |
 | `DesktopModel` | planned | The only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
-| `Permissions` | exists | The permission flow, what to do when a permission changes, and the one owner of permission state. |
+| `Permissions` | exists | The permission flow, what to do when a permission changes, the one owner of permission state, and the onboarding window. Onboarding lives here and not in `SettingsUI` because it follows AltTab's. |
 | `Settings` | exists | Typed settings under prefixed keys, and the shortcut value type. Later the one-time import from the three source apps. |
 | `PrivateAPI` | exists | Every private symbol the app calls, declared once, in a C header. |
 | `TestSupport` | exists | Offscreen renderer, throwaway settings for tests. Later the fake desktop and recorded traces. Linked by tests and dev tools only. |

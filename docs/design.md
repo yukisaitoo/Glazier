@@ -35,9 +35,11 @@ A sidebar, as System Settings has:
 | Permissions | What is granted, what each grant enables, a button to open the right System Settings pane. |
 | About | Version, licence, the projects Glazier is built on. |
 
-## Onboarding (proposal)
+## Onboarding
 
-One window. Step 1 Accessibility, required, with one sentence on why. Step 2 Screen Recording, optional, shown only as "needed for window thumbnails". Then a short page of the default shortcuts. The window tracks the grant live and moves on by itself.
+One window, two steps, one live at a time. Step 1 is Accessibility, which macOS 27 lists as "Device Control and Data Access": required, with one sentence on why. Step 2 is Screen Recording: needed only for window pictures in the switcher, and it can be skipped. A finished step collapses to its title with "Allowed" or "Skipped". The window tracks the grants live, moves on by itself and closes when nothing is left. Closing it early is allowed: the menu bar item then offers "Finish Setting Up Glazier…".
+
+Not built yet: a last page that lists the default shortcuts. It waits until there are features with shortcuts to list.
 
 ## How design is checked
 
