@@ -18,7 +18,8 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** A handler installed on `GetApplicationEventTarget()` for `kEventHotKeyPressed` is called on the main thread.
 - **Evidence:** `ISS: HotkeyManager.swift:53-65` touches main-thread state from the handler with no hop. Not stated there.
-- **How verified:** `UNVERIFIED (inferred)`. `HotkeyRegistry` asserts it with `MainActor.assumeIsolated`, which stops the app if it is false, so the first real press of a registered hotkey settles it.
+- **How verified:** `VERIFIED (command)`. `HotkeyRegistry` asserts it with `MainActor.assumeIsolated`, which stops the app if it is false. The owner pressed the test shortcut five times with the dev build running. The log shows `test from hotkey: ran` each time and the app kept running. To repeat: start the dev build, press the test action's shortcut, read the log (command in `docs/testing.md`).
+- **Verified on:** macOS 27.2.1, 2026-12-17.
 - **Relied on by:** `Input` (`HotkeyRegistry`).
 
 ## macOS lists its own shortcuts through `CopySymbolicHotKeys`
@@ -33,7 +34,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** None of the three apps asks for Input Monitoring. Hotkeys go through Carbon, and the keyboard tap AltTab adds is listen-only on the session tap.
 - **Evidence:** `AltTab: KeyboardEvents.swift:203-210`. ISS has no keyboard tap.
-- **How verified:** `UNVERIFIED (inferred)` for the claim that a listen-only session tap for keys never needs Input Monitoring on macOS 27. `scripts/doctor.sh --key-tap` checks it, and has not been run: macOS may answer with a permission prompt, so it waits for the owner's go-ahead.
+- **How verified:** `UNVERIFIED (inferred)` for the claim that a listen-only session tap for keys never needs Input Monitoring on macOS 27. `scripts/doctor.sh --key-tap` was run twice on 2026-12-17 (macOS 27.2.1) and created the tap both times, but that does not settle it. `CGPreflightListenEventAccess` answered true before the tap was created on the second run, and `TCCAccessPreflight` for `kTCCServiceListenEvent` answered 0, which by the rule in `permissions.md` means the dev build has an entry in the Input Monitoring list. Neither was read before the first run. So it is not known whether Accessibility alone was enough, or whether the first run added and was given an Input Monitoring entry. To settle it: look at System Settings, Privacy & Security, Input Monitoring for Glazier Dev, remove the entry if there is one, and run the check again reading the state first.
 - **Relied on by:** `Permissions` onboarding asks for Accessibility and, optionally, Screen Recording only.
 
 ## The default shortcuts of ISS and Rectangle collide

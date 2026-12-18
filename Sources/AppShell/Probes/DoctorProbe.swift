@@ -83,11 +83,14 @@ enum DoctorProbe {
     /// Whether a tap that only listens to key presses can be created with the permissions the app holds.
     /// The tap ignores what it sees and is removed at once.
     private static func listenOnlyKeyTap() -> Check {
+        let heldBefore = CGPreflightListenEventAccess()
         let service = EventTapService()
         let mask = CGEventMask(1) << CGEventType.keyDown.rawValue
         let tap = service.add(at: .cgSessionEventTap, events: mask, canSwallow: false) { _, event in event }
         tap.map(service.remove)
-        let detail = "input monitoring held: \(CGPreflightListenEventAccess())"
+        // The preflight answers 2 while the app has no entry in the Input Monitoring list.
+        let entry = TccPreflight("kTCCServiceListenEvent" as CFString)
+        let detail = "listen access before: \(heldBefore), after: \(CGPreflightListenEventAccess()), input monitoring preflight: \(entry)"
         return Check(name: "a listen-only keyboard tap can be created", passed: tap != nil, detail: detail)
     }
 
