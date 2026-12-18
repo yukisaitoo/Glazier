@@ -31,15 +31,16 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 
 - **Rule:** The permission daemon (tccd) posts `com.apple.tcc.access.changed` right after each write to its database: for any app and any permission, granted or revoked. A burst of writes posts once per write. Nothing is posted while idle. So the app does not need to poll. The distributed notification `com.apple.accessibility.api` is no substitute: System Settings posts it before the daemon has written the change.
 - **Evidence:** `AltTab: src/macos/SystemPermissions.swift:6-11, 25`, comments, which say "measured on macOS 27: about 30 ms after the toggle". How it was measured is not recorded. Rectangle polls `AXIsProcessTrusted` every 0.3 seconds instead (`Rectangle: AccessibilityAuthorization.swift:35`).
-- **How verified:** `UNVERIFIED (read in source)`. Needs the owner to toggle a grant while the dev build runs.
+- **How verified:** `VERIFIED (command)` for this app's own Accessibility grant, in both directions. On 2026-12-17 the owner switched Glazier Dev off in System Settings while it ran: the process was replaced by a new one (30186 became 30636), which is the relaunch `PermissionTracker` triggers on a not-granted reading. They switched it back on: the new process logged `registered 1 of 1 hotkeys`, which only happens after a granted reading, with no relaunch in between. Nothing polls, so both readings came from the notification. To repeat: start the dev build, toggle its grant, watch `pgrep -f "Glazier Dev.app"` and the log. `UNVERIFIED (read in source)` for the timing, for other apps' changes, for bursts and for the remark about `com.apple.accessibility.api`.
+- **Verified on:** macOS 27.2.1, 2026-12-17.
 - **Relied on by:** `Permissions` (`PermissionTracker.start`).
 
 ## AXIsProcessTrusted can hold a stale answer
 
 - **Rule:** `AXIsProcessTrusted` answers from a cache inside the process, refreshed when `com.apple.accessibility.api` arrives. That arrives before the daemon writes the change, so the refresh can capture the old value, which then sticks until the next post. The private `TCCAccessCheckAuditToken` asks the daemon each time (about 10 ms) and is already correct when `com.apple.tcc.access.changed` arrives.
 - **Evidence:** `AltTab: src/macos/SystemPermissions.swift:142-146`, comment, "measured on macOS 27, in both directions".
-- **How verified:** `UNVERIFIED (read in source)` for the stale cache and the timing. `VERIFIED (command)` that the private symbol exists and answers: `scripts/probe-permissions.sh` printed `"tccCheckAccessibility" : 1` with Accessibility granted, agreeing with the public call.
-- **Verified on:** macOS 27.2, 2026-12-17, granted state only.
+- **How verified:** `UNVERIFIED (read in source)` for the stale cache and the timing. `VERIFIED (command)` that the private symbol exists and answers: `scripts/probe-permissions.sh` printed `"tccCheckAccessibility" : 1` with Accessibility granted, agreeing with the public call. It also answered "not granted" and then "granted" inside one process during the owner's toggle test (see "Permission changes arrive as a Darwin notification"), so it follows a change without a relaunch.
+- **Verified on:** macOS 27.2.1, 2026-12-17.
 - **Relied on by:** `Permissions` (`PermissionReader`), through `TccCheckOwnAccess` in `PrivateAPI`. It falls back to `AXIsProcessTrusted` if the symbol is gone.
 
 ## The permission prompt only shows while the app has no entry
