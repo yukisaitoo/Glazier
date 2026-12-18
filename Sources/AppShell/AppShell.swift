@@ -46,7 +46,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dispatcher.setHandler(for: .test) { [weak self] in self?.testRuns += 1 }
         controlChannel = ControlChannel(dispatcher: dispatcher) { [weak self] in self?.testRuns ?? 0 }
         #endif
-        menuBarItem = MenuBarItem(dispatcher: dispatcher) { [weak self] in self?.showOnboarding() }
+        menuBarItem = MenuBarItem(
+            dispatcher: dispatcher,
+            showSetup: { [weak self] in self?.showOnboarding() },
+            showAbout: { [weak self] in
+                self?.settingsWindow.model.page = .about
+                self?.dispatcher.dispatch(.openSettings, from: .menu)
+            }
+        )
         menuBarItem?.isShown = settings.value(MenuBarItem.isShownKey)
         connectSettings()
         trackPermissions()

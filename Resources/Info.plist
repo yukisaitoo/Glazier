@@ -22,8 +22,6 @@
 	<string>27.0</string>
 	<key>LSUIElement</key>
 	<true/>
-	<key>NSHumanReadableCopyright</key>
-	<string>GPL-3.0. Built on AltTab, Rectangle and InstantSpaceSwitcher.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

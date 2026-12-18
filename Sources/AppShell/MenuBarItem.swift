@@ -7,7 +7,9 @@ final class MenuBarItem: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let dispatcher: Dispatcher
     private let showSetup: () -> Void
+    private let showAbout: () -> Void
     private let setupItem = NSMenuItem(title: "Finish Setting Up Glazier…", action: #selector(finishSetup), keyEquivalent: "")
+    private let setupSeparator = NSMenuItem.separator()
 
     static let isShownKey = SettingKey(.general, "showsMenuBarItem", default: true)
 
@@ -19,12 +21,13 @@ final class MenuBarItem: NSObject {
 
     /// Whether the menu offers to open onboarding. True while a permission the app needs is missing.
     var offersSetup = false {
-        didSet { setupItem.isHidden = !offersSetup }
+        didSet { [setupItem, setupSeparator].forEach { $0.isHidden = !offersSetup } }
     }
 
-    init(dispatcher: Dispatcher, showSetup: @escaping () -> Void) {
+    init(dispatcher: Dispatcher, showSetup: @escaping () -> Void, showAbout: @escaping () -> Void) {
         self.dispatcher = dispatcher
         self.showSetup = showSetup
+        self.showAbout = showAbout
         super.init()
         let image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "Glazier")
         // A template image is tinted by the menu bar, so it follows light, dark and tinted menu bars.
@@ -36,10 +39,12 @@ final class MenuBarItem: NSObject {
     private func makeMenu() -> NSMenu {
         let menu = NSMenu()
         setupItem.target = self
-        setupItem.isHidden = true
+        [setupItem, setupSeparator].forEach { $0.isHidden = true }
         menu.addItem(setupItem)
+        menu.addItem(setupSeparator)
+        menu.addItem(item("About Glazier", #selector(openAbout)))
+        menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
-        menu.addItem(item("About Glazier", #selector(showAbout)))
         #if DEBUG
         menu.addItem(item(Action.test.title, #selector(runTestAction)))
         #endif
@@ -54,10 +59,8 @@ final class MenuBarItem: NSObject {
         return item
     }
 
-    @objc private func showAbout() {
-        // An accessory app is never frontmost by itself, so the panel would open behind other apps.
-        NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(nil)
+    @objc private func openAbout() {
+        showAbout()
     }
 
     #if DEBUG
