@@ -31,7 +31,13 @@ This file is a starting point written in Phase 0. Phase 1 fills in the settings 
 
 A sidebar, as System Settings has. General, Spaces, Shortcuts, Permissions and About are built.
 
-Settings is a place people configure once and leave, so it gets nothing whose only use is on a return visit. The sidebar is fixed: it has no hide button, cannot be collapsed, and has no divider to drag, so the pointer never changes over it. The pages are flat, so there are no back and forward buttons. They are added only if a page ever needs a subpage. The three feature pages arrive with their features. The owner has not yet looked at the built pages: renders are in `build/renders` after `scripts/render.sh build/renders`.
+The window is built as a Mac window is: the sidebar runs the full height with the close buttons on it, and the window's title is the name of the chosen page, drawn over the page. No page repeats its name as a heading.
+
+Settings is a place people configure once and leave, so it gets nothing whose only use is on a return visit. The sidebar is fixed: it has no hide button, cannot be collapsed, and has no divider to drag, so the pointer never changes over it. The pages are flat, so there are no back and forward buttons. They are added only if a page ever needs a subpage. The three feature pages arrive with their features.
+
+On a page, an explanation is the second line of its control's label, drawn by the form. It is never a row of its own. Settings that belong together share one box. Nothing is drawn by hand where the form has a way to show it: no coloured status marks, no hand-set text sizes.
+
+Renders of each page are in `build/renders` after `scripts/render.sh build/renders`. The sidebar and the window frame only show in a capture of the real window: `scripts/probe-settings-window.sh`.
 
 | Page | Holds |
 | --- | --- |

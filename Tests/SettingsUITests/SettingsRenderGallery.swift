@@ -7,7 +7,8 @@ import SwiftUI
 import Testing
 import TestSupport
 
-/// Writes the offscreen renders of the settings window as PNGs for visual review. Run it through
+/// Writes the offscreen renders of each settings page as PNGs for visual review. The sidebar and the window
+/// frame are AppKit's and only show in a capture of the real window: `scripts/probe-settings-window.sh`. Run it through
 /// `scripts/render.sh <dir>`. Without GLAZIER_RENDER_DIR it does nothing.
 @MainActor
 @Suite struct SettingsRenderGallery {
@@ -37,8 +38,8 @@ import TestSupport
         let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"]))
         for page in SettingsPage.allCases {
             for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-                let view = SettingsView(model: model(showing: page))
-                let bitmap = try #require(OffscreenRenderer.render(view, size: CGSize(width: 640, height: 400), appearance: appearance))
+                let view = SettingsPageView(model: model(showing: page))
+                let bitmap = try #require(OffscreenRenderer.render(view, size: CGSize(width: 500, height: 390), appearance: appearance))
                 try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("settings-\(page.rawValue)-\(suffix).png"))
             }
         }

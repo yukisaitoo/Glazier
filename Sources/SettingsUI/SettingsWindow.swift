@@ -1,14 +1,17 @@
 import AppKit
+import Observation
 import SwiftUI
 
-/// The window that holds `SettingsView`. Made on first use and reused.
+/// The settings window: a sidebar of pages that runs the full height of the window, as System Settings has, and
+/// the chosen page beside it. Made on first use and reused.
 @MainActor
-public final class SettingsWindow {
+public final class SettingsWindow: NSObject, NSToolbarDelegate {
+    private static let sidebarWidth: CGFloat = 200
+    private static let size = NSSize(width: 700, height: 440)
+
     public let model = SettingsModel()
 
     private var window: NSWindow?
-
-    public init() {}
 
     /// Shows the window, or brings it forward if it is open behind another.
     public func show() {
@@ -27,13 +30,57 @@ public final class SettingsWindow {
     }
 
     private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-        window.styleMask = [.titled, .closable, .miniaturizable]
-        window.title = "Glazier Settings"
+        // An AppKit split view, not a NavigationSplitView: only AppKit's can be told that its sidebar never
+        // collapses and never resizes. See docs/research/swiftui.md "A NavigationSplitView sidebar can always be dragged shut".
+        let split = FixedSplitViewController()
+        let sidebar = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: SettingsSidebar(model: model)))
+        sidebar.canCollapse = false
+        (sidebar.minimumThickness, sidebar.maximumThickness) = (Self.sidebarWidth, Self.sidebarWidth)
+        split.addSplitViewItem(sidebar)
+        split.addSplitViewItem(NSSplitViewItem(viewController: NSHostingController(rootView: SettingsPageView(model: model))))
+        let window = NSWindow(contentViewController: split)
+        // Full-size content lets the sidebar run up behind the close button.
+        window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+        // A window only draws its title beside the sidebar, over the page, when it has a toolbar that holds
+        // the sidebar's tracking separator.
+        let toolbar = NSToolbar(identifier: "settings")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
+        window.toolbarStyle = .unified
+        window.setContentSize(Self.size)
         // The default is true, which would free the window when it closes, and it is shown again later.
         window.isReleasedWhenClosed = false
         window.center()
         self.window = window
+        titleFollowsPage()
         return window
+    }
+
+    /// Names the window after the chosen page, now and each time the page changes.
+    private func titleFollowsPage() {
+        window?.title = withObservationTracking { (model.page ?? .general).title } onChange: { [weak self] in
+            // onChange runs before the new value is set, so read it on the next turn of the main actor.
+            Task { @MainActor in self?.titleFollowsPage() }
+        }
+    }
+
+    public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.sidebarTrackingSeparator]
+    }
+
+    public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.sidebarTrackingSeparator]
+    }
+}
+
+/// A split view whose divider cannot be dragged and shows no resize cursor.
+private final class FixedSplitViewController: NSSplitViewController {
+    // The effective rect is where a press starts a drag and where the pointer becomes a resize cursor.
+    override func splitView(
+        _ splitView: NSSplitView, effectiveRect proposedEffectiveRect: NSRect, forDrawnRect drawnRect: NSRect, ofDividerAt dividerIndex: Int
+    ) -> NSRect {
+        _ = super.splitView(splitView, effectiveRect: proposedEffectiveRect, forDrawnRect: drawnRect, ofDividerAt: dividerIndex)
+        return .zero
     }
 }

@@ -28,8 +28,8 @@ enum SettingsWindowProbe {
         window.model.screenRecording = .granted
         // Key codes 123 and 124 are the left and right arrow keys.
         window.model.shortcutRows = [
-            .init(id: "previous", title: "Previous Space", shortcut: Shortcut(keyCode: 123, modifiers: [.control, .command])),
-            .init(id: "next", title: "Next Space", shortcut: Shortcut(keyCode: 124, modifiers: [.control, .command])),
+            .init(id: "previous", title: "Move left a Space", shortcut: Shortcut(keyCode: 123, modifiers: [.control, .command])),
+            .init(id: "next", title: "Move right a Space", shortcut: Shortcut(keyCode: 124, modifiers: [.control, .command])),
             .init(id: "settings", title: "Open Settings", shortcut: nil)
         ]
         let number = window.showAtBack()
