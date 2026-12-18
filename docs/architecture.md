@@ -20,7 +20,7 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | `Input` | planned | The only hotkey registry and the only event-tap service. |
 | `DesktopModel` | planned | The only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
 | `Permissions` | planned | The permission flow. |
-| `Settings` | planned | Typed settings under prefixed keys. One-time import from the three source apps. |
+| `Settings` | exists | Typed settings under prefixed keys, and the shortcut value type. Later the one-time import from the three source apps. |
 | `PrivateAPI` | exists | Every private symbol the app calls, declared once, in a C header. |
 | `TestSupport` | exists | Offscreen renderer. Later the fake desktop and recorded traces. Linked by tests and dev tools only. |
 | `GlazierFixture` (executable) | exists | A separate process with one plain window, for live tests to move and capture. Can create a virtual display. |
