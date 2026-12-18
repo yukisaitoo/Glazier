@@ -75,11 +75,12 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 
 ## macOS 27 renamed the Accessibility list
 
-- **Rule:** On macOS 27 the list in System Settings, Privacy & Security, that used to be called "Accessibility" is called "Device Control and Data Access". The settings pane is still opened with `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`, and Screen Recording with `?Privacy_ScreenCapture`.
-- **Evidence:** `AltTab: src/secondary-windows/permission-window/PermissionsWindow.swift:113-120` for the name. `AltTab: src/macos/SystemPermissions.swift:153, 224` for the two addresses.
-- **How verified:** The owner looked on 2026-12-17 and reported the name as "Device Controls and Data Access", with an s. The fork's string is "Device Control". Not settled which is exact: the report was typed from memory of the pane. The address for the pane is `VERIFIED (command)`: `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"` opened the right list for the owner's toggle test.
+- **Rule:** On macOS 27 the list in System Settings, Privacy & Security, that used to be called "Accessibility" is called "Device Control and Data Access". The Screen Recording list is headed "Screen & System Audio Recording". The settings pane is still opened with `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`, and Screen Recording with `?Privacy_ScreenCapture`.
+- **Evidence:** Apple's English strings in the Privacy & Security settings extension: the key `ACCESSIBILITY` is "Device Control and Data Access" and `SCREEN_CAPTURE_HEADER` is "Screen & System Audio Recording". `AltTab: src/macos/SystemPermissions.swift:153, 224` for the two addresses.
+- **How verified:** `VERIFIED (command)` for the two names: `plutil -convert json -o - /System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/Resources/Localizable.loctable`, then read the two keys under `en`. `VERIFIED (command)` for the Accessibility address: `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"` opened the right list for the owner's toggle test. The Screen Recording address is `UNVERIFIED (read in source)`.
 - **Verified on:** macOS 27.2.1, 2026-12-17.
-- **Relied on by:** `Permissions` (`OnboardingView` titles the step "Device Control". `PermissionTracker.request` opens the two addresses).
+- **Recheck when:** a macOS update. Apple has renamed both lists before.
+- **Relied on by:** `Permissions` (`PermissionRow` titles each permission with its list's name. `PermissionTracker.request` opens the two addresses).
 
 ## The sandbox must be off
 

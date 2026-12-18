@@ -5,23 +5,15 @@ struct GeneralPage: View {
 
     var body: some View {
         Form {
-            Section {
-                let isOn = Binding { [.enabled, .needsApproval].contains(model.loginItem) } set: { model.setLoginItem($0) }
-                Toggle("Open at Login", isOn: isOn)
-                    .disabled(model.loginItem == .unavailable)
-                if let note = loginItemNote {
-                    Text(note)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
+            // A second Text in a control's label is drawn by the form as the small grey line under the first.
+            Toggle(isOn: Binding { [.enabled, .needsApproval].contains(model.loginItem) } set: { model.setLoginItem($0) }) {
+                Text("Open at Login")
+                if let loginItemNote { Text(loginItemNote) }
             }
-            Section {
-                Toggle("Show in menu bar", isOn: Binding { model.showsMenuBarItem } set: { model.setShowsMenuBarItem($0) })
-                if !model.showsMenuBarItem {
-                    Text("To get back to Settings, open Glazier again from Finder or Spotlight.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
+            .disabled(model.loginItem == .unavailable)
+            Toggle(isOn: Binding { model.showsMenuBarItem } set: { model.setShowsMenuBarItem($0) }) {
+                Text("Show in menu bar")
+                if !model.showsMenuBarItem { Text("To get back to Settings, open Glazier again from Finder or Spotlight.") }
             }
         }
         .formStyle(.grouped)

@@ -131,7 +131,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func connectSettings() {
         let model = settingsWindow.model
         let info = Bundle.main.infoDictionary ?? [:]
-        model.version = "Version \(info["CFBundleShortVersionString"] ?? "?") (\(info["GitCommitHash"] ?? "not bundled"))"
+        model.version = "Version \(info["CFBundleShortVersionString"] ?? "?")"
+        #if DEBUG
+        if let commit = info["GitCommitHash"] { model.version += " (\(commit))" }
+        #endif
         model.setLoginItem = { [weak self] in self?.setLoginItem($0) }
         model.setShowsMenuBarItem = { [weak self] in self?.setShowsMenuBarItem($0) }
         model.setShortcut = { [weak self] id, shortcut in

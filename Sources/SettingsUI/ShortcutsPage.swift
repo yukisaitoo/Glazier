@@ -24,6 +24,7 @@ struct ShortcutsPage: View {
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                                 .symbolRenderingMode(.multicolor)
+                                .imageScale(.small)
                         }
                     }
                 }

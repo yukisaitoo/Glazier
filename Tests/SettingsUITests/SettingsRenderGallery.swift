@@ -21,13 +21,14 @@ import TestSupport
         model.version = "Version 0.1.0 (abc1234)"
         model.spaces = SpaceSettings(isEnabled: true, isSmooth: false, overridesSwipe: true, detectsOverlays: true)
         // Key codes 123 and 124 are the left and right arrow keys.
-        let taken = Shortcut(keyCode: 123, modifiers: [.control, .command])
-        let advice = "“Next Space” uses this shortcut too. Change one of them."
-        model.shortcutRows = [
-            .init(id: "previous", title: "Previous Space", shortcut: taken, advice: advice),
-            .init(id: "next", title: "Next Space", shortcut: Shortcut(keyCode: 124, modifiers: [.control, .command])),
-            .init(id: "settings", title: "Open Settings", shortcut: nil)
-        ]
+        let left = Shortcut(keyCode: 123, modifiers: [.control, .command])
+        let titles = ["left": "Move left a Space", "right": "Move right a Space"]
+        // Both actions hold the left arrow shortcut, so each row names the other, as the app would show a clash.
+        let rows = [("left", "right"), ("right", "left")].map { id, other in
+            let advice = ShortcutAdvice.text(problems: [.sharedWith([other])], failure: nil, titles: titles)
+            return SettingsModel.ShortcutRow(id: id, title: titles[id] ?? id, shortcut: left, advice: advice)
+        }
+        model.shortcutRows = rows + [.init(id: "settings", title: "Open Settings", shortcut: nil)]
         return model
     }
 
