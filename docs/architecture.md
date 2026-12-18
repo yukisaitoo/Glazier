@@ -17,7 +17,7 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | `Snapping` | planned | Layout specs, frame maths, repeat-press cycling, the frame-setting chain, drag-to-snap and its preview. |
 | `SpaceSwitching` | planned | The C core that fakes the swipe, its Swift wrapper, gesture override, the space number box. |
 | `Actions` | planned | The list of every user action and the one dispatcher. A hotkey, a gesture, a menu item and the control channel all end in the same call. |
-| `Input` | planned | The only hotkey registry and the only event-tap service. |
+| `Input` | exists | The only hotkey registry. Later the only event-tap service. |
 | `DesktopModel` | planned | The only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
 | `Permissions` | planned | The permission flow. |
 | `Settings` | exists | Typed settings under prefixed keys, and the shortcut value type. Later the one-time import from the three source apps. |

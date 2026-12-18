@@ -10,12 +10,14 @@ let package = Package(
     targets: [
         .executableTarget(name: "Glazier", dependencies: ["AppShell"], swiftSettings: strict),
         .target(name: "AppShell", dependencies: ["PrivateAPI"], swiftSettings: strict),
+        .target(name: "Input", dependencies: ["Settings"], swiftSettings: strict),
         .target(name: "Settings", swiftSettings: strict),
         .target(name: "PrivateAPI"),
         .target(name: "VirtualDisplayAPI"),
         .target(name: "TestSupport", swiftSettings: strict),
         .executableTarget(name: "GlazierFixture", dependencies: ["VirtualDisplayAPI"], swiftSettings: strict),
         .testTarget(name: "AppShellTests", dependencies: ["AppShell"], swiftSettings: strict),
+        .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings"], swiftSettings: strict),
         .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict)
     ],

@@ -10,9 +10,24 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 ## A Carbon hotkey can be registered exclusively
 
-- **Rule:** ISS first tries an exclusive registration and falls back to a normal one. With exclusive registration, whichever app registers a combination first wins.
-- **Evidence:** `ISS: HotkeyManager.swift:93-99`.
-- **Relied on by:** `Input`. While the three old apps still run, a dev build must not register a combination an old app holds.
+- **Rule:** ISS first tries an exclusive registration and falls back to a normal one. With exclusive registration, whichever app registers a combination first wins, and an app that registered the same keys normally no longer gets them. macOS holds its own shortcuts (such as Control Left Arrow) exclusively even when they are turned off in System Settings. An exclusive registration of one of those fails with `eventHotKeyExistsErr`, and a normal one still works.
+- **Evidence:** `ISS: HotkeyManager.swift:93-99`, code and comment.
+- **Relied on by:** `Input` (`HotkeyRegistry`, and `HotkeyTable` treating a system shortcut as a warning, not a refusal). While the three old apps still run, a dev build must not register a combination an old app holds.
+
+## Carbon hotkey handlers run on the main thread
+
+- **Rule:** A handler installed on `GetApplicationEventTarget()` for `kEventHotKeyPressed` is called on the main thread.
+- **Evidence:** `ISS: HotkeyManager.swift:53-65` touches main-thread state from the handler with no hop. Not stated there.
+- **How verified:** `UNVERIFIED (inferred)`. `HotkeyRegistry` asserts it with `MainActor.assumeIsolated`, which stops the app if it is false, so the first real press of a registered hotkey settles it.
+- **Relied on by:** `Input` (`HotkeyRegistry`).
+
+## macOS lists its own shortcuts through `CopySymbolicHotKeys`
+
+- **Rule:** `CopySymbolicHotKeys` returns one dictionary per system shortcut with an enabled flag, a key code and a modifier mask. The mask uses Carbon's values. Arrow, function and navigation keys are reported with the Fn flag (`0x20000`) set as well, so Control Left Arrow is `0x21000`.
+- **Evidence:** `ISS: HotkeyConfiguration.swift:62-83`. Called here through `SystemShortcuts.enabled()`: it returned 127 enabled entries. Many have no modifier at all (key codes 0, 1, 3 and others). What those stand for is not known. They cannot match a Glazier shortcut, which always has Command or Control or is a function key.
+- **How verified:** `VERIFIED (command)` for the call working and returning enabled entries: a throwaway test printed the result of `SystemShortcuts.enabled()`. `UNVERIFIED (read in source)` for the Fn flag. `SystemShortcutsTests.theFnFlagIsDropped` checks our handling of `0x21000`, not that macOS reports it.
+- **Verified on:** macOS 27.2, 2026-12-17.
+- **Relied on by:** `Input` (`SystemShortcuts`, `HotkeyTable.Problem.usedBySystem`).
 
 ## Carbon hotkeys need no Input Monitoring permission
 
