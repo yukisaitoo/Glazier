@@ -6,14 +6,14 @@ public enum PermissionStatus: Sendable {
     case skipped
 }
 
-/// Pure decisions for the onboarding window: which of the two steps the user is on, how each step's card is
+/// Pure decisions for the onboarding window: which of the two steps the user is on, how each step's row is
 /// shown, and what the bottom bar offers.
 ///
-/// The window walks one step at a time. Only the live step shows its explanation. A finished step collapses to
-/// its title row and an upcoming step is a greyed title row, so exactly one thing on screen asks to be acted on.
+/// The window walks one step at a time. The bottom bar's main button always acts on the live step, and an
+/// upcoming step's row is greyed, so exactly one thing on screen asks to be acted on.
 ///
 /// The two steps are not equal. Accessibility is required: Glazier can neither move nor focus a window without
-/// it. Screen Recording can be waived: the user continues with app icons in place of window pictures, which is
+/// it. Screen Recording can be waived: the user continues with app icons in place of window previews, which is
 /// what `PermissionStatus.skipped` records.
 ///
 /// Every answer is derived from the two statuses, never from a stored position, so revoking Accessibility walks
@@ -25,11 +25,11 @@ public enum PermissionFlow {
     }
 
     public enum StepState: Sendable {
-        /// Granted, or (Screen Recording only) waived. Collapsed to a title row.
+        /// Granted, or (Screen Recording only) waived.
         case done
-        /// The step the user is on. Its explanation is shown.
+        /// The step the user is on.
         case live
-        /// Not reached yet. Collapsed to a greyed title row.
+        /// Not reached yet. Its row is greyed.
         case upcoming
     }
 
@@ -55,7 +55,7 @@ public enum PermissionFlow {
         }
     }
 
-    /// Whether the bottom bar offers to continue without thumbnails. Only on the Screen Recording step:
+    /// Whether the bottom bar offers to continue without window previews. Only on the Screen Recording step:
     /// Accessibility cannot be waived, and once every step is resolved there is nothing left to waive.
     public static func showsWaiveOption(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> Bool {
         liveStep(accessibility: accessibility, screenRecording: screenRecording) == .screenRecording
@@ -65,8 +65,8 @@ public enum PermissionFlow {
         liveStep(accessibility: accessibility, screenRecording: screenRecording) == nil
     }
 
-    /// Whether the Screen Recording card offers to grant after all, next to its "Skipped" label, for a user who
-    /// reopens the window having changed their mind. Not while Accessibility is missing: that step comes first.
+    /// Whether the Screen Recording row offers to grant after all, for a user who reopens the window having
+    /// changed their mind. Not while Accessibility is missing: that step comes first.
     public static func offersGrantAfterSkip(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> Bool {
         screenRecording == .skipped && accessibility == .granted
     }
@@ -78,7 +78,7 @@ public enum PermissionFlow {
         status == .skipped && !skipSetting ? .notGranted : status
     }
 
-    /// The bottom bar's main button. At launch the window closes by itself once complete, so "Close" only shows
+    /// The bottom bar's main button. At launch the window closes by itself once complete, so "Done" only shows
     /// on a window opened again later.
     public static func primaryAction(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> PrimaryAction {
         isComplete(accessibility: accessibility, screenRecording: screenRecording) ? .close : .grant

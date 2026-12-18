@@ -35,17 +35,19 @@ Settings is a place people configure once and leave, so it gets nothing whose on
 
 | Page | Holds |
 | --- | --- |
-| General | Open at Login, Show in Menu Bar. Later, which of the three features are on. |
+| General | Open at Login, Show in menu bar. Later, which of the three features are on. |
 | Window Snapping | Layout shortcuts, drag to snap, gaps, repeat behaviour, ignored apps. |
 | Window Switcher | Shortcut, appearance, what is shown, Dock previews, exceptions. |
-| Spaces | Switch Spaces Instantly (the whole feature), Jump or Slide Quickly, Trackpad Swipes Jump Too. Later the space number box. Its shortcuts are on the Shortcuts page. |
+| Spaces | Switch Spaces instantly (the whole feature), Transition (None or Quick slide), Also apply to trackpad swipes. Later the space number box. Its shortcuts are on the Shortcuts page. |
 | Shortcuts | Every shortcut in the app in one list. Click one to record a new one, press Delete while recording to remove it. A shortcut with a problem gets one sentence under it that says what is wrong and what to do. Restore Defaults. |
-| Permissions | What is granted, what each grant enables, and a Grant Permission button for one that is missing. |
-| About | Version, licence, the projects Glazier is built on. |
+| Permissions | What is granted, what each grant enables, and an Open System Settings button for one that is missing. |
+| About | Version, license, the projects Glazier is built on. |
 
 ## Onboarding
 
-One window, two steps, one live at a time. Step 1 is Accessibility, which macOS 27 lists as "Device Control and Data Access": required, with one sentence on why. Step 2 is Screen Recording: needed only for window pictures in the switcher, and it can be skipped. A finished step collapses to its title with "Allowed" or "Skipped". The window tracks the grants live, moves on by itself and closes when nothing is left. Closing it early is allowed: the menu bar item then offers "Finish Setting Up Glazier…".
+One window, two steps, one live at a time. It shows the same two rows as the Permissions page, with the same words, each titled with the name of its list in System Settings. Step 1 is "Device Control and Data Access", which older versions of macOS called Accessibility: required. Step 2 is "Screen & System Audio Recording": needed only for window previews in the switcher, and "Not Now" skips it. A line under the title says what to do in System Settings. The main button, "Open System Settings", always acts on the live step, and the row of a step not yet reached is grey. A finished step shows "Allowed" or "Skipped". The window tracks the grants live, moves on by itself and closes when nothing is left. Closing it early is allowed: the menu bar item then offers "Finish Setting Up Glazier…".
+
+No status icons, step numbers or cards drawn by hand: the rows are a standard grouped form, and both buttons are standard push buttons.
 
 Not built yet: a last page that lists the default shortcuts. It waits until there are features with shortcuts to list.
 

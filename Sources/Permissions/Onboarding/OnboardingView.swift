@@ -33,75 +33,65 @@ public struct OnboardingView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                header
-                // macOS 27 lists Accessibility as "Device Control and Data Access". The card uses the first half:
-                // enough to recognise the list by. See docs/research/permissions.md "macOS 27 renamed the Accessibility list".
-                OnboardingStepCard(
-                    number: 1, title: "Device Control",
-                    detail: "Glazier needs this to move, resize and switch windows. Nothing works without it.",
-                    state: state(of: .accessibility), status: accessibility, grantAfterSkip: nil
-                )
-                OnboardingStepCard(
-                    number: 2, title: "Screen Recording",
-                    detail: "Glazier needs this to show a picture of each window in the window switcher. Nothing is recorded or saved.",
-                    state: state(of: .screenRecording), status: screenRecording,
-                    grantAfterSkip: offersGrantAfterSkip ? { actions.grant(.screenRecording) } : nil
-                )
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding([.horizontal, .top], 20)
+            // The rows and their wording are the Permissions page's, so the two cannot disagree.
+            Form {
+                PermissionRow(.accessibility, status: accessibility)
+                PermissionRow(.screenRecording, status: screenRecording, grant: grantAfterSkip)
+                    .foregroundStyle(state(of: .screenRecording) == .upcoming ? .secondary : .primary)
             }
-            .padding(20)
-            Divider()
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            // A form is a scroll view, which has no height of its own, and the window takes its height from this view.
+            .fixedSize(horizontal: false, vertical: true)
             bottomBar
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
+                .padding([.horizontal, .bottom], 20)
         }
         .frame(width: Self.width)
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "macwindow.on.rectangle")
-                .font(.system(size: 30))
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Set Up Glazier")
-                    .font(.title2.weight(.semibold))
-                Text("Glazier arranges and switches your windows. macOS asks you to allow that first.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Set Up Glazier")
+                .font(.title2.weight(.semibold))
+            Text(explanation)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.bottom, 4)
+    }
+
+    private var explanation: String {
+        let instruction = "Turn on Glazier in the list that opens, then come back here."
+        switch PermissionFlow.liveStep(accessibility: accessibility, screenRecording: screenRecording) {
+        case .accessibility: return "Glazier needs your permission to move and switch windows. \(instruction)"
+        case .screenRecording: return "Window previews need one more permission. \(instruction)"
+        case nil: return "Glazier is ready."
+        }
     }
 
     private var bottomBar: some View {
-        HStack(alignment: .center) {
-            if PermissionFlow.showsWaiveOption(accessibility: accessibility, screenRecording: screenRecording) {
-                // A link, not a bordered button: it is the weaker of the two ways forward and should not look like the main one.
-                VStack(alignment: .leading, spacing: 2) {
-                    Button("Continue Without Window Pictures", action: actions.continueWithoutScreenRecording)
-                        .buttonStyle(.link)
-                    Text("Windows will show as app icons.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+        HStack {
             Spacer()
+            if PermissionFlow.showsWaiveOption(accessibility: accessibility, screenRecording: screenRecording) {
+                Button("Not Now", action: actions.continueWithoutScreenRecording)
+            }
             switch PermissionFlow.primaryAction(accessibility: accessibility, screenRecording: screenRecording) {
             case .close:
-                Button("Close", action: actions.close)
+                Button("Done", action: actions.close)
                     .keyboardShortcut(.defaultAction)
             case .grant:
-                Button("Grant Permission", action: grantLiveStep)
+                Button(PermissionRow.grantTitle, action: grantLiveStep)
                     .keyboardShortcut(.defaultAction)
             }
         }
     }
 
-    private var offersGrantAfterSkip: Bool {
-        PermissionFlow.offersGrantAfterSkip(accessibility: accessibility, screenRecording: screenRecording)
+    /// Set when the Screen Recording row offers to grant a skipped permission after all.
+    private var grantAfterSkip: (() -> Void)? {
+        guard PermissionFlow.offersGrantAfterSkip(accessibility: accessibility, screenRecording: screenRecording) else { return nil }
+        return { actions.grant(.screenRecording) }
     }
 
     private func state(of step: PermissionFlow.Step) -> PermissionFlow.StepState {
