@@ -34,7 +34,7 @@ struct AboutPage: View {
                 }
             }
             Section {
-                LabeledContent("Licence", value: "GNU General Public License, version 3")
+                LabeledContent("License", value: "GNU General Public License, version 3")
             }
         }
         .formStyle(.grouped)

@@ -16,7 +16,7 @@ struct GeneralPage: View {
                 }
             }
             Section {
-                Toggle("Show in Menu Bar", isOn: Binding { model.showsMenuBarItem } set: { model.setShowsMenuBarItem($0) })
+                Toggle("Show in menu bar", isOn: Binding { model.showsMenuBarItem } set: { model.setShowsMenuBarItem($0) })
                 if !model.showsMenuBarItem {
                     Text("To get back to Settings, open Glazier again from Finder or Spotlight.")
                         .font(.callout)
@@ -29,7 +29,7 @@ struct GeneralPage: View {
 
     private var loginItemNote: String? {
         switch model.loginItem {
-        case .needsApproval: "Allow Glazier in System Settings, under General, Login Items, to finish turning this on."
+        case .needsApproval: "Waiting for approval in System Settings > General > Login Items & Extensions."
         case .unavailable: "Not available in a development build."
         case .enabled, .off: nil
         }

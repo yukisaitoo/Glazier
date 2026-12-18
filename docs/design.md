@@ -20,6 +20,12 @@ This file is a starting point written in Phase 0. Phase 1 fills in the settings 
 - "Focus" means bringing a window forward. The highlighted tile in the switcher is "selected".
 - "Snap" means placing a window in a layout. "Layout" is the place it goes (left half, top right quarter).
 - Shortcuts are written with key symbols in the UI and spelled out in documents.
+- Where Apple has a word, use Apple's word: "window previews", "Move left a Space", "Login Items & Extensions". Something System Settings shows is named exactly as System Settings names it, so the user can find it. Apple's English strings can be read from the settings extensions under `/System/Library/ExtensionKit/Extensions` with `plutil -convert json`.
+- A setting's label is in sentence case, as in System Settings ("Automatically hide and show the Dock"). Buttons, menu items and page names are in title case. "Open at Login" keeps Apple's capitals: it is Apple's own string.
+- A place in System Settings is written as a path: "System Settings > General > Login Items & Extensions".
+- A control gets a line of explanation only when its label cannot carry the meaning. The explanation says what the control does. It makes no promise the user cannot check, and it does not repeat the label.
+- One thing has one wording. The same permission is described by the same sentence wherever it appears.
+- American spelling in the app: "License".
 
 ## Settings layout
 

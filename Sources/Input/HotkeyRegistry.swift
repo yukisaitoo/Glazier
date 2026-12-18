@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import os
 import Settings
 
 /// The app's only registration of global hotkeys with macOS.
@@ -85,7 +86,9 @@ public final class HotkeyRegistry {
         if status == eventHotKeyExistsErr { status = attempt(kEventHotKeyNoOptions) }
         guard status == noErr, let ref else {
             failures[id] = status == eventHotKeyExistsErr ? .claimedByAnotherApp : .refused(status)
-            return
+            // The settings window does not show the status, so this is the only place it can be read.
+            return Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "hotkeys")
+                .error("macOS refused the hotkey \(id, privacy: .public): status \(status)")
         }
         registered[id] = (number, ref)
         ids[number] = id

@@ -10,17 +10,17 @@ public enum ShortcutAdvice {
                 let names = others.map { "“\(titles[$0] ?? $0)”" }.joined(separator: " and ")
                 return "\(names) \(others.count == 1 ? "uses" : "use") this shortcut too. Change one of them."
             case .needsCommandOrControl:
-                return "A shortcut needs Command or Control, or it would take over a key you type with."
+                return "Include Command or Control in the shortcut."
             case .usedBySystem:
                 continue
             }
         }
         switch failure {
-        case .claimedByAnotherApp: return "Another app has claimed this shortcut. Choose another, or change it in that app."
-        case .refused(let status): return "macOS refused this shortcut (error \(status)). Choose another."
+        case .claimedByAnotherApp: return "Another app uses this shortcut. Choose another, or change it in that app."
+        case .refused: return "This shortcut can’t be used. Choose another."
         case nil: break
         }
         guard problems.contains(.usedBySystem) else { return nil }
-        return "macOS uses this shortcut too. Turn it off in System Settings, under Keyboard, Keyboard Shortcuts, or choose another."
+        return "macOS also uses this shortcut. Choose another, or turn it off in System Settings > Keyboard > Keyboard Shortcuts."
     }
 }

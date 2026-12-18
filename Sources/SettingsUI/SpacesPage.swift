@@ -7,18 +7,18 @@ struct SpacesPage: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Switch Spaces Instantly", isOn: binding(\.isEnabled))
-                Text("Move Left a Space and Move Right a Space jump straight there, with no slide. Change their shortcuts in Shortcuts.")
+                Toggle("Switch Spaces instantly", isOn: binding(\.isEnabled))
+                Text("Replaces the slide animation for Move left a Space and Move right a Space.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
             Section {
-                Picker("When Switching", selection: binding(\.isSmooth)) {
-                    Text("Jump").tag(false)
-                    Text("Slide Quickly").tag(true)
+                Picker("Transition", selection: binding(\.isSmooth)) {
+                    Text("None").tag(false)
+                    Text("Quick slide").tag(true)
                 }
-                Toggle("Trackpad Swipes Jump Too", isOn: binding(\.overridesSwipe))
-                Text("A swipe between Spaces switches at once and no longer follows your fingers.")
+                Toggle("Also apply to trackpad swipes", isOn: binding(\.overridesSwipe))
+                Text("Swipes switch right away and no longer track your fingers.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

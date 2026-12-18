@@ -34,8 +34,8 @@ public enum Action: String, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .openSettings: "Open Settings"
-        case .previousSpace: "Move Left a Space"
-        case .nextSpace: "Move Right a Space"
+        case .previousSpace: "Move left a Space"
+        case .nextSpace: "Move right a Space"
         #if DEBUG
         case .test: "Run Test Action"
         #endif
