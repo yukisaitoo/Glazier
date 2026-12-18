@@ -48,6 +48,7 @@ Evidence lines name files in the three source apps. Paths are relative to each a
 | [accessibility.md](accessibility.md) | Reading and setting window frames, observers, timeouts, apps that resist. |
 | [input.md](input.md) | Hotkeys, event taps, the system's own shortcuts. |
 | [permissions.md](permissions.md) | Accessibility and Screen Recording grants, signing, how a grant is judged. |
+| [swiftui.md](swiftui.md) | SwiftUI views that had to be worked around. |
 | [preferences.md](preferences.md) | Where settings are stored, and what a test must do to leave none behind. |
 | [main-thread.md](main-thread.md) | What blocks the main thread and why it matters to event taps. |
 | [offscreen-rendering.md](offscreen-rendering.md) | Drawing views to an image with no window on screen. |

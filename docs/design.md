@@ -25,7 +25,7 @@ This file is a starting point written in Phase 0. Phase 1 fills in the settings 
 
 A sidebar, as System Settings has. General, Spaces, Shortcuts, Permissions and About are built.
 
-Settings is a place people configure once and leave, so it gets nothing whose only use is on a return visit. The sidebar is fixed: it has no hide button and cannot be collapsed. The pages are flat, so there are no back and forward buttons. They are added only if a page ever needs a subpage. The three feature pages arrive with their features. The owner has not yet looked at the built pages: renders are in `build/renders` after `scripts/render.sh build/renders`.
+Settings is a place people configure once and leave, so it gets nothing whose only use is on a return visit. The sidebar is fixed: it has no hide button, cannot be collapsed, and has no divider to drag, so the pointer never changes over it. The pages are flat, so there are no back and forward buttons. They are added only if a page ever needs a subpage. The three feature pages arrive with their features. The owner has not yet looked at the built pages: renders are in `build/renders` after `scripts/render.sh build/renders`.
 
 | Page | Holds |
 | --- | --- |
