@@ -1,0 +1,26 @@
+import Carbon.HIToolbox
+import Input
+import Settings
+import Testing
+
+@MainActor
+@Suite struct ShortcutLabelTests {
+    @Test func modifiersAreWrittenInApplesOrder() {
+        #expect(ShortcutLabel.symbols(for: [.command, .shift, .option, .control]) == "⌃⌥⇧⌘")
+        #expect(ShortcutLabel.symbols(for: []).isEmpty)
+    }
+
+    @Test func aNamedKeyIsWrittenWithItsSymbol() {
+        let shortcut = Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control, .option, .command])
+        #expect(ShortcutLabel.text(for: shortcut) == "⌃⌥⌘←")
+        #expect(ShortcutLabel.text(for: Shortcut(keyCode: UInt32(kVK_F13), modifiers: [])) == "F13")
+    }
+
+    @Test func aKeypadKeyLooksDifferentFromTheSameKeyInTheMainRows() {
+        #expect(ShortcutLabel.keyName(UInt32(kVK_ANSI_Keypad1)) != ShortcutLabel.keyName(UInt32(kVK_ANSI_1)))
+    }
+
+    @Test func aKeyWithNoNameIsWrittenByItsNumber() {
+        #expect(ShortcutLabel.text(for: Shortcut(keyCode: 0xFFFF, modifiers: [.command])) == "⌘Key 65535")
+    }
+}

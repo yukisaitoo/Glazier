@@ -96,3 +96,11 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Recheck when:** any macOS update.
 - **Relied on by:** `AppShell` (`ControlChannel`, dev builds only).
+
+## Keyboard layout lookups are main-thread only
+
+- **Rule:** `TISGetInputSourceProperty`, used to find what a key prints in the current keyboard layout, crashes when called off the main thread.
+- **Evidence:** `ISS: HotkeyConfiguration.swift:86`, comment.
+- **How verified:** `UNVERIFIED (read in source)`. `ShortcutLabelTests` call it on the main actor only.
+- **Relied on by:** `Input` (`ShortcutLabel`, whose layout lookups are main-actor only).
+
