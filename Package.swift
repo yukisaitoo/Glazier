@@ -12,6 +12,7 @@ let package = Package(
         .target(name: "AppShell", dependencies: ["Actions", "Input", "Settings", "PrivateAPI"], swiftSettings: strict),
         .target(name: "Actions", dependencies: ["Settings"], swiftSettings: strict),
         .target(name: "Input", dependencies: ["Settings"], swiftSettings: strict),
+        .target(name: "Permissions", dependencies: ["Settings", "PrivateAPI"], swiftSettings: strict),
         .target(name: "Settings", swiftSettings: strict),
         .target(name: "PrivateAPI"),
         .target(name: "VirtualDisplayAPI"),
@@ -20,6 +21,7 @@ let package = Package(
         .testTarget(name: "ActionsTests", dependencies: ["Actions", "Input", "Settings"], swiftSettings: strict),
         .testTarget(name: "AppShellTests", dependencies: ["AppShell"], swiftSettings: strict),
         .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: strict),
+        .testTarget(name: "PermissionsTests", dependencies: ["Permissions"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings"], swiftSettings: strict),
         .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict)
     ],
