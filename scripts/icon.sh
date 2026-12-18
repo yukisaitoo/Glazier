@@ -1,5 +1,6 @@
 #!/bin/bash
 # Render every Icon Composer document in a folder to PNGs under build/icon, as macOS draws it, for visual review.
+# For the app icon: scripts/icon.sh Resources
 # Shows no windows. Needs Xcode: the renderer ships inside its Icon Composer app.
 set -euo pipefail
 if [[ $# -ne 1 ]]; then

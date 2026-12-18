@@ -29,10 +29,7 @@ final class MenuBarItem: NSObject {
         self.showSetup = showSetup
         self.showAbout = showAbout
         super.init()
-        let image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "Glazier")
-        // A template image is tinted by the menu bar, so it follows light, dark and tinted menu bars.
-        image?.isTemplate = true
-        statusItem.button?.image = image
+        statusItem.button?.image = MenuBarGlyph.image
         statusItem.menu = makeMenu()
     }
 

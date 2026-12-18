@@ -28,7 +28,7 @@ let package = Package(
         .target(name: "TestSupport", swiftSettings: strict),
         .executableTarget(name: "GlazierFixture", dependencies: ["VirtualDisplayAPI"], swiftSettings: strict),
         .testTarget(name: "ActionsTests", dependencies: ["Actions", "Input", "Settings"], swiftSettings: strict),
-        .testTarget(name: "AppShellTests", dependencies: ["AppShell"], swiftSettings: strict),
+        .testTarget(name: "AppShellTests", dependencies: ["AppShell", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: strict),
         .testTarget(name: "PermissionsTests", dependencies: ["Permissions", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings", "TestSupport"], swiftSettings: strict),

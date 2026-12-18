@@ -9,7 +9,7 @@ Glazier is a modified, merged work built on three projects: [AltTab](https://git
 ## Requirements
 
 - macOS 27 on Apple Silicon
-- Xcode 27 command line tools (Swift 6.2 or later)
+- Xcode 27 (Swift 6.2 or later). The command line tools alone are not enough: the app icon is compiled with Xcode's `actool`.
 
 ## Build
 

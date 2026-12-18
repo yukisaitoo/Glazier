@@ -32,6 +32,12 @@ for arg in "$@"; do
   esac
 done
 
+# The app icon is compiled by actool, which ships with Xcode and not with the command line tools.
+if ! xcrun --find actool >/dev/null 2>&1; then
+  echo "actool not found. Building the app needs Xcode installed and selected with xcode-select." >&2
+  exit 1
+fi
+
 CERT_NAME="Local Self-Signed"
 if [[ -z "${CODESIGN_IDENTITY:-}" ]]; then
   if security find-identity -v -p codesigning 2>/dev/null | grep -Fq "\"${CERT_NAME}\""; then
@@ -54,6 +60,10 @@ cp "${BIN_PATH}/Glazier" "${APP}/Contents/MacOS/Glazier"
 cp Resources/Info.plist "${APP}/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${BUNDLE_ID}" "${APP}/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleName ${APP_NAME}" "${APP}/Contents/Info.plist"
+# Writes AppIcon.icns and Assets.car, the two files Info.plist's icon keys point at.
+# See docs/research/app-icon.md "actool compiles an icon document straight into a bundle's resources".
+xcrun actool Resources/AppIcon.icon --compile "${APP}/Contents/Resources" --app-icon AppIcon \
+  --platform macosx --minimum-deployment-target 27.0 --output-partial-info-plist /dev/null >/dev/null
 /usr/libexec/PlistBuddy -c "Add :GitCommitHash string $(git rev-parse --short HEAD 2>/dev/null || echo unknown)" "${APP}/Contents/Info.plist"
 
 # --options runtime: hardened runtime.

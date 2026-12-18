@@ -6,11 +6,17 @@ struct AboutPage: View {
     var body: some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Glazier")
-                        .font(.title2.weight(.semibold))
-                    Text(version)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    Image(nsImage: NSApplication.shared.applicationIconImage)
+                        .resizable()
+                        .frame(width: 56, height: 56)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Glazier")
+                            .font(.title2.weight(.semibold))
+                        Text(version)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .padding(.vertical, 4)
             }
