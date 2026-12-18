@@ -27,6 +27,13 @@ import Testing
         #expect(try ProbeCommand.parse(compared) == .desktopSnapshot(compareTo: "/tmp/b.json", ignoringProcess: 7, output: "/tmp/a.json"))
     }
 
+    @Test func parsesSettingsWindow() throws {
+        let arguments = ["Glazier", "--probe", "settings-window", "--page", "shortcuts", "--out", "/tmp/a.json"]
+        #expect(try ProbeCommand.parse(arguments) == .settingsWindow(page: "shortcuts", output: "/tmp/a.json"))
+        let plain = ["Glazier", "--probe", "settings-window", "--out", "/tmp/a.json"]
+        #expect(try ProbeCommand.parse(plain) == .settingsWindow(page: "general", output: "/tmp/a.json"))
+    }
+
     @Test func parsesAnAction() throws {
         let parsed = try ProbeCommand.parse(["Glazier", "--action", "test", "--out", "/tmp/a.json"])
         #expect(parsed == .sendAction(name: "test", output: "/tmp/a.json"))

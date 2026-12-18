@@ -12,7 +12,7 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | --- | --- | --- |
 | `Glazier` (executable) | exists | `main`. Nothing else. |
 | `AppShell` | exists | Start-up order (permissions first, then hotkeys), the menu bar item, quit handling, relaunch when Accessibility is lost, wiring hotkeys to the dispatcher. In dev builds, the `--probe` checks and the control channel. |
-| `SettingsUI` | planned | The SwiftUI settings window. |
+| `SettingsUI` | exists | The SwiftUI settings window and its model. It reads and writes no setting itself: `AppShell` fills the model in and carries out what the window asks for. |
 | `Switcher` | planned | Switcher panel, tiles, thumbnails, selection, Dock previews, app windows panel. |
 | `Snapping` | planned | Layout specs, frame maths, repeat-press cycling, the frame-setting chain, drag-to-snap and its preview. |
 | `SpaceSwitching` | planned | The C core that fakes the swipe, its Swift wrapper, gesture override, the space number box. |

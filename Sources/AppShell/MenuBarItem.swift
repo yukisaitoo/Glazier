@@ -1,5 +1,6 @@
 import Actions
 import AppKit
+import Settings
 
 @MainActor
 final class MenuBarItem: NSObject {
@@ -7,6 +8,14 @@ final class MenuBarItem: NSObject {
     private let dispatcher: Dispatcher
     private let showSetup: () -> Void
     private let setupItem = NSMenuItem(title: "Finish Setting Up Glazier…", action: #selector(finishSetup), keyEquivalent: "")
+
+    static let isShownKey = SettingKey(.general, "showsMenuBarItem", default: true)
+
+    /// With the item hidden, opening the app again is the way back to Settings.
+    var isShown: Bool {
+        get { statusItem.isVisible }
+        set { statusItem.isVisible = newValue }
+    }
 
     /// Whether the menu offers to open onboarding. True while a permission the app needs is missing.
     var offersSetup = false {
@@ -29,6 +38,7 @@ final class MenuBarItem: NSObject {
         setupItem.target = self
         setupItem.isHidden = true
         menu.addItem(setupItem)
+        menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         menu.addItem(item("About Glazier", #selector(showAbout)))
         #if DEBUG
         menu.addItem(item(Action.test.title, #selector(runTestAction)))
@@ -55,6 +65,10 @@ final class MenuBarItem: NSObject {
         dispatcher.dispatch(.test, from: .menu)
     }
     #endif
+
+    @objc private func openSettings() {
+        dispatcher.dispatch(.openSettings, from: .menu)
+    }
 
     @objc private func finishSetup() {
         showSetup()

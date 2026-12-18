@@ -41,6 +41,15 @@ Drawing a view to an image with nothing on screen, so UI can be reviewed without
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Relied on by:** anyone reviewing a render. Accent colour and "is this toggle on" cannot be judged from one. Not yet tried: whether the active look can be forced.
 
+## A sidebar's selection does not draw offscreen
+
+- **Rule:** In an offscreen render of a `NavigationSplitView`, the selected sidebar row draws as a solid black bar with its label invisible, and in the dark appearance the other sidebar labels draw too dark to read. In a real window the same view draws the usual rounded highlight. The detail side renders faithfully.
+- **Evidence:** Seen on 2026-12-17 in `settings-*-light.png` and `settings-*-dark.png` from `scripts/render.sh`, against captures of the real window from `scripts/probe-settings-window.sh`.
+- **How verified:** `VERIFIED (command)`: `scripts/render.sh build/renders` and look at `settings-general-light.png`, then `scripts/probe-settings-window.sh general` and look at the capture it names.
+- **Verified on:** macOS 27.2, 2026-12-17.
+- **Recheck when:** any macOS update, or a change to `OffscreenRenderer`.
+- **Relied on by:** anyone reviewing a settings render. Judge the sidebar from the live capture, not from the render.
+
 ## Not yet known
 
 - Whether materials (blur, glass) draw offscreen. The switcher panel and the snap preview use them. `cacheDisplay` reads the view's own drawing, and a material is composited by the window server from what is behind the window, so expect a flat fill at best. To test in Phase 2 with the space number box, the first real panel.

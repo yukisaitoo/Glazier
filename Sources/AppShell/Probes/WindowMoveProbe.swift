@@ -133,21 +133,13 @@ enum WindowMoveProbe {
 
     private static func capture(pid: pid_t, to path: String, into result: inout Result) async {
         do {
-            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-            guard let window = content.windows.first(where: { $0.owningApplication?.processID == pid && $0.windowLayer == 0 }) else {
+            let isTheWindow = { (window: SCWindow) in window.owningApplication?.processID == pid && window.windowLayer == 0 }
+            guard let bitmap = try await WindowCapture.image(where: isTheWindow) else {
                 result.errors.append("ScreenCaptureKit does not list a window for process \(pid)")
                 return
             }
-            let filter = SCContentFilter(desktopIndependentWindow: window)
-            let configuration = SCStreamConfiguration()
-            // Pixels per point differ by display: 2 on the built-in screen, 1 on the fixture's virtual display.
-            configuration.width = Int(window.frame.width * CGFloat(filter.pointPixelScale))
-            configuration.height = Int(window.frame.height * CGFloat(filter.pointPixelScale))
-            configuration.showsCursor = false
-            let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
-            let bitmap = NSBitmapImageRep(cgImage: image)
-            var capture = Capture(pixelWidth: image.width, pixelHeight: image.height, path: path)
-            if let centre = bitmap.colorAt(x: image.width / 2, y: image.height / 2)?.usingColorSpace(.sRGB) {
+            var capture = Capture(pixelWidth: bitmap.pixelsWide, pixelHeight: bitmap.pixelsHigh, path: path)
+            if let centre = bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.sRGB) {
                 (capture.centreRed, capture.centreGreen, capture.centreBlue) =
                     (centre.redComponent, centre.greenComponent, centre.blueComponent)
             }

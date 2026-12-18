@@ -3,7 +3,9 @@ import AppKit
 import Input
 import os
 import Permissions
+import ServiceManagement
 import Settings
+import SettingsUI
 
 /// Starts the app and never returns.
 @MainActor
@@ -24,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = SettingsStore(defaults: .standard)
     private let dispatcher = Dispatcher()
     private let onboarding = OnboardingWindow()
+    private let settingsWindow = SettingsWindow()
     private var permissions: PermissionTracker?
     private var hotkeys: HotkeyRegistry?
     private var menuBarItem: MenuBarItem?
@@ -41,7 +44,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controlChannel = ControlChannel(dispatcher: dispatcher) { [weak self] in self?.testRuns ?? 0 }
         #endif
         menuBarItem = MenuBarItem(dispatcher: dispatcher) { [weak self] in self?.showOnboarding() }
+        menuBarItem?.isShown = settings.value(MenuBarItem.isShownKey)
+        connectSettings()
         trackPermissions()
+    }
+
+    /// Opening the app while it runs is the way back to Settings when the menu bar item is hidden.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        dispatcher.dispatch(.openSettings, from: .menu)
+        return false
     }
 
     private func trackPermissions() {
@@ -59,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func permissionsWereRead() {
         guard let permissions else { return }
         onboarding.update(accessibility: permissions.accessibility, screenRecording: shownScreenRecording)
+        settingsWindow.model.accessibility = permissions.accessibility
+        settingsWindow.model.screenRecording = permissions.screenRecording
         let effect = PermissionChangePolicy.effect(
             accessibility: permissions.accessibility, screenRecording: permissions.screenRecording, hasStarted: hasStarted
         )
@@ -107,14 +120,93 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func connectSettings() {
+        let model = settingsWindow.model
+        let info = Bundle.main.infoDictionary ?? [:]
+        model.version = "Version \(info["CFBundleShortVersionString"] ?? "?") (\(info["GitCommitHash"] ?? "not bundled"))"
+        model.setLoginItem = { [weak self] in self?.setLoginItem($0) }
+        model.setShowsMenuBarItem = { [weak self] in self?.setShowsMenuBarItem($0) }
+        model.setShortcut = { [weak self] id, shortcut in
+            guard let self, let action = Action(rawValue: id) else { return }
+            settings.set(shortcut, for: action.shortcutKey)
+            shortcutsChanged()
+        }
+        model.restoreDefaultShortcuts = { [weak self] in
+            guard let self else { return }
+            Action.allCases.forEach { self.settings.reset($0.shortcutKey) }
+            shortcutsChanged()
+        }
+        model.setRecording = { [weak self] in self?.hotkeys?.isPaused = $0 }
+        model.grant = { [weak self] in self?.grant($0) }
+        dispatcher.setHandler(for: .openSettings) { [weak self] in
+            self?.refreshSettings()
+            self?.settingsWindow.show()
+        }
+    }
+
+    private func refreshSettings() {
+        let model = settingsWindow.model
+        model.loginItem = loginItem
+        model.showsMenuBarItem = settings.value(MenuBarItem.isShownKey)
+        let table = hotkeyTable
+        let problems = table.problems(systemShortcuts: SystemShortcuts.enabled())
+        let titles = Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0.rawValue, $0.title) })
+        model.shortcutRows = Action.allCases.map { action in
+            let id = action.rawValue
+            let advice = ShortcutAdvice.text(problems: problems[id] ?? [], failure: hotkeys?.failures[id], titles: titles)
+            return .init(id: id, title: action.title, shortcut: table.shortcuts[id], advice: advice)
+        }
+    }
+
+    private func shortcutsChanged() {
+        hotkeys?.table = hotkeyTable
+        refreshSettings()
+    }
+
+    private func setShowsMenuBarItem(_ isShown: Bool) {
+        settings.set(isShown, for: MenuBarItem.isShownKey)
+        menuBarItem?.isShown = isShown
+        settingsWindow.model.showsMenuBarItem = isShown
+    }
+
+    private var loginItem: SettingsModel.LoginItem {
+        #if DEBUG
+        // A dev build must never become a login item: it would start at login next to the release build.
+        .unavailable
+        #else
+        switch SMAppService.mainApp.status {
+        case .enabled: .enabled
+        case .requiresApproval: .needsApproval
+        default: .off
+        }
+        #endif
+    }
+
+    private func setLoginItem(_ isOn: Bool) {
+        #if !DEBUG
+        do {
+            if isOn { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "settings")
+                .error("login item change failed: \(String(describing: error), privacy: .public)")
+        }
+        if isOn, SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        #endif
+        settingsWindow.model.loginItem = loginItem
+    }
+
+    private var hotkeyTable: HotkeyTable {
+        let shortcuts = Action.allCases.compactMap { action in settings.value(action.shortcutKey).map { (action.rawValue, $0) } }
+        return HotkeyTable(Dictionary(uniqueKeysWithValues: shortcuts))
+    }
+
     private func registerHotkeys() -> HotkeyRegistry {
         let registry = HotkeyRegistry()
         registry.onFire = { [dispatcher] id in
             guard let action = Action(rawValue: id) else { return }
             dispatcher.dispatch(action, from: .hotkey)
         }
-        let shortcuts = Action.allCases.compactMap { action in settings.value(action.shortcutKey).map { (action.rawValue, $0) } }
-        registry.table = HotkeyTable(Dictionary(uniqueKeysWithValues: shortcuts))
+        registry.table = hotkeyTable
         let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "hotkeys")
         for (id, failure) in registry.failures {
             log.error("\(id, privacy: .public) was not registered: \(String(describing: failure), privacy: .public)")

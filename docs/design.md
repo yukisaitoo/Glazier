@@ -21,18 +21,18 @@ This file is a starting point written in Phase 0. Phase 1 fills in the settings 
 - "Snap" means placing a window in a layout. "Layout" is the place it goes (left half, top right quarter).
 - Shortcuts are written with key symbols in the UI and spelled out in documents.
 
-## Settings layout (proposal, to confirm in Phase 1)
+## Settings layout
 
-A sidebar, as System Settings has:
+A sidebar, as System Settings has. General, Shortcuts, Permissions and About are built. The three feature pages arrive with their features. The owner has not yet looked at the built pages: renders are in `build/renders` after `scripts/render.sh build/renders`.
 
 | Page | Holds |
 | --- | --- |
-| General | Launch at login, menu bar item, which of the three features are on. |
+| General | Open at Login, Show in Menu Bar. Later, which of the three features are on. |
 | Window Snapping | Layout shortcuts, drag to snap, gaps, repeat behaviour, ignored apps. |
 | Window Switcher | Shortcut, appearance, what is shown, Dock previews, exceptions. |
 | Spaces | Shortcuts, instant or smooth, trackpad swipe, space number box. |
-| Shortcuts | Every shortcut in the app in one list, with conflicts flagged. |
-| Permissions | What is granted, what each grant enables, a button to open the right System Settings pane. |
+| Shortcuts | Every shortcut in the app in one list. Click one to record a new one, press Delete while recording to remove it. A shortcut with a problem gets one sentence under it that says what is wrong and what to do. Restore Defaults. |
+| Permissions | What is granted, what each grant enables, and a Grant Permission button for one that is missing. |
 | About | Version, licence, the projects Glazier is built on. |
 
 ## Onboarding

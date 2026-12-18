@@ -10,6 +10,7 @@ enum ProbeCommand: Equatable {
     case permissions(request: Bool, output: String)
     case windowMove(pid: Int32, output: String)
     case desktopSnapshot(compareTo: String?, ignoringProcess: Int32?, output: String)
+    case settingsWindow(page: String, output: String)
 
     struct ArgumentError: Error, Equatable {
         let message: String
@@ -35,6 +36,8 @@ enum ProbeCommand: Equatable {
         case "desktop-snapshot":
             let ignored = value(after: "--ignore-pid", in: arguments).flatMap(Int32.init)
             return .desktopSnapshot(compareTo: value(after: "--compare-to", in: arguments), ignoringProcess: ignored, output: output)
+        case "settings-window":
+            return .settingsWindow(page: value(after: "--page", in: arguments) ?? "general", output: output)
         default:
             throw ArgumentError(message: "unknown probe \(name)")
         }

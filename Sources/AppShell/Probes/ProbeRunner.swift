@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import SettingsUI
 
 @MainActor
 enum ProbeRunner {
@@ -11,6 +12,8 @@ enum ProbeRunner {
             write(await PermissionProbe.run(request: request), to: output)
         case .desktopSnapshot(let earlier, let ignored, let output):
             write(DesktopSnapshotProbe.run(compareTo: earlier, ignoringProcesses: ignored.map { [$0] } ?? []), to: output)
+        case .settingsWindow(let page, let output):
+            write(await SettingsWindowProbe.run(page: SettingsPage(rawValue: page) ?? .general, capturePath: output + ".png"), to: output)
         case .windowMove(let pid, let output):
             write(await WindowMoveProbe.run(pid: pid, capturePath: output + ".png"), to: output)
         }

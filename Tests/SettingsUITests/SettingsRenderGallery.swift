@@ -1,0 +1,43 @@
+import AppKit
+import Foundation
+import Settings
+import SettingsUI
+import SwiftUI
+import Testing
+import TestSupport
+
+/// Writes the offscreen renders of the settings window as PNGs for visual review. Run it through
+/// `scripts/render.sh <dir>`. Without GLAZIER_RENDER_DIR it does nothing.
+@MainActor
+@Suite struct SettingsRenderGallery {
+    private func model(showing page: SettingsPage) -> SettingsModel {
+        let model = SettingsModel()
+        model.page = page
+        model.loginItem = .needsApproval
+        model.showsMenuBarItem = false
+        model.accessibility = .granted
+        model.screenRecording = .skipped
+        model.version = "Version 0.1.0 (abc1234)"
+        // Key codes 123 and 124 are the left and right arrow keys.
+        let taken = Shortcut(keyCode: 123, modifiers: [.control, .command])
+        let advice = "“Next Space” uses this shortcut too. Change one of them."
+        model.shortcutRows = [
+            .init(id: "previous", title: "Previous Space", shortcut: taken, advice: advice),
+            .init(id: "next", title: "Next Space", shortcut: Shortcut(keyCode: 124, modifiers: [.control, .command])),
+            .init(id: "settings", title: "Open Settings", shortcut: nil)
+        ]
+        return model
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] != nil))
+    func writeSettingsRenders() throws {
+        let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"]))
+        for page in SettingsPage.allCases {
+            for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                let view = SettingsView(model: model(showing: page))
+                let bitmap = try #require(OffscreenRenderer.render(view, size: CGSize(width: 640, height: 400), appearance: appearance))
+                try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("settings-\(page.rawValue)-\(suffix).png"))
+            }
+        }
+    }
+}
