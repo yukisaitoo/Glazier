@@ -25,7 +25,7 @@ Filled in as each module lands. A module not listed is original to Glazier.
 | Glazier module | Came from | Source paths | Ported in commit |
 | --- | --- | --- | --- |
 | `Settings` (`Shortcut`, and the rule that a reset removes the stored value) | InstantSpaceSwitcher | `Sources/InstantSpaceSwitcher/Hotkeys/HotkeyConfiguration.swift` (`HotkeyCombination`, `HotkeyStore`) | `89e9c7c` |
-| `Permissions` (`PermissionFlow`, `PermissionCheckRetry` and their tests) | AltTab fork | `src/secondary-windows/permission-window/PermissionFlow.swift`, `PermissionFlowTests.swift`, `PermissionFlowSpecs.md`, `src/macos/PermissionCheckRetry.swift`, `PermissionCheckRetryTests.swift`, `PermissionCheckRetrySpecs.md` | PENDING |
+| `Permissions` (`PermissionFlow`, `PermissionCheckRetry` and their tests) | AltTab fork | `src/secondary-windows/permission-window/PermissionFlow.swift`, `PermissionFlowTests.swift`, `PermissionFlowSpecs.md`, `src/macos/PermissionCheckRetry.swift`, `PermissionCheckRetryTests.swift`, `PermissionCheckRetrySpecs.md` | `7fcc08d` |
 | `Input` (`HotkeyRegistry`, `HotkeyTable`, `SystemShortcuts`) | InstantSpaceSwitcher | `Sources/InstantSpaceSwitcher/Hotkeys/HotkeyManager.swift`, `HotkeyConfiguration.swift`, `Tests/ISSTests/HotkeyCombinationTests.swift` | `b915290` |
 
 Rule: code derived from AltTab stays inside `DesktopModel`, `Switcher` and `Permissions`. That keeps it clear which modules are GPL by origin and which are original or MIT by origin.
