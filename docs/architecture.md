@@ -19,10 +19,10 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | `Actions` | exists | The list of every user action and the one dispatcher. A hotkey, a gesture, a menu item and the control channel all end in the same call. |
 | `Input` | exists | The only hotkey registry. Later the only event-tap service. |
 | `DesktopModel` | planned | The only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
-| `Permissions` | exists | The permission flow and what to do when a permission changes, as pure code. Later the one owner of permission state. |
+| `Permissions` | exists | The permission flow, what to do when a permission changes, and the one owner of permission state. |
 | `Settings` | exists | Typed settings under prefixed keys, and the shortcut value type. Later the one-time import from the three source apps. |
 | `PrivateAPI` | exists | Every private symbol the app calls, declared once, in a C header. |
-| `TestSupport` | exists | Offscreen renderer. Later the fake desktop and recorded traces. Linked by tests and dev tools only. |
+| `TestSupport` | exists | Offscreen renderer, throwaway settings for tests. Later the fake desktop and recorded traces. Linked by tests and dev tools only. |
 | `GlazierFixture` (executable) | exists | A separate process with one plain window, for live tests to move and capture. Can create a virtual display. |
 | `VirtualDisplayAPI` | exists | Declarations of the private virtual display classes. Linked by `GlazierFixture` only, never by the app. |
 

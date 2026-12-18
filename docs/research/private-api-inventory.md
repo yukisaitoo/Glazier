@@ -4,7 +4,10 @@ Every private or undocumented symbol the three source apps use. This is the chec
 
 All rows: **How verified:** `UNVERIFIED (read in source)`, except where the table says otherwise. **Recheck when:** any macOS update.
 
-Declared in `Sources/PrivateAPI` and called by Glazier so far: `CGSMainConnectionID` and `CGSCopyManagedDisplaySpaces`. Both link with no extra framework search path and work on macOS 27.2 (`VERIFIED (command)`, see `spaces.md` "The Space list is an array of per-display dictionaries").
+Declared in `Sources/PrivateAPI` and called by Glazier so far:
+
+- `CGSMainConnectionID` and `CGSCopyManagedDisplaySpaces`. Both link with no extra framework search path and work on macOS 27.2 (`VERIFIED (command)`, see `spaces.md` "The Space list is an array of per-display dictionaries").
+- `TCCAccessCheckAuditToken` and `TCCAccessPreflight`, behind `TccCheckOwnAccess` and `TccPreflight`. They are looked up with `dlsym` in `/System/Library/PrivateFrameworks/TCC.framework/TCC` at first use, so nothing is linked. Both are found and answer on macOS 27.2 (`VERIFIED (command)`: `scripts/probe-permissions.sh`, see `permissions.md`).
 
 ## Symbols
 

@@ -29,9 +29,40 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 
 ## Permission changes arrive as a Darwin notification
 
-- **Rule:** `com.apple.tcc.access.changed` fires when any grant changes, so the app does not need to poll. Rectangle polls `AXIsProcessTrusted` every 0.3 seconds instead.
-- **Evidence:** `AltTab: src/macos/SystemPermissions.swift:6-22`. `Rectangle: AccessibilityAuthorization.swift:35`.
-- **Relied on by:** `Permissions` uses the notification.
+- **Rule:** The permission daemon (tccd) posts `com.apple.tcc.access.changed` right after each write to its database: for any app and any permission, granted or revoked. A burst of writes posts once per write. Nothing is posted while idle. So the app does not need to poll. The distributed notification `com.apple.accessibility.api` is no substitute: System Settings posts it before the daemon has written the change.
+- **Evidence:** `AltTab: src/macos/SystemPermissions.swift:6-11, 25`, comments, which say "measured on macOS 27: about 30 ms after the toggle". How it was measured is not recorded. Rectangle polls `AXIsProcessTrusted` every 0.3 seconds instead (`Rectangle: AccessibilityAuthorization.swift:35`).
+- **How verified:** `UNVERIFIED (read in source)`. Needs the owner to toggle a grant while the dev build runs.
+- **Relied on by:** `Permissions` (`PermissionTracker.start`).
+
+## AXIsProcessTrusted can hold a stale answer
+
+- **Rule:** `AXIsProcessTrusted` answers from a cache inside the process, refreshed when `com.apple.accessibility.api` arrives. That arrives before the daemon writes the change, so the refresh can capture the old value, which then sticks until the next post. The private `TCCAccessCheckAuditToken` asks the daemon each time (about 10 ms) and is already correct when `com.apple.tcc.access.changed` arrives.
+- **Evidence:** `AltTab: src/macos/SystemPermissions.swift:142-146`, comment, "measured on macOS 27, in both directions".
+- **How verified:** `UNVERIFIED (read in source)` for the stale cache and the timing. `VERIFIED (command)` that the private symbol exists and answers: `scripts/probe-permissions.sh` printed `"tccCheckAccessibility" : 1` with Accessibility granted, agreeing with the public call.
+- **Verified on:** macOS 27.2, 2026-12-17, granted state only.
+- **Relied on by:** `Permissions` (`PermissionReader`), through `TccCheckOwnAccess` in `PrivateAPI`. It falls back to `AXIsProcessTrusted` if the symbol is gone.
+
+## The permission prompt only shows while the app has no entry
+
+- **Rule:** macOS shows a permission's prompt only while the app has no entry in that permission's list in System Settings. Once it has one, switched on or off, the request returns without showing anything, so the app must open the list itself. The private `TCCAccessPreflight` tells the two apart: it answers 2 while there is no entry and 0 once there is.
+- **Evidence:** `AltTab: src/macos/SystemPermissions.swift:97-115`, comments, "measured on macOS 27".
+- **How verified:** `UNVERIFIED (read in source)`, except: `scripts/probe-permissions.sh` printed 0 for both `tccPreflightAccessibility` and `tccPreflightScreenRecording` on a build that holds both grants (`VERIFIED (command)`). The answer 2, and an entry that is switched off, were not seen here.
+- **Verified on:** macOS 27.2, 2026-12-17, granted state only.
+- **Relied on by:** `Permissions` (`PermissionTracker.request`, `PermissionReader.hasNoEntry`).
+
+## Screen Recording changes show in window titles at once
+
+- **Rule:** After Screen Recording is granted or revoked while the app runs, `CGPreflightScreenCaptureAccess` keeps its launch-time answer, but the window server applies the change at once. Without the permission it blanks the title of every ordinary (layer 0) window of another process. Some system windows on other layers keep theirs. With it, titles appear and `SCShareableContent` works with no relaunch. So reading other apps' titles is the cheap, silent check, and `SCShareableContent` confirms when no other app has a titled window.
+- **Evidence:** `AltTab: src/macos/SystemPermissions.swift:199-202, 209, 244-245`, comments, "measured on macOS 27".
+- **How verified:** `UNVERIFIED (read in source)`. `scripts/probe-permissions.sh` printed `"trackedScreenRecording" : "granted"` on a build that holds the grant, which only shows the granted path.
+- **Relied on by:** `Permissions` (`PermissionReader`).
+
+## Asking ScreenCaptureKit without the permission shows the prompt, and the call can hang
+
+- **Rule:** Calling `SCShareableContent` while Screen Recording is not granted shows the system prompt, and puts the app back in the Screen Recording list the moment the user removed it. The call can also fail to answer for a long time, and it cannot be cancelled. A check that has not answered in 6 seconds is unknown, not a denial.
+- **Evidence:** `AltTab: src/macos/SystemPermissions.swift:214-215, 256, 309-323`, and `PermissionCheckRetrySpecs.md`.
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Relied on by:** `Permissions` (`PermissionReader` skips the call when the user waived the permission or the app has no entry, and reports a timeout as unknown. `PermissionCheckRetry` retries an unknown).
 
 ## An event tap cannot be created before Accessibility is granted
 

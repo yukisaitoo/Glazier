@@ -1,6 +1,7 @@
 import Foundation
 import Settings
 import Testing
+import TestSupport
 
 @Suite struct SettingsStoreTests {
     private let flag = SettingKey(.general, "flag", default: true)
@@ -80,14 +81,7 @@ import Testing
         }
     }
 
-    /// A preferences domain that belongs to one test, emptied before and after it.
     private func withTemporaryDefaults(_ name: String = #function, _ body: (UserDefaults) -> Void) throws {
-        // A suite name that is an absolute path is stored at that path, not in the user's Preferences folder.
-        // See docs/research/preferences.md "A suite name that is an absolute path is stored at that path".
-        let suite = FileManager.default.temporaryDirectory.appending(path: "GlazierTests/SettingsStore.\(name)").path
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        defer { defaults.removePersistentDomain(forName: suite) }
-        body(defaults)
+        body(try TemporaryDefaults.empty("SettingsStore.\(name)"))
     }
 }

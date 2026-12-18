@@ -2,6 +2,7 @@
 /// feature shares one preferences domain.
 public enum SettingOwner: String, Sendable {
     case general
+    case permissions
     case shortcuts
 }
 

@@ -8,7 +8,7 @@ enum ProbeRunner {
         case .sendAction(let name, let output):
             write(await ControlChannel.send(name), to: output)
         case .permissions(let request, let output):
-            write(PermissionProbe.run(request: request), to: output)
+            write(await PermissionProbe.run(request: request), to: output)
         case .desktopSnapshot(let earlier, let ignored, let output):
             write(DesktopSnapshotProbe.run(compareTo: earlier, ignoringProcesses: ignored.map { [$0] } ?? []), to: output)
         case .windowMove(let pid, let output):
