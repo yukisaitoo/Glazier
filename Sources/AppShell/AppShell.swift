@@ -168,15 +168,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.loginItem = loginItem
         model.showsMenuBarItem = settings.value(MenuBarItem.isShownKey)
         model.spaces = SpaceSettings(from: settings)
-        let table = hotkeyTable
-        let problems = table.problems(systemShortcuts: SystemShortcuts.enabled())
-        let titles = Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0.rawValue, $0.title) })
-        model.shortcutRows = Action.allCases.map { action in
-            let id = action.rawValue
-            let advice = ShortcutAdvice.text(problems: problems[id] ?? [], failure: hotkeys?.failures[id], titles: titles)
-            // Read from the settings, not from the table: the table leaves out a feature that is off.
-            return .init(id: id, title: action.title, shortcut: settings.value(action.shortcutKey), advice: advice)
+        // Read from the settings, not from the table: the table leaves out a feature that is off.
+        let rows = Action.allCases.map { action in
+            SettingsModel.ShortcutRow(id: action.rawValue, title: action.title, shortcut: settings.value(action.shortcutKey))
         }
+        let problems = hotkeyTable.problems(systemShortcuts: SystemShortcuts.enabled())
+        model.shortcutRows = ShortcutAdvice.adding(to: rows, problems: problems, failures: hotkeys?.failures ?? [:])
     }
 
     private func shortcutsChanged() {

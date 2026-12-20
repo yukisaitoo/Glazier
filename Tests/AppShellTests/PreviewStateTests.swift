@@ -1,0 +1,81 @@
+@testable import AppShell
+import Settings
+import SettingsUI
+import Testing
+
+@Suite struct PreviewStateTests {
+    private var newUser: PreviewState {
+        var state = PreviewState()
+        (state.accessibility, state.screenRecording, state.hasStarted) = (.notGranted, .notGranted, false)
+        return state
+    }
+
+    private func advice(for id: String, in state: PreviewState) -> String? {
+        state.shortcutRows.first { $0.id == id }?.advice
+    }
+
+    @Test func grantingBothPermissionsWalksOnboardingToItsEnd() {
+        var state = newUser
+        #expect(state.offersSetup)
+        #expect(state.grant(.accessibility) == .showOnboarding)
+        #expect(state.grant(.screenRecording) == .start)
+        #expect(state.hasStarted)
+        #expect(!state.offersSetup)
+    }
+
+    @Test func skippingScreenRecordingEndsOnboardingToo() {
+        var state = newUser
+        _ = state.grant(.accessibility)
+        #expect(state.skipScreenRecording() == .start)
+        #expect(state.screenRecording == .skipped)
+    }
+
+    @Test func grantingAfterSetupIsFinishedChangesNothingElse() {
+        var state = PreviewState()
+        state.screenRecording = .skipped
+        #expect(state.grant(.screenRecording) == .nothing)
+        #expect(state.screenRecording == .granted)
+    }
+
+    @Test func anUnavailableLoginItemStaysUnavailable() {
+        var state = PreviewState()
+        state.setLoginItem(true)
+        #expect(state.loginItem == .enabled)
+        state.setLoginItem(false)
+        #expect(state.loginItem == .off)
+        state.loginItem = .unavailable
+        state.setLoginItem(true)
+        #expect(state.loginItem == .unavailable)
+    }
+
+    @Test func theDefaultShortcutsGetNoAdvice() {
+        #expect(PreviewState().shortcutRows.allSatisfy { $0.advice == nil })
+        #expect(PreviewState().shortcutRows.map(\.title) == ["Open Settings", "Move left a Space", "Move right a Space"])
+    }
+
+    @Test func recordingAnotherActionsShortcutNamesThatAction() {
+        var state = PreviewState()
+        state.setShortcut("nextSpace", state.shortcuts[1].shortcut)
+        #expect(advice(for: "nextSpace", in: state) == "“Move left a Space” uses this shortcut too. Change one of them.")
+        #expect(advice(for: "previousSpace", in: state) == "“Move right a Space” uses this shortcut too. Change one of them.")
+        state.restoreDefaultShortcuts()
+        #expect(state == PreviewState())
+    }
+
+    @Test func aShortcutMacOSUsesOrTurnsDownGetsItsSentence() throws {
+        var state = PreviewState()
+        let left = try #require(state.shortcuts[1].shortcut)
+        state.systemShortcuts = [left]
+        #expect(advice(for: "previousSpace", in: state)?.hasPrefix("macOS also uses this shortcut.") == true)
+        state.failures = [left: .claimedByAnotherApp]
+        #expect(advice(for: "previousSpace", in: state)?.hasPrefix("Another app uses this shortcut.") == true)
+        #expect(advice(for: "nextSpace", in: state) == nil)
+    }
+
+    @Test func nothingIsReportedAgainstTheShortcutsOfAFeatureThatIsOff() {
+        var state = PreviewState()
+        state.setShortcut("nextSpace", state.shortcuts[1].shortcut)
+        state.spaces.isEnabled = false
+        #expect(state.shortcutRows.allSatisfy { $0.advice == nil })
+    }
+}

@@ -1,0 +1,124 @@
+#if DEBUG
+import Settings
+import SettingsUI
+
+/// One state of the app's windows worth looking at, on made-up data. The preview's picker lists these, and the
+/// gallery draws each one.
+struct PreviewScenario: Identifiable, Equatable {
+    /// The window or menu a scenario is about.
+    enum Surface: Equatable {
+        case onboarding
+        case menu
+        case settings(SettingsPage)
+    }
+
+    /// Also the name of the scenario's pictures in the gallery.
+    let id: String
+    let group: String
+    let title: String
+    /// What to try, or what the picture cannot show.
+    var hint: String?
+    let surface: Surface
+    var state = PreviewState()
+    /// The ID of the shortcut row whose button starts out listening for keys.
+    var recordsShortcutOf: String?
+
+    static let all: [PreviewScenario] = onboarding + menu + general + spaces + shortcuts + permissions + about
+
+    private static func scenario(
+        _ id: String, _ group: String, _ title: String, _ surface: Surface, hint: String? = nil,
+        _ change: (inout PreviewState) -> Void = { _ in }
+    ) -> PreviewScenario {
+        var scenario = PreviewScenario(id: id, group: group, title: title, hint: hint, surface: surface)
+        change(&scenario.state)
+        return scenario
+    }
+
+    private static let grantHint = "In the preview, Open System Settings opens nothing and allows the permission at once."
+    private static let reopenedHint = "The app cannot show this today: nothing opens this window again once setup is finished."
+
+    private static let onboarding = [
+        scenario("onboarding-accessibility-missing", "Onboarding", "Nothing allowed yet", .onboarding, hint: grantHint) {
+            ($0.accessibility, $0.screenRecording, $0.hasStarted) = (.notGranted, .notGranted, false)
+        },
+        scenario("onboarding-screen-recording-missing", "Onboarding", "Screen recording still to allow", .onboarding, hint: grantHint) {
+            ($0.screenRecording, $0.hasStarted) = (.notGranted, false)
+        },
+        scenario("onboarding-all-allowed", "Onboarding", "Opened again, everything allowed", .onboarding, hint: reopenedHint),
+        scenario("onboarding-skipped", "Onboarding", "Opened again, screen recording skipped", .onboarding, hint: reopenedHint) {
+            $0.screenRecording = .skipped
+        }
+    ]
+
+    private static let menu = [
+        scenario("menu-normal", "Menu", "Set up", .menu),
+        scenario("menu-finish-setup", "Menu", "A permission is missing", .menu) {
+            ($0.accessibility, $0.screenRecording, $0.hasStarted) = (.notGranted, .notGranted, false)
+        }
+    ]
+
+    private static let general = [
+        scenario("general-login-off", "General", "Open at Login off", .settings(.general)),
+        scenario("general-login-on", "General", "Open at Login on", .settings(.general)) { $0.loginItem = .enabled },
+        scenario("general-login-waiting", "General", "Open at Login waiting for approval", .settings(.general)) {
+            $0.loginItem = .needsApproval
+        },
+        scenario("general-login-unavailable", "General", "Open at Login unavailable", .settings(.general)) { $0.loginItem = .unavailable },
+        scenario("general-menu-bar-hidden", "General", "Show in menu bar off", .settings(.general)) { $0.showsMenuBarItem = false }
+    ]
+
+    private static let spaces = [
+        scenario("spaces-off", "Spaces", "Off", .settings(.spaces)) { $0.spaces.isEnabled = false },
+        scenario("spaces-on", "Spaces", "On, no transition", .settings(.spaces)),
+        scenario("spaces-quick-slide", "Spaces", "On, quick slide", .settings(.spaces)) { $0.spaces.isSmooth = true },
+        scenario("spaces-swipes", "Spaces", "On, trackpad swipes too", .settings(.spaces)) { $0.spaces.overridesSwipe = true }
+    ]
+
+    // Key codes: 123 and 124 are the left and right arrow keys, 43 is the comma key.
+    private static let controlLeft = Shortcut(keyCode: 123, modifiers: [.control])
+    private static let controlCommandLeft = Shortcut(keyCode: 123, modifiers: [.control, .command])
+    private static let controlCommandRight = Shortcut(keyCode: 124, modifiers: [.control, .command])
+    private static let recordHint = "Click a shortcut and type Shift A to see one turned down. A shortcut the running Glazier Dev holds "
+        + "fires there and cannot be recorded here."
+
+    private static let shortcuts = [
+        scenario("shortcuts-fine", "Shortcuts", "Nothing wrong", .settings(.shortcuts), hint: recordHint) {
+            $0.setShortcut("openSettings", Shortcut(keyCode: 43, modifiers: [.control, .option, .command]))
+        },
+        scenario("shortcuts-none", "Shortcuts", "An action with no shortcut", .settings(.shortcuts), hint: recordHint),
+        scenario("shortcuts-shared", "Shortcuts", "Two actions on one shortcut", .settings(.shortcuts), hint: recordHint) {
+            $0.setShortcut("nextSpace", controlCommandLeft)
+        },
+        scenario("shortcuts-system", "Shortcuts", "A shortcut macOS also uses", .settings(.shortcuts), hint: recordHint) {
+            $0.setShortcut("previousSpace", controlLeft)
+            $0.systemShortcuts = [controlLeft]
+        },
+        scenario("shortcuts-claimed", "Shortcuts", "A shortcut another app has claimed", .settings(.shortcuts), hint: recordHint) {
+            $0.failures = [controlCommandRight: .claimedByAnotherApp]
+        },
+        scenario("shortcuts-refused", "Shortcuts", "A shortcut macOS turns down", .settings(.shortcuts), hint: recordHint) {
+            // -50 is paramErr, a stand-in: the page never shows the number.
+            $0.failures = [controlCommandRight: .refused(-50)]
+        },
+        {
+            var recording = scenario(
+                "shortcuts-recording", "Shortcuts", "A shortcut being recorded", .settings(.shortcuts), hint: recordHint
+            )
+            recording.recordsShortcutOf = "previousSpace"
+            return recording
+        }()
+    ]
+
+    private static let permissions = [
+        scenario("permissions-all-allowed", "Permissions", "Both allowed", .settings(.permissions)),
+        scenario("permissions-skipped", "Permissions", "Screen recording skipped", .settings(.permissions), hint: grantHint) {
+            $0.screenRecording = .skipped
+        },
+        scenario("permissions-accessibility-missing", "Permissions", "Nothing allowed yet", .settings(.permissions), hint: grantHint) {
+            ($0.accessibility, $0.screenRecording, $0.hasStarted) = (.notGranted, .notGranted, false)
+        }
+    ]
+
+    private static let about = [scenario("about", "About", "About", .settings(.about))]
+}
+#endif

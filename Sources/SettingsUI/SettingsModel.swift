@@ -42,13 +42,16 @@ public final class SettingsModel {
         /// The action's name.
         public let id: String
         public var title: String
+        /// The heading the row goes under. The page draws one box per heading, in the order the rows come.
+        public var group: String?
         public var shortcut: Shortcut?
         /// What is wrong with the shortcut and what to do about it, or nil.
         public var advice: String?
 
-        public init(id: String, title: String, shortcut: Shortcut?, advice: String? = nil) {
+        public init(id: String, title: String, group: String? = nil, shortcut: Shortcut?, advice: String? = nil) {
             self.id = id
             self.title = title
+            self.group = group
             self.shortcut = shortcut
             self.advice = advice
         }

@@ -32,4 +32,20 @@ import Testing
         let advice = ShortcutAdvice.text(problems: [.needsCommandOrControl], failure: .refused(-50), titles: titles)
         #expect(advice?.hasPrefix("Include Command or Control") == true)
     }
+
+    @Test func rowsGetTheirAdviceAndNameEachOtherByTitle() {
+        let rows = [
+            SettingsModel.ShortcutRow(id: "left", title: "Move left a Space", shortcut: nil),
+            SettingsModel.ShortcutRow(id: "right", title: "Move right a Space", group: "Spaces", shortcut: nil),
+            SettingsModel.ShortcutRow(id: "settings", title: "Open Settings", shortcut: nil)
+        ]
+        let problems: [String: [HotkeyTable.Problem]] = ["left": [.sharedWith(["right"])]]
+        let advised = ShortcutAdvice.adding(to: rows, problems: problems, failures: ["right": .claimedByAnotherApp])
+        #expect(advised.map(\.advice) == [
+            "“Move right a Space” uses this shortcut too. Change one of them.",
+            "Another app uses this shortcut. Choose another, or change it in that app.",
+            nil
+        ])
+        #expect(advised.map(\.group) == [nil, "Spaces", nil])
+    }
 }

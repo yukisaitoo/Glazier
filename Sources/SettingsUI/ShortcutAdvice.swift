@@ -2,6 +2,19 @@ import Input
 
 /// The sentence shown under a shortcut that has a problem: what is wrong, and what to do about it.
 public enum ShortcutAdvice {
+    /// The rows, each with the sentence for what is wrong with its shortcut, if anything is. `problems` and
+    /// `failures` are keyed by row ID. A row that shares a shortcut is named in the other row's sentence by its title.
+    public static func adding(
+        to rows: [SettingsModel.ShortcutRow], problems: [String: [HotkeyTable.Problem]], failures: [String: HotkeyRegistry.Failure]
+    ) -> [SettingsModel.ShortcutRow] {
+        let titles = Dictionary(rows.map { ($0.id, $0.title) }) { first, _ in first }
+        return rows.map { row in
+            var advised = row
+            advised.advice = text(problems: problems[row.id] ?? [], failure: failures[row.id], titles: titles)
+            return advised
+        }
+    }
+
     /// `titles` maps a hotkey's ID to the name the user knows it by. The first problem that applies is the one reported.
     public static func text(problems: [HotkeyTable.Problem], failure: HotkeyRegistry.Failure?, titles: [String: String]) -> String? {
         for problem in problems {
