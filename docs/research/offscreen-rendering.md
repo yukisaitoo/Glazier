@@ -33,13 +33,14 @@ Drawing a view to an image with nothing on screen, so UI can be reviewed without
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Relied on by:** T3 renders in both appearances.
 
-## Controls draw as they do in an inactive window
+## A window that says it has the key appearance draws active controls
 
-- **Rule:** The offscreen window is never key, so controls draw in their inactive state. A toggle that is on comes out grey instead of the accent colour. A slider's filled part is grey. Layout, text and shapes are unaffected.
-- **Evidence:** Seen in the sample renders on 2026-12-17: the first toggle was bound to `true` and drew grey with its knob on the right.
-- **How verified:** `VERIFIED (command)`: `scripts/render.sh build/renders`, then look at `sample-settings-pane-light.png`.
-- **Verified on:** macOS 27.2, 2026-12-17.
-- **Relied on by:** anyone reviewing a render. Accent colour and "is this toggle on" cannot be judged from one. Not yet tried: whether the active look can be forced.
+- **Rule:** Before it draws a control, AppKit asks the control's window `hasKeyAppearance`. A window that is never shown answers no, so a switch that is on draws grey and a default button draws without the accent colour: the look of a window behind the one in use. A window subclass that answers yes gets the look of the front window. `hasKeyAppearance` is not in the SDK. The subclass replaces it by declaring an `@objc` method of that name.
+- **Evidence:** Experiment here on 2026-12-19, comparing renders of the Spaces page (two switches that are on) and of onboarding (a default button). Overriding `isKeyWindow` and `isMainWindow` changed nothing. Posting the did-become-key and did-become-main notifications changed nothing. Setting SwiftUI's `appearsActive` environment value turned the default button blue and left the switches grey. `hasKeyAppearance` alone turned both. Four other names tried alone (`_hasKeyAppearance`, `_hasActiveAppearance`, `_hasActiveControls`, `_hasMainAppearance`) changed nothing.
+- **How verified:** `VERIFIED (test: OffscreenRendererTests.drawsControlsAsInTheFrontWindow)`. It renders one switch that is on and fails if no pixel is strongly coloured. It also fails on a Mac whose accent colour is Graphite.
+- **Verified on:** macOS 27.2, 2026-12-19.
+- **Recheck when:** a macOS update. The method is private, so it can be renamed without notice. The test then fails.
+- **Relied on by:** `OffscreenRenderer`, and so every render in the gallery. Test tooling only: the app never calls or replaces this method.
 
 ## A sidebar's selection does not draw offscreen
 

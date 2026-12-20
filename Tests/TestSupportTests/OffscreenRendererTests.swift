@@ -39,6 +39,14 @@ import TestSupport
         let bitmap = try #require(OffscreenRenderer.render(SampleSettingsPane(), size: CGSize(width: 480, height: 300)))
         #expect(bitmap.distinctColorCount(samplesPerAxis: 40) > 8)
     }
+
+    /// Fails if a switch that is on comes out grey, as it does in a window without the key appearance. It also
+    /// fails on a Mac whose accent colour is Graphite, which is grey.
+    @Test func drawsControlsAsInTheFrontWindow() throws {
+        let toggle = Toggle("", isOn: .constant(true)).toggleStyle(.switch).labelsHidden()
+        let bitmap = try #require(OffscreenRenderer.render(toggle, size: CGSize(width: 60, height: 40)))
+        #expect(bitmap.highestSaturation(samplesPerAxis: 40) > 0.5)
+    }
 }
 
 private final class FilledView: NSView {
@@ -61,6 +69,18 @@ private final class FilledView: NSView {
 extension NSBitmapImageRep {
     func srgbColor(atFractionX fractionX: CGFloat, y fractionY: CGFloat) -> NSColor? {
         colorAt(x: Int(CGFloat(pixelsWide) * fractionX), y: Int(CGFloat(pixelsHigh) * fractionY))?.usingColorSpace(.sRGB)
+    }
+
+    func highestSaturation(samplesPerAxis: Int) -> CGFloat {
+        var highest: CGFloat = 0
+        for column in 0..<samplesPerAxis {
+            for row in 0..<samplesPerAxis {
+                let fractionX = (CGFloat(column) + 0.5) / CGFloat(samplesPerAxis)
+                let fractionY = (CGFloat(row) + 0.5) / CGFloat(samplesPerAxis)
+                highest = max(highest, srgbColor(atFractionX: fractionX, y: fractionY)?.saturationComponent ?? 0)
+            }
+        }
+        return highest
     }
 
     /// A blank or single-colour render means the controls did not draw.
