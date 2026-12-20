@@ -15,7 +15,7 @@ Windows the app floats over everything else and that never take focus: the Space
 
 - **Rule:** An `NSVisualEffectView` that fills a clear, borderless window gets its rounded shape from `maskImage`: a small rounded-square image with cap insets, which AppKit stretches. The mask shapes the material itself. A corner radius on the view's layer is not used for this.
 - **Evidence:** The box was first shaped by a layer corner radius, as in `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:31-35`. The owner saw, after real Space switches on 2026-12-20, "a slight background overhang on the corners": the box curved, with something square behind it. Captures of the screen around the box made by the probe showed clean corners with the layer radius, while the box appeared, stayed and faded, so the overhang was never reproduced. The mask image and `hasShadow = false` were put in against the two likely causes: a material not clipped by the layer, and a shadow taken from the square window.
-- **How verified:** `VERIFIED (command)` that the masked box is rounded on screen and offscreen: `scripts/probe-space-number.sh`, picture `space-number.json-on-screen.png`, and `scripts/render.sh`. `UNVERIFIED (inferred)` that this removes what the owner saw.
+- **How verified:** `VERIFIED (command)` that the masked box is rounded on screen and offscreen: `scripts/probe-space-number.sh`, picture `space-number.json-on-screen.png`, and `scripts/render.sh`. With both changes in, the owner switched Spaces again on 2026-12-20 and reported the overhang gone. Which of the two removed it was not tried.
 - **Verified on:** macOS 27.2.1, 2026-12-20.
 - **Recheck when:** a square shows behind the box's corners.
 - **Relied on by:** `SpaceSwitching` (`SpaceNumberView`, `SpaceNumberPanel`).
@@ -24,7 +24,8 @@ Windows the app floats over everything else and that never take focus: the Space
 
 - **Rule:** A window with `.canJoinAllSpaces` is on screen before, during and after a switch, so it can stay up through switches made one after another. A window without it stays on the Space it was ordered in on: an instant switch takes it off screen at once, and the Dock's slide carries it away with its Space. `.fullScreenAuxiliary` lets either kind show over a full-screen app.
 - **Evidence:** `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:50-60`.
-- **How verified:** `UNVERIFIED (read in source)`.
+- **How verified:** `VERIFIED (command)`, by hand, for the window on every Space: the owner switched fast with no transition on 2026-12-20 (task doc, slice 6 step 4) and the box stayed up while its number changed. The same run showed it over a full-screen app (step 7). `UNVERIFIED (read in source)` for the window on one Space: the owner used the quick slide and did not say what the old number did.
+- **Verified on:** macOS 27.2.1, 2026-12-20.
 - **Recheck when:** the box rides along with a slide, or blinks between fast switches.
 - **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`, `SpaceNumberPolicy.staysOnAllSpaces`).
 
