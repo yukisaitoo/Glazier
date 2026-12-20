@@ -103,6 +103,15 @@ The tools: `GlazierFixture` opens one plain window in a separate process. A dev 
 - **Recheck when:** a macOS update.
 - **Relied on by:** `SpaceNumberProbe`. How a material looks over real windows can only be judged by eye.
 
+## A piece of the screen can be captured as it looks, with every window in it
+
+- **Rule:** `SCScreenshotManager.captureImage` with a filter for a display (`SCContentFilter(display:excludingWindows:)`) and a `sourceRect` returns that piece of the screen as composited: a material shows blurred over whatever is behind it. The rect is in points from the display's top left. A capture takes about 20 ms once the shareable content has been fetched.
+- **Evidence:** The Space number box captured this way shows the blurred, tinted backdrop that neither the offscreen render nor the capture of its window shows. Forty captures in a row came back 19 to 25 ms apart.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-space-number.sh`, picture `build/probe/space-number.json-on-screen.png`. The 20 ms figure came from a burst added to the probe for one run and is not repeated by any script.
+- **Verified on:** macOS 27.2.1, 2026-12-20.
+- **Recheck when:** a macOS update.
+- **Relied on by:** `SpaceNumberProbe`. The picture holds whatever the owner has on screen around the box, so it stays in `build/`.
+
 ## Not yet known
 
 - What a capture costs in time, and whether it works for a window on another Space.

@@ -1,4 +1,6 @@
 import AppKit
+import os
+import PrivateAPI
 
 /// The Space number box: a small panel in the middle of the screen that shows a Space's number for a moment after
 /// a switch. `SpaceNumberPolicy` decides what it does and this carries it out. It never takes focus or the pointer.
@@ -10,6 +12,8 @@ public final class SpaceNumberPanel {
     /// Made when the setting is first on, so an app that never shows the box has no window for it.
     private var panel: NSPanel?
     private var timer: Timer?
+    private var slideWatch: Task<Void, Never>?
+    private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "spaces")
 
     public init(settings: SpaceSettings) {
         self.settings = settings
@@ -35,14 +39,18 @@ public final class SpaceNumberPanel {
     private func handle(_ event: SpaceNumberPolicy.Event) {
         guard let effect = policy.effect(of: event, settings: settings) else { return }
         switch effect {
-        case .show(let number):
+        case .show(let number, let startsTimer):
             show(number)
+            if startsTimer { startTimer() } else { watchSlide() }
+        case .startTimer:
+            startTimer()
         case .blank:
             view.number = ""
             drawNow()
             startTimer()
         case .hideNow:
             timer?.invalidate()
+            slideWatch?.cancel()
             setAlpha(0, over: 0)
         case .fadeOut:
             setAlpha(0, over: SpaceNumberPolicy.fadeTime)
@@ -58,6 +66,7 @@ public final class SpaceNumberPanel {
         panel.isReleasedWhenClosed = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
+        panel.hasShadow = false
         panel.level = .statusBar
         panel.collectionBehavior = collectionBehavior
         panel.ignoresMouseEvents = true
@@ -81,6 +90,7 @@ public final class SpaceNumberPanel {
     private func show(_ number: String) {
         guard let panel else { return }
         timer?.invalidate()
+        slideWatch?.cancel()
         // A changed collection behaviour only takes effect when the window is ordered in again.
         if panel.collectionBehavior != collectionBehavior {
             panel.orderOut(nil)
@@ -97,7 +107,26 @@ public final class SpaceNumberPanel {
         // See docs/research/panels.md "A window on one Space moves to the active Space only by being ordered out and in".
         if !panel.isOnActiveSpace { panel.orderOut(nil) }
         panel.orderFrontRegardless()
-        startTimer()
+    }
+
+    /// Reads whether the box's display is animating, again and again, until `SlideEndPolicy` says the slide is over.
+    /// The reading is a private call that takes about 30 microseconds, so it is made here on the main thread.
+    private func watchSlide() {
+        let screenNumber = panel?.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+        let uuid = screenNumber.flatMap { CGDisplayCreateUUIDFromDisplayID($0)?.takeRetainedValue() }
+        guard let display = uuid.flatMap({ CFUUIDCreateString(nil, $0) }) else { return handle(.slideEnded) }
+        slideWatch = Task { [weak self, log] in
+            let start = ContinuousClock.now
+            var slide = SlideEndPolicy()
+            while !slide.isOver(isAnimating: DisplayIsInSpaceTransition(display), after: ContinuousClock.now - start) {
+                // About one reading per frame.
+                try? await Task.sleep(for: .milliseconds(8))
+                if Task.isCancelled { return }
+            }
+            let waited = (ContinuousClock.now - start).formatted(.units(allowed: [.milliseconds], width: .narrow))
+            log.info("slide over \(waited, privacy: .public) after the switch landed, animation seen: \(slide.hasSeenAnimation)")
+            self?.handle(.slideEnded)
+        }
     }
 
     private static func plain(_ screen: NSScreen) -> SpaceNumberLayout.Screen {

@@ -53,8 +53,8 @@ Drawing a view to an image with nothing on screen, so UI can be reviewed without
 
 ## A material draws offscreen as a flat fill
 
-- **Rule:** An `NSVisualEffectView` drawn through `cacheDisplay` comes out as one flat colour that follows the appearance: light grey in light, dark grey in dark. Its layer's rounded corners are kept, and so is what is drawn on top of it. Nothing behind it shows through and nothing is blurred. So a render shows a panel's shape, size and type, and not how the material looks over real windows.
-- **Evidence:** Renders of `SpaceNumberView` (HUD material, corner radius 18) on 2026-12-20: a flat rounded square with the number on it, in both appearances.
+- **Rule:** An `NSVisualEffectView` drawn through `cacheDisplay` comes out as one flat colour that follows the appearance: light grey in light, dark grey in dark. The rounded shape its mask image gives it is kept, and so is what is drawn on top of it. Nothing behind it shows through and nothing is blurred. So a render shows a panel's shape, size and type, and not how the material looks over real windows.
+- **Evidence:** Renders of `SpaceNumberView` (HUD material, a mask image with corner radius 18) on 2026-12-20: a flat rounded square with the number on it, in both appearances.
 - **How verified:** `VERIFIED (command)`: `scripts/render.sh build/renders`, then look at `space-number-light.png` and `space-number-dark.png`. `VERIFIED (test: SpaceNumberViewTests.drawsTheNumber)` that what is on top of the material is drawn.
 - **Verified on:** macOS 27.2.1, 2026-12-20.
 - **Recheck when:** a macOS update, or a change to `OffscreenRenderer`.

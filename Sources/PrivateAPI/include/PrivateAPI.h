@@ -31,6 +31,14 @@ extern CFArrayRef CGSCopySpacesForWindows(CGSConnectionID connection, int mask, 
 /// Whether all four calls above exist on this macOS.
 bool SpaceCallsAreAvailable(void);
 
+/// `CGSManagedDisplayIsAnimating` for this process's connection: whether the display is in the middle of a Space
+/// transition. `displayIdentifier` is the display's UUID as a string, which is also its "Display Identifier" in
+/// CGSCopyManagedDisplaySpaces. False when the private call is missing on this macOS.
+bool DisplayIsInSpaceTransition(CFStringRef displayIdentifier);
+
+/// Whether the call behind DisplayIsInSpaceTransition exists on this macOS.
+bool SpaceTransitionCallIsAvailable(void);
+
 /// The `mask` for CGSCopySpacesForWindows that means every kind of Space.
 enum {
     kCGSAllSpacesMask = 7,

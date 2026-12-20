@@ -12,7 +12,8 @@ let package = Package(
         .target(
             name: "AppShell",
             dependencies: [
-                "SettingsUI", "SpaceSwitching", "Actions", "Input", "Permissions", "Settings", "SpaceSwitchCore", "PrivateAPI"
+                "SettingsUI", "SpaceSwitching", "DesktopModel", "Actions", "Input", "Permissions", "Settings", "SpaceSwitchCore",
+                "PrivateAPI"
             ],
             swiftSettings: strict
         ),
@@ -21,7 +22,12 @@ let package = Package(
         .target(name: "Input", dependencies: ["Settings"], swiftSettings: strict),
         .target(name: "Permissions", dependencies: ["Settings", "PrivateAPI"], swiftSettings: strict),
         .target(name: "Settings", swiftSettings: strict),
-        .target(name: "SpaceSwitching", dependencies: ["Input", "Settings", "SpaceSwitchCore", "PrivateAPI"], swiftSettings: strict),
+        .target(
+            name: "SpaceSwitching",
+            dependencies: ["DesktopModel", "Input", "Settings", "SpaceSwitchCore", "PrivateAPI"],
+            swiftSettings: strict
+        ),
+        .target(name: "DesktopModel", swiftSettings: strict),
         .target(name: "SpaceSwitchCore", dependencies: ["PrivateAPI"]),
         .target(name: "PrivateAPI"),
         .target(name: "VirtualDisplayAPI"),
@@ -33,6 +39,7 @@ let package = Package(
             dependencies: ["AppShell", "SettingsUI", "SpaceSwitching", "Input", "Permissions", "Settings", "TestSupport"],
             swiftSettings: strict
         ),
+        .testTarget(name: "DesktopModelTests", dependencies: ["DesktopModel"], swiftSettings: strict),
         .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: strict),
         .testTarget(name: "PermissionsTests", dependencies: ["Permissions", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings", "TestSupport"], swiftSettings: strict),

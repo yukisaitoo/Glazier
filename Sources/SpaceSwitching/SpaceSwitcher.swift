@@ -1,4 +1,5 @@
 import AppKit
+import DesktopModel
 import Input
 import PrivateAPI
 import SpaceSwitchCore
@@ -95,8 +96,9 @@ private func coreWillSwitch() {
 }
 
 private func coreDidSwitch(_ index: UInt32) {
-    // Asked here because the core's check reads the core's state, which belongs to this thread.
-    let isMissionControlOpen = checksMissionControl && ssc_is_mission_control_active()
+    // Not the core's own check: that one reads the Dock's windows, which show nothing of Mission Control on macOS 27.
+    // See docs/research/spaces.md "Mission Control and App Exposé are read from the window manager's overlay windows".
+    let isMissionControlOpen = checksMissionControl && MissionControl.gesture() == .missionControl
     DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.onDidSwitch(Int(index), isMissionControlOpen) } }
 }
 

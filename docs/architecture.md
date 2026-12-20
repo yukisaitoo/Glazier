@@ -15,11 +15,11 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | `SettingsUI` | exists | The SwiftUI settings window and its model. It reads and writes no setting itself: `AppShell` fills the model in and carries out what the window asks for. |
 | `Switcher` | planned | Switcher panel, tiles, thumbnails, selection, Dock previews, app windows panel. |
 | `Snapping` | planned | Layout specs, frame maths, repeat-press cycling, the frame-setting chain, drag-to-snap and its preview. |
-| `SpaceSwitching` | exists | The Swift wrapper around the core and the gesture tap, and the Space number box: a pure policy and layout, and the panel that carries them out. |
+| `SpaceSwitching` | exists | The Swift wrapper around the core and the gesture tap, and the Space number box: a pure policy and layout, and the panel that carries them out. It asks `DesktopModel` whether Mission Control is open. |
 | `SpaceSwitchCore` | exists | The C core that fakes the swipe, from InstantSpaceSwitcher. Its state is unlocked: every call into it is made on the tap thread, by `SpaceSwitching`. |
 | `Actions` | exists | The list of every user action and the one dispatcher. A hotkey, a gesture, a menu item and the control channel all end in the same call. |
 | `Input` | exists | The only hotkey registry and the only event-tap service. |
-| `DesktopModel` | planned | The only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
+| `DesktopModel` | started | So far only Mission Control detection, from the AltTab fork, in Swift 6 mode. Planned, with Phase 3: the only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
 | `Permissions` | exists | The permission flow, what to do when a permission changes, the one owner of permission state, and the onboarding window. Onboarding lives here and not in `SettingsUI` because it follows AltTab's. |
 | `Settings` | exists | Typed settings under prefixed keys, and the shortcut value type. Later the one-time import from the three source apps. |
 | `PrivateAPI` | exists | Every private symbol the app calls, declared once, in a C header. |

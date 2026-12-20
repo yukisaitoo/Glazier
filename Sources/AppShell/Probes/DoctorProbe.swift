@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import DesktopModel
 import Input
 import PrivateAPI
 import SpaceSwitchCore
@@ -25,7 +26,10 @@ enum DoctorProbe {
     /// `keyTap` adds a check that listens to the keyboard for a moment. macOS may answer it with a permission
     /// prompt, so it only runs when asked for.
     static func run(keyTap: Bool) async -> Result {
-        var checks = spaceChecks() + [eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), dockWindows(), windowListTimes()]
+        var checks = spaceChecks() + [
+            eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), spaceTransition(), dockWindows(), windowManagerGesture(),
+            windowListTimes()
+        ]
         if keyTap { checks.append(listenOnlyKeyTap()) }
         return Result(
             macOS: ProcessInfo.processInfo.operatingSystemVersionString,
@@ -113,6 +117,30 @@ enum DoctorProbe {
         let ofTheDock = windows.filter { $0[kCGWindowOwnerName as String] as? String == "Dock" }
         let layers = ofTheDock.compactMap { $0[kCGWindowLayer as String] as? Int }.sorted()
         return Check(name: "dock window layers", passed: true, detail: "\(layers)")
+    }
+
+    /// Not a pass or fail: the gesture the window manager's overlays show, which is how Mission Control is told, and
+    /// the levels of its on-screen windows. With nothing up the gesture is `none`.
+    /// See docs/research/spaces.md "Mission Control and App Exposé are read from the window manager's overlay windows".
+    private static func windowManagerGesture() -> Check {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let owner = MissionControlOverlay.windowManagerProcessName
+        let itsWindows = windows.filter { $0[kCGWindowOwnerName as String] as? String == owner }
+        let levels = itsWindows.compactMap { $0[kCGWindowLayer as String] as? Int }.sorted()
+        return Check(name: "window manager gesture", passed: true, detail: "\(MissionControl.gesture()), its window levels: \(levels)")
+    }
+
+    /// The private call that says whether a display is in the middle of a Space transition. The Space number box
+    /// uses it to tell when a slide is over. With no switch under way it answers false.
+    private static func spaceTransition() -> Check {
+        let name = "space transition call"
+        guard SpaceTransitionCallIsAvailable() else { return Check(name: name, passed: false, detail: "missing") }
+        let uuid = CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID())?.takeRetainedValue()
+        guard let display = uuid.flatMap({ CFUUIDCreateString(nil, $0) }) else {
+            return Check(name: name, passed: false, detail: "no display")
+        }
+        let answer = DisplayIsInSpaceTransition(display)
+        return Check(name: name, passed: true, detail: "exists, main display in a transition: \(answer)")
     }
 
     /// Not a pass or fail: how long the two window list calls take that the Space core makes on the tap thread, one

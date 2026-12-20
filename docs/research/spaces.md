@@ -70,12 +70,32 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **How verified:** `UNVERIFIED (read in source)`.
 - **Relied on by:** `DesktopModel`. Open question for Phase 3: an instant switch makes the transition far shorter. `UNVERIFIED (inferred)` that the timing then needs retuning.
 
-## Mission Control cannot be detected from the Dock's Accessibility notifications on macOS 27
+## Mission Control cannot be detected from the Dock on macOS 27
 
-- **Rule:** The Dock's `AXExpose*` notifications no longer fire on macOS 27. Mission Control is detected from its overlay windows instead.
-- **Evidence:** `AltTab: src/macos/MissionControl.swift:5-20`. ISS detects it by counting Dock windows at layers 18 and 20 (`ISS: OverlayDetectionTests.swift:5-7`, data from macOS 26.2).
-- **How verified:** `UNVERIFIED (read in source)`. The two apps use different methods. Phase 3 picks one.
-- **Relied on by:** `DesktopModel`. Snapping and space switching both pause while Mission Control is open.
+- **Rule:** On macOS 27 the Dock's `AXExpose*` notifications no longer fire, and the Dock no longer puts windows at layers 18 and 20 while Mission Control or App Exposé is up. Both older ways of telling report "nothing is up", with no error.
+- **Evidence:** `AltTab: src/macos/MissionControl.swift:5-20`, measured there on macOS 27.0 (26A428) on 2026-09-16. ISS counts Dock windows at layers 18 and 20 (`ISS: OverlayDetectionTests.swift:5-7`, data from macOS 26.2). Seen here on 2026-12-20: with the number box asking the core's Dock-layer check, the owner switched Space inside Mission Control and the box was shown. `scripts/doctor.sh` lists no Dock window at those layers with nothing up, which says nothing about Mission Control itself.
+- **How verified:** `UNVERIFIED (read in source)` for the Dock's windows during Mission Control: nobody has listed them here with it open. The owner's report fits and does not prove it.
+- **Verified on:** not yet.
+- **Recheck when:** any macOS update.
+- **Relied on by:** `SpaceSwitching` no longer asks the core for Mission Control. **Open:** the core still uses the Dock-layer count to tell App Exposé at the start of a trackpad swipe (`ssc_is_expose_detected_in_window_list`), so on macOS 27 it never sees App Exposé and a swipe made there is turned into an instant switch like any other. Phase 3 gives the core the answer from `DesktopModel`.
+
+## Mission Control and App Exposé are read from the window manager's overlay windows
+
+- **Rule:** For as long as one of its gestures is up, the `WindowManager` process has overlay windows on screen: a shield at level 19 that covers each screen during Mission Control and App Exposé, a bar of Spaces at level 14 during Mission Control only, and an overlay at level 18 during Show Desktop. Owner name, level and bounds can be read from `CGWindowListCopyWindowInfo` without Screen Recording. Window names cannot. A shield only counts when it is at least as large as a screen: with Stage Manager, some Macs list a 66 by 82 surface at level 19 while nothing is up. With Stage Manager on there is no Show Desktop overlay at all.
+- **Evidence:** `AltTab: src/macos/MissionControlOverlay.swift`, `MissionControlOverlaySpecs.md`, measured there on macOS 27.0 (26A428) on 2026-09-17 and 2026-09-26. The read costs a median of about 0.25 ms there, and 0.16 ms here (see `main-thread.md`).
+- **How verified:** `VERIFIED (test: MissionControlOverlayTests)` for the rule as code, on made-up surfaces. `UNVERIFIED (read in source)` that macOS 27.2.1 draws those overlays at those levels. `scripts/doctor.sh`, check `window manager gesture`, shows the resting state here: no gesture, and the window manager's own windows at two desktop levels only.
+- **Verified on:** macOS 27.2.1, 2026-12-20, the resting state only.
+- **Recheck when:** any macOS update. If the number box shows after a switch made inside Mission Control, this is the first thing to check: run `scripts/doctor.sh` while Mission Control is open and read the levels.
+- **Relied on by:** `DesktopModel` (`MissionControlOverlay`, `MissionControl`), and through it the Space number box.
+
+## A switch lands before the Dock's slide is over
+
+- **Rule:** With the quick slide, `NSWorkspace.activeSpaceDidChangeNotification` arrives while the new Space is still sliding in. macOS announces neither the start nor the end of the slide. `CGSManagedDisplayIsAnimating(connection, displayUUID)` answers whether a display is in a Space transition, so the end is found by asking again and again. The call takes about 30 microseconds.
+- **Evidence:** The owner, 2026-12-20: with the slide on, the number's half second seemed to start at the switch and not when the Space had come to rest. InstantSpaceSwitcher starts its timer at the same moment (`ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:108`, `Core/AppDelegate.swift:35-39`). The call is declared as yabai declares it. Timed here: 1000 calls in 32 ms, answering false with no switch under way.
+- **How verified:** `VERIFIED (command)` that the call exists and answers false at rest: `scripts/doctor.sh`, check `space transition call`. `UNVERIFIED (inferred)` for everything else: that it answers true during the Dock's sped-up slide, and that the notification comes before the slide ends. The app logs `slide over ... after the switch landed, animation seen: ...` for each number shown with the slide on. A wait of about 100 ms with no animation seen means the call does not see the slide.
+- **Verified on:** macOS 27.2.1, 2026-12-20, existence and the resting answer only.
+- **Recheck when:** any macOS update, or the number fades too early after a slide.
+- **Relied on by:** `SpaceSwitching` (`SlideEndPolicy`, `SpaceNumberPanel.watchSlide`). If the call is missing or never answers true, the number's time starts about 100 ms after the switch lands.
 
 ## Not carried over yet
 

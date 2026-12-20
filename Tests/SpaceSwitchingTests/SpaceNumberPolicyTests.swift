@@ -12,6 +12,11 @@ import Testing
         .didSwitch(index: index, isMissionControlOpen: missionControl)
     }
 
+    /// A number shown with its timer started at once, as it is without the slide.
+    private func shown(_ number: String) -> SpaceNumberPolicy.Effect {
+        .show(number, startsTimer: true)
+    }
+
     /// Feeds the events in order and returns the effect of each.
     private func effects(of events: [Event], settings: SpaceSettings) -> [SpaceNumberPolicy.Effect?] {
         var policy = SpaceNumberPolicy()
@@ -19,8 +24,8 @@ import Testing
     }
 
     @Test func theNumberCountsSpacesFromOne() {
-        #expect(effects(of: [landed(0)], settings: jump) == [.show("1")])
-        #expect(effects(of: [landed(11)], settings: slide) == [.show("12")])
+        #expect(effects(of: [landed(0)], settings: jump) == [.show("1", startsTimer: true)])
+        #expect(effects(of: [landed(11)], settings: jump) == [.show("12", startsTimer: true)])
     }
 
     @Test func nothingShowsWhileTheSettingIsOff() {
@@ -35,7 +40,7 @@ import Testing
 
     @Test func theNumberFadesWhenItsTimeIsUp() {
         var policy = SpaceNumberPolicy()
-        #expect(policy.effect(of: landed(1), settings: jump) == .show("2"))
+        #expect(policy.effect(of: landed(1), settings: jump) == .show("2", startsTimer: true))
         #expect(policy.isShowing)
         #expect(policy.effect(of: .timerFired, settings: jump) == .fadeOut)
         #expect(!policy.isShowing)
@@ -43,32 +48,43 @@ import Testing
     }
 
     @Test func aJumpWhileTheBoxIsUpOnlyBlanksTheNumber() {
-        #expect(effects(of: [landed(1), .willSwitch, landed(2)], settings: jump) == [.show("2"), .blank, .show("3")])
+        #expect(effects(of: [landed(1), .willSwitch, landed(2)], settings: jump) == [shown("2"), .blank, shown("3")])
     }
 
     @Test func aBlankBoxStillFadesWhenTheSwitchNeverLands() {
-        #expect(effects(of: [landed(1), .willSwitch, .timerFired], settings: jump) == [.show("2"), .blank, .fadeOut])
+        #expect(effects(of: [landed(1), .willSwitch, .timerFired], settings: jump) == [shown("2"), .blank, .fadeOut])
     }
 
     @Test func aJumpWhileTheBoxIsHiddenOrFadingHidesItAtOnce() {
         #expect(effects(of: [.willSwitch], settings: jump) == [.hideNow])
-        #expect(effects(of: [landed(1), .timerFired, .willSwitch], settings: jump) == [.show("2"), .fadeOut, .hideNow])
+        #expect(effects(of: [landed(1), .timerFired, .willSwitch], settings: jump) == [shown("2"), .fadeOut, .hideNow])
     }
 
     @Test func aSlideLeavesTheOldNumberOnItsSpace() {
-        #expect(effects(of: [landed(1), .willSwitch, landed(2)], settings: slide) == [.show("2"), nil, .show("3")])
+        let waiting = SpaceNumberPolicy.Effect.show("2", startsTimer: false)
+        #expect(effects(of: [landed(1), .willSwitch, landed(2)], settings: slide) == [waiting, nil, .show("3", startsTimer: false)])
+    }
+
+    @Test func withTheSlideTheNumbersTimeStartsWhenTheSlideEnds() {
+        let events: [Event] = [landed(1), .slideEnded, .slideEnded, .timerFired]
+        #expect(effects(of: events, settings: slide) == [.show("2", startsTimer: false), .startTimer, nil, .fadeOut])
+    }
+
+    @Test func withoutTheSlideTheEndOfASlideMeansNothing() {
+        #expect(effects(of: [landed(1), .slideEnded], settings: jump) == [shown("2"), nil])
+        #expect(effects(of: [.slideEnded], settings: slide) == [nil])
     }
 
     @Test func turningTheSettingOffHidesABoxThatIsUp() {
         var policy = SpaceNumberPolicy()
-        #expect(policy.effect(of: landed(1), settings: jump) == .show("2"))
+        #expect(policy.effect(of: landed(1), settings: jump) == shown("2"))
         #expect(policy.effect(of: .settingsChanged, settings: off) == .hideNow)
         #expect(!policy.isShowing)
         #expect(policy.effect(of: .settingsChanged, settings: off) == nil)
     }
 
     @Test func aSettingsChangeThatKeepsTheNumberOnDoesNothing() {
-        #expect(effects(of: [landed(1), .settingsChanged], settings: jump) == [.show("2"), nil])
+        #expect(effects(of: [landed(1), .settingsChanged], settings: jump) == [shown("2"), nil])
     }
 
     @Test func theBoxIsOnEverySpaceOnlyWithoutTheSlide() {

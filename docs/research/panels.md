@@ -11,6 +11,15 @@ Windows the app floats over everything else and that never take focus: the Space
 - **Recheck when:** a macOS update.
 - **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`). The probe does not show that the box is in front of a full-screen app or of the menu bar.
 
+## A material in a clear window is shaped with a mask image
+
+- **Rule:** An `NSVisualEffectView` that fills a clear, borderless window gets its rounded shape from `maskImage`: a small rounded-square image with cap insets, which AppKit stretches. The mask shapes the material itself. A corner radius on the view's layer is not used for this.
+- **Evidence:** The box was first shaped by a layer corner radius, as in `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:31-35`. The owner saw, after real Space switches on 2026-12-20, "a slight background overhang on the corners": the box curved, with something square behind it. Captures of the screen around the box made by the probe showed clean corners with the layer radius, while the box appeared, stayed and faded, so the overhang was never reproduced. The mask image and `hasShadow = false` were put in against the two likely causes: a material not clipped by the layer, and a shadow taken from the square window.
+- **How verified:** `VERIFIED (command)` that the masked box is rounded on screen and offscreen: `scripts/probe-space-number.sh`, picture `space-number.json-on-screen.png`, and `scripts/render.sh`. `UNVERIFIED (inferred)` that this removes what the owner saw.
+- **Verified on:** macOS 27.2.1, 2026-12-20.
+- **Recheck when:** a square shows behind the box's corners.
+- **Relied on by:** `SpaceSwitching` (`SpaceNumberView`, `SpaceNumberPanel`).
+
 ## A window on every Space stays on screen through a Space switch
 
 - **Rule:** A window with `.canJoinAllSpaces` is on screen before, during and after a switch, so it can stay up through switches made one after another. A window without it stays on the Space it was ordered in on: an instant switch takes it off screen at once, and the Dock's slide carries it away with its Space. `.fullScreenAuxiliary` lets either kind show over a full-screen app.

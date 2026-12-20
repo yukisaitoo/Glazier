@@ -7,6 +7,7 @@ All rows: **How verified:** `UNVERIFIED (read in source)`, except where the tabl
 Declared in `Sources/PrivateAPI` and called by Glazier so far:
 
 - `CGSMainConnectionID`, `CGSCopyManagedDisplaySpaces`, `CGSGetActiveSpace` and `CGSCopySpacesForWindows`, as weak imports with `SpaceCallsAreAvailable` to check for them. All four link with no extra framework search path and answer on macOS 27.2.1 (`VERIFIED (command)`: `scripts/doctor.sh`). On 2026-12-17 it reported the active Space as the built-in display's current Space, and a window's Space as one in the Space list. See also `spaces.md` "The Space list is an array of per-display dictionaries".
+- `CGSManagedDisplayIsAnimating`, behind `DisplayIsInSpaceTransition`, as a weak import with `SpaceTransitionCallIsAvailable` to check for it. None of the three source apps uses it. It exists and answers false with no switch under way on macOS 27.2.1 (`VERIFIED (command)`: `scripts/doctor.sh`, check `space transition call`). What it answers during a slide is not yet seen: see `spaces.md` "A switch lands before the Dock's slide is over".
 - `TCCAccessCheckAuditToken` and `TCCAccessPreflight`, behind `TccCheckOwnAccess` and `TccPreflight`. They are looked up with `dlsym` in `/System/Library/PrivateFrameworks/TCC.framework/TCC` at first use, so nothing is linked. Both are found and answer on macOS 27.2 (`VERIFIED (command)`: `scripts/probe-permissions.sh`, see `permissions.md`).
 
 ## Symbols

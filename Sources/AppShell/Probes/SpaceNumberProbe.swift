@@ -20,6 +20,8 @@ enum SpaceNumberProbe {
         var pixelWidth = 0
         var pixelHeight = 0
         var path = ""
+        /// A picture of the screen around the box, with whatever is behind it.
+        var onScreenPath = ""
         var frontmostBefore = ""
         var frontmostAfter = ""
         var errors: [String] = []
@@ -57,6 +59,10 @@ enum SpaceNumberProbe {
             }
             (result.pixelWidth, result.pixelHeight, result.path) = (bitmap.pixelsWide, bitmap.pixelsHigh, capturePath)
             try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: capturePath))
+            if let onScreen = try await WindowCapture.image(ofScreenIn: window.frame.insetBy(dx: -40, dy: -40)) {
+                result.onScreenPath = capturePath.replacingOccurrences(of: ".png", with: "-on-screen.png")
+                try onScreen.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: result.onScreenPath))
+            }
         } catch {
             result.errors.append("capture: \(error)")
         }
