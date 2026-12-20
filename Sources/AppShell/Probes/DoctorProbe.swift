@@ -25,7 +25,7 @@ enum DoctorProbe {
     /// `keyTap` adds a check that listens to the keyboard for a moment. macOS may answer it with a permission
     /// prompt, so it only runs when asked for.
     static func run(keyTap: Bool) async -> Result {
-        var checks = spaceChecks() + [eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), dockWindows()]
+        var checks = spaceChecks() + [eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), dockWindows(), windowListTimes()]
         if keyTap { checks.append(listenOnlyKeyTap()) }
         return Result(
             macOS: ProcessInfo.processInfo.operatingSystemVersionString,
@@ -113,6 +113,29 @@ enum DoctorProbe {
         let ofTheDock = windows.filter { $0[kCGWindowOwnerName as String] as? String == "Dock" }
         let layers = ofTheDock.compactMap { $0[kCGWindowLayer as String] as? Int }.sorted()
         return Check(name: "dock window layers", passed: true, detail: "\(layers)")
+    }
+
+    /// Not a pass or fail: how long the two window list calls take that the Space core makes on the tap thread, one
+    /// at the start of a swipe and one on every instant switch.
+    /// See docs/research/main-thread.md "Work done inside a tap callback delays the user's input".
+    private static func windowListTimes() -> Check {
+        let calls: [(String, CGWindowListOption)] = [
+            ("on screen", [.optionOnScreenOnly]), ("on screen without the desktop", [.optionOnScreenOnly, .excludeDesktopElements])
+        ]
+        let clock = ContinuousClock()
+        let details = calls.map { name, options in
+            var count = 0
+            let times = (0..<50).map { _ in
+                clock.measure { count = CGWindowListCopyWindowInfo(options, kCGNullWindowID).map(CFArrayGetCount) ?? 0 }
+            }.sorted()
+            return "\(name): median \(milliseconds(times[25])) ms, worst of 50 \(milliseconds(times[49])) ms, \(count) windows"
+        }
+        return Check(name: "window list call time", passed: true, detail: details.joined(separator: ". "))
+    }
+
+    private static func milliseconds(_ duration: Duration) -> String {
+        let (seconds, attoseconds) = duration.components
+        return String(format: "%.2f", Double(seconds) * 1000 + Double(attoseconds) / 1e15)
     }
 }
 #endif

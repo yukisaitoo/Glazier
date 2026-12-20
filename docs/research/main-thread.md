@@ -22,9 +22,13 @@ The main thread is one budget shared by all three features. All entries: **How v
 
 ## Work done inside a tap callback delays the user's input
 
-- **Rule:** ISS calls `CGWindowListCopyWindowInfo` inside its tap callback at every swipe start, and again on every instant switch.
-- **Evidence:** `ISS: ISS.c:563, 514`.
-- **Relied on by:** `SpaceSwitching` should read that answer from `DesktopModel` instead, once Phase 3 lands.
+- **Rule:** ISS calls `CGWindowListCopyWindowInfo` inside its tap callback at every swipe start, and again on every instant switch. Glazier's core does the same on the tap thread, and once more when a switch lands while the Space number box is on. The call is cheap here: a fraction of a millisecond with a handful of windows on screen.
+- **Evidence:** `ISS: ISS.c:563, 514`. Timed here, 50 calls each, with 6 windows on screen: the on-screen list took a median of 0.16 ms and at worst 3.85 ms, and the on-screen list without desktop elements a median of 0.09 ms and at worst 0.17 ms.
+- **How verified:** `VERIFIED (command)`: `scripts/doctor.sh`, check `window list call time`.
+- **Verified on:** macOS 27.2.1, 2026-12-20.
+- **Recheck when:** a macOS update, or swipes feel late with many windows open.
+- **Limits of the evidence:** Timed on the main thread of a probe that does nothing else, not inside a tap callback. One desktop with few windows: the time for dozens of windows was not measured. The slow call was one of 50 and which one was not recorded.
+- **Relied on by:** `SpaceSwitching` should read that answer from `DesktopModel` instead, once Phase 3 lands. Nothing forces it sooner.
 
 ## Some AppKit types are main-thread only, some are not
 
