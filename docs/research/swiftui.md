@@ -19,3 +19,12 @@ How SwiftUI's own views behave on macOS, where the code had to work around it.
 - **Verified on:** macOS 27.2.1, 2026-12-17.
 - **Recheck when:** a macOS update.
 - **Relied on by:** `SettingsUI` (`SettingsWindow`).
+
+## Mission Control drops a sidebar label's icon
+
+- **Rule:** In a sidebar-style `List`, the icon of a `Label` whose style is left to the list is drawn on a layer with the compositing filter `vibrantColorMatrixSourceOver`. The label's text is drawn on a layer with the plain filter `vibrantColorMatrix`. While Mission Control is open, its shrunken picture of the window shows the text and not the icons, and they are back when it closes. The app draws nothing new in that time. Giving the icon a style of its own changes how it is drawn: `.foregroundStyle(.primary)` or `.secondary` puts it on the plain filter, as the text is, and `.tint` on no filter at all. Swapping the image for a `Text` that holds it does not help: the icon's place keeps the compositing filter. Of the three styles, `.secondary` is nearest the list's own look in a window at the back. `.primary` stays bright white there, and `.tint` stays blue.
+- **Evidence:** The owner saw the icons vanish in the release build's settings window on 2026-12-20. `scripts/probe-window-watch.sh com.yukisaitoo.Glazier 20` ran while they opened Mission Control: 701 captures of the window, and its picture never changed. The layer outline of the sidebar before and after the change shows the two filters. An offscreen render with the front window's look drew the list's own icon style black, as it draws `.primary` and `.secondary`, and `.tint` blue: so the list's own style is a vibrant grey in the front window too, not the accent colour.
+- **How verified:** `VERIFIED (command)` for how each is drawn: `scripts/probe-settings-window.sh general`, then read `build/probe/settings-window-general.json.png.layers.txt` under `CellHostingView`. `UNVERIFIED (inferred)` that the compositing filter is why Mission Control drops the icon, and that the icons now stay: the owner has not looked yet.
+- **Verified on:** macOS 27.2.1, 2026-12-20.
+- **Recheck when:** a macOS update. If Mission Control draws such layers again, the icon can go back to `Label(title, systemImage:)`.
+- **Relied on by:** `SettingsUI` (`SettingsSidebar`). The selected row's highlight is AppKit's and has the same compositing filter, so it may also be missing in Mission Control. Nothing here can change that.

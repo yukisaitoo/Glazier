@@ -13,6 +13,8 @@ enum SettingsWindowProbe {
         var pixelWidth = 0
         var pixelHeight = 0
         var path = ""
+        /// The window's layers as text. See `LayerOutline`.
+        var layersPath = ""
         var frontmostBefore = ""
         var frontmostAfter = ""
         var errors: [String] = []
@@ -38,6 +40,12 @@ enum SettingsWindowProbe {
             try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: capturePath))
         } catch {
             result.errors.append("\(error)")
+        }
+        if let shown = window.window {
+            result.layersPath = capturePath + ".layers.txt"
+            do { try LayerOutline.text(of: shown).write(toFile: result.layersPath, atomically: true, encoding: .utf8) } catch {
+                result.errors.append("\(error)")
+            }
         }
         result.frontmostAfter = frontmostApp
         return result

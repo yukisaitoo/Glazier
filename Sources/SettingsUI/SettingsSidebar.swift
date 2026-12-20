@@ -6,7 +6,10 @@ struct SettingsSidebar: View {
 
     var body: some View {
         List(model.pages, selection: selectedPage) { page in
-            Label(page.title, systemImage: page.symbol)
+            // The icon's style is set, not left to the list. The list's own choice is drawn with a compositing filter,
+            // and Mission Control leaves such a layer out of its picture of the window.
+            // See docs/research/swiftui.md "Mission Control drops a sidebar label's icon".
+            Label { Text(page.title) } icon: { Image(systemName: page.symbol).foregroundStyle(.secondary) }
         }
         .listStyle(.sidebar)
     }
