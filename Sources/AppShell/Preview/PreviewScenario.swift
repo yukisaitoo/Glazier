@@ -35,7 +35,6 @@ struct PreviewScenario: Identifiable, Equatable {
     }
 
     private static let grantHint = "In the preview, Open System Settings opens nothing and allows the permission at once."
-    private static let reopenedHint = "The app cannot show this today: nothing opens this window again once setup is finished."
 
     private static let onboarding = [
         scenario("onboarding-accessibility-missing", "Onboarding", "Nothing allowed yet", .onboarding, hint: grantHint) {
@@ -43,10 +42,6 @@ struct PreviewScenario: Identifiable, Equatable {
         },
         scenario("onboarding-screen-recording-missing", "Onboarding", "Screen recording still to allow", .onboarding, hint: grantHint) {
             ($0.screenRecording, $0.hasStarted) = (.notGranted, false)
-        },
-        scenario("onboarding-all-allowed", "Onboarding", "Opened again, everything allowed", .onboarding, hint: reopenedHint),
-        scenario("onboarding-skipped", "Onboarding", "Opened again, screen recording skipped", .onboarding, hint: reopenedHint) {
-            $0.screenRecording = .skipped
         }
     ]
 

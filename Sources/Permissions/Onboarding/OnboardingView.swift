@@ -2,20 +2,17 @@ import SwiftUI
 
 /// The window a new user sees first. It walks the two macOS permissions one step at a time. Everything it
 /// shows is decided by `PermissionFlow` from the two statuses it is given.
+///
+/// It has nothing to say once no step is left: the app closes the window at that moment, and nothing opens it
+/// again until a permission is missing.
 public struct OnboardingView: View {
     public struct Actions {
         public var grant: (PermissionFlow.Step) -> Void
         public var continueWithoutScreenRecording: () -> Void
-        public var close: () -> Void
 
-        public init(
-            grant: @escaping (PermissionFlow.Step) -> Void = { _ in },
-            continueWithoutScreenRecording: @escaping () -> Void = {},
-            close: @escaping () -> Void = {}
-        ) {
+        public init(grant: @escaping (PermissionFlow.Step) -> Void = { _ in }, continueWithoutScreenRecording: @escaping () -> Void = {}) {
             self.grant = grant
             self.continueWithoutScreenRecording = continueWithoutScreenRecording
-            self.close = close
         }
     }
 
@@ -39,7 +36,7 @@ public struct OnboardingView: View {
             // The rows and their wording are the Permissions page's, so the two cannot disagree.
             Form {
                 PermissionRow(.accessibility, status: accessibility)
-                PermissionRow(.screenRecording, status: screenRecording, grant: grantAfterSkip)
+                PermissionRow(.screenRecording, status: screenRecording)
                     .foregroundStyle(state(of: .screenRecording) == .upcoming ? .secondary : .primary)
             }
             .formStyle(.grouped)
@@ -61,19 +58,24 @@ public struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Set Up Glazier")
                     .font(.title2.weight(.semibold))
-                Text(explanation)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let liveStep {
+                    Text(explanation(for: liveStep))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
 
-    private var explanation: String {
+    private var liveStep: PermissionFlow.Step? {
+        PermissionFlow.liveStep(accessibility: accessibility, screenRecording: screenRecording)
+    }
+
+    private func explanation(for step: PermissionFlow.Step) -> String {
         let instruction = "Turn on Glazier in the list that opens, then come back here."
-        switch PermissionFlow.liveStep(accessibility: accessibility, screenRecording: screenRecording) {
+        switch step {
         case .accessibility: return "Glazier needs your permission to move and switch windows. \(instruction)"
         case .screenRecording: return "Window previews need one more permission. \(instruction)"
-        case nil: return "Glazier is ready."
         }
     }
 
@@ -83,29 +85,14 @@ public struct OnboardingView: View {
             if PermissionFlow.showsWaiveOption(accessibility: accessibility, screenRecording: screenRecording) {
                 Button("Not Now", action: actions.continueWithoutScreenRecording)
             }
-            switch PermissionFlow.primaryAction(accessibility: accessibility, screenRecording: screenRecording) {
-            case .close:
-                Button("Done", action: actions.close)
-                    .keyboardShortcut(.defaultAction)
-            case .grant:
-                Button(PermissionRow.grantTitle, action: grantLiveStep)
+            if let liveStep {
+                Button(PermissionRow.grantTitle) { actions.grant(liveStep) }
                     .keyboardShortcut(.defaultAction)
             }
         }
     }
 
-    /// Set when the Screen Recording row offers to grant a skipped permission after all.
-    private var grantAfterSkip: (() -> Void)? {
-        guard PermissionFlow.offersGrantAfterSkip(accessibility: accessibility, screenRecording: screenRecording) else { return nil }
-        return { actions.grant(.screenRecording) }
-    }
-
     private func state(of step: PermissionFlow.Step) -> PermissionFlow.StepState {
         PermissionFlow.state(of: step, accessibility: accessibility, screenRecording: screenRecording)
-    }
-
-    private func grantLiveStep() {
-        guard let step = PermissionFlow.liveStep(accessibility: accessibility, screenRecording: screenRecording) else { return }
-        actions.grant(step)
     }
 }

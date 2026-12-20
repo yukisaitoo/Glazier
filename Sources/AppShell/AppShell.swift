@@ -76,8 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissions = tracker
         onboarding.actions = OnboardingView.Actions(
             grant: { [weak self] in self?.grant($0) },
-            continueWithoutScreenRecording: { tracker.setScreenRecordingSkipped(true) },
-            close: { [weak self] in self?.onboarding.close() }
+            continueWithoutScreenRecording: { tracker.setScreenRecordingSkipped(true) }
         )
         tracker.onReading = { [weak self] in self?.permissionsWereRead() }
         tracker.start()

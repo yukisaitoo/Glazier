@@ -33,11 +33,6 @@ public enum PermissionFlow {
         case upcoming
     }
 
-    public enum PrimaryAction: Sendable {
-        case grant
-        case close
-    }
-
     /// The step the user is on, or `nil` when nothing is left to resolve. Accessibility comes first. Screen
     /// Recording only blocks while it is `.notGranted`: `.skipped` resolves it just as `.granted` does.
     public static func liveStep(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> Step? {
@@ -65,22 +60,10 @@ public enum PermissionFlow {
         liveStep(accessibility: accessibility, screenRecording: screenRecording) == nil
     }
 
-    /// Whether the Screen Recording row offers to grant after all, for a user who reopens the window having
-    /// changed their mind. Not while Accessibility is missing: that step comes first.
-    public static func offersGrantAfterSkip(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> Bool {
-        screenRecording == .skipped && accessibility == .granted
-    }
-
-    /// What the window shows for Screen Recording. Undoing a skip clears the setting at once, but the status
-    /// stays `.skipped` until the next check reports, which can take seconds. Meanwhile the step is shown live,
-    /// so the main button grants and does not close.
+    /// What the window shows for Screen Recording. Undoing a skip, which the Permissions page in Settings offers,
+    /// clears the setting at once, but the status stays `.skipped` until the next check reports, which can take
+    /// seconds. Meanwhile the step is shown as not granted.
     public static func shownScreenRecording(_ status: PermissionStatus, skipSetting: Bool) -> PermissionStatus {
         status == .skipped && !skipSetting ? .notGranted : status
-    }
-
-    /// The bottom bar's main button. At launch the window closes by itself once complete, so "Done" only shows
-    /// on a window opened again later.
-    public static func primaryAction(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> PrimaryAction {
-        isComplete(accessibility: accessibility, screenRecording: screenRecording) ? .close : .grant
     }
 }

@@ -48,8 +48,7 @@ final class PreviewSession {
         model.grant = { [weak self] step in self?.changePermissions { $0.grant(step) } }
         onboarding.actions = OnboardingView.Actions(
             grant: { [weak self] step in self?.changePermissions { $0.grant(step) } },
-            continueWithoutScreenRecording: { [weak self] in self?.changePermissions { $0.skipScreenRecording() } },
-            close: { [weak self] in self?.onboarding.close() }
+            continueWithoutScreenRecording: { [weak self] in self?.changePermissions { $0.skipScreenRecording() } }
         )
     }
 

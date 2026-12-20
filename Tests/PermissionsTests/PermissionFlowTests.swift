@@ -29,25 +29,11 @@ final class PermissionFlowTests: XCTestCase {
         XCTAssertFalse(PermissionFlow.showsWaiveOption(accessibility: .granted, screenRecording: .skipped))
     }
 
-    func testOnlyASkippedScreenRecordingOffersGrantOnceAccessibilityIsGranted() {
-        XCTAssertTrue(PermissionFlow.offersGrantAfterSkip(accessibility: .granted, screenRecording: .skipped))
-        XCTAssertFalse(PermissionFlow.offersGrantAfterSkip(accessibility: .granted, screenRecording: .granted))
-        XCTAssertFalse(PermissionFlow.offersGrantAfterSkip(accessibility: .granted, screenRecording: .notGranted))
-        XCTAssertFalse(PermissionFlow.offersGrantAfterSkip(accessibility: .notGranted, screenRecording: .skipped))
-    }
-
-    func testPrimaryActionGrantsUntilCompleteThenCloses() {
-        XCTAssertEqual(PermissionFlow.primaryAction(accessibility: .notGranted, screenRecording: .notGranted), .grant)
-        XCTAssertEqual(PermissionFlow.primaryAction(accessibility: .granted, screenRecording: .notGranted), .grant)
-        XCTAssertEqual(PermissionFlow.primaryAction(accessibility: .granted, screenRecording: .granted), .close)
-        XCTAssertEqual(PermissionFlow.primaryAction(accessibility: .granted, screenRecording: .skipped), .close)
-    }
-
-    /// Right after Grant on a skipped step the status still reads `.skipped`; the window must offer to grant, not close.
+    /// Right after a skip is undone the status still reads `.skipped`, and the window must show the step as live.
     func testAnUndoneSkipShowsTheStepLiveBeforeTheCheckReports() {
         let shown = PermissionFlow.shownScreenRecording(.skipped, skipSetting: false)
         XCTAssertEqual(shown, .notGranted)
-        XCTAssertEqual(PermissionFlow.primaryAction(accessibility: .granted, screenRecording: shown), .grant)
+        XCTAssertEqual(PermissionFlow.liveStep(accessibility: .granted, screenRecording: shown), .screenRecording)
         XCTAssertEqual(PermissionFlow.shownScreenRecording(.skipped, skipSetting: true), .skipped)
         XCTAssertEqual(PermissionFlow.shownScreenRecording(.granted, skipSetting: false), .granted)
         XCTAssertEqual(PermissionFlow.shownScreenRecording(.notGranted, skipSetting: false), .notGranted)

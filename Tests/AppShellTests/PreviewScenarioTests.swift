@@ -29,8 +29,6 @@ import Testing
     @Test func theOnboardingScenariosAreOnTheStepTheirNameSays() throws {
         #expect(try liveStep("onboarding-accessibility-missing") == .accessibility)
         #expect(try liveStep("onboarding-screen-recording-missing") == .screenRecording)
-        #expect(try liveStep("onboarding-all-allowed") == nil)
-        #expect(try scenario("onboarding-skipped").state.screenRecording == .skipped)
     }
 
     @Test func theMenuOffersSetupOnlyWhileAPermissionIsMissing() throws {
