@@ -38,6 +38,7 @@ let package = Package(
         .testTarget(name: "SettingsTests", dependencies: ["Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsUITests", dependencies: ["SettingsUI", "Input"], swiftSettings: strict),
         .testTarget(name: "SpaceSwitchCoreTests", dependencies: ["SpaceSwitchCore"], swiftSettings: strict),
+        .testTarget(name: "SpaceSwitchingTests", dependencies: ["SpaceSwitching", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict)
     ],
     swiftLanguageModes: [.v6]

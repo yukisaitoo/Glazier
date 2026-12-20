@@ -9,6 +9,8 @@ public struct SpaceSettings: Equatable, Sendable {
     public var overridesSwipe: Bool
     /// Leaves swipes alone while App Exposé is open, by looking at the Dock's windows.
     public var detectsOverlays: Bool
+    /// Shows the Space's number in a box for a moment after a switch.
+    public var showsNumber: Bool
 
     // A dev build starts with the feature off, so it cannot act on the same keys and swipes as a running
     // InstantSpaceSwitcher until the owner turns it on.
@@ -20,12 +22,14 @@ public struct SpaceSettings: Equatable, Sendable {
     public static let isSmoothKey = SettingKey(.spaces, "smoothSwitching", default: false)
     public static let overridesSwipeKey = SettingKey(.spaces, "swipeOverride", default: false)
     public static let detectsOverlaysKey = SettingKey(.spaces, "overlayDetection", default: true)
+    public static let showsNumberKey = SettingKey(.spaces, "showsNumber", default: false)
 
-    public init(isEnabled: Bool, isSmooth: Bool, overridesSwipe: Bool, detectsOverlays: Bool) {
+    public init(isEnabled: Bool, isSmooth: Bool, overridesSwipe: Bool, detectsOverlays: Bool, showsNumber: Bool = false) {
         self.isEnabled = isEnabled
         self.isSmooth = isSmooth
         self.overridesSwipe = overridesSwipe
         self.detectsOverlays = detectsOverlays
+        self.showsNumber = showsNumber
     }
 
     public init(from store: SettingsStore) {
@@ -33,6 +37,7 @@ public struct SpaceSettings: Equatable, Sendable {
         isSmooth = store.value(Self.isSmoothKey)
         overridesSwipe = store.value(Self.overridesSwipeKey)
         detectsOverlays = store.value(Self.detectsOverlaysKey)
+        showsNumber = store.value(Self.showsNumberKey)
     }
 
     public func write(to store: SettingsStore) {
@@ -40,5 +45,6 @@ public struct SpaceSettings: Equatable, Sendable {
         store.set(isSmooth, for: Self.isSmoothKey)
         store.set(overridesSwipe, for: Self.overridesSwipeKey)
         store.set(detectsOverlays, for: Self.detectsOverlaysKey)
+        store.set(showsNumber, for: Self.showsNumberKey)
     }
 }

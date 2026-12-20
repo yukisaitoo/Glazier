@@ -53,5 +53,6 @@ Evidence lines name files in the three source apps. Paths are relative to each a
 | [preferences.md](preferences.md) | Where settings are stored, and what a test must do to leave none behind. |
 | [main-thread.md](main-thread.md) | What blocks the main thread and why it matters to event taps. |
 | [offscreen-rendering.md](offscreen-rendering.md) | Drawing views to an image with no window on screen. |
+| [panels.md](panels.md) | Windows that float over everything and never take focus: the Space number box. |
 | [live-testing.md](live-testing.md) | What a test can do to a real window without disturbing the person using the Mac. |
 | [virtual-display.md](virtual-display.md) | A display with no hardware behind it, as a place for tests. Not yet usable. |
