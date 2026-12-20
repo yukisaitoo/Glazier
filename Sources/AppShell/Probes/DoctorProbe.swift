@@ -27,7 +27,7 @@ enum DoctorProbe {
     /// prompt, so it only runs when asked for.
     static func run(keyTap: Bool) async -> Result {
         var checks = spaceChecks() + [
-            eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), spaceTransition(), dockWindows(), windowManagerGesture(),
+            eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), dockWindows(), windowManagerGesture(),
             windowListTimes()
         ]
         if keyTap { checks.append(listenOnlyKeyTap()) }
@@ -128,19 +128,6 @@ enum DoctorProbe {
         let itsWindows = windows.filter { $0[kCGWindowOwnerName as String] as? String == owner }
         let levels = itsWindows.compactMap { $0[kCGWindowLayer as String] as? Int }.sorted()
         return Check(name: "window manager gesture", passed: true, detail: "\(MissionControl.gesture()), its window levels: \(levels)")
-    }
-
-    /// The private call that says whether a display is in the middle of a Space transition. The Space number box
-    /// uses it to tell when a slide is over. With no switch under way it answers false.
-    private static func spaceTransition() -> Check {
-        let name = "space transition call"
-        guard SpaceTransitionCallIsAvailable() else { return Check(name: name, passed: false, detail: "missing") }
-        let uuid = CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID())?.takeRetainedValue()
-        guard let display = uuid.flatMap({ CFUUIDCreateString(nil, $0) }) else {
-            return Check(name: name, passed: false, detail: "no display")
-        }
-        let answer = DisplayIsInSpaceTransition(display)
-        return Check(name: name, passed: true, detail: "exists, main display in a transition: \(answer)")
     }
 
     /// Not a pass or fail: how long the two window list calls take that the Space core makes on the tap thread, one

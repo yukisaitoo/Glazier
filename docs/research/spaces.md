@@ -85,17 +85,17 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **Evidence:** `AltTab: src/macos/MissionControlOverlay.swift`, `MissionControlOverlaySpecs.md`, measured there on macOS 27.0 (26A428) on 2026-09-17 and 2026-09-26. The read costs a median of about 0.25 ms there, and 0.16 ms here (see `main-thread.md`).
 - **How verified:** `VERIFIED (test: MissionControlOverlayTests)` for the rule as code, on made-up surfaces. `UNVERIFIED (read in source)` that macOS 27.2.1 draws those overlays at those levels. `scripts/doctor.sh`, check `window manager gesture`, shows the resting state here: no gesture, and the window manager's own windows at two desktop levels only.
 - **Verified on:** macOS 27.2.1, 2026-12-20, the resting state only.
-- **Recheck when:** any macOS update. If the number box shows after a switch made inside Mission Control, this is the first thing to check: run `scripts/doctor.sh` while Mission Control is open and read the levels.
-- **Relied on by:** `DesktopModel` (`MissionControlOverlay`, `MissionControl`), and through it the Space number box.
+- **Recheck when:** any macOS update. If the number box shows after a switch made inside Mission Control, read the app's log: each landed switch writes `landed on Space N ...` with the window manager's windows (level and size) at the swipe and at the landing.
+- **Relied on by:** `DesktopModel` (`MissionControlOverlay`, `MissionControl`), and through it the Space number box. **Open:** on 2026-12-20, with this method asked only at the landing, the owner still saw the number as Mission Control closed. Not yet known whether the overlays were missing or the switch landed after they had gone. The box now also asks when the swipe is posted.
 
-## A switch lands before the Dock's slide is over
+## The end of the Dock's quick slide cannot be read from CGSManagedDisplayIsAnimating
 
-- **Rule:** With the quick slide, `NSWorkspace.activeSpaceDidChangeNotification` arrives while the new Space is still sliding in. macOS announces neither the start nor the end of the slide. `CGSManagedDisplayIsAnimating(connection, displayUUID)` answers whether a display is in a Space transition, so the end is found by asking again and again. The call takes about 30 microseconds.
-- **Evidence:** The owner, 2026-12-20: with the slide on, the number's half second seemed to start at the switch and not when the Space had come to rest. InstantSpaceSwitcher starts its timer at the same moment (`ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:108`, `Core/AppDelegate.swift:35-39`). The call is declared as yabai declares it. Timed here: 1000 calls in 32 ms, answering false with no switch under way.
-- **How verified:** `VERIFIED (command)` that the call exists and answers false at rest: `scripts/doctor.sh`, check `space transition call`. `UNVERIFIED (inferred)` for everything else: that it answers true during the Dock's sped-up slide, and that the notification comes before the slide ends. The app logs `slide over ... after the switch landed, animation seen: ...` for each number shown with the slide on. A wait of about 100 ms with no animation seen means the call does not see the slide.
-- **Verified on:** macOS 27.2.1, 2026-12-20, existence and the resting answer only.
-- **Recheck when:** any macOS update, or the number fades too early after a slide.
-- **Relied on by:** `SpaceSwitching` (`SlideEndPolicy`, `SpaceNumberPanel.watchSlide`). If the call is missing or never answers true, the number's time starts about 100 ms after the switch lands.
+- **Rule:** With the quick slide on, asking `CGSManagedDisplayIsAnimating(connection, displayUUID)` from the moment `NSWorkspace.activeSpaceDidChangeNotification` arrives never answers true. So that call does not tell when the slide is over. Nothing else known here does either: macOS announces neither end of the slide.
+- **Evidence:** A build of 2026-12-20 asked about every 8 ms for 100 ms after each landed switch, on the display the number box was on. The owner made 13 switches with the slide on, by trackpad: all 13 logged `animation seen: false`. The call exists, takes about 30 microseconds and answers false at rest. It was declared as yabai declares it. That build's code is gone: the commit after `d0a930a` removed it.
+- **How verified:** `VERIFIED (command)` on that build only: `/usr/bin/log show --info --predicate 'subsystem == "com.yukisaitoo.Glazier.dev"'` after the switches, lines `slide over ... animation seen: false`. No script repeats it.
+- **Verified on:** macOS 27.2.1, 2026-12-20.
+- **Limits of the evidence:** It does not say why. Either the call does not cover a slide the Dock plays, or the notification only arrives once the slide is over. The log line `landed on Space N, ... after the swipe` gives the time from the swipe to the notification, which tells the two apart: a few milliseconds means the notification comes first.
+- **Relied on by:** nothing. The Space number's half second starts when the switch lands, as in InstantSpaceSwitcher (`ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:108`). **Open:** the owner would have it start when the Space has come to rest.
 
 ## Not carried over yet
 

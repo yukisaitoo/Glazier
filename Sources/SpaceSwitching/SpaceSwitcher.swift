@@ -1,6 +1,7 @@
 import AppKit
 import DesktopModel
 import Input
+import os
 import PrivateAPI
 import SpaceSwitchCore
 
@@ -92,15 +93,48 @@ public final class SpaceSwitcher {
 // class, so that Swift does not take them for main-actor code.
 
 private func coreWillSwitch() {
+    if checksMissionControl { switchStart = (ContinuousClock.now, MissionControlLook()) }
     DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.onWillSwitch() } }
 }
 
 private func coreDidSwitch(_ index: UInt32) {
-    // Not the core's own check: that one reads the Dock's windows, which show nothing of Mission Control on macOS 27.
-    // See docs/research/spaces.md "Mission Control and App Exposé are read from the window manager's overlay windows".
-    let isMissionControlOpen = checksMissionControl && MissionControl.gesture() == .missionControl
+    var isMissionControlOpen = false
+    if checksMissionControl {
+        // Looked at when the swipe is posted and again now: a switch made inside Mission Control may only land as
+        // Mission Control closes.
+        let landing = MissionControlLook()
+        isMissionControlOpen = landing.gesture == .missionControl || switchStart?.look.gesture == .missionControl
+        let waited = switchStart.map { (ContinuousClock.now - $0.time).formatted(.units(allowed: [.milliseconds], width: .narrow)) }
+        let start = switchStart?.look.description ?? "not looked at"
+        switchLog.info("""
+            landed on Space \(index + 1), \(waited ?? "?", privacy: .public) after the swipe. \
+            At the swipe: \(start, privacy: .public). Now: \(landing.description, privacy: .public)
+            """)
+    }
+    switchStart = nil
     DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.onDidSwitch(Int(index), isMissionControlOpen) } }
 }
+
+/// What the window manager had on screen at one moment: the gesture that reads as, and the levels and sizes of its
+/// windows, for the log.
+private struct MissionControlLook {
+    let gesture: MissionControlOverlay.Gesture
+    let description: String
+
+    // Not the core's own check: that one reads the Dock's windows, which show nothing of Mission Control on macOS 27.
+    // See docs/research/spaces.md "Mission Control and App Exposé are read from the window manager's overlay windows".
+    init() {
+        let surfaces = MissionControl.surfaces()
+        gesture = MissionControl.gesture(in: surfaces)
+        let ofTheWindowManager = surfaces.filter { $0.ownerName == MissionControlOverlay.windowManagerProcessName }
+        let windows = ofTheWindowManager.map { "\($0.layer ?? 0) \(Int($0.bounds?.width ?? 0))x\(Int($0.bounds?.height ?? 0))" }
+        description = "\(gesture), window manager windows [\(windows.joined(separator: ", "))]"
+    }
+}
+
+/// When the swipe of the switch under way was posted, and what the window manager showed then. Tap thread only.
+private nonisolated(unsafe) var switchStart: (time: ContinuousClock.Instant, look: MissionControlLook)?
+private let switchLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "spaces")
 
 /// Whether a landed switch is reported with Mission Control's state. The check lists every window on screen, so it
 /// is skipped when nobody uses the answer. Read and written under the rule the core's own state follows: on the

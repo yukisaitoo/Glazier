@@ -10,16 +10,6 @@ bool SpaceCallsAreAvailable(void) {
         && &CGSGetActiveSpace != NULL && &CGSCopySpacesForWindows != NULL;
 }
 
-extern bool CGSManagedDisplayIsAnimating(CGSConnectionID connection, CFStringRef displayIdentifier) __attribute__((weak_import));
-
-bool SpaceTransitionCallIsAvailable(void) {
-    return &CGSManagedDisplayIsAnimating != NULL && &CGSMainConnectionID != NULL;
-}
-
-bool DisplayIsInSpaceTransition(CFStringRef displayIdentifier) {
-    return SpaceTransitionCallIsAvailable() && CGSManagedDisplayIsAnimating(CGSMainConnectionID(), displayIdentifier);
-}
-
 static void *tccSymbol(const char *name) {
     static void *framework;
     static dispatch_once_t once;
