@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeys: HotkeyRegistry?
     private var eventTaps: EventTapService?
     private var spaceSwitcher: SpaceSwitcher?
+    private lazy var spaceNumber = SpaceNumberPanel(settings: SpaceSettings(from: settings))
     private var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
     private var hasStarted = false
@@ -226,14 +227,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return log.error("macOS refused the gesture tap, so Space switching is off")
         }
         spaceSwitcher = switcher
+        let spaceNumber = spaceNumber
+        switcher.onWillSwitch = { spaceNumber.switchWillStart() }
+        switcher.onDidSwitch = { spaceNumber.switchDidLand(index: $0, isMissionControlOpen: $1) }
         dispatcher.setHandler(for: .previousSpace) { switcher.switchSpace(.left) }
         dispatcher.setHandler(for: .nextSpace) { switcher.switchSpace(.right) }
         log.info("space switching started")
     }
 
-    /// Saves the settings and makes the running app match them: the gesture tap, the two handlers and the hotkeys.
+    /// Saves the settings and makes the running app match them: the gesture tap, the two handlers, the Space number
+    /// box and the hotkeys.
     private func applySpaceSettings(_ spaceSettings: SpaceSettings) {
         spaceSettings.write(to: settings)
+        spaceNumber.update(spaceSettings)
         if !spaceSettings.isEnabled, let spaceSwitcher {
             spaceSwitcher.stop()
             self.spaceSwitcher = nil

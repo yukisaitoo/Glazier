@@ -15,7 +15,7 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | `SettingsUI` | exists | The SwiftUI settings window and its model. It reads and writes no setting itself: `AppShell` fills the model in and carries out what the window asks for. |
 | `Switcher` | planned | Switcher panel, tiles, thumbnails, selection, Dock previews, app windows panel. |
 | `Snapping` | planned | Layout specs, frame maths, repeat-press cycling, the frame-setting chain, drag-to-snap and its preview. |
-| `SpaceSwitching` | exists | The Swift wrapper around the core and the gesture tap. Later the space number box. |
+| `SpaceSwitching` | exists | The Swift wrapper around the core and the gesture tap, and the Space number box: a pure policy and layout, and the panel that carries them out. |
 | `SpaceSwitchCore` | exists | The C core that fakes the swipe, from InstantSpaceSwitcher. Its state is unlocked: every call into it is made on the tap thread, by `SpaceSwitching`. |
 | `Actions` | exists | The list of every user action and the one dispatcher. A hotkey, a gesture, a menu item and the control channel all end in the same call. |
 | `Input` | exists | The only hotkey registry and the only event-tap service. |

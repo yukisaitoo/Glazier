@@ -12,6 +12,7 @@ enum ProbeCommand: Equatable {
     case desktopSnapshot(compareTo: String?, ignoringProcess: Int32?, output: String)
     case settingsWindow(page: String, output: String)
     case windowCaptures(folder: String, output: String)
+    case spaceNumber(output: String)
     case doctor(keyTap: Bool, output: String)
     case accessibilityOutline(pid: Int32, depth: Int, output: String)
 
@@ -47,6 +48,8 @@ enum ProbeCommand: Equatable {
             return .doctor(keyTap: arguments.contains("--key-tap"), output: output)
         case "settings-window":
             return .settingsWindow(page: value(after: "--page", in: arguments) ?? "general", output: output)
+        case "space-number":
+            return .spaceNumber(output: output)
         case "window-captures":
             guard let folder = value(after: "--dir", in: arguments) else {
                 throw ArgumentError(message: "window-captures needs --dir <folder>")

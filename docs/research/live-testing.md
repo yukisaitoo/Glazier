@@ -94,6 +94,15 @@ The tools: `GlazierFixture` opens one plain window in a separate process. A dev 
 - **Verified on:** macOS 27.2, 2026-12-19.
 - **Relied on by:** `SettingsWindowProbe.captureEveryPage`.
 
+## A capture of one window shows a material with nothing behind it
+
+- **Rule:** A capture made with `SCContentFilter(desktopIndependentWindow:)` holds that window alone. A window whose background is a material (`NSVisualEffectView`) comes back as a flat fill in the material's tint, with no trace of the windows behind it. A window with alpha 1 at status-bar level is captured like any other.
+- **Evidence:** The Space number box captured over a browser window: a flat dark grey rounded square with a white number, 280 by 280 pixels for 140 by 140 points, the same picture as the offscreen render in dark.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-space-number.sh`, then look at `build/probe/space-number.json.png`.
+- **Verified on:** macOS 27.2.1, 2026-12-20, system appearance dark.
+- **Recheck when:** a macOS update.
+- **Relied on by:** `SpaceNumberProbe`. How a material looks over real windows can only be judged by eye.
+
 ## Not yet known
 
 - What a capture costs in time, and whether it works for a window on another Space.

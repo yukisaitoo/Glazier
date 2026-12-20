@@ -14,7 +14,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - `scripts/icon.sh Resources`: draw the app icon to PNGs in `build/icon` as macOS shows it. The icon is `Resources/AppIcon.icon`: edit its SVG layers and `icon.json` by hand.
 - `scripts/action.sh <name>`: run an action in the running dev build through the control channel. No keys, no windows.
 - `scripts/doctor.sh`: read-only report on permissions, private APIs and event taps. Run it after a macOS update. Never add `--key-tap` without the owner's go-ahead: macOS may show a permission prompt.
-- `scripts/probe-*.sh`: live checks run by the dev build (`--probe`). They open a fixture window, so say so before running one. `probe-virtual-display.sh` changes the screen resolution while it runs: never run it without the owner's go-ahead for that run.
+- `scripts/probe-*.sh`: live checks run by the dev build (`--probe`). They put a window on screen, so say so before running one. `probe-virtual-display.sh` changes the screen resolution while it runs: never run it without the owner's go-ahead for that run.
 - Don't open Xcode to develop. There is no Xcode project. Xcode must be installed all the same: `scripts/build.sh` and `scripts/icon.sh` use tools that ship inside it.
 
 ## Where things are

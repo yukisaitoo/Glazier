@@ -18,7 +18,8 @@ public final class SpaceSwitcher {
     /// Runs when a switch is about to be posted.
     public var onWillSwitch: () -> Void = {}
     /// Runs when a switch this app made has landed, with the new Space's position from the left, starting at 0.
-    public var onDidSwitch: (Int) -> Void = { _ in }
+    /// `isMissionControlOpen` is only worked out while `SpaceSettings.showsNumber` is on, and is false otherwise.
+    public var onDidSwitch: (Int, _ isMissionControlOpen: Bool) -> Void = { _, _ in }
 
     // The core's callbacks are plain C function pointers with no context, so they find the switcher here.
     fileprivate static weak var active: SpaceSwitcher?
@@ -64,6 +65,7 @@ public final class SpaceSwitcher {
         ssc_set_smooth_switching(settings.isSmooth)
         ssc_set_swipe_override(settings.overridesSwipe)
         ssc_set_overlay_detection_enabled(settings.detectsOverlays)
+        checksMissionControl = settings.showsNumber
     }
 
     private func observe() {
@@ -93,5 +95,12 @@ private func coreWillSwitch() {
 }
 
 private func coreDidSwitch(_ index: UInt32) {
-    DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.onDidSwitch(Int(index)) } }
+    // Asked here because the core's check reads the core's state, which belongs to this thread.
+    let isMissionControlOpen = checksMissionControl && ssc_is_mission_control_active()
+    DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.onDidSwitch(Int(index), isMissionControlOpen) } }
 }
+
+/// Whether a landed switch is reported with Mission Control's state. The check lists every window on screen, so it
+/// is skipped when nobody uses the answer. Read and written under the rule the core's own state follows: on the
+/// tap thread, or before the tap exists.
+private nonisolated(unsafe) var checksMissionControl = false

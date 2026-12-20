@@ -42,6 +42,11 @@ import Testing
         }
     }
 
+    @Test func parsesSpaceNumber() throws {
+        let arguments = ["Glazier", "--probe", "space-number", "--out", "/tmp/a.json"]
+        #expect(try ProbeCommand.parse(arguments) == .spaceNumber(output: "/tmp/a.json"))
+    }
+
     @Test func parsesAccessibilityOutline() throws {
         let arguments = ["Glazier", "--probe", "accessibility-outline", "--pid", "42", "--depth", "6", "--out", "/tmp/a.json"]
         #expect(try ProbeCommand.parse(arguments) == .accessibilityOutline(pid: 42, depth: 6, output: "/tmp/a.json"))

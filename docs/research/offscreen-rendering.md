@@ -51,9 +51,17 @@ Drawing a view to an image with nothing on screen, so UI can be reviewed without
 - **Recheck when:** any macOS update, or a change to `OffscreenRenderer`.
 - **Relied on by:** anyone reviewing a render. Judge a sidebar from a capture of the real window: `scripts/gallery.sh --captures`.
 
+## A material draws offscreen as a flat fill
+
+- **Rule:** An `NSVisualEffectView` drawn through `cacheDisplay` comes out as one flat colour that follows the appearance: light grey in light, dark grey in dark. Its layer's rounded corners are kept, and so is what is drawn on top of it. Nothing behind it shows through and nothing is blurred. So a render shows a panel's shape, size and type, and not how the material looks over real windows.
+- **Evidence:** Renders of `SpaceNumberView` (HUD material, corner radius 18) on 2026-12-20: a flat rounded square with the number on it, in both appearances.
+- **How verified:** `VERIFIED (command)`: `scripts/render.sh build/renders`, then look at `space-number-light.png` and `space-number-dark.png`. `VERIFIED (test: SpaceNumberViewTests.drawsTheNumber)` that what is on top of the material is drawn.
+- **Verified on:** macOS 27.2.1, 2026-12-20.
+- **Recheck when:** a macOS update, or a change to `OffscreenRenderer`.
+- **Relied on by:** anyone reviewing a render of a panel. A capture of the real window does not show the material either: see `live-testing.md` "A capture of one window shows a material with nothing behind it". Judge a material by eye, in the preview.
+
 ## Not yet known
 
-- Whether materials (blur, glass) draw offscreen. The switcher panel and the snap preview use them. `cacheDisplay` reads the view's own drawing, and a material is composited by the window server from what is behind the window, so expect a flat fill at best. To test in Phase 2 with the space number box, the first real panel.
 - Larger text sizes and Increase Contrast. Not tried yet.
 - Whether the selected-row highlight of a sidebar list draws offscreen now that the window reports the key appearance.
 - Bitmap scale. The renders came out at 2x on this Mac. What decides the scale for a window that is on no screen has not been checked.

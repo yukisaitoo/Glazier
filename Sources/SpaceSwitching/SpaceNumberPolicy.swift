@@ -29,7 +29,9 @@ public struct SpaceNumberPolicy: Equatable, Sendable {
     /// Seconds the box takes to fade out.
     public static let fadeTime = 0.2
 
-    /// Whether a number, or the blank box between two switches, is up and not yet fading.
+    /// Whether a number, or the blank box between two switches, is up and not yet fading. Kept here because the
+    /// panel cannot be asked: a window's alpha does not say how far a fade has got.
+    /// See docs/research/panels.md "Setting alpha through the animator ends a fade that is under way".
     public private(set) var isShowing = false
 
     public init() {}
