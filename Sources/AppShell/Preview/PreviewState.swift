@@ -47,8 +47,6 @@ struct PreviewState: Equatable {
     var systemShortcuts: Set<Shortcut> = []
     /// The shortcuts macOS is taken to turn down, and how.
     var failures: [Shortcut: HotkeyRegistry.Failure] = [:]
-    /// Whether the built pages also show the settings their features do not have yet.
-    var showsSketchRows = false
 
     /// Whether the menu offers "Finish Setting Up Glazier…".
     var offersSetup: Bool { !hasStarted }
@@ -105,7 +103,6 @@ struct PreviewState: Equatable {
         (model.accessibility, model.screenRecording) = (accessibility, screenRecording)
         model.shortcutRows = shortcutRows
         model.version = "Version 0.1.0"
-        model.showsSketchRows = showsSketchRows
     }
 }
 #endif

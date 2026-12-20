@@ -98,8 +98,6 @@ public final class SettingsModel {
     #if DEBUG
     /// Lists the sketch pages in the sidebar. Only the preview turns it on.
     public var showsSketchPages = false
-    /// Adds to the built pages the settings their features do not have yet. Only the preview turns it on.
-    public var showsSketchRows = false
     #endif
 
     public var setLoginItem: (Bool) -> Void = { _ in }

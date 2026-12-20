@@ -3,6 +3,7 @@ import AppKit
 import Foundation
 import Permissions
 import SettingsUI
+import SpaceSwitching
 import SwiftUI
 import Testing
 import TestSupport
@@ -15,6 +16,7 @@ import TestSupport
 @Suite struct ScenarioRenderGallery {
     /// The page's share of the settings window: its width less the sidebar, its height less the title bar.
     private static let pageSize = CGSize(width: 500, height: 390)
+    private static let appearances = [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)]
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] != nil))
     func writeScenarioRenders() throws {
@@ -54,6 +56,15 @@ import TestSupport
             let view = OnboardingView(accessibility: state.accessibility, screenRecording: state.screenRecording)
             try write(view, size: NSHostingView(rootView: view).fittingSize, scenario, to: folder)
             return "image"
+        case .spaceNumber(let isBlank):
+            for (suffix, appearance) in Self.appearances {
+                // The second Space, as the preview shows it.
+                let view = SpaceNumberView()
+                view.number = isBlank ? "" : "2"
+                let bitmap = try #require(OffscreenRenderer.render(view, size: view.frame.size, appearance: appearance))
+                try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))
+            }
+            return "image"
         case .settings(let page):
             let model = SettingsModel()
             model.page = page
@@ -69,7 +80,7 @@ import TestSupport
 
     private func write(_ view: some View, size: CGSize, _ scenario: PreviewScenario, to folder: URL) throws {
         let title = scenario.state.shortcuts.first { $0.id == scenario.recordsShortcutOf }?.title
-        for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearance) in Self.appearances {
             let bitmap = try #require(OffscreenRenderer.render(view, size: size, appearance: appearance) { hosted in
                 if let title { hosted.pressShortcutButton(titled: title) }
             })

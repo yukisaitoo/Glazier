@@ -30,7 +30,7 @@ let package = Package(
         .testTarget(name: "ActionsTests", dependencies: ["Actions", "Input", "Settings"], swiftSettings: strict),
         .testTarget(
             name: "AppShellTests",
-            dependencies: ["AppShell", "SettingsUI", "Input", "Permissions", "Settings", "TestSupport"],
+            dependencies: ["AppShell", "SettingsUI", "SpaceSwitching", "Input", "Permissions", "Settings", "TestSupport"],
             swiftSettings: strict
         ),
         .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: strict),

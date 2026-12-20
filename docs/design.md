@@ -44,7 +44,7 @@ Every state of each page is drawn in `build/gallery/index.html` after `scripts/g
 | General | Open at Login, Show in menu bar. |
 | Window Snapping | The feature's switch, drag to snap, restore on drag away, repeat behaviour, margins, ignored apps. Its shortcuts are on the Shortcuts page. |
 | Window Switcher | The feature's switch, appearance, what is shown, Dock previews, exceptions. Its shortcuts are on the Shortcuts page. |
-| Spaces | Switch Spaces instantly (the whole feature), Transition (None or Quick slide), Also apply to trackpad swipes. Later the space number box. Its shortcuts are on the Shortcuts page. |
+| Spaces | Switch Spaces instantly (the whole feature), Transition (None or Quick slide), Also apply to trackpad swipes, Show the Space number after switching. Its shortcuts are on the Shortcuts page. |
 | Shortcuts | Every shortcut in the app on one page, and nowhere else. Related shortcuts share a box under a heading (Spaces, Halves, Quarters and so on), in one long page that scrolls. Each is a standard button: click it to record a new one, and click the small cross beside it to remove it. A shortcut with a problem gets one sentence under it that says what is wrong and what to do, and so does a shortcut that was just typed and turned down. Restore Defaults. |
 | Permissions | What is granted, what each grant enables, and an Open System Settings button for one that is missing. |
 | About | Version, license, the projects Glazier is built on. |

@@ -10,6 +10,9 @@ struct PreviewScenario: Identifiable, Equatable {
         case onboarding
         case menu
         case settings(SettingsPage)
+        /// The Space number box as it is after a switch to the second Space, or, with `isBlank`, as it is when the
+        /// next switch has started and not yet landed.
+        case spaceNumber(isBlank: Bool)
     }
 
     /// Also the name of the scenario's pictures in the gallery.
@@ -23,7 +26,7 @@ struct PreviewScenario: Identifiable, Equatable {
     /// The ID of the shortcut row whose button starts out listening for keys.
     var recordsShortcutOf: String?
 
-    static let all: [PreviewScenario] = onboarding + menu + general + spaces + shortcuts + permissions + about + sketches
+    static let all: [PreviewScenario] = onboarding + menu + general + spaces + spaceNumber + shortcuts + permissions + about + sketches
 
     private static func scenario(
         _ id: String, _ group: String, _ title: String, _ surface: Surface, hint: String? = nil,
@@ -66,7 +69,20 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("spaces-off", "Spaces", "Off", .settings(.spaces)) { $0.spaces.isEnabled = false },
         scenario("spaces-on", "Spaces", "On, no transition", .settings(.spaces)),
         scenario("spaces-quick-slide", "Spaces", "On, quick slide", .settings(.spaces)) { $0.spaces.isSmooth = true },
-        scenario("spaces-swipes", "Spaces", "On, trackpad swipes too", .settings(.spaces)) { $0.spaces.overridesSwipe = true }
+        scenario("spaces-swipes", "Spaces", "On, trackpad swipes too", .settings(.spaces)) { $0.spaces.overridesSwipe = true },
+        scenario("spaces-number", "Spaces", "On, Space number shown", .settings(.spaces)) { $0.spaces.showsNumber = true }
+    ]
+
+    private static let spaceNumberHint = "In the preview the box goes after half a second, as it does in use: pick it again to see it "
+        + "again. The picture shows its shape and type, not its material."
+
+    private static let spaceNumber = [
+        scenario("space-number", "Space number", "After a switch", .spaceNumber(isBlank: false), hint: spaceNumberHint) {
+            $0.spaces.showsNumber = true
+        },
+        scenario("space-number-blank", "Space number", "Between two fast switches", .spaceNumber(isBlank: true), hint: spaceNumberHint) {
+            $0.spaces.showsNumber = true
+        }
     ]
 
     // Key codes: 123 and 124 are the left and right arrow keys, 43 is the comma key.
@@ -121,9 +137,6 @@ struct PreviewScenario: Identifiable, Equatable {
     private static let sketches = [
         scenario("sketch-window-snapping", "Sketches", "Window Snapping page", .settings(.windowSnapping), hint: sketchHint),
         scenario("sketch-window-switcher", "Sketches", "Window Switcher page", .settings(.windowSwitcher), hint: sketchHint),
-        scenario("sketch-spaces", "Sketches", "Spaces page with the Space number", .settings(.spaces), hint: "The last box is a sketch.") {
-            $0.showsSketchRows = true
-        },
         scenario("sketch-shortcuts", "Sketches", "Every shortcut the finished app has", .settings(.shortcuts), hint: sketchHint) {
             $0.shortcuts = PreviewState.ShortcutSlot.finishedApp
         }

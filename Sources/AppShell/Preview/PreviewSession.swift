@@ -3,6 +3,7 @@ import Actions
 import AppKit
 import Permissions
 import SettingsUI
+import SpaceSwitching
 
 /// What a dev build runs when it is started with `--preview`: the app's real windows and menu on made-up data,
 /// for looking at states that are hard to reach for real. It starts no permission tracking, hotkeys, event taps
@@ -15,6 +16,7 @@ final class PreviewSession {
     private var menuBarItem: MenuBarItem?
     private var picker: PreviewPicker?
     private var state = PreviewState()
+    private lazy var spaceNumber = SpaceNumberPanel(settings: state.spaces)
 
     init(dispatcher: Dispatcher, onboarding: OnboardingWindow, settingsWindow: SettingsWindow) {
         self.onboarding = onboarding
@@ -91,6 +93,10 @@ final class PreviewSession {
                 try? await Task.sleep(for: .milliseconds(200))
                 settingsWindow.window?.contentView?.pressShortcutButton(titled: title)
             }
+        case .spaceNumber(let isBlank):
+            spaceNumber.update(state.spaces)
+            spaceNumber.switchDidLand(index: 1, isMissionControlOpen: false)
+            if isBlank { spaceNumber.switchWillStart() }
         case .menu:
             // On a later turn: the menu takes over the run loop until it closes, and the picker's click must finish first.
             Task { [menuBarItem] in menuBarItem?.openMenu() }
