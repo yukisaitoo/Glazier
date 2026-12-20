@@ -58,6 +58,15 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 - **How verified:** `UNVERIFIED (read in source)`. `scripts/probe-permissions.sh` printed `"trackedScreenRecording" : "granted"` on a build that holds the grant, which only shows the granted path.
 - **Relied on by:** `Permissions` (`PermissionReader`).
 
+## macOS offers to quit and reopen an app that is granted Screen Recording while it runs
+
+- **Rule:** When the user switches Screen Recording on for an app that is running, macOS asks whether to quit and reopen it. If the user agrees, macOS ends the process and starts the app again. So a grant made during onboarding can end with a second launch, which finds both permissions in place and starts the features without showing onboarding.
+- **Evidence:** The release build's first run, 2026-12-20. Process 61792 logged `space switching started` at 10:34:23, and a new process, 61880, logged it again at 10:34:30. The owner confirmed that macOS asked to restart the app on granting the optional access.
+- **How verified:** `VERIFIED (command)`, by hand, once: grant Screen Recording to a running build in System Settings, accept the restart, then `/usr/bin/log show --last 5m --info --predicate 'subsystem == "com.yukisaitoo.Glazier"'` and compare the process IDs.
+- **Verified on:** macOS 27.2.1, 2026-12-20.
+- **Recheck when:** a macOS update.
+- **Relied on by:** `Permissions` (onboarding). Nothing has to handle it: the second launch is an ordinary one. Not tried: declining the restart.
+
 ## Asking ScreenCaptureKit without the permission shows the prompt, and the call can hang
 
 - **Rule:** Calling `SCShareableContent` while Screen Recording is not granted shows the system prompt, and puts the app back in the Screen Recording list the moment the user removed it. The call can also fail to answer for a long time, and it cannot be cancelled. A check that has not answered in 6 seconds is unknown, not a denial.
