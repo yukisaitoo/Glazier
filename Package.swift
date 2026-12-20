@@ -28,15 +28,15 @@ let package = Package(
         .target(name: "TestSupport", swiftSettings: strict),
         .executableTarget(name: "GlazierFixture", dependencies: ["VirtualDisplayAPI"], swiftSettings: strict),
         .testTarget(name: "ActionsTests", dependencies: ["Actions", "Input", "Settings"], swiftSettings: strict),
-        .testTarget(name: "AppShellTests", dependencies: ["AppShell", "TestSupport"], swiftSettings: strict),
+        .testTarget(
+            name: "AppShellTests",
+            dependencies: ["AppShell", "SettingsUI", "Input", "Permissions", "Settings", "TestSupport"],
+            swiftSettings: strict
+        ),
         .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: strict),
         .testTarget(name: "PermissionsTests", dependencies: ["Permissions", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings", "TestSupport"], swiftSettings: strict),
-        .testTarget(
-            name: "SettingsUITests",
-            dependencies: ["SettingsUI", "SpaceSwitching", "Input", "Permissions", "Settings", "TestSupport"],
-            swiftSettings: strict
-        ),
+        .testTarget(name: "SettingsUITests", dependencies: ["SettingsUI", "Input"], swiftSettings: strict),
         .testTarget(name: "SpaceSwitchCoreTests", dependencies: ["SpaceSwitchCore"], swiftSettings: strict),
         .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict)
     ],

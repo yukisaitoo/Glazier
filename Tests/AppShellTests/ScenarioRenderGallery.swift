@@ -1,0 +1,71 @@
+import AppKit
+@testable import AppShell
+import Foundation
+import Permissions
+import SettingsUI
+import SwiftUI
+import Testing
+import TestSupport
+
+/// Draws every preview scenario offscreen, light and dark, as `<id>-light.png` and `<id>-dark.png`, and lists
+/// them in `scenarios.tsv` for `scripts/gallery.sh`. A menu cannot be drawn offscreen, so a menu scenario is
+/// written as `<id>.txt`, one item per line. Run it through `scripts/render.sh <dir>` or `scripts/gallery.sh`.
+/// Without GLAZIER_RENDER_DIR it does nothing.
+@MainActor
+@Suite struct ScenarioRenderGallery {
+    /// The page's share of the settings window: its width less the sidebar, its height less the title bar.
+    private static let pageSize = CGSize(width: 500, height: 390)
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] != nil))
+    func writeScenarioRenders() throws {
+        let environment = ProcessInfo.processInfo.environment
+        let folder = URL(fileURLWithPath: try #require(environment["GLAZIER_RENDER_DIR"]))
+        // A test process has no bundle and so no icon of its own: About and onboarding would show a folder.
+        if let icon = environment["GLAZIER_RENDER_ICON"].flatMap(NSImage.init(contentsOfFile:)) {
+            NSApplication.shared.applicationIconImage = icon
+        }
+        var lines: [String] = []
+        for scenario in PreviewScenario.all {
+            let kind = try write(scenario, to: folder)
+            lines.append([scenario.id, scenario.group, scenario.title, kind, scenario.hint ?? ""].joined(separator: "\t"))
+        }
+        let list = lines.joined(separator: "\n") + "\n"
+        try list.write(to: folder.appendingPathComponent("scenarios.tsv"), atomically: true, encoding: .utf8)
+    }
+
+    /// Returns what was written: "image", "tall" for an image of a page longer than the window, or "text".
+    private func write(_ scenario: PreviewScenario, to folder: URL) throws -> String {
+        let state = scenario.state
+        switch scenario.surface {
+        case .menu:
+            let entries = MenuBarItem.entries(offersSetup: state.offersSetup, hidesTestAction: true)
+            let items = entries.map { $0 == .separator ? "---" : $0.title }.joined(separator: "\n") + "\n"
+            try items.write(to: folder.appendingPathComponent("\(scenario.id).txt"), atomically: true, encoding: .utf8)
+            return "text"
+        case .onboarding:
+            let view = OnboardingView(accessibility: state.accessibility, screenRecording: state.screenRecording)
+            try write(view, size: NSHostingView(rootView: view).fittingSize, scenario, to: folder)
+            return "image"
+        case .settings(let page):
+            let model = SettingsModel()
+            model.page = page
+            state.show(in: model)
+            let view = SettingsPageView(model: model)
+            // A form scrolls, so it has no height of its own until it is told not to.
+            let unrolled = view.scrollDisabled(true).fixedSize(horizontal: false, vertical: true).frame(width: Self.pageSize.width)
+            let height = max(Self.pageSize.height, NSHostingView(rootView: unrolled).fittingSize.height)
+            try write(view, size: CGSize(width: Self.pageSize.width, height: height), scenario, to: folder)
+            return height > Self.pageSize.height ? "tall" : "image"
+        }
+    }
+
+    private func write(_ view: some View, size: CGSize, _ scenario: PreviewScenario, to folder: URL) throws {
+        let title = scenario.state.shortcuts.first { $0.id == scenario.recordsShortcutOf }?.title
+        for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            let bitmap = try #require(OffscreenRenderer.render(view, size: size, appearance: appearance) { hosted in
+                if let title { hosted.pressShortcutButton(titled: title) }
+            })
+            try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))
+        }
+    }
+}

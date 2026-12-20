@@ -90,5 +90,14 @@ struct PreviewState: Equatable {
         let problems = table.problems(systemShortcuts: systemShortcuts)
         return ShortcutAdvice.adding(to: rows, problems: problems, failures: table.registrable.compactMapValues { failures[$0] })
     }
+
+    /// Puts the values on the settings window's model. The version reads as a release build's does.
+    @MainActor
+    func show(in model: SettingsModel) {
+        (model.loginItem, model.showsMenuBarItem, model.spaces) = (loginItem, showsMenuBarItem, spaces)
+        (model.accessibility, model.screenRecording) = (accessibility, screenRecording)
+        model.shortcutRows = shortcutRows
+        model.version = "Version 0.1.0"
+    }
 }
 #endif

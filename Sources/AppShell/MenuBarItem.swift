@@ -4,12 +4,36 @@ import Settings
 
 @MainActor
 final class MenuBarItem: NSObject {
+    /// One row of the menu.
+    enum Entry: Equatable {
+        case finishSetup
+        case about
+        case settings
+        case quit
+        case separator
+        #if DEBUG
+        case testAction
+        #endif
+
+        var title: String {
+            switch self {
+            case .finishSetup: "Finish Setting Up Glazier…"
+            case .about: "About Glazier"
+            case .settings: "Settings…"
+            case .quit: "Quit Glazier"
+            case .separator: ""
+            #if DEBUG
+            case .testAction: Action.test.title
+            #endif
+            }
+        }
+    }
+
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let dispatcher: Dispatcher
     private let showSetup: () -> Void
     private let showAbout: () -> Void
-    private let setupItem = NSMenuItem(title: "Finish Setting Up Glazier…", action: #selector(finishSetup), keyEquivalent: "")
-    private let setupSeparator = NSMenuItem.separator()
+    private let hidesTestAction: Bool
 
     static let isShownKey = SettingKey(.general, "showsMenuBarItem", default: true)
 
@@ -21,37 +45,48 @@ final class MenuBarItem: NSObject {
 
     /// Whether the menu offers to open onboarding. True while a permission the app needs is missing.
     var offersSetup = false {
-        didSet { [setupItem, setupSeparator].forEach { $0.isHidden = !offersSetup } }
+        didSet { fillMenu() }
     }
 
-    init(dispatcher: Dispatcher, showSetup: @escaping () -> Void, showAbout: @escaping () -> Void) {
+    /// `hidesTestAction` leaves the dev build's test action out, so the menu reads as a release build's does.
+    init(dispatcher: Dispatcher, showSetup: @escaping () -> Void, showAbout: @escaping () -> Void, hidesTestAction: Bool = false) {
         self.dispatcher = dispatcher
         self.showSetup = showSetup
         self.showAbout = showAbout
+        self.hidesTestAction = hidesTestAction
         super.init()
         statusItem.button?.image = MenuBarGlyph.image
-        statusItem.menu = makeMenu()
+        statusItem.menu = NSMenu()
+        fillMenu()
     }
 
-    private func makeMenu() -> NSMenu {
-        let menu = NSMenu()
-        setupItem.target = self
-        [setupItem, setupSeparator].forEach { $0.isHidden = true }
-        menu.addItem(setupItem)
-        menu.addItem(setupSeparator)
-        menu.addItem(item("About Glazier", #selector(openAbout)))
-        menu.addItem(.separator())
-        menu.addItem(item("Settings…", #selector(openSettings), key: ","))
+    /// The menu from top to bottom.
+    nonisolated static func entries(offersSetup: Bool, hidesTestAction: Bool = false) -> [Entry] {
+        var entries: [Entry] = offersSetup ? [.finishSetup, .separator] : []
+        entries += [.about, .separator, .settings]
         #if DEBUG
-        menu.addItem(item(Action.test.title, #selector(runTestAction)))
+        if !hidesTestAction { entries.append(.testAction) }
         #endif
-        menu.addItem(.separator())
-        menu.addItem(item("Quit Glazier", #selector(quit), key: "q"))
-        return menu
+        return entries + [.separator, .quit]
     }
 
-    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+    private func fillMenu() {
+        statusItem.menu?.items = Self.entries(offersSetup: offersSetup, hidesTestAction: hidesTestAction).map { entry in
+            switch entry {
+            case .finishSetup: item(entry, #selector(finishSetup))
+            case .about: item(entry, #selector(openAbout))
+            case .settings: item(entry, #selector(openSettings), key: ",")
+            case .quit: item(entry, #selector(quit), key: "q")
+            case .separator: .separator()
+            #if DEBUG
+            case .testAction: item(entry, #selector(runTestAction))
+            #endif
+            }
+        }
+    }
+
+    private func item(_ entry: Entry, _ action: Selector, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: entry.title, action: action, keyEquivalent: key)
         item.target = self
         return item
     }
@@ -63,6 +98,11 @@ final class MenuBarItem: NSObject {
     #if DEBUG
     @objc private func runTestAction() {
         dispatcher.dispatch(.test, from: .menu)
+    }
+
+    /// Opens the menu as a click on the item does. It returns when the menu closes.
+    func openMenu() {
+        statusItem.button?.performClick(nil)
     }
     #endif
 
