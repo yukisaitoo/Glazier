@@ -36,8 +36,14 @@ public struct OnboardingView: View {
             // The rows and their wording are the Permissions page's, so the two cannot disagree.
             Form {
                 PermissionRow(.accessibility, status: accessibility)
-                PermissionRow(.screenRecording, status: screenRecording)
-                    .foregroundStyle(state(of: .screenRecording) == .upcoming ? .secondary : .primary)
+                // Greyed only while its step is not reached. Any style set here also replaces the grey the form gives
+                // the row's second line, so a reached row gets none.
+                if state(of: .screenRecording) == .upcoming {
+                    PermissionRow(.screenRecording, status: screenRecording)
+                        .foregroundStyle(.secondary)
+                } else {
+                    PermissionRow(.screenRecording, status: screenRecording)
+                }
             }
             .formStyle(.grouped)
             .scrollDisabled(true)

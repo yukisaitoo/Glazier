@@ -55,7 +55,7 @@ One window, two steps, one live at a time. It shows the same two rows as the Per
 
 No status icons, step numbers or cards drawn by hand: the rows are a standard grouped form, and both buttons are standard push buttons.
 
-Not built yet: a last page that lists the default shortcuts. It waits until there are features with shortcuts to list.
+Not built yet: a last page that lists the default shortcuts. It waits until there are features with shortcuts to list. Whether it is wanted, and whether a new user is told where the app lives once the window closes, is decided in Phase 7.
 
 ## How design is checked
 
