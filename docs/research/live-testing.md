@@ -77,6 +77,23 @@ The tools: `GlazierFixture` opens one plain window in a separate process. A dev 
 - **Recheck when:** a macOS update.
 - **Relied on by:** Test design. Full screen on a real display is a T5 action. Nothing may send the fixture the full-screen signal unless its window is confirmed to be on a virtual display, which `scripts/probe-virtual-display.sh` now checks.
 
+## A window at the back is drawn as a background window
+
+- **Rule:** A window ordered to the back by an app that is not active is drawn as any window behind the one in use: a switch that is on is grey, a default button has no accent colour, the title is dim and the close buttons are grey. So a capture of it shows the window's shape, sidebar and layout truthfully, and its control colours as the user rarely sees them. The offscreen renderer shows the front-window look instead: see `offscreen-rendering.md` "A window that says it has the key appearance draws active controls".
+- **Evidence:** The captures of the settings window on 2026-12-19: on the Window Snapping sketch, four switches that are on are grey in the capture and blue in the offscreen render of the same page.
+- **How verified:** `VERIFIED (command)`: `scripts/gallery.sh --captures`, then compare `build/gallery/window-windowSnapping-light.png` with `build/gallery/sketch-window-snapping-light.png`.
+- **Verified on:** macOS 27.2, 2026-12-19.
+- **Recheck when:** a macOS update.
+- **Relied on by:** anyone reading a capture from `SettingsWindowProbe`. Judge colours from the gallery's renders or from the preview.
+
+## A capture right after a change of page can show the old sidebar row in bold
+
+- **Rule:** When the settings window's page is changed from code while the window is at the back, a capture 0.7 seconds later shows the new row highlighted and the row chosen before still in bold. A change of the window's appearance makes the whole window draw again, and a capture after that is right.
+- **Evidence:** `window-windowSnapping-light.png` on 2026-12-19 showed "General" in bold with "Window Snapping" highlighted. The dark capture of the same page, taken after the appearance changed, showed "Window Snapping" in bold. After the probe was made to change the appearance once per page before capturing, every capture was right.
+- **How verified:** `VERIFIED (command)` for the captures: `scripts/gallery.sh --captures` before and after that change to `SettingsWindowProbe`. `UNVERIFIED (inferred)` for the cause. Not known: whether a window the user can see does the same when "About Glazier" in the menu changes the page. A window that is covered may simply not be drawn again until something forces it.
+- **Verified on:** macOS 27.2, 2026-12-19.
+- **Relied on by:** `SettingsWindowProbe.captureEveryPage`.
+
 ## Not yet known
 
 - What a capture costs in time, and whether it works for a window on another Space.

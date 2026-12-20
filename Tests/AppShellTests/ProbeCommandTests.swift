@@ -34,6 +34,14 @@ import Testing
         #expect(try ProbeCommand.parse(plain) == .settingsWindow(page: "general", output: "/tmp/a.json"))
     }
 
+    @Test func parsesWindowCaptures() throws {
+        let arguments = ["Glazier", "--probe", "window-captures", "--dir", "/tmp/shots", "--out", "/tmp/a.json"]
+        #expect(try ProbeCommand.parse(arguments) == .windowCaptures(folder: "/tmp/shots", output: "/tmp/a.json"))
+        #expect(throws: ProbeCommand.ArgumentError.self) {
+            try ProbeCommand.parse(["Glazier", "--probe", "window-captures", "--out", "/tmp/a.json"])
+        }
+    }
+
     @Test func parsesAccessibilityOutline() throws {
         let arguments = ["Glazier", "--probe", "accessibility-outline", "--pid", "42", "--depth", "6", "--out", "/tmp/a.json"]
         #expect(try ProbeCommand.parse(arguments) == .accessibilityOutline(pid: 42, depth: 6, output: "/tmp/a.json"))

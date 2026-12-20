@@ -1,12 +1,27 @@
 #!/bin/bash
 # Write build/gallery/index.html: every preview scenario drawn offscreen, light and dark, captioned by name.
 # Shows no windows. Open the page with: open build/gallery/index.html
+#
+# --captures also captures the real settings window on every page (live check, tier T4): a copy of the dev build
+# shows the window behind every other window for about 15 seconds and quits. It does not become the front app.
+# Needs Screen Recording granted to Glazier Dev. Without the flag the page shows the captures from the last run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="$(pwd)/build/gallery"
 mkdir -p "$OUT"
 # Pictures of scenarios that no longer exist must not stay on the page.
-find "$OUT" -maxdepth 1 -type f ! -name 'window-*.png' -delete
+find "$OUT" -maxdepth 1 -type f ! -name 'window-*.png' ! -name 'windows.tsv' -delete
+
+if [[ "${1:-}" == "--captures" ]]; then
+  scripts/build.sh >/dev/null
+  rm -f "$OUT"/window-*.png "$OUT/windows.tsv"
+  open -n -g -W "build/Glazier Dev.app" --args --probe window-captures --dir "$OUT" --out "$OUT/window-captures.json"
+  # For an array, "raw" prints how many items it holds.
+  if [[ "$(plutil -extract errors raw -o - "$OUT/window-captures.json")" != "0" ]]; then cat "$OUT/window-captures.json" >&2; fi
+elif [[ $# -gt 0 ]]; then
+  echo "Usage: $0 [--captures]" >&2
+  exit 1
+fi
 
 # The test process that draws the pictures has no app icon of its own, so it is handed one.
 scripts/icon.sh Resources >/dev/null
@@ -48,6 +63,7 @@ HTML
   cut -f2 "$OUT/scenarios.tsv" | awk '!seen[$0]++' | while IFS= read -r group; do
     echo "<a href=\"#$(tr ' ' '-' <<<"$group")\">$(escape "$group")</a>"
   done
+  [[ -f "$OUT/windows.tsv" ]] && echo "<a href=\"#Whole-window\">Whole window</a>"
   echo "</nav>"
   last=""
   while IFS=$'\t' read -r id group title kind hint; do
@@ -72,6 +88,15 @@ HTML
     fi
     echo "</figure>"
   done <"$OUT/scenarios.tsv"
+  if [[ -f "$OUT/windows.tsv" ]]; then
+    echo "<h2 id=\"Whole-window\">Whole window</h2>"
+    echo "<p class=\"note\">Captures of the real window, sketch pages included. It sat behind the other windows, so macOS drew it as"
+    echo "a background window: switches that are on are grey and the title is dim.</p>"
+    while IFS=$'\t' read -r id title; do
+      echo "<figure><figcaption><b>$(escape "$title")</b><code>$id</code></figcaption>"
+      echo "<div class=\"pair\"><img srcset=\"$id-light.png 2x\" alt=\"$id, light\"><img srcset=\"$id-dark.png 2x\" alt=\"$id, dark\"></div></figure>"
+    done <"$OUT/windows.tsv"
+  fi
 } >"$OUT/index.html"
 
 echo "Gallery: build/gallery/index.html ($(wc -l <"$OUT/scenarios.tsv" | tr -d ' ') scenarios)"

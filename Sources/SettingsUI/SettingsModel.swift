@@ -25,7 +25,7 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         #endif
     }
 
-    var title: String {
+    public var title: String {
         switch self {
         case .general: "General"
         case .spaces: "Spaces"

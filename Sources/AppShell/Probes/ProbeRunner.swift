@@ -18,6 +18,8 @@ enum ProbeRunner {
             write(await DoctorProbe.run(keyTap: keyTap), to: output)
         case .settingsWindow(let page, let output):
             write(await SettingsWindowProbe.run(page: SettingsPage(rawValue: page) ?? .general, capturePath: output + ".png"), to: output)
+        case .windowCaptures(let folder, let output):
+            write(await SettingsWindowProbe.captureEveryPage(into: URL(fileURLWithPath: folder)), to: output)
         case .windowMove(let pid, let output):
             write(await WindowMoveProbe.run(pid: pid, capturePath: output + ".png"), to: output)
         }

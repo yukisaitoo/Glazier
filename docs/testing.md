@@ -13,6 +13,8 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 | `swift test --disable-sandbox --filter <Name>` | One test or suite. | seconds |
 | `scripts/build.sh` | Build, bundle and sign `build/Glazier Dev.app`. Add `--release` for `build/Glazier.app`. | under a minute |
 | `scripts/render.sh <dir>` | Write the offscreen UI renders as PNGs into a folder, for visual review. | seconds |
+| `scripts/gallery.sh` | T3. Draw every preview scenario offscreen, light and dark, and write `build/gallery/index.html`. Shows no windows. With `--captures`, also T4: a copy of the dev build shows the real settings window behind every other window and captures each page in both appearances. | under a minute. With `--captures`, the window is up for about 20 seconds |
+| `open -n "build/Glazier Dev.app" --args --preview` | T5, by the owner. A second copy of the dev build shows the app's real windows and menu on made-up data, with a picker that puts them into each scenario. It starts no hotkeys, taps or permission tracking and saves nothing. It brings windows forward, so the owner starts it. Close the picker to quit. | until quit |
 | `scripts/icon.sh Resources` | Draw the app icon to PNGs in `build/icon` as macOS shows it, light and dark. Shows no windows. | seconds |
 | `scripts/probe-permissions.sh` | Print which permissions the dev build holds. `--request` makes macOS show its prompts. | seconds |
 | `scripts/probe-virtual-display.sh` | **Disruptive.** Adds a virtual display for about 10 seconds. The built-in screen's resolution changes while it is attached. Ask first. | about 20 seconds |
@@ -57,7 +59,8 @@ Use the lowest tier that can prove the claim.
 | What a repeated shortcut does | T1 | Last action and count in, next layout out. |
 | Which window the switcher shows and in what order | T1, T2 | AltTab's reducer tests and simulator, carried over. |
 | Hotkey conflicts | T1 | Registry is a pure table. |
-| A settings pane's look | T3 | `OffscreenRenderer` in `TestSupport`. |
+| A settings pane's look | T3 | `OffscreenRenderer` in `TestSupport`. Each state worth seeing is a `PreviewScenario`, and `ScenarioRenderGallery` draws them all. |
+| What a click does in a state that is hard to reach for real | T1 for the decision (`PreviewStateTests`), T5 in the preview for the look. |
 | The switcher panel's look and layout | T1 for layout numbers, T3 for the picture. |
 | A snap actually moves a real window | T4 | Fixture window, control channel, read the frame back. |
 | A Space switch actually happens | T5 for now. T4 only if the virtual display becomes usable. |

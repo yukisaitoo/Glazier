@@ -42,17 +42,18 @@ Drawing a view to an image with nothing on screen, so UI can be reviewed without
 - **Recheck when:** a macOS update. The method is private, so it can be renamed without notice. The test then fails.
 - **Relied on by:** `OffscreenRenderer`, and so every render in the gallery. Test tooling only: the app never calls or replaces this method.
 
-## A sidebar's selection does not draw offscreen
+## A sidebar list does not draw offscreen as it does in a window
 
-- **Rule:** In an offscreen render of a `NavigationSplitView`, the selected sidebar row draws as a solid black bar with its label invisible, and in the dark appearance the other sidebar labels draw too dark to read. In a real window the same view draws the usual rounded highlight. The detail side renders faithfully.
-- **Evidence:** Seen on 2026-12-17 in `settings-*-light.png` and `settings-*-dark.png` from `scripts/render.sh`, against captures of the real window from `scripts/probe-settings-window.sh`.
-- **How verified:** `VERIFIED (command)`: `scripts/render.sh build/renders` and look at `settings-general-light.png`, then `scripts/probe-settings-window.sh general` and look at the capture it names.
-- **Verified on:** macOS 27.2, 2026-12-17.
+- **Rule:** A SwiftUI list in the sidebar style draws offscreen on a flat grey fill, not on the sidebar's material, and in a `NavigationSplitView` its selected row drew as a solid black bar with its label invisible. In a real window the same views draw the usual material and rounded highlight. A page of a grouped form renders faithfully.
+- **Evidence:** The black bar was seen on 2026-12-17 in renders of the whole settings view, when it was a `NavigationSplitView`, against captures of the real window. The settings renders have drawn the page alone since then, so that picture can no longer be made with a script. The flat grey fill is in the render of the preview's picker, which is a sidebar-style list.
+- **How verified:** `VERIFIED (command)` for the grey fill: `scripts/gallery.sh`, then look at `build/gallery/preview-picker.png`. `UNVERIFIED (inferred)` that the black bar still happens: it was seen once and is not reproduced by any current render.
+- **Verified on:** macOS 27.2, 2026-12-19 for the fill, 2026-12-17 for the bar.
 - **Recheck when:** any macOS update, or a change to `OffscreenRenderer`.
-- **Relied on by:** anyone reviewing a settings render. Judge the sidebar from the live capture, not from the render.
+- **Relied on by:** anyone reviewing a render. Judge a sidebar from a capture of the real window: `scripts/gallery.sh --captures`.
 
 ## Not yet known
 
 - Whether materials (blur, glass) draw offscreen. The switcher panel and the snap preview use them. `cacheDisplay` reads the view's own drawing, and a material is composited by the window server from what is behind the window, so expect a flat fill at best. To test in Phase 2 with the space number box, the first real panel.
 - Larger text sizes and Increase Contrast. Not tried yet.
+- Whether the selected-row highlight of a sidebar list draws offscreen now that the window reports the key appearance.
 - Bitmap scale. The renders came out at 2x on this Mac. What decides the scale for a window that is on no screen has not been checked.

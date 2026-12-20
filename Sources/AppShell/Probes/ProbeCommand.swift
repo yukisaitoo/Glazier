@@ -11,6 +11,7 @@ enum ProbeCommand: Equatable {
     case windowMove(pid: Int32, output: String)
     case desktopSnapshot(compareTo: String?, ignoringProcess: Int32?, output: String)
     case settingsWindow(page: String, output: String)
+    case windowCaptures(folder: String, output: String)
     case doctor(keyTap: Bool, output: String)
     case accessibilityOutline(pid: Int32, depth: Int, output: String)
 
@@ -35,25 +36,32 @@ enum ProbeCommand: Equatable {
         case "permissions":
             return .permissions(request: arguments.contains("--request"), output: output)
         case "window-move":
-            guard let pid = value(after: "--pid", in: arguments).flatMap(Int32.init) else {
-                throw ArgumentError(message: "window-move needs --pid <process id>")
-            }
-            return .windowMove(pid: pid, output: output)
+            return .windowMove(pid: try processID(for: name, in: arguments), output: output)
         case "desktop-snapshot":
             let ignored = value(after: "--ignore-pid", in: arguments).flatMap(Int32.init)
             return .desktopSnapshot(compareTo: value(after: "--compare-to", in: arguments), ignoringProcess: ignored, output: output)
         case "accessibility-outline":
-            guard let pid = value(after: "--pid", in: arguments).flatMap(Int32.init) else {
-                throw ArgumentError(message: "accessibility-outline needs --pid <process id>")
-            }
-            return .accessibilityOutline(pid: pid, depth: value(after: "--depth", in: arguments).flatMap(Int.init) ?? 4, output: output)
+            let depth = value(after: "--depth", in: arguments).flatMap(Int.init) ?? 4
+            return .accessibilityOutline(pid: try processID(for: name, in: arguments), depth: depth, output: output)
         case "doctor":
             return .doctor(keyTap: arguments.contains("--key-tap"), output: output)
         case "settings-window":
             return .settingsWindow(page: value(after: "--page", in: arguments) ?? "general", output: output)
+        case "window-captures":
+            guard let folder = value(after: "--dir", in: arguments) else {
+                throw ArgumentError(message: "window-captures needs --dir <folder>")
+            }
+            return .windowCaptures(folder: folder, output: output)
         default:
             throw ArgumentError(message: "unknown probe \(name)")
         }
+    }
+
+    private static func processID(for name: String, in arguments: [String]) throws(ArgumentError) -> Int32 {
+        guard let pid = value(after: "--pid", in: arguments).flatMap(Int32.init) else {
+            throw ArgumentError(message: "\(name) needs --pid <process id>")
+        }
+        return pid
     }
 
     private static func value(after flag: String, in arguments: [String]) -> String? {

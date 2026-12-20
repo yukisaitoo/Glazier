@@ -37,7 +37,7 @@ Settings is a place people configure once and leave, so it gets nothing whose on
 
 On a page, an explanation is the second line of its control's label, drawn by the form. It is never a row of its own. Settings that belong together share one box. Nothing is drawn by hand where the form has a way to show it: no coloured status marks, no hand-set text sizes.
 
-Renders of each page are in `build/renders` after `scripts/render.sh build/renders`. The sidebar and the window frame only show in a capture of the real window: `scripts/probe-settings-window.sh`.
+Every state of each page is drawn in `build/gallery/index.html` after `scripts/gallery.sh`. The sidebar and the window frame only show in a capture of the real window: `scripts/gallery.sh --captures` for every page, or `scripts/probe-settings-window.sh` for one. To click through the windows on made-up data, the owner starts the preview: see `docs/testing.md`.
 
 | Page | Holds |
 | --- | --- |

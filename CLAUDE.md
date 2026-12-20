@@ -9,6 +9,8 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - `scripts/check.sh`: build, lint, test. Run before every commit.
 - `scripts/build.sh`: build and sign `build/Glazier Dev.app`. Start it with `open`, never by running the binary.
 - `scripts/render.sh <dir>`: write offscreen UI renders as PNGs for review.
+- `scripts/gallery.sh`: draw every preview scenario offscreen and write `build/gallery/index.html`. With `--captures` it also captures the real settings window, which sits behind the other windows for about 20 seconds: say so first.
+- `open -n "build/Glazier Dev.app" --args --preview`: the real windows on made-up data, with a scenario picker. It brings windows forward, so the owner starts it. A new state worth looking at is a new entry in `PreviewScenario.all`.
 - `scripts/icon.sh Resources`: draw the app icon to PNGs in `build/icon` as macOS shows it. The icon is `Resources/AppIcon.icon`: edit its SVG layers and `icon.json` by hand.
 - `scripts/action.sh <name>`: run an action in the running dev build through the control channel. No keys, no windows.
 - `scripts/doctor.sh`: read-only report on permissions, private APIs and event taps. Run it after a macOS update. Never add `--key-tap` without the owner's go-ahead: macOS may show a permission prompt.
