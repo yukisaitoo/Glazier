@@ -9,6 +9,11 @@ enum WindowCapture {
     static func image(where matches: (SCWindow) -> Bool) async throws -> NSBitmapImageRep? {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         guard let window = content.windows.first(where: matches) else { return nil }
+        return try await image(of: window)
+    }
+
+    /// A picture of a window already found, for taking many in a row without asking for the window list each time.
+    static func image(of window: SCWindow) async throws -> NSBitmapImageRep {
         let filter = SCContentFilter(desktopIndependentWindow: window)
         let configuration = SCStreamConfiguration()
         // Pixels per point differ by display: 2 on the built-in screen, 1 on the fixture's virtual display.

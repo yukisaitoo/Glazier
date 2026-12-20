@@ -13,6 +13,7 @@ enum ProbeCommand: Equatable {
     case settingsWindow(page: String, output: String)
     case windowCaptures(folder: String, output: String)
     case spaceNumber(output: String)
+    case windowWatch(bundleID: String, seconds: Int, folder: String, output: String)
     case doctor(keyTap: Bool, output: String)
     case accessibilityOutline(pid: Int32, depth: Int, output: String)
 
@@ -46,8 +47,22 @@ enum ProbeCommand: Equatable {
             return .accessibilityOutline(pid: try processID(for: name, in: arguments), depth: depth, output: output)
         case "doctor":
             return .doctor(keyTap: arguments.contains("--key-tap"), output: output)
+        default:
+            return try windowProbe(named: name, arguments, output: output)
+        }
+    }
+
+    /// The probes that show or look at a window.
+    private static func windowProbe(named name: String, _ arguments: [String], output: String) throws(ArgumentError) -> ProbeCommand {
+        switch name {
         case "settings-window":
             return .settingsWindow(page: value(after: "--page", in: arguments) ?? "general", output: output)
+        case "window-watch":
+            guard let bundleID = value(after: "--bundle-id", in: arguments), let folder = value(after: "--dir", in: arguments) else {
+                throw ArgumentError(message: "window-watch needs --bundle-id <id> and --dir <folder>")
+            }
+            let seconds = value(after: "--seconds", in: arguments).flatMap(Int.init) ?? 12
+            return .windowWatch(bundleID: bundleID, seconds: seconds, folder: folder, output: output)
         case "space-number":
             return .spaceNumber(output: output)
         case "window-captures":

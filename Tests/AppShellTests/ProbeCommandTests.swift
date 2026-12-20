@@ -42,6 +42,15 @@ import Testing
         }
     }
 
+    @Test func parsesWindowWatch() throws {
+        let arguments = ["Glazier", "--probe", "window-watch", "--bundle-id", "com.example.App", "--dir", "/tmp/w", "--out", "/tmp/a.json"]
+        let watch = ProbeCommand.windowWatch(bundleID: "com.example.App", seconds: 12, folder: "/tmp/w", output: "/tmp/a.json")
+        #expect(try ProbeCommand.parse(arguments) == watch)
+        #expect(throws: ProbeCommand.ArgumentError.self) {
+            try ProbeCommand.parse(["Glazier", "--probe", "window-watch", "--dir", "/tmp/w", "--out", "/tmp/a.json"])
+        }
+    }
+
     @Test func parsesSpaceNumber() throws {
         let arguments = ["Glazier", "--probe", "space-number", "--out", "/tmp/a.json"]
         #expect(try ProbeCommand.parse(arguments) == .spaceNumber(output: "/tmp/a.json"))
