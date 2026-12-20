@@ -33,6 +33,14 @@ import TestSupport
         try list.write(to: folder.appendingPathComponent("scenarios.tsv"), atomically: true, encoding: .utf8)
     }
 
+    /// The preview's own window, for checking it without starting the preview. Not part of the gallery page.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] != nil))
+    func writePickerRender() throws {
+        let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"]))
+        let bitmap = try #require(OffscreenRenderer.render(PreviewPickerView { _ in }, size: CGSize(width: 300, height: 620)))
+        try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("preview-picker.png"))
+    }
+
     /// Returns what was written: "image", "tall" for an image of a page longer than the window, or "text".
     private func write(_ scenario: PreviewScenario, to folder: URL) throws -> String {
         let state = scenario.state

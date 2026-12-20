@@ -1,0 +1,100 @@
+#if DEBUG
+import Actions
+import AppKit
+import Permissions
+import SettingsUI
+
+/// What a dev build runs when it is started with `--preview`: the app's real windows and menu on made-up data,
+/// for looking at states that are hard to reach for real. It starts no permission tracking, hotkeys, event taps
+/// or Space switching, reads and writes no setting, and leaves a running copy of the app alone. Every click
+/// changes a `PreviewState` and nothing else.
+@MainActor
+final class PreviewSession {
+    private let onboarding: OnboardingWindow
+    private let settingsWindow: SettingsWindow
+    private var menuBarItem: MenuBarItem?
+    private var picker: PreviewPicker?
+    private var state = PreviewState()
+
+    init(dispatcher: Dispatcher, onboarding: OnboardingWindow, settingsWindow: SettingsWindow) {
+        self.onboarding = onboarding
+        self.settingsWindow = settingsWindow
+        dispatcher.setHandler(for: .openSettings) { settingsWindow.show() }
+        menuBarItem = MenuBarItem(
+            dispatcher: dispatcher,
+            showSetup: { [weak self] in self?.showOnboarding() },
+            showAbout: {
+                settingsWindow.model.page = .about
+                settingsWindow.show()
+            },
+            hidesTestAction: true
+        )
+        connectWindows()
+        refresh()
+        picker = PreviewPicker { [weak self] in self?.show($0) }
+        picker?.show()
+    }
+
+    private func connectWindows() {
+        let model = settingsWindow.model
+        model.setLoginItem = { [weak self] isOn in self?.change { $0.setLoginItem(isOn) } }
+        // Only the page changes. macOS keeps a menu bar item's visibility in the app's settings, which a running
+        // dev build shares. See docs/research/preferences.md "macOS keeps a menu bar item's visibility in the app's settings".
+        model.setShowsMenuBarItem = { [weak self] isShown in self?.change { $0.showsMenuBarItem = isShown } }
+        model.setSpaces = { [weak self] spaces in self?.change { $0.spaces = spaces } }
+        model.setShortcut = { [weak self] id, shortcut in self?.change { $0.setShortcut(id, shortcut) } }
+        model.restoreDefaultShortcuts = { [weak self] in self?.change { $0.restoreDefaultShortcuts() } }
+        model.grant = { [weak self] step in self?.changePermissions { $0.grant(step) } }
+        onboarding.actions = OnboardingView.Actions(
+            grant: { [weak self] step in self?.changePermissions { $0.grant(step) } },
+            continueWithoutScreenRecording: { [weak self] in self?.changePermissions { $0.skipScreenRecording() } },
+            close: { [weak self] in self?.onboarding.close() }
+        )
+    }
+
+    private func change(_ apply: (inout PreviewState) -> Void) {
+        apply(&state)
+        refresh()
+    }
+
+    /// Carries out what the app does when its permissions change: onboarding closes itself once nothing is left,
+    /// and comes up when something still is.
+    private func changePermissions(_ apply: (inout PreviewState) -> PermissionChangePolicy.Effect) {
+        let effect = apply(&state)
+        refresh()
+        if effect == .start { onboarding.close() }
+        if effect == .showOnboarding, !onboarding.isVisible { showOnboarding() }
+    }
+
+    private func refresh() {
+        state.show(in: settingsWindow.model)
+        onboarding.update(accessibility: state.accessibility, screenRecording: state.screenRecording)
+        menuBarItem?.offersSetup = state.offersSetup
+    }
+
+    private func showOnboarding() {
+        onboarding.show(accessibility: state.accessibility, screenRecording: state.screenRecording)
+    }
+
+    private func show(_ scenario: PreviewScenario) {
+        state = scenario.state
+        refresh()
+        switch scenario.surface {
+        case .onboarding:
+            showOnboarding()
+        case .settings(let page):
+            settingsWindow.model.page = page
+            settingsWindow.show()
+            guard let title = state.shortcuts.first(where: { $0.id == scenario.recordsShortcutOf })?.title else { return }
+            // The page's buttons exist once SwiftUI has drawn the page, on a later turn of the run loop.
+            Task { [settingsWindow] in
+                try? await Task.sleep(for: .milliseconds(200))
+                settingsWindow.window?.contentView?.pressShortcutButton(titled: title)
+            }
+        case .menu:
+            // On a later turn: the menu takes over the run loop until it closes, and the picker's click must finish first.
+            Task { [menuBarItem] in menuBarItem?.openMenu() }
+        }
+    }
+}
+#endif

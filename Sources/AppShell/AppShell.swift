@@ -37,12 +37,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hasStarted = false
     #if DEBUG
     private var controlChannel: ControlChannel?
+    private var preview: PreviewSession?
     private var testRuns = 0
     #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         if runProbeIfRequested() { return }
+        // Before the control channel exists, so a preview never answers a request meant for the running app.
+        if CommandLine.arguments.contains("--preview") {
+            preview = PreviewSession(dispatcher: dispatcher, onboarding: onboarding, settingsWindow: settingsWindow)
+            return
+        }
         dispatcher.setHandler(for: .test) { [weak self] in self?.testRuns += 1 }
         controlChannel = ControlChannel(dispatcher: dispatcher) { [weak self] in self?.testRuns ?? 0 }
         #endif

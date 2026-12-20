@@ -51,7 +51,7 @@ struct PreviewScenario: Identifiable, Equatable {
     ]
 
     private static let menu = [
-        scenario("menu-normal", "Menu", "Set up", .menu),
+        scenario("menu-normal", "Menu", "Setup finished", .menu),
         scenario("menu-finish-setup", "Menu", "A permission is missing", .menu) {
             ($0.accessibility, $0.screenRecording, $0.hasStarted) = (.notGranted, .notGranted, false)
         }

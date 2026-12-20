@@ -11,7 +11,8 @@ public final class SettingsWindow: NSObject, NSToolbarDelegate {
 
     public let model = SettingsModel()
 
-    private var window: NSWindow?
+    /// Nil until the window is first shown.
+    public private(set) var window: NSWindow?
 
     /// Shows the window, or brings it forward if it is open behind another.
     public func show() {

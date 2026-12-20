@@ -19,3 +19,12 @@ How macOS stores settings, as far as tests and the settings store depend on it.
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Recheck when:** any macOS update.
 - **Relied on by:** tests, which keep their domains out of the user's `Library/Preferences` folder for this reason.
+
+## macOS keeps a menu bar item's visibility in the app's settings
+
+- **Rule:** AppKit stores whether an `NSStatusItem` is shown in the app's own preferences domain, under a key the app never wrote: `NSStatusItem VisibleCC Item-0` for the first item with no autosave name. Two copies of an app with one bundle ID share that key. So a second copy that hides its menu bar item may hide the first copy's item the next time it starts.
+- **Evidence:** `defaults read com.yukisaitoo.Glazier.dev` on 2026-12-19 listed `"NSStatusItem VisibleCC Item-0" = 1` beside the app's own keys, all of which start with `general.` or `spaces.`. The app's code writes no such key.
+- **How verified:** `VERIFIED (command)` that the key is there: `defaults read com.yukisaitoo.Glazier.dev`. `UNVERIFIED (inferred)` for the rest: when AppKit writes it (on creating the item, or only when `isVisible` is set) and that a second copy's change reaches the first were not tried.
+- **Verified on:** macOS 27.2, 2026-12-19.
+- **Recheck when:** a macOS update, or the preview is ever given its own bundle ID.
+- **Relied on by:** `PreviewSession`, which never sets `isVisible` on its menu bar item. `MenuBarItem`, which sets it from Glazier's own setting at every launch, so the stored key cannot disagree with the setting for long.
