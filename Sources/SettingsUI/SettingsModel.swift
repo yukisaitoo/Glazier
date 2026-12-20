@@ -5,12 +5,25 @@ import SpaceSwitching
 
 public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     case general
+    #if DEBUG
+    case windowSnapping
+    case windowSwitcher
+    #endif
     case spaces
     case shortcuts
     case permissions
     case about
 
     public var id: Self { self }
+
+    /// Whether the page is a sketch: its feature is not built, its controls do nothing, and only the preview lists it.
+    var isSketch: Bool {
+        #if DEBUG
+        [.windowSnapping, .windowSwitcher].contains(self)
+        #else
+        false
+        #endif
+    }
 
     var title: String {
         switch self {
@@ -19,6 +32,10 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         case .shortcuts: "Shortcuts"
         case .permissions: "Permissions"
         case .about: "About"
+        #if DEBUG
+        case .windowSnapping: "Window Snapping"
+        case .windowSwitcher: "Window Switcher"
+        #endif
         }
     }
 
@@ -29,6 +46,10 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         case .shortcuts: "keyboard"
         case .permissions: "lock.shield"
         case .about: "info.circle"
+        #if DEBUG
+        case .windowSnapping: "rectangle.split.2x1"
+        case .windowSwitcher: "macwindow.on.rectangle"
+        #endif
         }
     }
 }
@@ -74,6 +95,12 @@ public final class SettingsModel {
     public var accessibility = PermissionStatus.notGranted
     public var screenRecording = PermissionStatus.notGranted
     public var version = ""
+    #if DEBUG
+    /// Lists the sketch pages in the sidebar. Only the preview turns it on.
+    public var showsSketchPages = false
+    /// Adds to the built pages the settings their features do not have yet. Only the preview turns it on.
+    public var showsSketchRows = false
+    #endif
 
     public var setLoginItem: (Bool) -> Void = { _ in }
     public var setShowsMenuBarItem: (Bool) -> Void = { _ in }
@@ -85,4 +112,13 @@ public final class SettingsModel {
     public var grant: (PermissionFlow.Step) -> Void = { _ in }
 
     public init() {}
+
+    /// The pages the sidebar lists, top to bottom.
+    var pages: [SettingsPage] {
+        #if DEBUG
+        SettingsPage.allCases.filter { showsSketchPages || !$0.isSketch }
+        #else
+        SettingsPage.allCases
+        #endif
+    }
 }

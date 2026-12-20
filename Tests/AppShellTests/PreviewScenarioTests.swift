@@ -49,6 +49,13 @@ import Testing
         #expect(try advice(in: "shortcuts-refused") == ["This shortcut can’t be used. Choose another."])
     }
 
+    @Test func theFinishedAppsShortcutsHaveNoProblemsAndNoRepeatedRow() throws {
+        let state = try scenario("sketch-shortcuts").state
+        #expect(state.shortcutRows.allSatisfy { $0.advice == nil })
+        #expect(Set(state.shortcuts.map(\.id)).count == state.shortcuts.count)
+        #expect(state.shortcuts.count == 37)
+    }
+
     @Test func theRecordingScenarioNamesARowThatExists() throws {
         let recording = try scenario("shortcuts-recording")
         #expect(recording.state.shortcuts.contains { $0.id == recording.recordsShortcutOf })

@@ -29,6 +29,7 @@ final class PreviewSession {
             },
             hidesTestAction: true
         )
+        settingsWindow.model.showsSketchPages = true
         connectWindows()
         refresh()
         picker = PreviewPicker { [weak self] in self?.show($0) }

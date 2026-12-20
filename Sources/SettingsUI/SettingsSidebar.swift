@@ -5,7 +5,7 @@ struct SettingsSidebar: View {
     let model: SettingsModel
 
     var body: some View {
-        List(SettingsPage.allCases, selection: selectedPage) { page in
+        List(model.pages, selection: selectedPage) { page in
             Label(page.title, systemImage: page.symbol)
         }
         .listStyle(.sidebar)

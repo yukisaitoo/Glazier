@@ -33,7 +33,7 @@ A sidebar, as System Settings has. General, Spaces, Shortcuts, Permissions and A
 
 The window is built as a Mac window is: the sidebar runs the full height with the close buttons on it, and the window's title is the name of the chosen page, drawn over the page. No page repeats its name as a heading.
 
-Settings is a place people configure once and leave, so it gets nothing whose only use is on a return visit. The sidebar is fixed: it has no hide button, cannot be collapsed, and has no divider to drag, so the pointer never changes over it. The pages are flat, so there are no back and forward buttons. They are added only if a page ever needs a subpage. The three feature pages arrive with their features.
+Settings is a place people configure once and leave, so it gets nothing whose only use is on a return visit. The sidebar is fixed: it has no hide button, cannot be collapsed, and has no divider to drag, so the pointer never changes over it. The pages are flat, so there are no back and forward buttons. They are added only if a page ever needs a subpage. The three feature pages arrive with their features. A feature's on and off switch is the first row of its own page, in a box by itself, and the rest of the page is disabled while it is off.
 
 On a page, an explanation is the second line of its control's label, drawn by the form. It is never a row of its own. Settings that belong together share one box. Nothing is drawn by hand where the form has a way to show it: no coloured status marks, no hand-set text sizes.
 
@@ -41,7 +41,7 @@ Renders of each page are in `build/renders` after `scripts/render.sh build/rende
 
 | Page | Holds |
 | --- | --- |
-| General | Open at Login, Show in menu bar. Later, which of the three features are on. |
+| General | Open at Login, Show in menu bar. |
 | Window Snapping | Layout shortcuts, drag to snap, gaps, repeat behaviour, ignored apps. |
 | Window Switcher | Shortcut, appearance, what is shown, Dock previews, exceptions. |
 | Spaces | Switch Spaces instantly (the whole feature), Transition (None or Quick slide), Also apply to trackpad swipes. Later the space number box. Its shortcuts are on the Shortcuts page. |

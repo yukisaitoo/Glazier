@@ -16,11 +16,16 @@ struct PreviewState: Equatable {
         var group: String?
         /// Set when the shortcut only works while that feature is on.
         var feature: Action.Feature?
+        /// False for a key that only counts while the switcher is open: it is not registered with macOS, so it is
+        /// not checked as a hotkey is.
+        var isGlobal = true
         var shortcut: Shortcut?
         let defaultShortcut: Shortcut?
 
-        init(id: String, title: String, group: String? = nil, feature: Action.Feature? = nil, shortcut: Shortcut?) {
-            (self.id, self.title, self.group, self.feature) = (id, title, group, feature)
+        init(
+            id: String, title: String, group: String? = nil, feature: Action.Feature? = nil, isGlobal: Bool = true, shortcut: Shortcut?
+        ) {
+            (self.id, self.title, self.group, self.feature, self.isGlobal) = (id, title, group, feature, isGlobal)
             (self.shortcut, defaultShortcut) = (shortcut, shortcut)
         }
 
@@ -42,6 +47,8 @@ struct PreviewState: Equatable {
     var systemShortcuts: Set<Shortcut> = []
     /// The shortcuts macOS is taken to turn down, and how.
     var failures: [Shortcut: HotkeyRegistry.Failure] = [:]
+    /// Whether the built pages also show the settings their features do not have yet.
+    var showsSketchRows = false
 
     /// Whether the menu offers "Finish Setting Up Glazier…".
     var offersSetup: Bool { !hasStarted }
@@ -83,7 +90,7 @@ struct PreviewState: Equatable {
     /// The Shortcuts page's rows, with the advice the app would give. As in the app, the shortcuts of a feature that
     /// is off are not registered, so nothing is reported against them.
     var shortcutRows: [SettingsModel.ShortcutRow] {
-        let active = shortcuts.filter { $0.feature != .spaces || spaces.isEnabled }
+        let active = shortcuts.filter { $0.isGlobal && ($0.feature != .spaces || spaces.isEnabled) }
         let held = Dictionary(uniqueKeysWithValues: active.compactMap { slot in slot.shortcut.map { (slot.id, $0) } })
         let table = HotkeyTable(held)
         let rows = shortcuts.map { SettingsModel.ShortcutRow(id: $0.id, title: $0.title, group: $0.group, shortcut: $0.shortcut) }
@@ -98,6 +105,7 @@ struct PreviewState: Equatable {
         (model.accessibility, model.screenRecording) = (accessibility, screenRecording)
         model.shortcutRows = shortcutRows
         model.version = "Version 0.1.0"
+        model.showsSketchRows = showsSketchRows
     }
 }
 #endif

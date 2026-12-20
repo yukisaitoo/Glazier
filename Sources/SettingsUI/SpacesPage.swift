@@ -23,6 +23,12 @@ struct SpacesPage: View {
                 }
             }
             .disabled(!model.spaces.isEnabled)
+            #if DEBUG
+            if model.showsSketchRows {
+                SpaceNumberSketch()
+                    .disabled(!model.spaces.isEnabled)
+            }
+            #endif
         }
         .formStyle(.grouped)
     }

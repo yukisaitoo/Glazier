@@ -5,16 +5,31 @@ struct ShortcutsPage: View {
 
     var body: some View {
         Form {
-            Section {
-                ForEach(model.shortcutRows) { ShortcutRowView(row: $0, model: model) }
-            } footer: {
-                HStack {
-                    Spacer()
-                    Button("Restore Defaults", action: model.restoreDefaultShortcuts)
+            ForEach(boxes.indices, id: \.self) { index in
+                Section {
+                    ForEach(boxes[index].rows) { ShortcutRowView(row: $0, model: model) }
+                } header: {
+                    if let title = boxes[index].title { Text(title) }
+                } footer: {
+                    if index == boxes.count - 1 {
+                        HStack {
+                            Spacer()
+                            Button("Restore Defaults", action: model.restoreDefaultShortcuts)
+                        }
+                    }
                 }
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// The rows split into boxes: neighbouring rows with the same group share one.
+    private var boxes: [(title: String?, rows: [SettingsModel.ShortcutRow])] {
+        model.shortcutRows.reduce(into: []) { boxes, row in
+            if let last = boxes.indices.last, boxes[last].title == row.group { boxes[last].rows.append(row) } else {
+                boxes.append((row.group, [row]))
+            }
+        }
     }
 }
 

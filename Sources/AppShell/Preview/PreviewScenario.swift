@@ -23,7 +23,7 @@ struct PreviewScenario: Identifiable, Equatable {
     /// The ID of the shortcut row whose button starts out listening for keys.
     var recordsShortcutOf: String?
 
-    static let all: [PreviewScenario] = onboarding + menu + general + spaces + shortcuts + permissions + about
+    static let all: [PreviewScenario] = onboarding + menu + general + spaces + shortcuts + permissions + about + sketches
 
     private static func scenario(
         _ id: String, _ group: String, _ title: String, _ surface: Surface, hint: String? = nil,
@@ -120,5 +120,18 @@ struct PreviewScenario: Identifiable, Equatable {
     ]
 
     private static let about = [scenario("about", "About", "About", .settings(.about))]
+
+    private static let sketchHint = "A sketch of what is not built: the controls move and nothing is behind them."
+
+    private static let sketches = [
+        scenario("sketch-window-snapping", "Sketches", "Window Snapping page", .settings(.windowSnapping), hint: sketchHint),
+        scenario("sketch-window-switcher", "Sketches", "Window Switcher page", .settings(.windowSwitcher), hint: sketchHint),
+        scenario("sketch-spaces", "Sketches", "Spaces page with the Space number", .settings(.spaces), hint: "The last box is a sketch.") {
+            $0.showsSketchRows = true
+        },
+        scenario("sketch-shortcuts", "Sketches", "Every shortcut the finished app has", .settings(.shortcuts), hint: sketchHint) {
+            $0.shortcuts = PreviewState.ShortcutSlot.finishedApp
+        }
+    ]
 }
 #endif
