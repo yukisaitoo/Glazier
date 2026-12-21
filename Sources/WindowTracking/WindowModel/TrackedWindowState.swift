@@ -298,6 +298,11 @@ struct TrackedWindowState: Equatable {
         /// did take keys is fronted by its app's own answer, not from here. Also gates tab-grouping's
         /// `activeIsNewlyDiscovered`. Cleared on focus, destroy and removal.
         var recentlyCreated = Set<CGWindowID>()
+        /// Wids created while a Space transition discounted creates, and not destroyed since. Nearly all are
+        /// the transition's own throwaway surfaces and are destroyed before it ends. One that is still here
+        /// at `spaceTransitionEnded` gets its discovery then, and nothing else would give it one: a window
+        /// that opens and sits still sends no further event, and no rescan runs unasked.
+        var createdInSpaceTransition = Set<CGWindowID>()
         /// wid → the Space a `windowRemovedFromSpace` (1326) took it off while it was still UNtracked — the delta was dropped because
         /// there was no `Window` to apply it to. During a rapid tab burst a new tab backgrounds (loses its Space)
         /// before its async discovery lands, so discovery would otherwise keep the wrong current-Space default and

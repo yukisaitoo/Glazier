@@ -158,7 +158,7 @@ struct AttentionDriver {
             return [.windowInvalidated(wid)]
         case .windowFocused, .windowOrderedIn, .windowOrderedOut, .windowCreated,
              .windowMovedOrResized, .zOrderRead, .spaceMembershipChanged,
-             .spaceTransitionStarted, .spaceChangeSettled, .discoveryLanded, .titleAndTabsRead,
+             .spaceTransitionStarted, .spaceChangeSettled, .spaceTransitionEnded, .discoveryLanded, .titleAndTabsRead,
              .windowServerStateRead, .spacesSynced, .cgsWindowListsRead,
              .axElementEnded, .axElementReconciled,
              .holdReleaseCheck, .dragOutCheck, .standaloneTabCheck,

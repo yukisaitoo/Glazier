@@ -63,12 +63,12 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **How verified:** `UNVERIFIED (read in source)`.
 - **Relied on by:** `Switcher`. Phase 6 replaces the slide with an instant switch followed by the focus.
 
-## Window create and destroy events during a Space transition are noise
+## Window events around a Space change are discounted for half a second
 
-- **Rule:** While a Space transition is in progress, the window server reports creates and destroys that are not real. The reducer ignores them. Its timing assumes the animated switch.
-- **Evidence:** `AltTab: src/window-model/WindowEventReducer.swift:41-46`.
-- **How verified:** `UNVERIFIED (read in source)`.
-- **Relied on by:** `DesktopModel`. Open question for Phase 3: an instant switch makes the transition far shorter. `UNVERIFIED (inferred)` that the timing then needs retuning.
+- **Rule:** While macOS changes Space it creates, moves and orders throwaway windows. For 0.5 seconds after each Space-change notification from the window server (numbers 1329 and 1401), a create, a move, an order-in, an order-out and a change of Space membership reach the reducer marked as part of a transition, and it does not take them as news about real windows. A destroy is never discounted. The 0.5 seconds counts from the notification, not from the slide, so a shorter slide changes nothing. One switch sends several notifications, so the full re-sync of every window runs once, 0.25 seconds after the last.
+- **Evidence:** `AltTab: src/events/WindowServerEvents.swift:24-30, 124-131, 204-212`, `src/window-model/WindowEventReducer.swift:42-57`, and `WindowEventReducerSpaceSpecs.md`, which says what each half fixed.
+- **How verified:** `UNVERIFIED (read in source)` for what macOS sends during a switch. `VERIFIED (test: SpaceTransitionPolicyTests)` for the times, and `VERIFIED (test: WindowEventReducerInstantSwitchTests)` for what the reducer does with a window born inside them.
+- **Relied on by:** `WindowTracking` (`SpaceTransitionPolicy`, `WindowEventReducer`). Glazier differs from AltTab in two ways, because its switches follow each other within a tenth of a second and it has no switcher whose opening rescans everything: every notification re-reads the current Space, not only the first of a burst, and a window created inside the 0.5 seconds is looked at when they end. **Open:** with an instant switch the old Space's windows may be ordered out and the new Space's ordered in before the notification, and so unmarked. `UNVERIFIED (inferred)`: nobody has watched the order live. And an order-in or a move of a window the model does not track yet is still dropped for good when it falls inside the 0.5 seconds.
 
 ## Mission Control cannot be detected from the Dock on macOS 27
 

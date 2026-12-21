@@ -41,9 +41,13 @@ enum WindowEventReducer {
         switch input {
         case .windowCreated(let wid, let now, let inSpaceTransition):
             state.carried.moveDiscoveryAt.removeValue(forKey: wid)
-            // Space switches emit storms of transient animation/snapshot windows; ignore create/destroy
-            // briefly around a Space transition so they aren't mistaken for real windows.
-            guard !inSpaceTransition else { return [] }
+            // Space switches emit storms of transient animation/snapshot windows; ignore creates briefly
+            // around a Space transition so they aren't mistaken for real windows. One that is still there
+            // when the transition ends is looked at then (`spaceTransitionEnded`).
+            guard !inSpaceTransition else {
+                state.carried.createdInSpaceTransition.insert(wid)
+                return []
+            }
             // Remember it's brand-new so its first focus event can promote it even if its app has since
             // gone background (cmd-N spam → open AltTab: the burst's 808s land while the app is inactive).
             state.carried.recentlyCreated.insert(wid)
@@ -86,6 +90,8 @@ enum WindowEventReducer {
             return [.refreshSpacesTopology]
         case .spaceChangeSettled:
             return spaceChangeSettled(&state)
+        case .spaceTransitionEnded:
+            return spaceTransitionEnded(&state)
         case .appActivated(let pid, _):
             return appActivated(&state, pid: pid)
         case .discoveryLanded(let wid, let accepted, let newlyTracked, let adoptedAsInactiveTab,
@@ -155,6 +161,7 @@ enum WindowEventReducer {
     // MARK: - WS-event branches
 
     private static func windowDestroyed(_ state: inout TrackedWindowState, wid: CGWindowID) -> [ReducerEffect] {
+        state.carried.createdInSpaceTransition.remove(wid)
         state.carried.moveDiscoveryAt.removeValue(forKey: wid)
         state.carried.pendingFocusPromotion.removeValue(forKey: wid)
         state.carried.recentlyCreated.remove(wid)
@@ -912,6 +919,16 @@ enum WindowEventReducer {
             w.pid == pid && !state.isTabbed(w) && !w.spaceIds.isEmpty && !w.isWindowlessApp
                 && !w.isFullscreen && w.wid != nil
         }.map { .readTitleAndTabs(wid: $0.wid!, readTabs: true) }
+    }
+
+    /// The creates a transition discounted, for the wids that outlived it: the same reaction a create gets
+    /// outside one, minus the timing of a tab handover, which is long past. In wid order, so a replay is
+    /// the same every time.
+    private static func spaceTransitionEnded(_ state: inout TrackedWindowState) -> [ReducerEffect] {
+        let stillUntracked = state.carried.createdInSpaceTransition.filter { state.window($0) == nil }.sorted()
+        state.carried.createdInSpaceTransition.removeAll()
+        state.carried.recentlyCreated.formUnion(stillUntracked)
+        return stillUntracked.map { .discoverWindow(wid: $0) }
     }
 
     /// The Space-switch reaction, once the 1329/1401 burst settles: refresh the

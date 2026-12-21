@@ -37,6 +37,8 @@ enum ReducerInput: Equatable {
                                 now: TimeInterval, inSpaceTransition: Bool)                  // 1325/1326
     case spaceTransitionStarted                                                              // 1329/1401, leading edge
     case spaceChangeSettled                                                                  // 1329/1401, debounced
+    /// The time during which events carry `inSpaceTransition` ran out (`SpaceTransitionPolicy.Due.ended`).
+    case spaceTransitionEnded
     /// NSWorkspace didActivateApplication (no WS equivalent)
     case appActivated(pid: pid_t, now: TimeInterval)
 
