@@ -15,6 +15,7 @@ enum ProbeCommand: Equatable {
     case spaceNumber(output: String)
     case windowWatch(bundleID: String, seconds: Int, folder: String, output: String)
     case doctor(keyTap: Bool, output: String)
+    case desktopModel(output: String)
     case accessibilityOutline(pid: Int32, depth: Int, output: String)
 
     struct ArgumentError: Error, Equatable {
@@ -45,6 +46,8 @@ enum ProbeCommand: Equatable {
         case "accessibility-outline":
             let depth = value(after: "--depth", in: arguments).flatMap(Int.init) ?? 4
             return .accessibilityOutline(pid: try processID(for: name, in: arguments), depth: depth, output: output)
+        case "desktop-model":
+            return .desktopModel(output: output)
         case "doctor":
             return .doctor(keyTap: arguments.contains("--key-tap"), output: output)
         default:

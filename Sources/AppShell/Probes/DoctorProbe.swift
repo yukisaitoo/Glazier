@@ -31,6 +31,7 @@ enum DoctorProbe {
             windowListTimes()
         ] + WindowTrackingDoctorChecks.all()
         if keyTap { checks.append(listenOnlyKeyTap()) }
+        checks.append(await trackedDesktop())
         return Result(
             macOS: ProcessInfo.processInfo.operatingSystemVersionString,
             commit: Bundle.main.infoDictionary?["GitCommitHash"] as? String ?? "not bundled",
@@ -65,6 +66,22 @@ enum DoctorProbe {
         // 7 means every kind of Space.
         let spaces = CGSCopySpacesForWindows(connection, 7, [number] as CFArray) as? [UInt64] ?? []
         return Check(name: name, passed: !spaces.isEmpty && listed.isSuperset(of: spaces), detail: "window \(number) is on \(spaces)")
+    }
+
+    /// Starts window tracking in this process and compares what it tracks with what macOS lists. This is the slow
+    /// check: the first inventory of windows takes a few seconds.
+    private static func trackedDesktop() async -> Check {
+        let result = await DesktopModelProbe.run()
+        let comparison = result.comparison
+        var detail = "\(result.model.count) windows tracked after \(String(format: "%.1f", result.secondsToSettle)) s"
+        if !result.started { detail = "tracking did not start" }
+        if !result.clickTapCreated { detail += ", macOS refused the click tap" }
+        if !comparison.untracked.isEmpty { detail += ", not tracked: \(comparison.untracked)" }
+        if !comparison.gone.isEmpty { detail += ", gone from macOS: \(comparison.gone)" }
+        if !comparison.misplaced.isEmpty { detail += ", frame differs: \(comparison.misplaced)" }
+        if !comparison.spacesAgree { detail += ", Spaces differ" }
+        let passed = result.started && result.clickTapCreated && comparison.passed
+        return Check(name: "tracked windows and spaces agree with macOS", passed: passed, detail: detail)
     }
 
     /// A Space switch is a faked swipe with extra bytes appended to its serialized form. That only works for the

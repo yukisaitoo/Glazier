@@ -14,8 +14,18 @@ enum ProbeRunner {
             write(DesktopSnapshotProbe.run(compareTo: earlier, ignoringProcesses: ignored.map { [$0] } ?? []), to: output)
         case .accessibilityOutline(let pid, let depth, let output):
             write(AccessibilityOutlineProbe.run(pid: pid, depth: depth), to: output)
+        case .desktopModel(let output):
+            write(await DesktopModelProbe.run(), to: output)
         case .doctor(let keyTap, let output):
             write(await DoctorProbe.run(keyTap: keyTap), to: output)
+        case .settingsWindow, .windowCaptures, .windowWatch, .spaceNumber, .windowMove:
+            await runWindowProbe(command)
+        }
+    }
+
+    /// The probes that put a window on screen or watch one.
+    private static func runWindowProbe(_ command: ProbeCommand) async {
+        switch command {
         case .settingsWindow(let page, let output):
             write(await SettingsWindowProbe.run(page: SettingsPage(rawValue: page) ?? .general, capturePath: output + ".png"), to: output)
         case .windowCaptures(let folder, let output):
@@ -26,6 +36,8 @@ enum ProbeRunner {
             write(await SpaceNumberProbe.run(capturePath: output + ".png"), to: output)
         case .windowMove(let pid, let output):
             write(await WindowMoveProbe.run(pid: pid, capturePath: output + ".png"), to: output)
+        default:
+            break
         }
     }
 

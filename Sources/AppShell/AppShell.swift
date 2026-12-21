@@ -1,5 +1,6 @@
 import Actions
 import AppKit
+import DesktopModel
 import Input
 import os
 import Permissions
@@ -97,6 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menuBarItem?.offersSetup = false
             onboarding.close()
             eventTaps = EventTapService()
+            startWindowTracking()
             startSpaceSwitching()
             hotkeys = registerHotkeys()
         case .showOnboarding:
@@ -217,6 +219,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if isOn, SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
         #endif
         settingsWindow.model.loginItem = loginItem
+    }
+
+    /// Dev builds only, until the features that need it exist: a release build tracks nothing.
+    private func startWindowTracking() {
+        #if DEBUG
+        guard Desktop.start() else { return }
+        // The click tap names the window a click is about to activate. It listens and swallows nothing.
+        _ = eventTaps?.add(at: .cgAnnotatedSessionEventTap, events: Desktop.clickEvents, canSwallow: false) { _, event in
+            Desktop.handleClickEvent(event)
+            return event
+        }
+        #endif
     }
 
     private func startSpaceSwitching() {

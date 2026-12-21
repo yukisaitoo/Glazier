@@ -26,7 +26,7 @@ How the app learns what windows exist and where they are. All entries, unless on
 
 - **Rule:** Window server notifications can be registered before Accessibility is granted. AltTab installs this tap first, then runs the permission gate.
 - **Evidence:** `AltTab: src/App.swift:225-255`.
-- **Relied on by:** `AppShell` start-up order.
+- **Relied on by:** nothing now. `AppShell` starts the tracking after the permission check, all at once.
 
 ## The tracking engine is a pure reducer plus a bridge
 
