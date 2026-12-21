@@ -33,6 +33,16 @@ public enum TrackingEngine {
         public let all: [UInt64]
     }
 
+    public enum Change: Sendable, Equatable {
+        /// Windows appeared, went, moved, changed Space or changed state.
+        case windows
+        /// The focused window or the frontmost app changed.
+        case focus
+    }
+
+    /// Called on every change, on the main thread. One listener: `DesktopModel` hands changes on to the rest.
+    public static var onChange: @MainActor (Change) -> Void = { _ in }
+
     private static var isStarted = false
 
     /// Starts tracking. Needs the Accessibility permission, a running `NSApplication` and at least one screen.
@@ -46,6 +56,8 @@ public enum TrackingEngine {
             return false
         }
         isStarted = true
+        TrackingHooks.windowsChanged = { _, _ in MainActor.assumeIsolated { onChange(.windows) } }
+        TrackingHooks.focusedWindowChanged = { _, _ in MainActor.assumeIsolated { onChange(.focus) } }
         BackgroundWork.start()
         AXUIElement.setGlobalTimeout()
         WindowServerEvents.observe()

@@ -15,6 +15,10 @@ enum DesktopModelProbe {
         let started: Bool
         let clickTapCreated: Bool
         let secondsToSettle: Double
+        /// How many change notifications arrived while the probe ran, by kind.
+        let windowChanges: Int
+        let focusChanges: Int
+        let lastFocusedWindow: CGWindowID?
         let comparison: DesktopComparison
         let model: [ModelWindow]
         let system: [DesktopComparison.SystemWindow]
@@ -32,6 +36,11 @@ enum DesktopModelProbe {
 
     static func run() async -> Result {
         let clock = ContinuousClock(), began = clock.now
+        var windowChanges = 0, focusChanges = 0
+        let observation = Desktop.observe { change in
+            if change == .focus { focusChanges += 1 } else { windowChanges += 1 }
+        }
+        defer { Desktop.stopObserving(observation) }
         let started = Desktop.start()
         let taps = EventTapService()
         let clickTap = taps.add(at: .cgAnnotatedSessionEventTap, events: Desktop.clickEvents, canSwallow: false) { _, event in
@@ -51,6 +60,7 @@ enum DesktopModelProbe {
         return Result(
             started: started, clickTapCreated: clickTap != nil,
             secondsToSettle: Double(waited.components.seconds) + Double(waited.components.attoseconds) / 1e18,
+            windowChanges: windowChanges, focusChanges: focusChanges, lastFocusedWindow: Desktop.lastFocusedWindow()?.id,
             comparison: DesktopComparison(
                 model: windows, system: system, modelSpaces: Desktop.spaces, systemSpaces: systemSpaces(),
                 ownProcess: ProcessInfo.processInfo.processIdentifier),

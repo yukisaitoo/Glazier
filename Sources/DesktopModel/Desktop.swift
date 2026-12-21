@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import WindowTracking
 
 /// One window, as plain values. An app with no window has none, and neither has a window the tracking holds
@@ -52,13 +53,53 @@ public struct DesktopSpaces: Sendable, Equatable {
     }
 }
 
+public enum DesktopChange: Sendable, Equatable {
+    /// Windows appeared, went, moved, changed Space or changed state.
+    case windows
+    /// The focused window or the frontmost app changed.
+    case focus
+}
+
 /// What the app knows about the windows and Spaces on screen. The one place a feature asks.
 @MainActor
 public enum Desktop {
+    /// Names one `observe` call, to end it with `stopObserving`.
+    public struct Observation: Sendable, Hashable {
+        fileprivate let number: Int
+    }
+
+    private static var observers = [Observation: @MainActor (DesktopChange) -> Void]()
+    private static var observationCount = 0
+
     /// Starts tracking windows and Spaces. Call once Accessibility is granted.
     /// False when macOS lacks a private call the tracking needs: then nothing is tracked.
     @discardableResult
-    public static func start() -> Bool { TrackingEngine.start() }
+    public static func start() -> Bool {
+        TrackingEngine.onChange = { change in
+            let change: DesktopChange = change == .focus ? .focus : .windows
+            for observer in observers.values { observer(change) }
+        }
+        return TrackingEngine.start()
+    }
+
+    /// Calls `handler` on the main thread after every change, many times a second while windows move. It says
+    /// what kind of thing changed, not what: read `windows` or `spaces` for that.
+    public static func observe(_ handler: @escaping @MainActor (DesktopChange) -> Void) -> Observation {
+        observationCount += 1
+        let observation = Observation(number: observationCount)
+        observers[observation] = handler
+        return observation
+    }
+
+    public static func stopObserving(_ observation: Observation) {
+        observers[observation] = nil
+    }
+
+    /// The window the user was in last that a feature can act on now. Never one of this app's own.
+    public static func lastFocusedWindow() -> DesktopWindow? {
+        LastFocusedWindowResolver.window(
+            among: windows, visibleSpaces: spaces.visible, ownProcess: ProcessInfo.processInfo.processIdentifier)
+    }
 
     /// Whether the first inventory of windows after `start` is still under way.
     public static var isDiscovering: Bool { TrackingEngine.isDiscovering }
