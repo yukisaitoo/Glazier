@@ -25,7 +25,7 @@ public struct SpaceNumberPolicy: Equatable, Sendable {
     }
 
     /// Seconds a number stays up.
-    public static let showTime = 0.5
+    public static let showTime = 0.6
     /// Seconds the box takes to fade out.
     public static let fadeTime = 0.2
 

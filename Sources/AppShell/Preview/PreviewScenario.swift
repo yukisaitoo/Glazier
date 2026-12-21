@@ -73,7 +73,7 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("spaces-number", "Spaces", "On, Space number shown", .settings(.spaces)) { $0.spaces.showsNumber = true }
     ]
 
-    private static let spaceNumberHint = "In the preview the box goes after half a second, as it does in use: pick it again to see it "
+    private static let spaceNumberHint = "In the preview the box goes after a moment, as it does in use: pick it again to see it "
         + "again. The picture shows its shape and type, not its material."
 
     private static let spaceNumber = [
