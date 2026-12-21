@@ -28,7 +28,7 @@ enum DoctorProbe {
     static func run(keyTap: Bool) async -> Result {
         var checks = spaceChecks() + [
             eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), dockWindows(), windowManagerGesture(),
-            windowListTimes()
+            windowListTimes(), windowQuery()
         ]
         if keyTap { checks.append(listenOnlyKeyTap()) }
         return Result(
@@ -65,6 +65,33 @@ enum DoctorProbe {
         // 7 means every kind of Space.
         let spaces = CGSCopySpacesForWindows(connection, 7, [number] as CFArray) as? [UInt64] ?? []
         return Check(name: name, passed: !spaces.isEmpty && listed.isSuperset(of: spaces), detail: "window \(number) is on \(spaces)")
+    }
+
+    /// Asks the window server about every ordinary window on screen in one query, and compares each row's owner
+    /// and frame with the public window list's.
+    /// See docs/research/window-server.md "One query reads every field of many windows".
+    private static func windowQuery() -> Check {
+        let name = "window query answers as the window list does"
+        guard WindowQueryCallsAreAvailable() else { return Check(name: name, passed: false, detail: "at least one call is missing") }
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        var listed = [CGWindowID: (pid: pid_t, frame: CGRect)]()
+        for window in windows where window[kCGWindowLayer as String] as? Int == 0 {
+            guard let number = window[kCGWindowNumber as String] as? CGWindowID, let pid = window[kCGWindowOwnerPID as String] as? pid_t,
+                let frame = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })
+            else { continue }
+            listed[number] = (pid, frame)
+        }
+        guard !listed.isEmpty else { return Check(name: name, passed: false, detail: "no window on screen") }
+        let query = SLSWindowQueryWindows(CGSMainConnectionID(), Array(listed.keys) as CFArray, Int32(kSLSWindowQueryTitles))
+        let rows = SLSWindowQueryResultCopyWindows(query)
+        var matching = 0, differing = [CGWindowID]()
+        while SLSWindowIteratorAdvance(rows) {
+            let number = SLSWindowIteratorGetWindowID(rows)
+            let same = listed[number].map { $0.pid == SLSWindowIteratorGetPID(rows) && $0.frame == SLSWindowIteratorGetBounds(rows) }
+            if same == true { matching += 1 } else { differing.append(number) }
+        }
+        let detail = "\(matching) of \(listed.count) windows match" + (differing.isEmpty ? "" : ", differing: \(differing)")
+        return Check(name: name, passed: matching == listed.count, detail: detail)
     }
 
     /// A Space switch is a faked swipe with extra bytes appended to its serialized form. That only works for the

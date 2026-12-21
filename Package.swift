@@ -4,6 +4,9 @@ import PackageDescription
 // Applied to every target, so a warning fails `swift build` and `swift test` alike.
 let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
 
+// The window tracking engine carried over from AltTab keeps Swift 5 mode: its threading is hand-tuned and measured.
+let carriedOver: [SwiftSetting] = strict + [.swiftLanguageMode(.v5)]
+
 let package = Package(
     name: "Glazier",
     platforms: [.macOS("27.0")],
@@ -28,8 +31,14 @@ let package = Package(
             swiftSettings: strict
         ),
         .target(name: "DesktopModel", swiftSettings: strict),
+        .target(name: "WindowTracking", dependencies: ["ExceptionCatcher", "PrivateAPI"], swiftSettings: carriedOver),
+        .target(name: "ExceptionCatcher"),
         .target(name: "SpaceSwitchCore", dependencies: ["PrivateAPI"]),
-        .target(name: "PrivateAPI"),
+        .target(
+            name: "PrivateAPI",
+            // SkyLight is a private framework: the SDK lists it outside the folder the linker searches by itself.
+            linkerSettings: [.unsafeFlags(["-F/System/Library/PrivateFrameworks"]), .linkedFramework("SkyLight")]
+        ),
         .target(name: "VirtualDisplayAPI"),
         .target(name: "TestSupport", swiftSettings: strict),
         .executableTarget(name: "GlazierFixture", dependencies: ["VirtualDisplayAPI"], swiftSettings: strict),
@@ -46,7 +55,9 @@ let package = Package(
         .testTarget(name: "SettingsUITests", dependencies: ["SettingsUI", "Input"], swiftSettings: strict),
         .testTarget(name: "SpaceSwitchCoreTests", dependencies: ["SpaceSwitchCore"], swiftSettings: strict),
         .testTarget(name: "SpaceSwitchingTests", dependencies: ["SpaceSwitching", "Settings", "TestSupport"], swiftSettings: strict),
-        .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict)
+        .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict),
+        .testTarget(name: "ExceptionCatcherTests", dependencies: ["ExceptionCatcher"], swiftSettings: strict),
+        .testTarget(name: "WindowTrackingTests", dependencies: ["WindowTracking"], swiftSettings: carriedOver)
     ],
     swiftLanguageModes: [.v6]
 )

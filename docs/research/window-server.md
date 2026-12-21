@@ -1,6 +1,6 @@
 # Window server
 
-How the app learns what windows exist and where they are. All entries: **How verified:** `UNVERIFIED (read in source)`. **Verified on:** not yet. **Recheck when:** any macOS update.
+How the app learns what windows exist and where they are. All entries, unless one says otherwise: **How verified:** `UNVERIFIED (read in source)`. **Verified on:** not yet. **Recheck when:** any macOS update.
 
 ## Asking for window notifications replaces the previous watch list
 
@@ -13,6 +13,14 @@ How the app learns what windows exist and where they are. All entries: **How ver
 - **Rule:** Moves and resizes are read from window server notifications (806, 807) and a batched `SLSWindowQueryWindows` read. The app does not subscribe to Accessibility moved or resized notifications.
 - **Evidence:** `AltTab: src/windowserver/README.md`, `src/accessibility/AxObserverRegistry.swift:3-20, 576-580`.
 - **Relied on by:** `DesktopModel`. Hazard for `Snapping`: a snap produces a burst of 806 and 807 events, each of which can trigger a state query and a thumbnail refresh. `UNVERIFIED (inferred)`.
+
+## One query reads every field of many windows
+
+- **Rule:** `SLSWindowQueryWindows` asks the window server about a list of window numbers in one round trip. The `SLSWindowIterator*` calls then read the answer row by row without asking again. A row's process ID and bounds are the same as the public window list's: the bounds have their origin at the top left of the main display. Titles are only filled in when bit 0 of the options is set. The query waits while the window server is busy, so it is made off the main thread: AltTab measured up to 27 ms during a Space transition against 84 microseconds at rest.
+- **Evidence:** `AltTab: src/windowserver/WindowServerQuery.swift`, `src/macos/api-wrappers/SkyLight.framework.swift:159-225`.
+- **How verified:** `VERIFIED (command)` for the process ID and the bounds: `scripts/doctor.sh`, check `window query answers as the window list does`, compares every ordinary on-screen window with `CGWindowListCopyWindowInfo`. On 2026-12-21 it matched 1 of 1. The titles and the timings are `UNVERIFIED (read in source)`.
+- **Verified on:** macOS 27.2.1, 2026-12-21, with one ordinary window on screen.
+- **Relied on by:** `WindowTracking` (`WindowServerQuery`).
 
 ## The window server tap needs no permission
 

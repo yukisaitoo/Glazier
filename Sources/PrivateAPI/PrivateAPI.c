@@ -10,6 +10,14 @@ bool SpaceCallsAreAvailable(void) {
         && &CGSGetActiveSpace != NULL && &CGSCopySpacesForWindows != NULL;
 }
 
+bool WindowQueryCallsAreAvailable(void) {
+    return &SLSWindowQueryWindows != NULL && &SLSWindowQueryResultCopyWindows != NULL && &SLSWindowIteratorAdvance != NULL
+        && &SLSWindowIteratorGetWindowID != NULL && &SLSWindowIteratorGetParentID != NULL && &SLSWindowIteratorGetPID != NULL
+        && &SLSWindowIteratorGetLevel != NULL && &SLSWindowIteratorGetAlpha != NULL && &SLSWindowIteratorGetBounds != NULL
+        && &SLSWindowIteratorGetAttributes != NULL && &SLSWindowIteratorGetTags != NULL
+        && &SLSWindowIteratorGetSpaceTypeMask != NULL && &SLSWindowIteratorCopyTitle != NULL;
+}
+
 static void *tccSymbol(const char *name) {
     static void *framework;
     static dispatch_once_t once;

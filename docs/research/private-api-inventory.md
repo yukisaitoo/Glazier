@@ -8,6 +8,9 @@ Declared in `Sources/PrivateAPI` and called by Glazier so far:
 
 - `CGSMainConnectionID`, `CGSCopyManagedDisplaySpaces`, `CGSGetActiveSpace` and `CGSCopySpacesForWindows`, as weak imports with `SpaceCallsAreAvailable` to check for them. All four link with no extra framework search path and answer on macOS 27.2.1 (`VERIFIED (command)`: `scripts/doctor.sh`). On 2026-12-17 it reported the active Space as the built-in display's current Space, and a window's Space as one in the Space list. See also `spaces.md` "The Space list is an array of per-display dictionaries".
 - `TCCAccessCheckAuditToken` and `TCCAccessPreflight`, behind `TccCheckOwnAccess` and `TccPreflight`. They are looked up with `dlsym` in `/System/Library/PrivateFrameworks/TCC.framework/TCC` at first use, so nothing is linked. Both are found and answer on macOS 27.2 (`VERIFIED (command)`: `scripts/probe-permissions.sh`, see `permissions.md`).
+- `SLSWindowQueryWindows`, `SLSWindowQueryResultCopyWindows` and eleven `SLSWindowIterator*` calls (`Advance`, `GetWindowID`, `GetParentID`, `GetPID`, `GetLevel`, `GetAlpha`, `GetBounds`, `GetAttributes`, `GetTags`, `GetSpaceTypeMask`, `CopyTitle`), as weak imports with `WindowQueryCallsAreAvailable` to check for them. They are in SkyLight and not in CoreGraphics, so `PrivateAPI` links SkyLight: its linker settings add the search path `/System/Library/PrivateFrameworks`, which the linker reads inside the SDK. SwiftPM accepts that flag because this is the root package. `GetBounds` returns a struct and is declared as a plain C function, with no `dlsym`: on Apple Silicon it answers the same frame as the public window list (`VERIFIED (command)`: `scripts/doctor.sh`, check `window query answers as the window list does`, macOS 27.2.1, 2026-12-21). See `window-server.md` "One query reads every field of many windows".
+
+A header that marks one pointer `_Nullable` must mark every pointer, or the module does not build. `PrivateAPI.h` marks none.
 
 Tried and taken out again: `CGSManagedDisplayIsAnimating`. It exists on macOS 27.2.1 and does not see the Dock's quick slide. See `spaces.md` "The end of the Dock's quick slide cannot be read from CGSManagedDisplayIsAnimating".
 
@@ -21,7 +24,7 @@ Tried and taken out again: `CGSManagedDisplayIsAnimating`. It exists on macOS 27
 | Window capture | `CGSHWCaptureWindowList` | AltTab, only below macOS 26 | `@_silgen_name`. Not needed here: macOS 27 uses ScreenCaptureKit. |
 | Focus | `_SLPSSetFrontProcessWithOptions`, `SLSSpaceSetFrontPSN`, `SLPSPostEventRecordTo` | AltTab | `SkyLight.framework.swift:98-129` |
 | Notifications | `SLSRegisterConnectionNotifyProc`, `SLSRequestNotificationsForWindows` | AltTab | `SkyLight.framework.swift:141-157` |
-| Window query | `SLSWindowQueryWindows` and about ten `SLSWindowIterator*` getters | AltTab | `SkyLight.framework.swift:159-225`. `GetBounds` is bound through `dlsym` with the C calling convention because of a struct-return problem on Intel. Apple Silicon only here, so the plain binding may be enough. |
+| Window query | `SLSWindowQueryWindows` and about ten `SLSWindowIterator*` getters | AltTab | `SkyLight.framework.swift:159-225`. `GetBounds` is bound through `dlsym` with the C calling convention because of a struct-return problem on Intel. |
 | System shortcuts | `CGSSetSymbolicHotKeyEnabled` | AltTab | `SkyLight.framework.swift:82-92` |
 | Accessibility | `_AXUIElementGetWindow`, `_AXUIElementCreateWithRemoteToken` | AltTab, Rectangle | AltTab: `@_silgen_name`. Rectangle: bridging header. |
 | Process | `GetProcessForPID`, `GetProcessInformation` | AltTab | `@_silgen_name` |

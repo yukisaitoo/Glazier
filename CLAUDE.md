@@ -28,7 +28,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 
 ## Code
 
-- Swift 6 mode, strict concurrency, warnings are errors. 4-space indent.
+- Swift 6 mode, strict concurrency, warnings are errors. 4-space indent. `WindowTracking` is the exception: AltTab's engine, in Swift 5 mode, not linted, kept close to the fork's text so a later fix there can be compared. Only `DesktopModel` imports it.
 - SwiftUI for Settings and onboarding. AppKit for everything else. No Interface Builder.
 - Put decision logic in pure code that takes plain values and returns a result or a list of effects. Test it in a sibling test file. System calls go in a thin shell around it.
 - Shared things have one owner: windows and Spaces in `DesktopModel`, hotkeys and event taps in `Input`, private symbols in `PrivateAPI`. A feature never goes around them.
@@ -61,5 +61,5 @@ The general comment rules are in the user-level instructions. In this repo:
 ## Identity
 
 - Bundle ID `com.yukisaitoo.Glazier`. Signed with the `Local Self-Signed` certificate, hardened runtime, no sandbox, not notarized.
-- Code derived from AltTab stays inside `DesktopModel`, `Switcher` and `Permissions`. Record every port in `docs/upstream.md` and keep `NOTICES.md` current.
+- Code derived from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`. Record every port in `docs/upstream.md` and keep `NOTICES.md` current.
 - No file in the repo holds an absolute path.

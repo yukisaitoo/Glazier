@@ -19,7 +19,9 @@ All code lives in one Swift package. Dependencies point downward in this table.
 | `SpaceSwitchCore` | exists | The C core that fakes the swipe, from InstantSpaceSwitcher. Its state is unlocked: every call into it is made on the tap thread, by `SpaceSwitching`. |
 | `Actions` | exists | The list of every user action and the one dispatcher. A hotkey, a gesture, a menu item and the control channel all end in the same call. |
 | `Input` | exists | The only hotkey registry and the only event-tap service. |
-| `DesktopModel` | started | So far only Mission Control detection, from the AltTab fork, in Swift 6 mode. Planned, with Phase 3: the only owner of window state, Space state, window server notifications, Accessibility observers and the call schedulers. Tracks the last focused window that is not ours. |
+| `DesktopModel` | started | So far only Mission Control detection, from the AltTab fork. Planned, with Phase 3: the surface the features use for windows, Spaces, the last focused window that is not ours and the call schedulers. The only module that imports `WindowTracking`. |
+| `WindowTracking` | started | The window and Space tracking engine carried over from the AltTab fork, in Swift 5 mode, kept close to the fork's text. So far the window server query and a few pure parts. Planned, with Phase 3: window state, Space state, window server notifications, Accessibility observers and the call schedulers. |
+| `ExceptionCatcher` | exists | Objective-C. Runs a block and catches an Objective-C exception it raises, which Swift cannot. |
 | `Permissions` | exists | The permission flow, what to do when a permission changes, the one owner of permission state, and the onboarding window. Onboarding lives here and not in `SettingsUI` because it follows AltTab's. |
 | `Settings` | exists | Typed settings under prefixed keys, and the shortcut value type. Later the one-time import from the three source apps. |
 | `PrivateAPI` | exists | Every private symbol the app calls, declared once, in a C header. |
@@ -58,8 +60,8 @@ The control channel enters at the second line. That is why a test can prove ever
 
 A closure handed to an API that runs it on another thread is marked `@Sendable`. Without the mark, a closure written inside main-actor code counts as main-actor code, and Swift stops the app the moment another thread runs it. The compiler does not warn when the API takes a plain block.
 
-New modules use Swift 6 mode with strict concurrency. The engine carried over from AltTab keeps Swift 5 mode inside `DesktopModel`: its threading is hand-tuned and measured.
+New modules use Swift 6 mode with strict concurrency. The engine carried over from AltTab keeps Swift 5 mode in `WindowTracking`: its threading is hand-tuned and measured. `DesktopModel` stands between it and the features, so the compiler checks what crosses.
 
 ## Where code came from
 
-See `docs/upstream.md`. Code derived from AltTab stays inside `DesktopModel`, `Switcher` and `Permissions`.
+See `docs/upstream.md`. Code derived from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`.

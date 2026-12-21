@@ -56,3 +56,4 @@ Evidence lines name files in the three source apps. Paths are relative to each a
 | [panels.md](panels.md) | Windows that float over everything and never take focus: the Space number box. |
 | [live-testing.md](live-testing.md) | What a test can do to a real window without disturbing the person using the Mac. |
 | [virtual-display.md](virtual-display.md) | A display with no hardware behind it, as a place for tests. Not yet usable. |
+| [window-tracking/](window-tracking/) | The `*Specs.md` files carried over from the AltTab fork with the code they describe. `WindowTracking`'s comments name them by file name. They keep AltTab's wording and its own way of stating evidence, not the template above. |

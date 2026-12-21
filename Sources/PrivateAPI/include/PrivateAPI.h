@@ -5,6 +5,7 @@
 #define GLAZIER_PRIVATE_API_H
 
 #include <CoreFoundation/CoreFoundation.h>
+#include <CoreGraphics/CoreGraphics.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -35,6 +36,44 @@ bool SpaceCallsAreAvailable(void);
 enum {
     kCGSAllSpacesMask = 7,
 };
+
+// The window query calls live in SkyLight, a private system framework this module links. They are weak
+// imports too, and `WindowQueryCallsAreAvailable` says whether they are all there.
+// See docs/research/window-server.md "One query reads every field of many windows".
+
+/// Asks the window server about the given windows in one round trip. `windowIDs` is an array of window
+/// numbers. The answer is a snapshot: the iterator calls below read it without asking again.
+/// Without `kSLSWindowQueryTitles` in `options`, every title reads as NULL.
+extern CFTypeRef SLSWindowQueryWindows(CGSConnectionID connection, CFArrayRef windowIDs, int options)
+    CF_RETURNS_RETAINED __attribute__((weak_import));
+
+enum {
+    kSLSWindowQueryTitles = 1 << 0,
+};
+
+/// An iterator over the rows of a query's answer. It starts before the first row.
+extern CFTypeRef SLSWindowQueryResultCopyWindows(CFTypeRef query) CF_RETURNS_RETAINED __attribute__((weak_import));
+
+/// Moves to the next row. False when there is none.
+extern bool SLSWindowIteratorAdvance(CFTypeRef iterator) __attribute__((weak_import));
+
+extern CGWindowID SLSWindowIteratorGetWindowID(CFTypeRef iterator) __attribute__((weak_import));
+/// The window this one is attached to, such as a sheet's document window. 0 when it stands alone.
+extern CGWindowID SLSWindowIteratorGetParentID(CFTypeRef iterator) __attribute__((weak_import));
+extern pid_t SLSWindowIteratorGetPID(CFTypeRef iterator) __attribute__((weak_import));
+extern int32_t SLSWindowIteratorGetLevel(CFTypeRef iterator) __attribute__((weak_import));
+extern float SLSWindowIteratorGetAlpha(CFTypeRef iterator) __attribute__((weak_import));
+/// The frame, with the origin at the top left of the main display, as Accessibility reports it.
+extern CGRect SLSWindowIteratorGetBounds(CFTypeRef iterator) __attribute__((weak_import));
+/// Two bit fields and a mask of Space kinds. WindowTracking's `WsWindowState` names the bits that are understood.
+extern uint64_t SLSWindowIteratorGetAttributes(CFTypeRef iterator) __attribute__((weak_import));
+extern uint64_t SLSWindowIteratorGetTags(CFTypeRef iterator) __attribute__((weak_import));
+extern uint64_t SLSWindowIteratorGetSpaceTypeMask(CFTypeRef iterator) __attribute__((weak_import));
+/// NULL when the title was not asked for.
+extern CFStringRef SLSWindowIteratorCopyTitle(CFTypeRef iterator) CF_RETURNS_RETAINED __attribute__((weak_import));
+
+/// Whether every window query call above exists on this macOS.
+bool WindowQueryCallsAreAvailable(void);
 
 // Undocumented CGEvent fields and values, used to read and to post Dock swipes.
 // See docs/research/spaces.md "An instant switch is a faked trackpad swipe sent to the Dock".
