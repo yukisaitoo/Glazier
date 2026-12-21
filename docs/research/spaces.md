@@ -70,6 +70,16 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **How verified:** `UNVERIFIED (read in source)` for what macOS sends during a switch. `VERIFIED (test: SpaceTransitionPolicyTests)` for the times, and `VERIFIED (test: WindowEventReducerInstantSwitchTests)` for what the reducer does with a window born inside them.
 - **Relied on by:** `WindowTracking` (`SpaceTransitionPolicy`, `WindowEventReducer`). Glazier differs from AltTab in two ways, because its switches follow each other within a tenth of a second and it has no switcher whose opening rescans everything: every notification re-reads the current Space, not only the first of a burst, and a window created inside the 0.5 seconds is looked at when they end. **Open:** with an instant switch the old Space's windows may be ordered out and the new Space's ordered in before the notification, and so unmarked. `UNVERIFIED (inferred)`: nobody has watched the order live. And an order-in or a move of a window the model does not track yet is still dropped for good when it falls inside the 0.5 seconds.
 
+## The window server announces a Space change three times, as NSWorkspace does once
+
+- **Rule:** For one instant Space switch the window server sends three notifications in the same millisecond: number 1329 (the current Space changed) twice and number 1401 (the active Space changed) once. They arrive within a millisecond of `NSWorkspace.activeSpaceDidChangeNotification`, 25 to 61 ms after the swipe is posted.
+- **Evidence:** The release build at `10d2713`, 2026-12-21, five minutes of the owner's use: 61 Space changes, each logged as three `WS` lines with one timestamp (122 of 1329, 61 of 1401). For the 52 switches made while the Space number was on, the nearest `WS` line is at most 1 ms from the `landed on Space` line, which is written when the `NSWorkspace` notification has reached the tap thread.
+- **How verified:** `VERIFIED (command)`: turn on the Space number, switch Spaces, then `/usr/bin/log show --last 10m --info --predicate 'subsystem == "com.yukisaitoo.Glazier"' --style compact` and compare the times of the `WS` lines (category `windows`) with the `landed on Space` lines (category `spaces`).
+- **Verified on:** macOS 27.2.1, 2026-12-21, switches by shortcut with no transition, one display.
+- **Recheck when:** any macOS update.
+- **Limits of the evidence:** Not looked at with the quick slide, where the landing comes about 0.4 seconds after the swipe. Whether the window server's notifications come at the start of that slide or at its end is what would settle when a slide is over, and is still not known.
+- **Relied on by:** `WindowTracking` (`SpaceTransitionPolicy`: one switch is one burst).
+
 ## Mission Control cannot be detected from the Dock on macOS 27
 
 - **Rule:** On macOS 27 the Dock's `AXExpose*` notifications no longer fire, and the Dock no longer puts windows at layers 18 and 20 while Mission Control or App Exposé is up. Both older ways of telling report "nothing is up", with no error.
