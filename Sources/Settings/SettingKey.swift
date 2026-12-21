@@ -5,6 +5,7 @@ public enum SettingOwner: String, Sendable {
     case permissions
     case shortcuts
     case spaces
+    case snapping
 }
 
 /// The name a setting is stored under, the type it holds, and the value it has until the user changes it.

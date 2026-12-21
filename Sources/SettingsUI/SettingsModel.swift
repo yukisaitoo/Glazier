@@ -1,12 +1,13 @@
 import Observation
 import Permissions
 import Settings
+import Snapping
 import SpaceSwitching
 
 public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     case general
-    #if DEBUG
     case windowSnapping
+    #if DEBUG
     case windowSwitcher
     #endif
     case spaces
@@ -19,7 +20,7 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     /// Whether the page is a sketch: its feature is not built, its controls do nothing, and only the preview lists it.
     var isSketch: Bool {
         #if DEBUG
-        [.windowSnapping, .windowSwitcher].contains(self)
+        self == .windowSwitcher
         #else
         false
         #endif
@@ -32,8 +33,8 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         case .shortcuts: "Shortcuts"
         case .permissions: "Permissions"
         case .about: "About"
-        #if DEBUG
         case .windowSnapping: "Window Snapping"
+        #if DEBUG
         case .windowSwitcher: "Window Switcher"
         #endif
         }
@@ -46,8 +47,8 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         case .shortcuts: "keyboard"
         case .permissions: "lock.shield"
         case .about: "info.circle"
-        #if DEBUG
         case .windowSnapping: "rectangle.split.2x1"
+        #if DEBUG
         case .windowSwitcher: "macwindow.on.rectangle"
         #endif
         }
@@ -92,6 +93,7 @@ public final class SettingsModel {
     public var showsMenuBarItem = true
     public var shortcutRows: [ShortcutRow] = []
     public var spaces = SpaceSettings(isEnabled: false, isSmooth: false, overridesSwipe: false, detectsOverlays: true)
+    public var snapping = SnapSettings(isEnabled: false)
     public var accessibility = PermissionStatus.notGranted
     public var screenRecording = PermissionStatus.notGranted
     public var version = ""
@@ -103,6 +105,7 @@ public final class SettingsModel {
     public var setLoginItem: (Bool) -> Void = { _ in }
     public var setShowsMenuBarItem: (Bool) -> Void = { _ in }
     public var setSpaces: (SpaceSettings) -> Void = { _ in }
+    public var setSnapping: (SnapSettings) -> Void = { _ in }
     public var setShortcut: (_ id: String, Shortcut?) -> Void = { _, _ in }
     public var restoreDefaultShortcuts: () -> Void = {}
     /// Called when a shortcut field starts and stops listening for keys.

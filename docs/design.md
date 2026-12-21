@@ -29,7 +29,7 @@ This file is a starting point written in Phase 0. Phase 1 fills in the settings 
 
 ## Settings layout
 
-A sidebar, as System Settings has. General, Spaces, Shortcuts, Permissions and About are built.
+A sidebar, as System Settings has. General, Window Snapping, Spaces, Shortcuts, Permissions and About are built.
 
 The window is built as a Mac window is: the sidebar runs the full height with the close buttons on it, and the window's title is the name of the chosen page, drawn over the page. No page repeats its name as a heading.
 

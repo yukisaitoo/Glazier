@@ -26,7 +26,8 @@ struct PreviewScenario: Identifiable, Equatable {
     /// The ID of the shortcut row whose button starts out listening for keys.
     var recordsShortcutOf: String?
 
-    static let all: [PreviewScenario] = onboarding + menu + general + spaces + spaceNumber + shortcuts + permissions + about + sketches
+    static let all: [PreviewScenario] = onboarding + menu + general + snapping + spaces + spaceNumber + shortcuts + permissions + about
+        + sketches
 
     private static func scenario(
         _ id: String, _ group: String, _ title: String, _ surface: Surface, hint: String? = nil,
@@ -63,6 +64,14 @@ struct PreviewScenario: Identifiable, Equatable {
         },
         scenario("general-login-unavailable", "General", "Open at Login unavailable", .settings(.general)) { $0.loginItem = .unavailable },
         scenario("general-menu-bar-hidden", "General", "Show in menu bar off", .settings(.general)) { $0.showsMenuBarItem = false }
+    ]
+
+    private static let snapping = [
+        scenario("snapping-off", "Window Snapping", "Off", .settings(.windowSnapping)) { $0.snapping.isEnabled = false },
+        scenario("snapping-on", "Window Snapping", "On", .settings(.windowSnapping)),
+        scenario("snapping-no-cycling", "Window Snapping", "On, a repeated shortcut does nothing", .settings(.windowSnapping)) {
+            $0.snapping.cyclesSizes = false
+        }
     ]
 
     private static let spaces = [
@@ -135,7 +144,6 @@ struct PreviewScenario: Identifiable, Equatable {
     private static let sketchHint = "A sketch of what is not built: the controls move and nothing is behind them."
 
     private static let sketches = [
-        scenario("sketch-window-snapping", "Sketches", "Window Snapping page", .settings(.windowSnapping), hint: sketchHint),
         scenario("sketch-window-switcher", "Sketches", "Window Switcher page", .settings(.windowSwitcher), hint: sketchHint),
         scenario("sketch-shortcuts", "Sketches", "Every shortcut the finished app has", .settings(.shortcuts), hint: sketchHint) {
             $0.shortcuts = PreviewState.ShortcutSlot.finishedApp

@@ -13,6 +13,9 @@ public enum SnapOutcome: Equatable, Sendable {
     case noAnswer
     /// Mission Control, App Exposé or Show Desktop is up.
     case missionControlIsUp
+
+    /// Whether the user asked for something that could not be done, and should hear so.
+    var isFailure: Bool { self == .notSnappable || self == .noAnswer }
 }
 
 /// One press of a layout's shortcut for one window, with what was read on the main thread when it was pressed.

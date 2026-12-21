@@ -4,6 +4,7 @@ import Input
 import Permissions
 import Settings
 import SettingsUI
+import Snapping
 import SpaceSwitching
 
 /// Everything the preview shows, as plain values, and what each click in it changes. Nothing here reads or writes
@@ -30,7 +31,9 @@ struct PreviewState: Equatable {
         }
 
         init(_ action: Action) {
-            self.init(id: action.rawValue, title: action.title, feature: action.feature, shortcut: action.shortcutKey.defaultValue)
+            self.init(
+                id: action.rawValue, title: action.title, group: action.feature?.title, feature: action.feature,
+                shortcut: action.shortcutKey.defaultValue)
         }
     }
 
@@ -41,8 +44,10 @@ struct PreviewState: Equatable {
     var loginItem = SettingsModel.LoginItem.off
     var showsMenuBarItem = true
     var spaces = SpaceSettings(isEnabled: true, isSmooth: false, overridesSwipe: false, detectsOverlays: true)
+    var snapping = SnapSettings(isEnabled: true)
     /// The actions a release build has, in the order the Shortcuts page lists them.
-    var shortcuts = [Action.openSettings, .previousSpace, .nextSpace].map(ShortcutSlot.init)
+    var shortcuts = [Action.openSettings, .previousSpace, .nextSpace, .leftHalf, .rightHalf, .topHalf, .bottomHalf, .fillScreen]
+        .map(ShortcutSlot.init)
     /// The shortcuts macOS is taken to use itself.
     var systemShortcuts: Set<Shortcut> = []
     /// The shortcuts macOS is taken to turn down, and how.
@@ -88,7 +93,10 @@ struct PreviewState: Equatable {
     /// The Shortcuts page's rows, with the advice the app would give. As in the app, the shortcuts of a feature that
     /// is off are not registered, so nothing is reported against them.
     var shortcutRows: [SettingsModel.ShortcutRow] {
-        let active = shortcuts.filter { $0.isGlobal && ($0.feature != .spaces || spaces.isEnabled) }
+        var features = Set<Action.Feature>()
+        if spaces.isEnabled { features.insert(.spaces) }
+        if snapping.isEnabled { features.insert(.snapping) }
+        let active = shortcuts.filter { slot in slot.isGlobal && (slot.feature.map(features.contains) ?? true) }
         let held = Dictionary(uniqueKeysWithValues: active.compactMap { slot in slot.shortcut.map { (slot.id, $0) } })
         let table = HotkeyTable(held)
         let rows = shortcuts.map { SettingsModel.ShortcutRow(id: $0.id, title: $0.title, group: $0.group, shortcut: $0.shortcut) }
@@ -99,7 +107,7 @@ struct PreviewState: Equatable {
     /// Puts the values on the settings window's model. The version reads as a release build's does.
     @MainActor
     func show(in model: SettingsModel) {
-        (model.loginItem, model.showsMenuBarItem, model.spaces) = (loginItem, showsMenuBarItem, spaces)
+        (model.loginItem, model.showsMenuBarItem, model.spaces, model.snapping) = (loginItem, showsMenuBarItem, spaces, snapping)
         (model.accessibility, model.screenRecording) = (accessibility, screenRecording)
         model.shortcutRows = shortcutRows
         model.version = "Version 0.1.0"

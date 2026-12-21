@@ -45,6 +45,7 @@ final class PreviewSession {
         // dev build shares. See docs/research/preferences.md "macOS keeps a menu bar item's visibility in the app's settings".
         model.setShowsMenuBarItem = { [weak self] isShown in self?.change { $0.showsMenuBarItem = isShown } }
         model.setSpaces = { [weak self] spaces in self?.change { $0.spaces = spaces } }
+        model.setSnapping = { [weak self] snapping in self?.change { $0.snapping = snapping } }
         model.setShortcut = { [weak self] id, shortcut in self?.change { $0.setShortcut(id, shortcut) } }
         model.restoreDefaultShortcuts = { [weak self] in self?.change { $0.restoreDefaultShortcuts() } }
         model.grant = { [weak self] step in self?.changePermissions { $0.grant(step) } }

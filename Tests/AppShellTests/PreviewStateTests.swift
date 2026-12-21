@@ -50,7 +50,11 @@ import Testing
 
     @Test func theDefaultShortcutsGetNoAdvice() {
         #expect(PreviewState().shortcutRows.allSatisfy { $0.advice == nil })
-        #expect(PreviewState().shortcutRows.map(\.title) == ["Open Settings", "Move left a Space", "Move right a Space"])
+        #expect(PreviewState().shortcutRows.map(\.title) == [
+            "Open Settings", "Move left a Space", "Move right a Space", "Move window to the left half", "Move window to the right half",
+            "Move window to the top half", "Move window to the bottom half", "Fill the screen"
+        ])
+        #expect(PreviewState().shortcutRows.map(\.group) == [nil, "Spaces", "Spaces"] + Array(repeating: "Window Snapping", count: 5))
     }
 
     @Test func recordingAnotherActionsShortcutNamesThatAction() {
@@ -76,6 +80,14 @@ import Testing
         var state = PreviewState()
         state.setShortcut("nextSpace", state.shortcuts[1].shortcut)
         state.spaces.isEnabled = false
+        #expect(state.shortcutRows.allSatisfy { $0.advice == nil })
+    }
+
+    @Test func aSnappingShortcutSharedWithAnotherActionIsOnlyReportedWhileSnappingIsOn() {
+        var state = PreviewState()
+        state.setShortcut("leftHalf", state.shortcuts[1].shortcut)
+        #expect(state.shortcutRows.contains { $0.advice != nil })
+        state.snapping.isEnabled = false
         #expect(state.shortcutRows.allSatisfy { $0.advice == nil })
     }
 }

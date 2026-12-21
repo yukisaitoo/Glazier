@@ -9,6 +9,17 @@ public final class Snapper {
 
     public init() {}
 
+    /// What a layout's shortcut does: snaps the window the user was in last. A window in full screen is left
+    /// alone. The system's alert sound says that there is no window to snap or that it could not be snapped.
+    public func press(_ layout: SnapLayout, cyclesSizes: Bool) {
+        guard let window = Desktop.lastFocusedWindow() else { return NSSound.beep() }
+        guard !window.isFullscreen else { return }
+        let isTracked = snap(window, to: layout, cyclesSizes: cyclesSizes) { outcome in
+            if outcome.isFailure { NSSound.beep() }
+        }
+        if !isTracked { NSSound.beep() }
+    }
+
     /// Snaps a tracked window to `layout`, off the main thread. A layout the window is already in at its last
     /// size goes on to the next size when `cyclesSizes` is on. `report` is not called for a request that a newer
     /// one for the same window replaced before it began. False, with nothing done, when the window is full

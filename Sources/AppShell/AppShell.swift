@@ -7,6 +7,7 @@ import Permissions
 import ServiceManagement
 import Settings
 import SettingsUI
+import Snapping
 import SpaceSwitching
 
 /// Starts the app and never returns.
@@ -33,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeys: HotkeyRegistry?
     private var eventTaps: EventTapService?
     private var spaceSwitcher: SpaceSwitcher?
+    private let snapper = Snapper()
     private lazy var spaceNumber = SpaceNumberPanel(settings: SpaceSettings(from: settings))
     private var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
@@ -100,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             eventTaps = EventTapService()
             startWindowTracking()
             startSpaceSwitching()
+            startSnapping()
             hotkeys = registerHotkeys()
         case .showOnboarding:
             menuBarItem?.offersSetup = true
@@ -163,6 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             shortcutsChanged()
         }
         model.setSpaces = { [weak self] in self?.applySpaceSettings($0) }
+        model.setSnapping = { [weak self] in self?.applySnapSettings($0) }
         model.setRecording = { [weak self] in self?.hotkeys?.isPaused = $0 }
         model.grant = { [weak self] in self?.grant($0) }
         dispatcher.setHandler(for: .openSettings) { [weak self] in
@@ -176,9 +180,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.loginItem = loginItem
         model.showsMenuBarItem = settings.value(MenuBarItem.isShownKey)
         model.spaces = SpaceSettings(from: settings)
+        model.snapping = SnapSettings(from: settings)
         // Read from the settings, not from the table: the table leaves out a feature that is off.
         let rows = Action.allCases.map { action in
-            SettingsModel.ShortcutRow(id: action.rawValue, title: action.title, shortcut: settings.value(action.shortcutKey))
+            SettingsModel.ShortcutRow(
+                id: action.rawValue, title: action.title, group: action.feature?.title, shortcut: settings.value(action.shortcutKey))
         }
         let problems = hotkeyTable.problems(systemShortcuts: SystemShortcuts.enabled())
         model.shortcutRows = ShortcutAdvice.adding(to: rows, problems: problems, failures: hotkeys?.failures ?? [:])
@@ -263,9 +269,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The shortcuts to register: every action that has one, leaving out those of a feature that is off.
     private var hotkeyTable: HotkeyTable {
-        let spacesAreOn = SpaceSettings(from: settings).isEnabled
-        let active = Action.allCases.filter { $0.feature != .spaces || spacesAreOn }
-        let shortcuts = active.compactMap { action in settings.value(action.shortcutKey).map { (action.rawValue, $0) } }
+        var features = Set<Action.Feature>()
+        if SpaceSettings(from: settings).isEnabled { features.insert(.spaces) }
+        if SnapSettings(from: settings).isEnabled { features.insert(.snapping) }
+        let shortcuts = Action.available(with: features).compactMap { action in
+            settings.value(action.shortcutKey).map { (action.rawValue, $0) }
+        }
         return HotkeyTable(Dictionary(uniqueKeysWithValues: shortcuts))
     }
 
@@ -300,4 +309,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
     #endif
+}
+
+/// Window snapping.
+extension AppDelegate {
+    /// Gives each snapping action its handler. With snapping off they have none, as the Space actions have none
+    /// with Space switching off.
+    fileprivate func startSnapping() {
+        guard SnapSettings(from: settings).isEnabled else { return }
+        for action in Action.allCases {
+            guard let layout = action.snapLayout else { continue }
+            dispatcher.setHandler(for: action) { [weak self] in
+                guard let self else { return }
+                snapper.press(layout, cyclesSizes: SnapSettings(from: settings).cyclesSizes)
+            }
+        }
+    }
+
+    /// Saves the settings and makes the running app match them: the handlers and the hotkeys.
+    fileprivate func applySnapSettings(_ snapSettings: SnapSettings) {
+        snapSettings.write(to: settings)
+        if !snapSettings.isEnabled {
+            Action.allCases.filter { $0.snapLayout != nil }.forEach(dispatcher.removeHandler)
+        } else if hasStarted {
+            startSnapping()
+        }
+        shortcutsChanged()
+    }
 }
