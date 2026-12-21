@@ -61,3 +61,12 @@ Windows the app floats over everything else and that never take focus: the Space
 - **Verified on:** macOS 27.2, 2026-12-20, the `NSMouseInRect` half only.
 - **Recheck when:** the box shows on the wrong screen with the pointer in the menu bar.
 - **Relied on by:** `SpaceSwitching` (`SpaceNumberLayout`).
+
+## A panel can be ordered directly under another app's window
+
+- **Rule:** `order(.below, relativeTo:)` takes the window number of any window on screen, another app's too, and puts the panel just under it: over every window that was under that one. It only works when both are at the same window level, so a panel that is to sit under an ordinary window is at the normal level.
+- **Evidence:** `Rectangle: Snapping/FootprintWindow.swift:362-379`, with its comment "Relative ordering only applies within the same window level". Run here in the release build: the owner dragged windows to the screen's edges on 2026-12-21 and said the outline "does appear and it is correct".
+- **How verified:** `UNVERIFIED (read in source)` for the ordering. The owner's report shows the panel is seen during a drag, at the right place. It does not say whether it was under the dragged window or over it, and no probe looks.
+- **Verified on:** macOS 27.2.1, 2026-12-21, as far as that goes.
+- **Recheck when:** the outline covers the window being dragged, or hides behind other windows.
+- **Relied on by:** `Snapping` (`SnapPreviewPanel`).

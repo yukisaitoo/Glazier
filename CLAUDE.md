@@ -61,5 +61,5 @@ The general comment rules are in the user-level instructions. In this repo:
 ## Identity
 
 - Bundle ID `com.yukisaitoo.Glazier`. Signed with the `Local Self-Signed` certificate, hardened runtime, no sandbox, not notarized.
-- Code derived from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`. Record every port in `docs/upstream.md` and keep `NOTICES.md` current.
+- Code derived from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`. Code derived from Rectangle stays inside `Snapping`. Record every port in `docs/upstream.md` and keep `NOTICES.md` current.
 - No file in the repo holds an absolute path.

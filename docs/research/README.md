@@ -53,7 +53,7 @@ Evidence lines name files in the three source apps. Paths are relative to each a
 | [preferences.md](preferences.md) | Where settings are stored, and what a test must do to leave none behind. |
 | [main-thread.md](main-thread.md) | What blocks the main thread and why it matters to event taps. |
 | [offscreen-rendering.md](offscreen-rendering.md) | Drawing views to an image with no window on screen. |
-| [panels.md](panels.md) | Windows that float over everything and never take focus: the Space number box. |
+| [panels.md](panels.md) | Windows that float over everything and never take focus: the Space number box and the snap preview. |
 | [live-testing.md](live-testing.md) | What a test can do to a real window without disturbing the person using the Mac. |
 | [virtual-display.md](virtual-display.md) | A display with no hardware behind it, as a place for tests. Not yet usable. |
 | [window-tracking/](window-tracking/) | The `*Specs.md` files carried over from the AltTab fork with the code they describe. `WindowTracking`'s comments name them by file name. With them `WindowServerReadme.md`, the engine's own overview, and `main-thread-ipc.md`. They keep AltTab's wording, its names for its own switcher, and its own way of stating evidence, not the template above. Three specs that the carried code names are not here yet, because their code belongs to the switcher: `WindowCaptureSpecs.md`, `WindowFilterResolverSpecs.md` and `WindowOrderResolverSpecs.md`. |

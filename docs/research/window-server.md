@@ -48,7 +48,7 @@ How the app learns what windows exist and where they are. All entries, unless on
 
 - **Rule:** The switcher panel, the snap preview and the space number box are windows too. The space number box shows on every Space at status-bar level. Rectangle's window-under-cursor search only skips its own windows that ignore mouse events.
 - **Evidence:** `ISS: OSDWindow.swift`. `Rectangle: Rectangle/General/AccessibilityElement.swift:502-504`.
-- **Relied on by:** `DesktopModel` (filter by our own process ID in one place).
+- **Relied on by:** `DesktopModel` (filter by our own process ID in one place). The engine refuses a window of our own process that has no title bar, which the Space number box and the snap preview are. For the snap preview nobody has looked: `project/tasks/04-window-snapping.md` "Closed with these open".
 
 ## The front window is not always the one the user means
 
