@@ -4,6 +4,7 @@
 #ifndef GLAZIER_PRIVATE_API_H
 #define GLAZIER_PRIVATE_API_H
 
+#include <ApplicationServices/ApplicationServices.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
 #include <stdbool.h>
@@ -72,8 +73,74 @@ extern uint64_t SLSWindowIteratorGetSpaceTypeMask(CFTypeRef iterator) __attribut
 /// NULL when the title was not asked for.
 extern CFStringRef SLSWindowIteratorCopyTitle(CFTypeRef iterator) CF_RETURNS_RETAINED __attribute__((weak_import));
 
-/// Whether every window query call above exists on this macOS.
-bool WindowQueryCallsAreAvailable(void);
+// The rest of what window tracking calls. Weak imports again: `WindowTrackingCallsAreAvailable` covers these
+// and the window query calls above.
+
+/// The Space a display is showing. `displayUUID` is the display's "Display Identifier" in the Space list.
+extern CGSSpaceID CGSManagedDisplayGetCurrentSpace(CGSConnectionID connection, CFStringRef displayUUID) __attribute__((weak_import));
+
+/// The window numbers on the given Spaces, front to back within a Space. `owner` 0 means every app.
+/// `options` are the `kCGSCopyWindows*` bits. The two tag pointers take a mask of tags a window must have and
+/// must not have, and must not be NULL: point them at zeroes to ask for no filtering.
+extern CFArrayRef CGSCopyWindowsWithOptionsAndTags(
+    CGSConnectionID connection, uint32_t owner, CFArrayRef spaceIDs, uint32_t options, uint64_t *setTags, uint64_t *clearTags
+) CF_RETURNS_RETAINED __attribute__((weak_import));
+
+enum {
+    kCGSCopyWindowsInvisible1 = 1 << 0,
+    // Windows of an app assigned to all Spaces, and windows at the screen saver level.
+    kCGSCopyWindowsScreenSaverLevel = 1 << 1,
+    kCGSCopyWindowsInvisible2 = 1 << 2,
+};
+
+/// One window server property of a window, such as "kCGSWindowTitle". `value` is filled with a retained object.
+extern CGError CGSCopyWindowProperty(
+    CGSConnectionID connection, CGWindowID window, CFStringRef property, CFTypeRef *value CF_RETURNS_RETAINED
+) __attribute__((weak_import));
+
+/// Called by the window server for one kind of event on a connection: the event's number, its payload and the
+/// payload's length, the context given at registration, and the connection. The payload is only valid during the
+/// call, and the call comes on whichever thread reads the connection.
+typedef void (*CGSConnectionNotifyProc)(uint32_t event, void *data, size_t length, void *context, CGSConnectionID connection);
+
+extern CGError SLSRegisterConnectionNotifyProc(CGSConnectionID connection, CGSConnectionNotifyProc proc, uint32_t event, void *context)
+    __attribute__((weak_import));
+
+/// Sets the list of windows this connection hears order, destroy and focus events about. It replaces the list:
+/// see docs/research/window-server.md "Asking for window notifications replaces the previous watch list".
+extern CGError SLSRequestNotificationsForWindows(CGSConnectionID connection, CGWindowID *windows, int count)
+    __attribute__((weak_import));
+
+/// Makes a process frontmost with the given window in front. A `mode` of `kCPSUserGenerated` marks it as the
+/// user's doing. On a window in another Space, macOS slides to that Space.
+extern CGError _SLPSSetFrontProcessWithOptions(ProcessSerialNumber *psn, CGWindowID window, uint32_t mode) __attribute__((weak_import));
+
+enum {
+    kCPSUserGenerated = 0x200,
+};
+
+/// Sets which process is in front on one Space, without making it frontmost overall.
+extern CGError SLSSpaceSetFrontPSN(CGSConnectionID connection, CGSSpaceID space, ProcessSerialNumber psn) __attribute__((weak_import));
+
+/// Sends a raw event record to a process through the window server.
+extern CGError SLPSPostEventRecordTo(ProcessSerialNumber *psn, uint8_t *bytes) __attribute__((weak_import));
+
+/// The window number behind an Accessibility window element.
+extern AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *window) __attribute__((weak_import));
+
+/// An Accessibility element from its raw token: the process ID (4 bytes), 0 (4 bytes), 0x636f636f (4 bytes) and
+/// the element's ID (8 bytes), in host byte order. NULL when the token names nothing.
+extern AXUIElementRef _AXUIElementCreateWithRemoteToken(CFDataRef token) CF_RETURNS_RETAINED __attribute__((weak_import));
+
+// Apple's `GetProcessForPID` and `GetProcessInformation`. Apple deprecated both in macOS 10.9, so Swift refuses
+// to call them, and nothing public gives a process serial number, which the three focus calls above take.
+
+extern OSStatus ProcessSerialNumberForPID(pid_t pid, ProcessSerialNumber *psn);
+/// `info->processType` reads 'XPC!' for an XPC service.
+extern OSErr ProcessInformationForSerialNumber(const ProcessSerialNumber *psn, ProcessInfoRec *info);
+
+/// Whether every call window tracking makes exists on this macOS: the window query calls and the ones above.
+bool WindowTrackingCallsAreAvailable(void);
 
 // Undocumented CGEvent fields and values, used to read and to post Dock swipes.
 // See docs/research/spaces.md "An instant switch is a faked trackpad swipe sent to the Dock".
