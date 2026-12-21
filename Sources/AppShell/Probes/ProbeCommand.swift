@@ -9,6 +9,7 @@ enum ProbeCommand: Equatable {
     case sendAction(name: String, output: String)
     case permissions(request: Bool, output: String)
     case windowMove(pid: Int32, output: String)
+    case snap(windowID: UInt32, output: String)
     case desktopSnapshot(compareTo: String?, ignoringProcess: Int32?, output: String)
     case settingsWindow(page: String, output: String)
     case windowCaptures(folder: String, output: String)
@@ -68,6 +69,11 @@ enum ProbeCommand: Equatable {
             return .windowWatch(bundleID: bundleID, seconds: seconds, folder: folder, output: output)
         case "space-number":
             return .spaceNumber(output: output)
+        case "snap":
+            guard let windowID = value(after: "--window", in: arguments).flatMap(UInt32.init) else {
+                throw ArgumentError(message: "snap needs --window <window id>")
+            }
+            return .snap(windowID: windowID, output: output)
         case "window-captures":
             guard let folder = value(after: "--dir", in: arguments) else {
                 throw ArgumentError(message: "window-captures needs --dir <folder>")

@@ -88,14 +88,79 @@ public enum TrackingEngine {
     public static func rescan() { Applications.manuallyRefreshAllWindows() }
 
     public static func windows() -> [WindowRecord] {
-        Windows.list.filter { !$0.isWindowlessApp && !$0.isPhantom }.compactMap { window in
-            guard let windowID = window.cgWindowId else { return nil }
-            return WindowRecord(
-                windowID: windowID, processID: window.application.pid, bundleIdentifier: window.application.bundleIdentifier,
-                title: window.title, frame: window.frame, spaceIDs: window.spaceIds, isMinimized: window.isMinimized,
-                isFullscreen: window.isFullscreen, isOfHiddenApp: window.isHidden, isInactiveTab: window.isTabbed,
-                focusRank: window.lastFocusOrder)
+        Windows.list.compactMap(record)
+    }
+
+    public static func window(_ windowID: CGWindowID) -> WindowRecord? {
+        Windows.byWindowId[windowID].flatMap(record)
+    }
+
+    private static func record(_ window: Window) -> WindowRecord? {
+        guard !window.isWindowlessApp, !window.isPhantom, let windowID = window.cgWindowId else { return nil }
+        return WindowRecord(
+            windowID: windowID, processID: window.application.pid, bundleIdentifier: window.application.bundleIdentifier,
+            title: window.title, frame: window.frame, spaceIDs: window.spaceIds, isMinimized: window.isMinimized,
+            isFullscreen: window.isFullscreen, isOfHiddenApp: window.isHidden, isInactiveTab: window.isTabbed,
+            focusRank: window.lastFocusOrder)
+    }
+
+    /// What an Accessibility call on a window came back with.
+    public enum Answer<Value> {
+        case value(Value)
+        /// The app did not answer within the messaging timeout.
+        case busy
+        /// The app answered that it cannot: the element is gone, or the attribute is missing or cannot be set.
+        case refused
+    }
+
+    /// One tracked window's Accessibility element, for the block `act` runs. Each call is a round trip to the
+    /// window's app and waits for it, so none may be made on the main thread.
+    public struct WindowElement: @unchecked Sendable {
+        let element: AXUIElement
+        public let processID: pid_t
+
+        /// Origin at the top left of the main display.
+        public func frame() -> Answer<CGRect> {
+            Self.answer {
+                let read = try element.attributes([kAXPositionAttribute, kAXSizeAttribute], pid: processID)
+                guard let position = read.position, let size = read.size else { throw AxError.noAnswer }
+                return CGRect(origin: position, size: size)
+            }
         }
+
+        public func setPosition(_ position: CGPoint) -> Answer<Void> {
+            var position = position
+            return set(kAXPositionAttribute, AXValueCreate(.cgPoint, &position))
+        }
+
+        public func setSize(_ size: CGSize) -> Answer<Void> {
+            var size = size
+            return set(kAXSizeAttribute, AXValueCreate(.cgSize, &size))
+        }
+
+        private func set(_ key: String, _ value: AXValue?) -> Answer<Void> {
+            Self.answer {
+                guard let value else { throw AxError.noAnswer }
+                try AXUIElement.onCorrectThread(pid: processID) { try element.setAttribute(key, value) }
+            }
+        }
+
+        private static func answer<Value>(_ call: () throws -> Value) -> Answer<Value> {
+            do { return .value(try call()) } catch AxError.appUnresponsive { return .busy } catch { return .refused }
+        }
+    }
+
+    /// Runs `body` off the main thread with the element of a tracked window. One block runs at a time per window,
+    /// a newer block replaces one that is still waiting, and at most three run per app. The block runs once:
+    /// `AxCallScheduler` only runs a block again when it throws, and `body` cannot.
+    /// False, with `body` never run, when the window is not tracked or its app has not yet answered for it.
+    @discardableResult
+    public static func act(on windowID: CGWindowID, _ body: @escaping @Sendable (WindowElement) -> Void) -> Bool {
+        guard let window = Windows.byWindowId[windowID], let element = window.axUiElement else { return false }
+        let target = WindowElement(element: element, processID: window.application.pid)
+        // The `wid-<id>-` prefix is the one `Windows` clears when the window goes.
+        AxCallScheduler.shared.schedule(key: "wid-\(windowID)-act", pid: target.processID) { body(target) }
+        return true
     }
 
     public static func spaces() -> SpacesRecord {

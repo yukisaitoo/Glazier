@@ -36,6 +36,13 @@ public struct DesktopWindow: Sendable, Equatable {
         self.isInactiveTab = isInactiveTab
         self.focusRank = focusRank
     }
+
+    init(_ record: TrackingEngine.WindowRecord) {
+        self.init(
+            id: record.windowID, processID: record.processID, bundleIdentifier: record.bundleIdentifier, title: record.title,
+            frame: record.frame, spaceIDs: record.spaceIDs, isMinimized: record.isMinimized, isFullscreen: record.isFullscreen,
+            isOfHiddenApp: record.isOfHiddenApp, isInactiveTab: record.isInactiveTab, focusRank: record.focusRank)
+    }
 }
 
 public struct DesktopSpaces: Sendable, Equatable {
@@ -111,12 +118,24 @@ public enum Desktop {
     public static func rescan() { TrackingEngine.rescan() }
 
     public static var windows: [DesktopWindow] {
-        TrackingEngine.windows().map {
-            DesktopWindow(
-                id: $0.windowID, processID: $0.processID, bundleIdentifier: $0.bundleIdentifier, title: $0.title, frame: $0.frame,
-                spaceIDs: $0.spaceIDs, isMinimized: $0.isMinimized, isFullscreen: $0.isFullscreen, isOfHiddenApp: $0.isOfHiddenApp,
-                isInactiveTab: $0.isInactiveTab, focusRank: $0.focusRank)
-        }
+        TrackingEngine.windows().map(DesktopWindow.init)
+    }
+
+    /// One tracked window, without building the whole list.
+    public static func window(_ id: CGWindowID) -> DesktopWindow? {
+        TrackingEngine.window(id).map(DesktopWindow.init)
+    }
+
+    /// The displays, the main one first.
+    public static var displays: [DesktopDisplay] { DesktopDisplay.all }
+
+    /// Runs `body` off the main thread, with the reads and writes it may make on one tracked window. One block
+    /// runs at a time per window, and a newer block replaces one that is still waiting, so of several requests
+    /// made at once the first and the last run. A block runs once, whatever its calls come back with.
+    /// False, with `body` never run, when the window is not tracked or its app has not yet answered for it.
+    @discardableResult
+    public static func act(on id: CGWindowID, _ body: @escaping @Sendable (WindowAccess) -> Void) -> Bool {
+        TrackingEngine.act(on: id) { body(WindowAccess($0)) }
     }
 
     public static var spaces: DesktopSpaces {

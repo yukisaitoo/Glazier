@@ -15,8 +15,8 @@ let package = Package(
         .target(
             name: "AppShell",
             dependencies: [
-                "SettingsUI", "SpaceSwitching", "DesktopModel", "Actions", "Input", "Permissions", "Settings", "SpaceSwitchCore",
-                "PrivateAPI"
+                "SettingsUI", "Snapping", "SpaceSwitching", "DesktopModel", "Actions", "Input", "Permissions", "Settings",
+                "SpaceSwitchCore", "PrivateAPI"
             ],
             swiftSettings: strict
         ),
@@ -30,6 +30,7 @@ let package = Package(
             dependencies: ["DesktopModel", "Input", "Settings", "SpaceSwitchCore", "PrivateAPI"],
             swiftSettings: strict
         ),
+        .target(name: "Snapping", dependencies: ["DesktopModel"], swiftSettings: strict),
         .target(name: "DesktopModel", dependencies: ["WindowTracking"], swiftSettings: strict),
         .target(name: "WindowTracking", dependencies: ["ExceptionCatcher", "PrivateAPI"], swiftSettings: carriedOver),
         .target(name: "ExceptionCatcher"),
@@ -48,7 +49,8 @@ let package = Package(
             dependencies: ["AppShell", "DesktopModel", "SettingsUI", "SpaceSwitching", "Input", "Permissions", "Settings", "TestSupport"],
             swiftSettings: strict
         ),
-        .testTarget(name: "DesktopModelTests", dependencies: ["DesktopModel"], swiftSettings: strict),
+        .testTarget(name: "DesktopModelTests", dependencies: ["DesktopModel", "WindowTracking"], swiftSettings: strict),
+        .testTarget(name: "SnappingTests", dependencies: ["Snapping"], swiftSettings: strict),
         .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: strict),
         .testTarget(name: "PermissionsTests", dependencies: ["Permissions", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings", "TestSupport"], swiftSettings: strict),

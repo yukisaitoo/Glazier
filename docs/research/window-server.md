@@ -12,7 +12,17 @@ How the app learns what windows exist and where they are. All entries, unless on
 
 - **Rule:** Moves and resizes are read from window server notifications (806, 807) and a batched `SLSWindowQueryWindows` read. The app does not subscribe to Accessibility moved or resized notifications.
 - **Evidence:** `AltTab: src/windowserver/README.md`, `src/accessibility/AxObserverRegistry.swift:3-20, 576-580`.
-- **Relied on by:** `DesktopModel`. Hazard for `Snapping`: a snap produces a burst of 806 and 807 events, each of which can trigger a state query and a thumbnail refresh. `UNVERIFIED (inferred)`.
+- **Relied on by:** `DesktopModel`, and `Snapping`, which reads no frame back into the model itself.
+
+## A snap costs the model two updates
+
+- **Rule:** Writing a window's size, position and size again through Accessibility makes the window server send two move or resize notifications that reach the reducer, each followed by one look at that window. Listeners of `Desktop.observe` are told twice. The model holds the new frame within about 55 ms of the request. Five snaps of one window asked for at once run as two blocks, the first and the last, and cost three updates.
+- **Evidence:** Experiment. The fixture's window was put at a frame once, and then at five frames at once. For the one: the frame was reported back 37 ms after the request, the log has `windowMovedOrResized` 41 and 53 ms after it, each followed by `surface accepted` for the same window, and nothing else until the probe's end mark half a second later. For the five: two reports, three `windowMovedOrResized`, one line `coalesced 1 WindowServer geometry events`, and the window at the fifth frame. In both the model's frame, the window server's and the one asked for were equal.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-snap.sh`, fields `single` and `burst`, and the two lines it prints from `build/probe/snap.log`.
+- **Verified on:** macOS 27.2.1, 2026-12-21.
+- **Recheck when:** the engine's handling of 806 and 807 changes, or a snap is seen to stall the app.
+- **Limits of the evidence:** One small window of a process with no Dock icon and nothing in it to redraw. A heavy app may send more notifications as it lays itself out. No thumbnail is refreshed, because the engine holds none until the switcher exists.
+- **Relied on by:** `Snapping`: a snap needs no throttle of its own.
 
 ## One query reads every field of many windows
 

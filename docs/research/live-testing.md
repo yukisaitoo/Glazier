@@ -12,6 +12,7 @@ The tools: `GlazierFixture` opens one plain window in a separate process. A dev 
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Recheck when:** a macOS update.
 - **Relied on by:** every T4 snapping test. `Snapping` itself: a snap must not change focus.
+- **Seen again:** 2026-12-21, macOS 27.2.1, `scripts/probe-snap.sh`, with the writes made off the main thread through `Desktop.act(on:)`: the front app and the window's index were the same before and after six writes of the frame.
 - **Limits of the evidence:** One fixture window from an app with no Dock icon, on a Space with only one other normal window, on one display. Not tried: a regular app with a Dock icon, a minimised or hidden window, a window on another Space or another display, a full-screen window.
 
 ## A window opened at the back by a background process stays out of the way

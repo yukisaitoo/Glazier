@@ -18,7 +18,7 @@ enum ProbeRunner {
             write(await DesktopModelProbe.run(), to: output)
         case .doctor(let keyTap, let output):
             write(await DoctorProbe.run(keyTap: keyTap), to: output)
-        case .settingsWindow, .windowCaptures, .windowWatch, .spaceNumber, .windowMove:
+        case .settingsWindow, .windowCaptures, .windowWatch, .spaceNumber, .windowMove, .snap:
             await runWindowProbe(command)
         }
     }
@@ -36,6 +36,8 @@ enum ProbeRunner {
             write(await SpaceNumberProbe.run(capturePath: output + ".png"), to: output)
         case .windowMove(let pid, let output):
             write(await WindowMoveProbe.run(pid: pid, capturePath: output + ".png"), to: output)
+        case .snap(let windowID, let output):
+            write(await SnapProbe.run(windowID: windowID), to: output)
         default:
             break
         }

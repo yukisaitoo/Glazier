@@ -19,6 +19,11 @@ import Testing
             == .windowMove(pid: 123, output: "/tmp/a.json"))
     }
 
+    @Test func parsesSnap() throws {
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "snap", "--window", "4711", "--out", "/tmp/a.json"])
+            == .snap(windowID: 4711, output: "/tmp/a.json"))
+    }
+
     @Test func parsesDesktopSnapshot() throws {
         #expect(try ProbeCommand.parse(["Glazier", "--probe", "desktop-snapshot", "--out", "/tmp/a.json"])
             == .desktopSnapshot(compareTo: nil, ignoringProcess: nil, output: "/tmp/a.json"))
@@ -90,6 +95,7 @@ import Testing
         ["Glazier", "--probe", "permissions"],
         ["Glazier", "--probe", "window-move", "--out", "/tmp/a.json"],
         ["Glazier", "--probe", "window-move", "--pid", "abc", "--out", "/tmp/a.json"],
+        ["Glazier", "--probe", "snap", "--out", "/tmp/a.json"],
         ["Glazier", "--probe", "nonsense", "--out", "/tmp/a.json"]
     ])
     func rejectsAMalformedProbe(arguments: [String]) {
