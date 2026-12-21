@@ -24,6 +24,13 @@ import Testing
             == .snap(windowID: 4711, output: "/tmp/a.json"))
     }
 
+    @Test func parsesDragWatch() throws {
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "drag-watch", "--out", "/tmp/a.json"])
+            == .dragWatch(seconds: 20, output: "/tmp/a.json"))
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "drag-watch", "--seconds", "8", "--out", "/tmp/a.json"])
+            == .dragWatch(seconds: 8, output: "/tmp/a.json"))
+    }
+
     @Test func parsesDesktopSnapshot() throws {
         #expect(try ProbeCommand.parse(["Glazier", "--probe", "desktop-snapshot", "--out", "/tmp/a.json"])
             == .desktopSnapshot(compareTo: nil, ignoringProcess: nil, output: "/tmp/a.json"))
