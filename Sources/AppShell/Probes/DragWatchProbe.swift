@@ -18,6 +18,10 @@ enum DragWatchProbe {
         /// The event's two fields that name a window, at mouse down.
         var windowUnderPointer: UInt32 = 0
         var windowThatCanHandleTheEvent: UInt32 = 0
+        /// The frontmost ordinary window at the pointer, from one listing of the windows on screen made on the tap
+        /// thread at mouse down, and how long that listing took.
+        var windowFromTheWindowList: UInt32 = 0
+        var millisecondsForTheWindowList = 0.0
         var isTracked = false
         var app = ""
         var seconds = 0.0
@@ -57,6 +61,13 @@ enum DragWatchProbe {
         let time: Double
         let windowUnderPointer: UInt32
         let windowThatCanHandle: UInt32
+        var windowFromList: UInt32 = 0
+        var listMilliseconds = 0.0
+    }
+
+    /// What the tap thread has seen so far.
+    private final class Samples: Sendable {
+        let list = Mutex<[Sample]>([])
     }
 
     /// The press the main thread is following, from its mouse down to its mouse up.
@@ -73,20 +84,9 @@ enum DragWatchProbe {
         result.started = Desktop.start()
         // The first inventory starts a second after `start`.
         try? await Task.sleep(for: .seconds(3))
-        let samples = Mutex<[Sample]>([])
+        let samples = Samples()
         let taps = EventTapService()
-        let mask = [CGEventType.leftMouseDown, .leftMouseDragged, .leftMouseUp].reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
-        let tap = taps.add(at: .cgSessionEventTap, events: mask, canSwallow: false) { type, event in
-            let kind: Kind? = type == .leftMouseDown ? .down : type == .leftMouseDragged ? .dragged : type == .leftMouseUp ? .upped : nil
-            guard let kind else { return event }
-            let sample = Sample(
-                kind: kind, time: ProcessInfo.processInfo.systemUptime,
-                windowUnderPointer: UInt32(truncatingIfNeeded: event.getIntegerValueField(.mouseEventWindowUnderMousePointer)),
-                windowThatCanHandle: UInt32(
-                    truncatingIfNeeded: event.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent)))
-            samples.withLock { $0.append(sample) }
-            return event
-        }
+        let tap = addTap(to: taps, samples: samples)
         result.tapCreated = tap != nil
         defer { tap.map(taps.remove) }
         var press: Press?
@@ -103,7 +103,7 @@ enum DragWatchProbe {
         let end = ContinuousClock.now + .seconds(seconds)
         while ContinuousClock.now < end {
             try? await Task.sleep(for: .milliseconds(5))
-            let new = samples.withLock { Array($0[handled...]) }
+            let new = samples.list.withLock { Array($0[handled...]) }
             handled += new.count
             for sample in new {
                 switch sample.kind {
@@ -113,7 +113,7 @@ enum DragWatchProbe {
                     guard let finished = press else { continue }
                     press = nil
                     if finished.drag.dragEvents == 0 { result.pressesWithoutDrag += 1 } else {
-                        result.drags.append(await finish(finished, upAt: sample.time, samples: samples.withLock { $0 }))
+                        result.drags.append(await finish(finished, upAt: sample.time, samples: samples.list.withLock { $0 }))
                     }
                 }
             }
@@ -122,9 +122,34 @@ enum DragWatchProbe {
         return result
     }
 
+    private static func addTap(to taps: EventTapService, samples: Samples) -> EventTapService.Tap? {
+        let mask = [CGEventType.leftMouseDown, .leftMouseDragged, .leftMouseUp].reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
+        // The annotated tap: at the plain session tap both of the event's window fields are 0.
+        // See docs/research/input.md "A mouse event names its window only at the annotated session tap".
+        return taps.add(at: .cgAnnotatedSessionEventTap, events: mask, canSwallow: false) { type, event in
+            let kind: Kind? = type == .leftMouseDown ? .down : type == .leftMouseDragged ? .dragged : type == .leftMouseUp ? .upped : nil
+            guard let kind else { return event }
+            var sample = Sample(
+                kind: kind, time: ProcessInfo.processInfo.systemUptime,
+                windowUnderPointer: UInt32(truncatingIfNeeded: event.getIntegerValueField(.mouseEventWindowUnderMousePointer)),
+                windowThatCanHandle: UInt32(
+                    truncatingIfNeeded: event.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent)))
+            if kind == .down {
+                let began = ProcessInfo.processInfo.systemUptime
+                sample.windowFromList = frontmostOrdinaryWindow(at: event.location)
+                sample.listMilliseconds = (ProcessInfo.processInfo.systemUptime - began) * 1000
+            }
+            samples.list.withLock { $0.append(sample) }
+            return event
+        }
+    }
+
     private static func begin(_ sample: Sample) -> Press {
         var press = Press()
-        press.windowID = sample.windowThatCanHandle != 0 ? sample.windowThatCanHandle : sample.windowUnderPointer
+        let named = sample.windowThatCanHandle != 0 ? sample.windowThatCanHandle : sample.windowUnderPointer
+        press.windowID = named != 0 ? named : sample.windowFromList
+        press.drag.windowFromTheWindowList = sample.windowFromList
+        press.drag.millisecondsForTheWindowList = sample.listMilliseconds
         press.downAt = sample.time
         press.drag.windowUnderPointer = sample.windowUnderPointer
         press.drag.windowThatCanHandleTheEvent = sample.windowThatCanHandle
@@ -162,6 +187,19 @@ enum DragWatchProbe {
             try? await Task.sleep(for: .milliseconds(5))
         }
         return drag
+    }
+
+    /// One round trip to the window server, on the calling thread. 0 when no ordinary window is at the point.
+    private nonisolated static func frontmostOrdinaryWindow(at point: CGPoint) -> UInt32 {
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
+        let hit = windows.first { window in
+            guard (window[kCGWindowLayer as String] as? Int) == 0,
+                let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })
+            else { return false }
+            return bounds.contains(point)
+        }
+        return hit?[kCGWindowNumber as String] as? UInt32 ?? 0
     }
 
     private static func windowServerFrame(of windowID: CGWindowID) -> CGRect? {
