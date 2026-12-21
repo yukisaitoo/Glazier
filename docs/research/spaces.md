@@ -77,7 +77,7 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **How verified:** `UNVERIFIED (read in source)` for the Dock's windows during Mission Control: nobody has listed them here with it open. The owner's report fits and does not prove it.
 - **Verified on:** not yet.
 - **Recheck when:** any macOS update.
-- **Relied on by:** `SpaceSwitching` no longer asks the core for Mission Control. **Open:** the core still uses the Dock-layer count to tell App Exposé at the start of a trackpad swipe (`ssc_is_expose_detected_in_window_list`), so on macOS 27 it never sees App Exposé and a swipe made there is turned into an instant switch like any other. Phase 3 gives the core the answer from `DesktopModel`.
+- **Relied on by:** `SpaceSwitchCore` has no Dock-layer count any more. For Mission Control `SpaceSwitching` asks `DesktopModel`, and for App Exposé at the start of a trackpad swipe the core asks `SpaceSwitching` (`ssc_set_expose_query`), which asks `DesktopModel` too. See the next entry.
 
 ## Mission Control and App Exposé are read from the window manager's overlay windows
 

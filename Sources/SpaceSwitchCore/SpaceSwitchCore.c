@@ -34,6 +34,7 @@ static CFAbsoluteTime lastSwipeEventTime = 0;
 
 static SSCSwitchCallback switchCallback = NULL;
 static SSCSwitchWillPostCallback switchWillPostCallback = NULL;
+static SSCExposeQuery exposeQuery = NULL;
 
 // A switch is confirmed by a space-change notification ~50ms after we post it,
 // and only then does CGS report the new space. Switching again before that
@@ -192,61 +193,6 @@ static bool load_space_info(SSCSpaceInfo *info) {
         CFRelease(displayIdentifier);
     }
     return success;
-}
-
-static void scan_dock_window_list(CFArrayRef windowList,
-                                  int *outLayer18Count,
-                                  int *outLayer20Count) {
-    *outLayer18Count = 0;
-    *outLayer20Count = 0;
-    for (CFIndex i = 0; i < CFArrayGetCount(windowList); i++) {
-        CFDictionaryRef info = CFArrayGetValueAtIndex(windowList, i);
-        CFStringRef owner = CFDictionaryGetValue(info, kCGWindowOwnerName);
-        CFNumberRef layerNumber = CFDictionaryGetValue(info, kCGWindowLayer);
-        int layer = 0;
-        if (!owner || !CFEqual(owner, CFSTR("Dock")) || !layerNumber ||
-            !CFNumberGetValue(layerNumber, kCFNumberIntType, &layer)) {
-            continue;
-        }
-        if (layer == 18) {
-            (*outLayer18Count)++;
-        } else if (layer == 20) {
-            (*outLayer20Count)++;
-        }
-    }
-}
-
-// Both overlays show Dock windows at layers 18 and 20. App Exposé has no more
-// layer-20 windows than layer-18 ones; Mission Control has more.
-bool ssc_is_expose_detected_in_window_list(CFArrayRef windowList) {
-    int layer18Count = 0;
-    int layer20Count = 0;
-    scan_dock_window_list(windowList, &layer18Count, &layer20Count);
-    return layer18Count > 0 && layer20Count > 0 && layer20Count <= layer18Count;
-}
-
-bool ssc_is_mission_control_detected_in_window_list(CFArrayRef windowList) {
-    int layer18Count = 0;
-    int layer20Count = 0;
-    scan_dock_window_list(windowList, &layer18Count, &layer20Count);
-    return layer18Count > 0 && layer20Count > layer18Count;
-}
-
-static bool onscreen_windows_match(bool (*detect)(CFArrayRef windowList)) {
-    if (!overlayDetectionEnabled) {
-        return false;
-    }
-    CFArrayRef windowList = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
-    if (!windowList) {
-        return false;
-    }
-    bool result = detect(windowList);
-    CFRelease(windowList);
-    return result;
-}
-
-bool ssc_is_mission_control_active(void) {
-    return onscreen_windows_match(ssc_is_mission_control_detected_in_window_list);
 }
 
 // Rounds to the smallest non-zero 16.16 fixed-point value: it keeps the direction but
@@ -549,7 +495,7 @@ static CGEventRef handle_dock_swipe(CGEventRef event) {
 
     switch ((CGSGesturePhase)CGEventGetIntegerValueField(event, kCGEventGesturePhase)) {
     case kCGSGesturePhaseBegan:
-        if (onscreen_windows_match(ssc_is_expose_detected_in_window_list)) {
+        if (overlayDetectionEnabled && exposeQuery && exposeQuery()) {
             os_log_debug(swipeLog, "began: App Expose detected, passing swipe through");
             // A stuck state from a missed ended event would otherwise swallow this swipe
             reset_swipe_state();
@@ -665,6 +611,10 @@ void ssc_space_did_change(void) {
 
 void ssc_set_switch_callback(SSCSwitchCallback callback) {
     switchCallback = callback;
+}
+
+void ssc_set_expose_query(SSCExposeQuery query) {
+    exposeQuery = query;
 }
 
 void ssc_set_switch_will_post_callback(SSCSwitchWillPostCallback callback) {

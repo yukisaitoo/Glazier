@@ -50,13 +50,14 @@ void ssc_set_switch_will_post_callback(SSCSwitchWillPostCallback callback);
 // Call from activeSpaceDidChangeNotification to confirm the in-flight switch.
 void ssc_space_did_change(void);
 
-// When disabled, ssc_is_mission_control_active and the Exposé check always report inactive.
-void ssc_set_overlay_detection_enabled(bool enabled);
-bool ssc_is_mission_control_active(void);
+// Asked when a trackpad swipe begins, on the thread that handles events: whether App Exposé is on screen.
+// A swipe made there is left to macOS. The core cannot tell by itself: see docs/research/spaces.md
+// "Mission Control cannot be detected from the Dock on macOS 27".
+typedef bool (*SSCExposeQuery)(void);
+void ssc_set_expose_query(SSCExposeQuery query);
 
-// Classify a CGWindowListCopyWindowInfo result. Public so tests can feed fixtures.
-bool ssc_is_expose_detected_in_window_list(CFArrayRef windowList);
-bool ssc_is_mission_control_detected_in_window_list(CFArrayRef windowList);
+// When disabled, or while no query is set, no swipe is taken to be made in App Exposé.
+void ssc_set_overlay_detection_enabled(bool enabled);
 
 // Find the active space in one CGSCopyManagedDisplaySpaces entry, falling back to
 // globalActiveSpace when the display has no current space. Public so tests can feed fixtures.

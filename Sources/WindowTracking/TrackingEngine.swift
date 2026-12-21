@@ -74,6 +74,13 @@ public enum TrackingEngine {
         return true
     }
 
+    /// The app posted a Space switch. Window events count as part of a Space change from now, not only from the
+    /// window server's announcement, which can come 0.4 seconds later. Does nothing before `start`.
+    public static func spaceSwitchPosted() {
+        guard isStarted else { return }
+        WindowServerEvents.spaceSwitchPosted()
+    }
+
     /// Whether the first inventory, or the look at a window it found, is still under way.
     public static var isDiscovering: Bool { WindowSurfaceInventory.isDiscoveryPending }
 

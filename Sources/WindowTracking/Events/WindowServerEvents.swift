@@ -182,8 +182,9 @@ class WindowServerEvents {
             guard !isOwnWindow(w0) else { return }
             TrackedWindowStateBridge.dispatch(.windowCreated(wid: w0, now: now, inSpaceTransition: inSpaceTransition))
         case .spaceCurrentChanged, .activeSpaceChanged:
-            // Everything a Space change sets off is in `handle`.
-            Logger.debug { "WS \(n) space=\(space)" }
+            // Everything a Space change sets off is in `handle`. Logged at a level that is kept for a while,
+            // so that its time can be set beside the Space switcher's own lines afterwards.
+            Logger.info { "WS \(n) space=\(space)" }
         }
     }
 

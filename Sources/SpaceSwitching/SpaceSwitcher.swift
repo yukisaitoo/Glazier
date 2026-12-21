@@ -37,6 +37,7 @@ public final class SpaceSwitcher {
         ssc_start(SyntheticEvent.tag, Bundle.main.bundleIdentifier ?? "Glazier")
         ssc_set_switch_will_post_callback(coreWillSwitch)
         ssc_set_switch_callback(coreDidSwitch)
+        ssc_set_expose_query(coreAsksWhetherAppExposeIsUp)
         Self.apply(settings)
         let gestures = CGEventMask(1) << CGEventMask(kCGSEventGesture) | CGEventMask(1) << CGEventMask(kCGSEventDockControl)
         tap = taps.add(at: .cgSessionEventTap, events: gestures, canSwallow: true) { type, event in ssc_handle_event(type, event) }
@@ -94,7 +95,19 @@ public final class SpaceSwitcher {
 
 private func coreWillSwitch() {
     if checksMissionControl { switchStart = (ContinuousClock.now, MissionControlLook()) }
-    DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.onWillSwitch() } }
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            // Queued before the Dock has acted on the swipe, so the model hears of the switch before any of its windows move.
+            Desktop.spaceSwitchPosted()
+            SpaceSwitcher.active?.onWillSwitch()
+        }
+    }
+}
+
+/// One listing of the windows on screen, at the start of each trackpad swipe.
+/// See docs/research/main-thread.md "Work done inside a tap callback delays the user's input".
+private func coreAsksWhetherAppExposeIsUp() -> Bool {
+    MissionControl.gesture() == .appExpose
 }
 
 private func coreDidSwitch(_ index: UInt32) {

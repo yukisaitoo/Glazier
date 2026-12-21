@@ -221,16 +221,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow.model.loginItem = loginItem
     }
 
-    /// Dev builds only, until the features that need it exist: a release build tracks nothing.
     private func startWindowTracking() {
-        #if DEBUG
         guard Desktop.start() else { return }
         // The click tap names the window a click is about to activate. It listens and swallows nothing.
         _ = eventTaps?.add(at: .cgAnnotatedSessionEventTap, events: Desktop.clickEvents, canSwallow: false) { _, event in
             Desktop.handleClickEvent(event)
             return event
         }
-        #endif
     }
 
     private func startSpaceSwitching() {

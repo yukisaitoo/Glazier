@@ -101,6 +101,9 @@ public enum Desktop {
             among: windows, visibleSpaces: spaces.visible, ownProcess: ProcessInfo.processInfo.processIdentifier)
     }
 
+    /// Tells the tracking that this app has just posted a Space switch. Does nothing before `start`.
+    public static func spaceSwitchPosted() { TrackingEngine.spaceSwitchPosted() }
+
     /// Whether the first inventory of windows after `start` is still under way.
     public static var isDiscovering: Bool { TrackingEngine.isDiscovering }
 
