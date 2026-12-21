@@ -106,3 +106,11 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 - **How verified:** `UNVERIFIED (read in source)`. `ShortcutLabelTests` call it on the main actor only.
 - **Relied on by:** `Input` (`ShortcutLabel`, whose layout lookups are main-actor only).
 
+## macOS has its own snapping of dragged windows, set in com.apple.WindowManager
+
+- **Rule:** macOS 15 and later tile a window dragged to a screen edge. Three keys in the `com.apple.WindowManager` domain turn it on and off: `EnableTilingByEdgeDrag` (the side edges), `EnableTopTilingByEdgeDrag` (the top edge) and `EnableTilingOptionAccelerator` (holding Option). A missing key counts as on. With one on, macOS and a snapping app both place the window when it is let go. Dragging a window to the top edge can also open Mission Control: `com.apple.dock`, `enterMissionControlByTopWindowDrag`.
+- **Evidence:** `Rectangle: Utilities/MacTilingDefaults.swift:6-33`, which offers to write the three keys to false. That both place the window is inferred, not read.
+- **How verified:** `VERIFIED (command)` only that the keys exist on this Mac and are all 0, as is the Dock's: `defaults read com.apple.WindowManager`, `defaults read com.apple.dock enterMissionControlByTopWindowDrag`. `UNVERIFIED (read in source)` for what they do, and `UNVERIFIED (inferred)` for the clash.
+- **Verified on:** macOS 27.2.1, 2026-12-21.
+- **Recheck when:** a dragged window is placed twice, or macOS shows its own outline during a drag.
+- **Relied on by:** `Snapping` (planned: drag to snap assumes macOS's tiling is off, and neither reads nor writes these keys).

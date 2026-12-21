@@ -26,17 +26,17 @@ Reading and changing other apps' windows through the Accessibility API. All entr
 - **Evidence:** `Rectangle: AccessibilityElement.swift:130-136`, `WindowMover/` (`FixedSizeWindowMover`, `EdgeAlignmentWindowMover`, `BestEffortWindowMover`), chain at `Managers/WindowManager.swift:411-418`.
 - **Relied on by:** `Snapping`.
 
-## A move to another display needs retries
+## After a move to another display the size may not have been applied
 
-- **Rule:** After a cross-display move the first frame write is often not honoured. Rectangle retries once at once and once after 25 ms.
-- **Evidence:** `Rectangle: Managers/WindowManager.swift:303-383`.
-- **Relied on by:** `Snapping`.
+- **Rule:** After a write that moves a window to another display, the window can have the right position and the wrong size. Rectangle writes the frame again only when the size read back is not the size asked for: once at once, and once more 25 ms later.
+- **Evidence:** `Rectangle: Managers/WindowManager.swift:303-307, 361-383`.
+- **Relied on by:** nothing. Glazier has no action that moves a window to another display (`project/parity.md`, Later).
 
 ## Full screen is detected by the green button's subrole
 
-- **Rule:** There is no direct "is full screen" attribute that Rectangle trusts. It reads the subrole of the full-screen button.
-- **Evidence:** `Rectangle: AccessibilityElement.swift:357-360`.
-- **Relied on by:** `Snapping`. `DesktopModel` may already know this from the window server. Phase 4 picks one source.
+- **Rule:** There is no direct "is full screen" attribute that Rectangle trusts. It reads the subrole of the full-screen button. It does so for a drag, for animations and for new windows. A snap by shortcut does not check for full screen at all.
+- **Evidence:** `Rectangle: AccessibilityElement.swift:357-360`. The keyboard path, `Managers/WindowManager.swift:68-218`, never reads it.
+- **Relied on by:** nothing. `Snapping` takes full screen from the model (`DesktopWindow.isFullscreen`), for a shortcut and for a drag.
 
 ## One Accessibility observer per app, all on one thread
 
@@ -61,3 +61,46 @@ Reading and changing other apps' windows through the Accessibility API. All entr
 - **Rule:** `_AXUIElementGetWindow` maps an Accessibility element to a window ID. When it fails, Rectangle matches by process and frame in the window list, then falls back to a hash.
 - **Evidence:** `Rectangle: Utilities/AXExtension.swift:95`, `AccessibilityElement.swift:281-306`.
 - **Relied on by:** `DesktopModel` provides one window identity service for all features.
+
+## A size write that grows a window onto the Dock's edge comes back a point short
+
+- **Rule:** When a size write would put a window's edge on the edge the Dock holds, macOS makes the window one point smaller than asked. The window was not refused: moving it to line up with the opposite edge would put the missing point where it shows.
+- **Evidence:** `Rectangle: WindowMover/WindowMover.swift:14-19` (`ClampedWindowAligner.alignmentTolerance`).
+- **Relied on by:** `Snapping` (planned: the alignment step leaves an axis alone when it is within a point).
+
+## Moving a window that is off screen before resizing it can make macOS resize it against the Dock
+
+- **Rule:** For a window that is not wholly on its display, write the size first, then the position. Otherwise the order that pushes the window less far off screen goes first.
+- **Evidence:** `Rectangle: WindowMover/StandardWindowMover.swift:38-52` (`ImmediateFrameOrder`).
+- **Relied on by:** `Snapping` (planned: `FrameWriteOrder`).
+
+## A size the app refuses may be accepted once the window has moved
+
+- **Rule:** A display's edge or the Dock can limit a window's size where it sits now. A size that came back smaller than asked is written once more after the position is set, with at least the window's minimum size.
+- **Evidence:** `Rectangle: General/AccessibilityElement.swift:170-215` (`setImmediateFrame`).
+- **Relied on by:** `Snapping` (planned).
+
+## Terminals size their windows in whole character cells
+
+- **Rule:** A terminal window takes the nearest size that fits whole rows and columns, so it can come back up to a cell away from the size asked for though nothing limits it. Rectangle allows 40 points for Terminal, iTerm2, Ghostty, kitty, Alacritty and WezTerm.
+- **Evidence:** `Rectangle: General/WindowSizeWarning.swift:6-18`.
+- **Relied on by:** `Snapping` (planned: a repeated shortcut compares with the frame the app accepted, not the one asked for, so a terminal still cycles).
+
+## A window's minimum size is read from two attributes that are not standard
+
+- **Rule:** `AXMinSize`, and if that is missing `AXMinimumSize`, give the smallest size a window takes. Neither is in Apple's list of attributes, and which apps answer either is not known.
+- **Evidence:** `Rectangle: General/AccessibilityElement.swift:149-152`, `Utilities/AXExtension.swift:8-9`.
+- **Relied on by:** `Snapping` (planned, as a hint only: a window that answers neither is treated as having no minimum).
+
+## A Chromium browser's Enhanced UI flag is left off after a write
+
+- **Rule:** Switching `AXEnhancedUserInterface` back on in a Chromium browser turns its whole accessibility tree back on, which is slow. Rectangle switches the flag off for a frame write in any app, and switches it back on afterwards unless the app is a known Chromium browser, or always when VoiceOver or Switch Control is running. The browsers are matched by bundle ID, with a dot and anything after it allowed: Chrome, Chromium, Edge, Brave, Vivaldi, Opera and Opera GX in their channels, Arc, Dia, Comet, Atlas.
+- **Evidence:** `Rectangle: General/AccessibilityElement.swift:217-233, 643-740`.
+- **Relied on by:** `Snapping` (planned: `EnhancedUserInterfacePolicy`).
+
+## The visible area of a screen can be stale after the Dock changes
+
+- **Rule:** `NSScreen.visibleFrame` can keep the Dock's old space after the Dock moves, hides or shows. Rectangle reads the Dock's own frame through Accessibility on every action and corrects the visible frame from it.
+- **Evidence:** `Rectangle: General/ScreenDetection.swift:214-436` (`DockUtil.correctedVisibleFrame`, the comment at 215).
+- **Recheck when:** a snap lands under or short of the Dock after the Dock was moved or its hiding changed.
+- **Relied on by:** nothing. Not carried over: `project/tasks/04-window-snapping.md` "Not in this phase". Nobody has looked for it on macOS 27.

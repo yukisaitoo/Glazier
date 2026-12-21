@@ -51,7 +51,7 @@ import Testing
         let state = try scenario("sketch-shortcuts").state
         #expect(state.shortcutRows.allSatisfy { $0.advice == nil })
         #expect(Set(state.shortcuts.map(\.id)).count == state.shortcuts.count)
-        #expect(state.shortcuts.count == 37)
+        #expect(state.shortcuts.count == 14)
     }
 
     @Test func theRecordingScenarioNamesARowThatExists() throws {

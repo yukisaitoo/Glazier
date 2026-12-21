@@ -8,7 +8,6 @@ struct WindowSnappingSketch: View {
     @State private var snapsOnDrag = true
     @State private var restoresSize = true
     @State private var cyclesSizes = true
-    @State private var hasMargins = false
 
     var body: some View {
         Form {
@@ -29,13 +28,6 @@ struct WindowSnappingSketch: View {
                         Text("Left half, then two thirds, then one third.")
                     }
                 }
-                Section {
-                    Toggle("Snapped windows have margins", isOn: $hasMargins)
-                }
-                AppListSketch(
-                    title: "Ignored apps", detail: "Snapping shortcuts and dragging do nothing while one of these apps is in front.",
-                    apps: []
-                )
             }
             .disabled(!isOn)
         }
