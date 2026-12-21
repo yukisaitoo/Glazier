@@ -4,9 +4,12 @@ import VirtualDisplayAPI
 // A stand-in for "some other app's window" that live tests can move, resize and capture
 // without touching a window the user cares about.
 //
-// Usage: GlazierFixture [--front] [--virtual-display]
+// Usage: GlazierFixture [--front] [--virtual-display] [--min-size <w>x<h>] [--fixed-size] [--cell-size <w>x<h>]
 //   --front            open the window in front of other windows instead of behind them
 //   --virtual-display  create a display with no hardware behind it and open the window there
+//   --min-size         give the window a smallest size, as many apps' windows have
+//   --fixed-size       make the window one that cannot be resized
+//   --cell-size        let the window only take sizes that are whole multiples of this, as a terminal's does
 // Prints "ready <pid> <window id> <virtual display id, or 0> <id of the display the window is on>"
 // when set up, then runs until killed. With --virtual-display the last two numbers must match, or the
 // window is on a real screen. The virtual display goes away when this process exits, however it exits.
@@ -17,6 +20,20 @@ import VirtualDisplayAPI
 
 /// Tests that capture the window compare against this colour, so it must not follow the system appearance.
 let fixtureColor = NSColor(srgbRed: 0.10, green: 0.60, blue: 0.50, alpha: 1)
+
+/// A window that only takes sizes that are whole multiples of a cell, keeping its top left corner.
+final class SteppedWindow: NSWindow {
+    var cell = CGSize(width: 1, height: 1)
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        let size = CGSize(
+            width: (frameRect.width / cell.width).rounded(.down) * cell.width,
+            height: (frameRect.height / cell.height).rounded(.down) * cell.height)
+        // AppKit measures from the bottom, so the origin moves up by what the height lost.
+        let origin = CGPoint(x: frameRect.minX, y: frameRect.minY + frameRect.height - size.height)
+        super.setFrame(NSRect(origin: origin, size: size), display: flag)
+    }
+}
 
 final class FilledView: NSView {
     override func draw(_ dirtyRect: NSRect) {
@@ -99,13 +116,15 @@ final class Fixture: NSObject, NSApplicationDelegate {
 
     private func showWindow(on screen: NSScreen?) async {
         // With a screen, the rect is relative to that screen's origin. Without one, it is in global coordinates.
-        let window = NSWindow(
+        let window = SteppedWindow(
             contentRect: NSRect(x: 240, y: 240, width: 320, height: 220),
-            styleMask: [.titled, .closable, .resizable],
+            styleMask: options.contains("--fixed-size") ? [.titled, .closable] : [.titled, .closable, .resizable],
             backing: .buffered,
             defer: false,
             screen: screen
         )
+        if let minimum = size(after: "--min-size") { window.minSize = minimum }
+        if let cell = size(after: "--cell-size") { window.cell = cell }
         window.title = "Glazier Fixture"
         window.isReleasedWhenClosed = false
         window.contentView = FilledView()
@@ -132,6 +151,14 @@ final class Fixture: NSObject, NSApplicationDelegate {
         window.setFrameOrigin(CGPoint(x: screen.frame.minX + 240, y: screen.frame.minY + 240))
         try? await Task.sleep(for: .milliseconds(200))
         print(window.screen?.displayID == screen.displayID ? "note placed by setFrameOrigin" : "note could not be placed on the screen")
+    }
+
+    /// The size written as `<w>x<h>` after a flag, or nil.
+    private func size(after flag: String) -> CGSize? {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
+        let parts = arguments[index + 1].split(separator: "x").compactMap { Double(String($0)) }
+        return parts.count == 2 ? CGSize(width: parts[0], height: parts[1]) : nil
     }
 
     private func fail(_ message: String) -> Never {

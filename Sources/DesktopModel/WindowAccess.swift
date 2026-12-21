@@ -4,11 +4,32 @@ import WindowTracking
 /// The calls `WindowAccess` makes. A tracked window's element is the real one.
 protocol WindowCalls: Sendable {
     func frame() -> TrackingEngine.Answer<CGRect>
+    func frameAndRoles() -> TrackingEngine.Answer<TrackingEngine.FrameAndRoles>
+    func isResizable() -> Bool
+    func minimumSize() -> TrackingEngine.Answer<CGSize>
+    func enhancedUserInterface() -> TrackingEngine.Answer<Bool>
+    func setEnhancedUserInterface(_ isOn: Bool) -> TrackingEngine.Answer<Void>
     func setPosition(_ position: CGPoint) -> TrackingEngine.Answer<Void>
     func setSize(_ size: CGSize) -> TrackingEngine.Answer<Void>
 }
 
 extension TrackingEngine.WindowElement: WindowCalls {}
+
+/// A window's frame and what kind of window it is, read together.
+public struct WindowReading: Equatable, Sendable {
+    /// Origin at the top left of the main display.
+    public let frame: CGRect
+    /// The Accessibility role, such as `AXWindow` or `AXSheet`.
+    public let role: String?
+    /// The Accessibility subrole, such as `AXStandardWindow` or `AXSystemDialog`.
+    public let subrole: String?
+
+    public init(frame: CGRect, role: String?, subrole: String?) {
+        self.frame = frame
+        self.role = role
+        self.subrole = subrole
+    }
+}
 
 /// What the block of `Desktop.act(on:)` may read and write on its window. Each call waits for the window's app,
 /// for as long as the Accessibility timeout when the app is hung.
@@ -29,6 +50,32 @@ public final class WindowAccess: @unchecked Sendable {
     /// Origin at the top left of the main display. Nil when the app did not answer or has no frame for the window.
     public func frame() -> CGRect? {
         ask { window.frame() }
+    }
+
+    /// The frame with the role and the subrole, in one round trip to the app.
+    public func reading() -> WindowReading? {
+        ask { window.frameAndRoles() }.map { WindowReading(frame: $0.frame, role: $0.role, subrole: $0.subrole) }
+    }
+
+    /// Whether the app says the window's size can be set. True when it does not say, and when it is busy.
+    public func isResizable() -> Bool {
+        appIsBusy || window.isResizable()
+    }
+
+    /// The smallest size the window takes. Nil for the many apps that do not say.
+    public func minimumSize() -> CGSize? {
+        ask { window.minimumSize() }
+    }
+
+    /// The app's `AXEnhancedUserInterface` flag, which assistive apps switch on. Nil when the app does not say.
+    public func enhancedUserInterface() -> Bool? {
+        ask { window.enhancedUserInterface() }
+    }
+
+    /// False when the write did not go through.
+    @discardableResult
+    public func setEnhancedUserInterface(_ isOn: Bool) -> Bool {
+        ask { window.setEnhancedUserInterface(isOn) } != nil
     }
 
     /// False when the write did not go through.

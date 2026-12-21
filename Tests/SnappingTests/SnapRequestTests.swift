@@ -1,0 +1,144 @@
+import CoreGraphics
+import DesktopModel
+@testable import Snapping
+import Testing
+
+struct SnapRequestTests {
+    private let history = SnapHistory()
+
+    private func display(_ frame: CGRect, visible: CGRect? = nil) -> DesktopDisplay {
+        DesktopDisplay(id: 1, frame: frame, visibleFrame: visible ?? frame)
+    }
+
+    private func press(
+        _ layout: SnapLayout, _ window: MadeUpWindow, on display: DesktopDisplay? = nil, app: String? = "com.example.App",
+        assistive: Bool = false
+    ) -> SnapOutcome {
+        let request = SnapRequest(
+            windowID: 7, layout: layout, displays: [display ?? self.display(rect(0, 0, 1680, 1050))], cyclesSizes: true,
+            bundleIdentifier: app, assistiveTechnologyIsOn: assistive)
+        return request.run(on: window, history: history)
+    }
+
+    @Test func anOrdinarySnapIsSixRoundTripsAndTwoWrites() {
+        let window = MadeUpWindow(rect(200, 150, 700, 500))
+        #expect(press(.leftHalf, window) == .placed(rect(0, 0, 840, 1050)))
+        #expect(window.calls == [
+            .reading, .isResizable, .enhancedUserInterface, .position(.zero), .size(CGSize(width: 840, height: 1050)), .frame
+        ])
+        #expect(history.last(of: 7, nowAt: rect(0, 0, 840, 1050))?.count == 1)
+    }
+
+    @Test func theLayoutIsWorkedOutInTheVisibleFrameOfTheWindowsDisplay() {
+        let window = MadeUpWindow(rect(200, 150, 700, 500))
+        let withDock = display(rect(0, 0, 1440, 900), visible: rect(0, 25, 1440, 805))
+        #expect(press(.bottomHalf, window, on: withDock) == .placed(rect(0, 428, 1440, 402)))
+        #expect(press(.fill, window, on: withDock) == .placed(rect(0, 25, 1440, 805)))
+    }
+
+    @Test func aWindowAlreadyInItsLayoutIsNotWrittenToAndStillCounts() {
+        let window = MadeUpWindow(rect(0, 0, 840, 1050))
+        #expect(press(.leftHalf, window) == .alreadyThere)
+        #expect(window.calls == [.reading])
+        #expect(press(.leftHalf, window) == .placed(rect(0, 0, 1120, 1050)))
+    }
+
+    /// Rectangle's `testEdgesAndCornersCentersConstrainedHalfCycles`: a window that keeps its 16 to 9 shape.
+    @Test func aWindowThatKeepsItsShapeCyclesOnBothSidesInTheMiddleOfTheHeight() {
+        let screen = rect(-2400, -600, 2400, 1400)
+        let window = MadeUpWindow(rect(-2000, -200, 800, 450))
+        window.sizeRule = { size, _ in CGSize(width: size.width, height: size.width * 9 / 16) }
+        let tops: [CGFloat] = [363, 250, 475, 363]
+        for layout in [SnapLayout.leftHalf, .rightHalf] {
+            for (width, top) in zip([CGFloat(1200), 1600, 800, 1200], tops) {
+                let x = layout == .leftHalf ? screen.minX : screen.maxX - width
+                #expect(press(layout, window, on: display(screen)) == .placed(rect(x, screen.minY + top, width, width * 9 / 16)))
+            }
+        }
+    }
+
+    @Test func aWindowWithASmallestWidthCyclesWithoutGettingStuck() {
+        let window = MadeUpWindow(rect(200, 150, 700, 500))
+        window.sizeRule = { size, _ in CGSize(width: max(size.width, 900), height: size.height) }
+        let frames = (0..<5).map { _ in press(.rightHalf, window) }
+        #expect(frames == [
+            .placed(rect(780, 0, 900, 1050)), .placed(rect(560, 0, 1120, 1050)), .placed(rect(780, 0, 900, 1050)),
+            .placed(rect(780, 0, 900, 1050)), .placed(rect(560, 0, 1120, 1050))
+        ])
+    }
+
+    @Test func aWindowThatResizesInStepsAsATerminalDoesEndsAgainstItsEdge() {
+        let window = MadeUpWindow(rect(200, 150, 702, 510))
+        window.sizeRule = { size, _ in CGSize(width: (size.width / 9).rounded(.down) * 9, height: (size.height / 17).rounded(.down) * 17) }
+        #expect(press(.leftHalf, window) == .placed(rect(0, 7, 837, 1037)))
+        #expect(press(.leftHalf, window) == .placed(rect(0, 7, 1116, 1037)))
+        #expect(press(.rightHalf, window) == .placed(rect(843, 7, 837, 1037)))
+    }
+
+    @Test func aWindowThatCannotBeResizedIsMovedToItsLayoutsEdge() {
+        let window = MadeUpWindow(rect(100, 100, 800, 700))
+        window.canResize = false
+        #expect(press(.rightHalf, window, on: display(rect(0, 0, 1200, 900))) == .placed(rect(400, 100, 800, 700)))
+        #expect(window.writes == [.position(CGPoint(x: 400, y: 100))])
+    }
+
+    @Test func aSystemDialogIsMovedAndNotResized() {
+        let window = MadeUpWindow(rect(100, 100, 500, 400))
+        window.subrole = "AXSystemDialog"
+        #expect(press(.leftHalf, window) == .placed(rect(0, 325, 500, 400)))
+        #expect(window.writes == [.position(CGPoint(x: 0, y: 325))])
+    }
+
+    @Test func aSheetIsNotSnapped() {
+        let window = MadeUpWindow(rect(100, 100, 500, 400))
+        window.role = "AXSheet"
+        #expect(press(.leftHalf, window) == .notSnappable)
+        #expect(window.calls == [.reading])
+    }
+
+    @Test func withNoDisplayNothingIsSnapped() {
+        let window = MadeUpWindow(rect(100, 100, 500, 400))
+        let request = SnapRequest(
+            windowID: 7, layout: .fill, displays: [], cyclesSizes: true, bundleIdentifier: nil, assistiveTechnologyIsOn: false)
+        #expect(request.run(on: window, history: history) == .notSnappable)
+    }
+
+    @Test func anAppThatDoesNotAnswerIsNotSnappedAndNothingIsRemembered() {
+        let silent = MadeUpWindow(rect(200, 150, 700, 500))
+        silent.answersLeft = 0
+        #expect(press(.leftHalf, silent) == .noAnswer)
+        let stalling = MadeUpWindow(rect(200, 150, 700, 500))
+        stalling.answersLeft = 4
+        #expect(press(.leftHalf, stalling) == .noAnswer)
+        #expect(history.last(of: 7, nowAt: stalling.current) == nil)
+    }
+
+    @Test func theEnhancedUserInterfaceFlagIsOffForTheWritesAndBackOnAfter() {
+        let window = MadeUpWindow(rect(200, 150, 700, 500))
+        window.flag = true
+        #expect(press(.leftHalf, window, app: "com.apple.Safari") == .placed(rect(0, 0, 840, 1050)))
+        #expect(window.writes == [
+            .setEnhancedUserInterface(false), .position(.zero), .size(CGSize(width: 840, height: 1050)), .setEnhancedUserInterface(true)
+        ])
+    }
+
+    @Test func inAChromiumBrowserTheFlagStaysOff() {
+        let window = MadeUpWindow(rect(200, 150, 700, 500))
+        window.flag = true
+        #expect(press(.leftHalf, window, app: "com.google.Chrome") == .placed(rect(0, 0, 840, 1050)))
+        #expect(window.flag == false)
+        let withVoiceOver = MadeUpWindow(rect(200, 150, 700, 500))
+        withVoiceOver.flag = true
+        #expect(press(.leftHalf, withVoiceOver, app: "com.google.Chrome", assistive: true) == .placed(rect(0, 0, 840, 1050)))
+        #expect(withVoiceOver.flag == true)
+    }
+
+    @Test func aFlagThatIsOffOrMissingIsNotWritten() {
+        for flag in [false, nil] as [Bool?] {
+            let window = MadeUpWindow(rect(200, 150, 700, 500))
+            window.flag = flag
+            #expect(press(.leftHalf, window) == .placed(rect(0, 0, 840, 1050)))
+            #expect(!window.writes.contains { $0 == .setEnhancedUserInterface(false) || $0 == .setEnhancedUserInterface(true) })
+        }
+    }
+}

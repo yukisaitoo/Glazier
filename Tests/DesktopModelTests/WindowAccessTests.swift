@@ -30,6 +30,13 @@ private final class ScriptedWindow: WindowCalls, @unchecked Sendable {
     func frame() -> TrackingEngine.Answer<CGRect> { next(CGRect(x: 1, y: 2, width: 3, height: 4)) }
     func setPosition(_ position: CGPoint) -> TrackingEngine.Answer<Void> { next(()) }
     func setSize(_ size: CGSize) -> TrackingEngine.Answer<Void> { next(()) }
+    func frameAndRoles() -> TrackingEngine.Answer<TrackingEngine.FrameAndRoles> {
+        next(TrackingEngine.FrameAndRoles(frame: .zero, role: "AXWindow", subrole: nil))
+    }
+    func isResizable() -> Bool { true }
+    func minimumSize() -> TrackingEngine.Answer<CGSize> { next(CGSize(width: 10, height: 10)) }
+    func enhancedUserInterface() -> TrackingEngine.Answer<Bool> { next(true) }
+    func setEnhancedUserInterface(_ isOn: Bool) -> TrackingEngine.Answer<Void> { next(()) }
 }
 
 struct WindowAccessTests {
@@ -50,6 +57,22 @@ struct WindowAccessTests {
         #expect(!access.setSize(.zero))
         #expect(access.frame() == nil)
         #expect(window.callCount == 2)
+    }
+
+    @Test func aBusyAppIsNotAskedForAnythingElse() {
+        let window = ScriptedWindow([.busy])
+        let access = WindowAccess(window)
+        #expect(access.reading() == nil)
+        #expect(access.minimumSize() == nil)
+        #expect(access.enhancedUserInterface() == nil)
+        #expect(!access.setEnhancedUserInterface(false))
+        #expect(access.isResizable())
+        #expect(window.callCount == 1)
+    }
+
+    @Test func aReadingCarriesTheFrameAndTheRoles() {
+        let access = WindowAccess(ScriptedWindow([]))
+        #expect(access.reading() == WindowReading(frame: .zero, role: "AXWindow", subrole: nil))
     }
 
     @Test func aRefusedCallDoesNotStopTheNext() {

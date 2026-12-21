@@ -1,15 +1,22 @@
 import CoreGraphics
 import DesktopModel
 
-/// What placing a window asks of it. `WindowAccess` is the real one, and a test stands a made-up window in.
-/// Frames have their origin at the top left of the main display.
+/// What snapping asks of a window. `WindowAccess` is the real one, and a test stands a made-up window in.
+/// Frames have their origin at the top left of the main display. Every call but `isResizable` is nil or false
+/// when the app did not answer.
 protocol SnapWindow {
-    /// Nil when the app did not answer.
+    func reading() -> WindowReading?
     func frame() -> CGRect?
-    /// False when the write did not go through.
+    /// True when the app does not say.
+    func isResizable() -> Bool
+    /// Nil for the many apps that do not say.
+    func minimumSize() -> CGSize?
+    func enhancedUserInterface() -> Bool?
+    @discardableResult
+    func setEnhancedUserInterface(_ isOn: Bool) -> Bool
     @discardableResult
     func setPosition(_ position: CGPoint) -> Bool
-    /// False when the write did not go through. True does not mean the window took the size.
+    /// True does not mean the window took the size.
     @discardableResult
     func setSize(_ size: CGSize) -> Bool
 }

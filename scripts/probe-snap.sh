@@ -1,10 +1,13 @@
 #!/bin/bash
 # Live check (tier T4): a copy of the dev build starts window tracking and moves a fixture window through
-# `Desktop.act(on:)`, as the snapping feature does: once, then five times at once. It reports where the window
-# ended according to Accessibility, the window server and the model, and whether the front app changed.
-# One small window opens behind every other window for about ten seconds. Needs Accessibility granted to
-# Glazier Dev. While it runs, the dev build's log is kept in build/probe/snap.log, with the engine's debug
-# lines, and the lines between the probe's marks are counted at the end.
+# `Desktop.act(on:)`, as the snapping feature does: to a plain frame once, then five times at once, then to each
+# layout. It reports where the window ended according to Accessibility, the window server and the model, and
+# whether the front app changed. Arguments go to the fixture: --min-size 900x300, --fixed-size or --cell-size
+# 9x17 make its window one that resists.
+# One window opens behind every other window for about fifteen seconds, and ends as large as the screen.
+# Needs Accessibility granted to Glazier Dev. While it runs, the dev build's log is kept in
+# build/probe/snap.log, with the engine's debug lines, and the lines between the probe's marks are counted
+# at the end.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/build.sh >/dev/null

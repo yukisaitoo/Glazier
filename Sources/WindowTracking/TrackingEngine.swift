@@ -113,6 +113,19 @@ public enum TrackingEngine {
         case refused
     }
 
+    public struct FrameAndRoles: Sendable {
+        /// Origin at the top left of the main display.
+        public let frame: CGRect
+        public let role: String?
+        public let subrole: String?
+
+        public init(frame: CGRect, role: String?, subrole: String?) {
+            self.frame = frame
+            self.role = role
+            self.subrole = subrole
+        }
+    }
+
     /// One tracked window's Accessibility element, for the block `act` runs. Each call is a round trip to the
     /// window's app and waits for it, so none may be made on the main thread.
     public struct WindowElement: @unchecked Sendable {
@@ -125,6 +138,68 @@ public enum TrackingEngine {
                 let read = try element.attributes([kAXPositionAttribute, kAXSizeAttribute], pid: processID)
                 guard let position = read.position, let size = read.size else { throw AxError.noAnswer }
                 return CGRect(origin: position, size: size)
+            }
+        }
+
+        /// The frame with the role and the subrole, in one round trip.
+        public func frameAndRoles() -> Answer<FrameAndRoles> {
+            Self.answer {
+                let keys = [kAXPositionAttribute, kAXSizeAttribute, kAXRoleAttribute, kAXSubroleAttribute]
+                let read = try element.attributes(keys, pid: processID)
+                guard let position = read.position, let size = read.size else { throw AxError.noAnswer }
+                return FrameAndRoles(frame: CGRect(origin: position, size: size), role: read.role, subrole: read.subrole)
+            }
+        }
+
+        /// Whether the app says the size can be set. True when it does not say.
+        public func isResizable() -> Bool {
+            element.isSettable(kAXSizeAttribute, pid: processID)
+        }
+
+        /// The smallest size the window takes, from `AXMinSize` or else `AXMinimumSize`. Neither is in Apple's
+        /// list of attributes, and most apps answer neither.
+        public func minimumSize() -> Answer<CGSize> {
+            for key in ["AXMinSize", "AXMinimumSize"] {
+                switch copy(key, from: element) {
+                case .value(let value):
+                    var size = CGSize.zero
+                    // `as?` to a CoreFoundation type succeeds on any object, so the type is checked by hand.
+                    if CFGetTypeID(value) == AXValueGetTypeID(), AXValueGetValue(value as! AXValue, .cgSize, &size) {
+                        return .value(size)
+                    }
+                case .busy: return .busy
+                case .refused: continue
+                }
+            }
+            return .refused
+        }
+
+        /// The app's `AXEnhancedUserInterface` flag, which assistive apps switch on.
+        public func enhancedUserInterface() -> Answer<Bool> {
+            switch copy(Self.enhancedUserInterfaceKey, from: AXUIElementCreateApplication(processID)) {
+            case .value(let value): return (value as? Bool).map { .value($0) } ?? .refused
+            case .busy: return .busy
+            case .refused: return .refused
+            }
+        }
+
+        public func setEnhancedUserInterface(_ isOn: Bool) -> Answer<Void> {
+            let app = AXUIElementCreateApplication(processID)
+            return Self.answer {
+                try AXUIElement.onCorrectThread(pid: processID) { try app.setAttribute(Self.enhancedUserInterfaceKey, isOn) }
+            }
+        }
+
+        private static let enhancedUserInterfaceKey = "AXEnhancedUserInterface"
+
+        private func copy(_ key: String, from element: AXUIElement) -> Answer<CFTypeRef> {
+            AXUIElement.onCorrectThread(pid: processID) {
+                var value: CFTypeRef?
+                switch AXUIElementCopyAttributeValue(element, key as CFString, &value) {
+                case .success: return value.map { .value($0) } ?? .refused
+                case .cannotComplete: return .busy
+                default: return .refused
+                }
             }
         }
 

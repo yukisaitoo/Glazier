@@ -8,10 +8,6 @@ struct SnapFrameResolverTests {
         SnapFrameResolver.frame(of: layout, taking: fraction, in: visible)
     }
 
-    private func rect(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> CGRect {
-        CGRect(x: x, y: y, width: width, height: height)
-    }
-
     @Test func eachLayoutOnADisplayWithNothingReserved() {
         let visible = rect(0, 0, 1680, 1050)
         #expect(frame(.leftHalf, in: visible) == rect(0, 0, 840, 1050))

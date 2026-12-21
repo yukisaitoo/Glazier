@@ -22,9 +22,11 @@ Reading and changing other apps' windows through the Accessibility API. All entr
 
 ## Some windows cannot be resized, and some refuse the size asked for
 
-- **Rule:** A window is resizable only if its size attribute is settable. Fixed-size windows are moved, not resized. Windows that accept a different size than asked are realigned to the intended edge and pulled back on screen.
-- **Evidence:** `Rectangle: AccessibilityElement.swift:130-136`, `WindowMover/` (`FixedSizeWindowMover`, `EdgeAlignmentWindowMover`, `BestEffortWindowMover`), chain at `Managers/WindowManager.swift:411-418`.
-- **Relied on by:** `Snapping`.
+- **Rule:** A window is resizable only if its size attribute is settable. Fixed-size windows are moved, not resized. Windows that accept a different size than asked are realigned to the intended edge and pulled back on screen. A size write through Accessibility is held to an AppKit window's smallest size, and to whatever the window does to a frame it is given: the write reports success and the window takes the nearest size it allows.
+- **Evidence:** `Rectangle: AccessibilityElement.swift:130-136`, `WindowMover/` (`FixedSizeWindowMover`, `EdgeAlignmentWindowMover`, `BestEffortWindowMover`), chain at `Managers/WindowManager.swift:411-418`. Run here on the fixture's window: with `minSize` 900 wide it took 900 when asked for 840 and 560, with the resizable style off it kept its size through every layout, and with `setFrame` rounding down to 9 by 17 it took 837 by 1037 when asked for 840 by 1050.
+- **How verified:** `VERIFIED (command)` for the last sentence: `scripts/probe-snap.sh --min-size 900x300`, `--fixed-size` and `--cell-size 9x17`, field `layouts`. `UNVERIFIED (read in source)` that a window without the resizable style says its size cannot be set: the probe's result is the same either way.
+- **Verified on:** macOS 27.2.1, 2026-12-21, on AppKit windows of the fixture only.
+- **Relied on by:** `Snapping` (`SnapRequest`, `FrameWriter`).
 
 ## After a move to another display the size may not have been applied
 
@@ -66,37 +68,37 @@ Reading and changing other apps' windows through the Accessibility API. All entr
 
 - **Rule:** When a size write would put a window's edge on the edge the Dock holds, macOS makes the window one point smaller than asked. The window was not refused: moving it to line up with the opposite edge would put the missing point where it shows.
 - **Evidence:** `Rectangle: WindowMover/WindowMover.swift:14-19` (`ClampedWindowAligner.alignmentTolerance`).
-- **Relied on by:** `Snapping` (planned: the alignment step leaves an axis alone when it is within a point).
+- **Relied on by:** `Snapping` (`EdgeAlignment.tolerance`).
 
 ## Moving a window that is off screen before resizing it can make macOS resize it against the Dock
 
 - **Rule:** For a window that is not wholly on its display, write the size first, then the position. Otherwise the order that pushes the window less far off screen goes first.
 - **Evidence:** `Rectangle: WindowMover/StandardWindowMover.swift:38-52` (`ImmediateFrameOrder`).
-- **Relied on by:** `Snapping` (planned: `FrameWriteOrder`).
+- **Relied on by:** `Snapping` (`FrameWriteOrder`).
 
 ## A size the app refuses may be accepted once the window has moved
 
 - **Rule:** A display's edge or the Dock can limit a window's size where it sits now. A size that came back smaller than asked is written once more after the position is set, with at least the window's minimum size.
 - **Evidence:** `Rectangle: General/AccessibilityElement.swift:170-215` (`setImmediateFrame`).
-- **Relied on by:** `Snapping` (planned).
+- **Relied on by:** `Snapping` (`FrameWriter.place`).
 
 ## Terminals size their windows in whole character cells
 
 - **Rule:** A terminal window takes the nearest size that fits whole rows and columns, so it can come back up to a cell away from the size asked for though nothing limits it. Rectangle allows 40 points for Terminal, iTerm2, Ghostty, kitty, Alacritty and WezTerm.
 - **Evidence:** `Rectangle: General/WindowSizeWarning.swift:6-18`.
-- **Relied on by:** `Snapping` (planned: a repeated shortcut compares with the frame the app accepted, not the one asked for, so a terminal still cycles).
+- **Relied on by:** `Snapping` (`SnapHistory`: a repeated shortcut compares with the frame the app accepted, not the one asked for, so a terminal still cycles).
 
 ## A window's minimum size is read from two attributes that are not standard
 
 - **Rule:** `AXMinSize`, and if that is missing `AXMinimumSize`, give the smallest size a window takes. Neither is in Apple's list of attributes, and which apps answer either is not known.
 - **Evidence:** `Rectangle: General/AccessibilityElement.swift:149-152`, `Utilities/AXExtension.swift:8-9`.
-- **Relied on by:** `Snapping` (planned, as a hint only: a window that answers neither is treated as having no minimum).
+- **Relied on by:** `Snapping` (`FrameWriter.place`, as a hint only: a window that answers neither is treated as having no minimum).
 
 ## A Chromium browser's Enhanced UI flag is left off after a write
 
 - **Rule:** Switching `AXEnhancedUserInterface` back on in a Chromium browser turns its whole accessibility tree back on, which is slow. Rectangle switches the flag off for a frame write in any app, and switches it back on afterwards unless the app is a known Chromium browser, or always when VoiceOver or Switch Control is running. The browsers are matched by bundle ID, with a dot and anything after it allowed: Chrome, Chromium, Edge, Brave, Vivaldi, Opera and Opera GX in their channels, Arc, Dia, Comet, Atlas.
 - **Evidence:** `Rectangle: General/AccessibilityElement.swift:217-233, 643-740`.
-- **Relied on by:** `Snapping` (planned: `EnhancedUserInterfacePolicy`).
+- **Relied on by:** `Snapping` (`EnhancedUserInterfacePolicy`).
 
 ## The visible area of a screen can be stale after the Dock changes
 
