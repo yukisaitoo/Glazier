@@ -36,6 +36,23 @@ struct SnapRequestTests {
         #expect(press(.fill, window, on: withDock) == .placed(rect(0, 25, 1440, 805)))
     }
 
+    @Test func aWindowDraggedToAnotherDisplaysEdgeIsSnappedOnThatDisplay() {
+        let window = MadeUpWindow(rect(200, 150, 700, 500))
+        let main = display(rect(0, 0, 1680, 1050))
+        let second = DesktopDisplay(id: 2, frame: rect(1680, 0, 1920, 1080), visibleFrame: rect(1680, 0, 1920, 1080))
+        let request = SnapRequest(
+            windowID: 7, layout: .leftHalf, display: second, displays: [main, second], cyclesSizes: false, bundleIdentifier: nil,
+            assistiveTechnologyIsOn: false)
+        #expect(request.run(on: window, history: history) == .placed(rect(1680, 0, 960, 1080)))
+    }
+
+    @Test func aSnapRemembersTheSizeTheWindowHadBefore() {
+        let window = MadeUpWindow(rect(200, 150, 700, 500))
+        #expect(press(.leftHalf, window) == .placed(rect(0, 0, 840, 1050)))
+        #expect(press(.leftHalf, window) == .placed(rect(0, 0, 1120, 1050)))
+        #expect(history.takeSizeBeforeSnap(of: 7, draggedFrom: rect(0, 0, 1120, 1050)) == CGSize(width: 700, height: 500))
+    }
+
     @Test func aWindowAlreadyInItsLayoutIsNotWrittenToAndStillCounts() {
         let window = MadeUpWindow(rect(0, 0, 840, 1050))
         #expect(press(.leftHalf, window) == .alreadyThere)

@@ -71,6 +71,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 | Escape | AltTab | HID | yes | during a switcher session |
 | Mouse | AltTab | session, main run loop | yes | while the switcher shows (`CursorEvents.swift:36-45`) |
 | Clicks, type 13 | AltTab | annotated session | no | always |
+| Left mouse down, dragged and up | Glazier (`DragSnapper`) | session, the `Input` thread | no | while drag to snap is on |
 | Mouse drag | Rectangle | NSEvent global monitor by default. A session tap on its own thread only when the Mission Control drag clamp is on (`Utilities/EventMonitor.swift:12-47, 76-121`) | only the tap | always |
 
 ## Faked events carry a tag so taps can tell them apart
@@ -122,7 +123,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 - **How verified:** `VERIFIED (command)` for the zeros at the session tap: `scripts/probe-drag-watch.sh` as it was at `2256275`, fields `windowUnderPointer` and `windowThatCanHandleTheEvent`. `UNVERIFIED (inferred)` that the annotated tap has them: Apple's description of that tap, not yet a run.
 - **Verified on:** macOS 27.2.1, 2026-12-21.
 - **Recheck when:** a macOS update.
-- **Relied on by:** `Snapping` (planned: the drag tap).
+- **Relied on by:** `Snapping` (`DragTracker`, which for that reason finds the window by listing the windows on screen).
 
 ## A listen-only tap for mouse buttons and drags is created with the Accessibility grant alone
 
@@ -131,4 +132,4 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 - **How verified:** `VERIFIED (command)`: `scripts/probe-drag-watch.sh`, fields `tapCreated`, `dragEvents` and `seconds`. The owner did not say whether macOS showed a prompt.
 - **Verified on:** macOS 27.2.1, 2026-12-21, on the built-in trackpad or a mouse: not known which.
 - **Recheck when:** a macOS update.
-- **Relied on by:** `Snapping` (planned: the drag tap).
+- **Relied on by:** `Snapping` (`DragSnapper`'s tap).

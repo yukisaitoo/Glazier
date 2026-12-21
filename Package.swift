@@ -31,7 +31,7 @@ let package = Package(
             dependencies: ["DesktopModel", "Input", "Settings", "SpaceSwitchCore", "PrivateAPI"],
             swiftSettings: strict
         ),
-        .target(name: "Snapping", dependencies: ["DesktopModel", "Settings"], swiftSettings: strict),
+        .target(name: "Snapping", dependencies: ["DesktopModel", "Input", "Settings"], swiftSettings: strict),
         .target(name: "DesktopModel", dependencies: ["WindowTracking"], swiftSettings: strict),
         .target(name: "WindowTracking", dependencies: ["ExceptionCatcher", "PrivateAPI"], swiftSettings: carriedOver),
         .target(name: "ExceptionCatcher"),

@@ -22,8 +22,9 @@ private final class PressedWindow {
             return frame
         }
         if target == frame { pressesThatWroteNothing += 1 }
+        let before = frame
         frame = CGRect(x: target.minX, y: target.minY, width: max(target.width, smallestWidth), height: target.height)
-        history.record(layout, endingAt: frame, for: 7)
+        history.record(layout, endingAt: frame, from: before, for: 7)
         return frame
     }
 }

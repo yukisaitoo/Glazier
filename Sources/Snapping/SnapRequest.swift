@@ -22,6 +22,8 @@ public enum SnapOutcome: Equatable, Sendable {
 struct SnapRequest: Sendable {
     let windowID: CGWindowID
     let layout: SnapLayout
+    /// The display to snap on, for a window dragged to an edge of it. Nil for the display the window is on.
+    var display: DesktopDisplay?
     let displays: [DesktopDisplay]
     let cyclesSizes: Bool
     let bundleIdentifier: String?
@@ -35,11 +37,13 @@ struct SnapRequest: Sendable {
         let before = reading.frame
         let last = history.last(of: windowID, nowAt: before)
         // A sheet belongs to its window and cannot be placed by itself.
-        guard reading.role != "AXSheet", let display = SnapFrameResolver.display(of: before, among: displays) else { return .notSnappable }
+        guard reading.role != "AXSheet", let display = display ?? SnapFrameResolver.display(of: before, among: displays) else {
+            return .notSnappable
+        }
         let fraction = SnapRepeatPolicy.fraction(for: layout, after: last, cyclesSizes: cyclesSizes)
         let target = SnapFrameResolver.frame(of: layout, taking: fraction, in: display.visibleFrame)
         guard target != before else {
-            history.record(layout, endingAt: before, for: windowID)
+            history.record(layout, endingAt: before, from: before, for: windowID)
             return .alreadyThere
         }
         // A system dialog reports a size that can be set and then ignores it.
@@ -51,7 +55,7 @@ struct SnapRequest: Sendable {
             bundleIdentifier: bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn)
         if flagWasOn, restoresFlag { window.setEnhancedUserInterface(true) }
         guard let after else { return .noAnswer }
-        history.record(layout, endingAt: after, for: windowID)
+        history.record(layout, endingAt: after, from: before, for: windowID)
         return .placed(after)
     }
 }

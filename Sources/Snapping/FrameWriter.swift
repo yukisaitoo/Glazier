@@ -35,6 +35,20 @@ enum FrameWriter {
         return window.frame()
     }
 
+    /// Gives a window that a drag has just taken out of its layout the size it had before it was snapped. The
+    /// window was at `initial` when the button went down at `mouseDown`. It keeps its top left corner unless
+    /// that would leave the pointer off it. Nothing is done for a window that was not where a snap had left it.
+    static func giveBackSize(
+        to window: some SnapWindow, id: CGWindowID, draggedFrom initial: CGRect, mouseDown: CGPoint, history: SnapHistory
+    ) {
+        guard let size = history.takeSizeBeforeSnap(of: id, draggedFrom: initial), let current = window.frame(), current.size != size
+        else { return }
+        let grab = DragRestorePlacement.grabPoint(in: current, initial: initial, mouseDown: mouseDown, fallback: mouseDown)
+        let target = DragRestorePlacement.frame(from: current, size: size, pointer: grab)
+        if target.origin != current.origin { window.setPosition(target.origin) }
+        window.setSize(size)
+    }
+
     private static func resizeThenMove(_ window: some SnapWindow, into layout: CGRect, _ placement: FramePlacement) {
         window.setSize(layout.size)
         guard let resized = window.frame() else {

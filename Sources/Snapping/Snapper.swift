@@ -20,19 +20,20 @@ public final class Snapper {
         if !isTracked { NSSound.beep() }
     }
 
-    /// Snaps a tracked window to `layout`, off the main thread. A layout the window is already in at its last
-    /// size goes on to the next size when `cyclesSizes` is on. `report` is not called for a request that a newer
-    /// one for the same window replaced before it began. False, with nothing done, when the window is full
-    /// screen or not tracked.
+    /// Snaps a tracked window to `layout`, off the main thread, on `display` or else on the display the window is
+    /// on. A layout the window is already in at its last size goes on to the next size when `cyclesSizes` is on.
+    /// `report` is not called for a request that a newer one for the same window replaced before it began.
+    /// False, with nothing done, when the window is full screen or not tracked.
     @discardableResult
     public func snap(
-        _ window: DesktopWindow, to layout: SnapLayout, cyclesSizes: Bool, then report: @escaping @MainActor @Sendable (SnapOutcome) -> Void
+        _ window: DesktopWindow, to layout: SnapLayout, on display: DesktopDisplay? = nil, cyclesSizes: Bool,
+        then report: @escaping @MainActor @Sendable (SnapOutcome) -> Void
     ) -> Bool {
         guard !window.isFullscreen else { return false }
         history.keep(only: Set(Desktop.windows.map(\.id)))
         let workspace = NSWorkspace.shared
         let request = SnapRequest(
-            windowID: window.id, layout: layout, displays: Desktop.displays, cyclesSizes: cyclesSizes,
+            windowID: window.id, layout: layout, display: display, displays: Desktop.displays, cyclesSizes: cyclesSizes,
             bundleIdentifier: window.bundleIdentifier,
             assistiveTechnologyIsOn: workspace.isVoiceOverEnabled || workspace.isSwitchControlEnabled)
         return Desktop.act(on: window.id) { [history] access in
@@ -41,6 +42,18 @@ public final class Snapper {
             let outcome = MissionControl.gesture() == .none ? request.run(on: access, history: history) : .missionControlIsUp
             Task { @MainActor in report(outcome) }
         }
+    }
+
+    /// A drag has begun to move a window: one that was where a snap had left it gets back the size it had before.
+    func giveBackSize(to press: DragSnapPolicy.Press) {
+        Desktop.act(on: press.windowID) { [history] window in
+            FrameWriter.giveBackSize(to: window, id: press.windowID, draggedFrom: press.frame, mouseDown: press.point, history: history)
+        }
+    }
+
+    /// The window is no longer where its last snap left it.
+    func forgetSnap(of windowID: CGWindowID) {
+        history.forget(windowID)
     }
 
     /// Puts a tracked window at `target` as it is, off the main thread, with no layout and no memory of it.

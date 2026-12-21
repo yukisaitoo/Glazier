@@ -109,6 +109,41 @@ struct FrameWriterTests {
         #expect(place(window, in: rect(840, 0, 840, 1050), isFixedSize: true) == rect(0, 0, 2000, 1300))
     }
 
+    @Test func aSnappedWindowDraggedAwayGetsItsEarlierSizeBack() {
+        let history = SnapHistory()
+        let left = rect(0, 0, 840, 1050)
+        history.record(.leftHalf, endingAt: left, from: rect(200, 150, 700, 500), for: 7)
+        // The drag has carried it 60 points right and 40 down by the time this runs.
+        let window = MadeUpWindow(left.offsetBy(dx: 60, dy: 40))
+        FrameWriter.giveBackSize(to: window, id: 7, draggedFrom: left, mouseDown: CGPoint(x: 300, y: 12), history: history)
+        #expect(window.current == rect(60, 40, 700, 500))
+        #expect(window.writes == [.size(CGSize(width: 700, height: 500))])
+        #expect(history.last(of: 7, nowAt: left) == nil)
+    }
+
+    @Test func aWindowHeldNearItsRightEdgeIsMovedUnderThePointerAsItShrinks() {
+        let history = SnapHistory()
+        let left = rect(0, 0, 840, 1050)
+        history.record(.leftHalf, endingAt: left, from: rect(200, 150, 700, 500), for: 7)
+        let window = MadeUpWindow(left.offsetBy(dx: 60, dy: 40))
+        // Held 800 points in, and the window is to be 700 wide: it goes right until the pointer is 32 points inside.
+        FrameWriter.giveBackSize(to: window, id: 7, draggedFrom: left, mouseDown: CGPoint(x: 800, y: 12), history: history)
+        #expect(window.current == rect(192, 40, 700, 500))
+        #expect(window.writes == [.position(CGPoint(x: 192, y: 40)), .size(CGSize(width: 700, height: 500))])
+    }
+
+    @Test func aWindowThatWasNotWhereASnapLeftItKeepsItsSize() {
+        let history = SnapHistory()
+        history.record(.leftHalf, endingAt: rect(0, 0, 840, 1050), from: rect(200, 150, 700, 500), for: 7)
+        let window = MadeUpWindow(rect(400, 300, 900, 600))
+        let pointer = CGPoint(x: 500, y: 300)
+        FrameWriter.giveBackSize(to: window, id: 7, draggedFrom: rect(380, 290, 900, 600), mouseDown: pointer, history: history)
+        #expect(window.calls.isEmpty)
+        let never = MadeUpWindow(rect(400, 300, 900, 600))
+        FrameWriter.giveBackSize(to: never, id: 8, draggedFrom: never.current, mouseDown: .zero, history: history)
+        #expect(never.calls.isEmpty)
+    }
+
     @Test func nothingIsReturnedWhenTheAppStopsAnsweringPartWay() {
         let window = MadeUpWindow(rect(200, 150, 700, 500))
         window.answersLeft = 1

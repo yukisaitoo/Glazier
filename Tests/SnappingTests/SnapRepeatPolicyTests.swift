@@ -4,7 +4,7 @@ import Testing
 
 struct SnapRepeatPolicyTests {
     private func entry(_ layout: SnapLayout, count: Int) -> SnapHistory.Entry {
-        SnapHistory.Entry(layout: layout, frame: .zero, count: count)
+        SnapHistory.Entry(layout: layout, frame: .zero, count: count, sizeBefore: .zero)
     }
 
     @Test func theFirstPressGivesAHalf() {

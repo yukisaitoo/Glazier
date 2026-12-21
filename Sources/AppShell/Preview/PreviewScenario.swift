@@ -71,6 +71,9 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("snapping-on", "Window Snapping", "On", .settings(.windowSnapping)),
         scenario("snapping-no-cycling", "Window Snapping", "On, a repeated shortcut does nothing", .settings(.windowSnapping)) {
             $0.snapping.cyclesSizes = false
+        },
+        scenario("snapping-no-drag", "Window Snapping", "On, dragging to an edge does nothing", .settings(.windowSnapping)) {
+            $0.snapping.snapsOnDrag = false
         }
     ]
 

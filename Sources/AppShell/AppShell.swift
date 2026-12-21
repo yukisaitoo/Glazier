@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var eventTaps: EventTapService?
     private var spaceSwitcher: SpaceSwitcher?
     private let snapper = Snapper()
+    private var dragSnapper: DragSnapper?
     private lazy var spaceNumber = SpaceNumberPanel(settings: SpaceSettings(from: settings))
     private var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
@@ -313,10 +314,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 /// Window snapping.
 extension AppDelegate {
-    /// Gives each snapping action its handler. With snapping off they have none, as the Space actions have none
-    /// with Space switching off.
+    /// Gives each snapping action its handler, and starts drag to snap if it is on. With snapping off the actions
+    /// have no handler, as the Space actions have none with Space switching off.
     fileprivate func startSnapping() {
-        guard SnapSettings(from: settings).isEnabled else { return }
+        let snapSettings = SnapSettings(from: settings)
+        guard snapSettings.isEnabled else { return }
         for action in Action.allCases {
             guard let layout = action.snapLayout else { continue }
             dispatcher.setHandler(for: action) { [weak self] in
@@ -324,16 +326,24 @@ extension AppDelegate {
                 snapper.press(layout, cyclesSizes: SnapSettings(from: settings).cyclesSizes)
             }
         }
+        dragSnapper?.restoresSize = snapSettings.restoresSizeOnDrag
+        guard snapSettings.snapsOnDrag, dragSnapper == nil, let eventTaps else { return }
+        dragSnapper = DragSnapper(taps: eventTaps, snapper: snapper, restoresSize: snapSettings.restoresSizeOnDrag)
+        if dragSnapper == nil {
+            Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "snapping")
+                .error("macOS refused the mouse tap, so drag to snap is off")
+        }
     }
 
-    /// Saves the settings and makes the running app match them: the handlers and the hotkeys.
+    /// Saves the settings and makes the running app match them: the handlers, the mouse tap and the hotkeys.
     fileprivate func applySnapSettings(_ snapSettings: SnapSettings) {
         snapSettings.write(to: settings)
-        if !snapSettings.isEnabled {
-            Action.allCases.filter { $0.snapLayout != nil }.forEach(dispatcher.removeHandler)
-        } else if hasStarted {
-            startSnapping()
+        if !snapSettings.isEnabled { Action.allCases.filter { $0.snapLayout != nil }.forEach(dispatcher.removeHandler) }
+        if !snapSettings.isEnabled || !snapSettings.snapsOnDrag {
+            dragSnapper?.stop()
+            dragSnapper = nil
         }
+        if hasStarted { startSnapping() }
         shortcutsChanged()
     }
 }
