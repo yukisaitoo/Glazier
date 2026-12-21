@@ -24,9 +24,9 @@ enum ReducerEffect: Equatable {
     case discoverInactiveTabs(pid: pid_t, untrackedTitles: [String], requesterWid: CGWindowID, windowIdTabCount: Int?)
     /// set `application.focusedWindow` and re-check shortcut disabling — the pair every focus-bump site fires
     case applyFocus(CGWindowID)
-    /// `Switcher.refreshOpenUiAfterExternalEvent(wids)`: capture `wids`, then repaint whatever is open.
-    /// `onlyWhileSwitcherOpen` skips both unless the switcher is open or the app windows panel wants the
-    /// refresh (`AppWindowsPanel.wantsRefresh`); without it the capture runs with everything closed as well.
+    /// `TrackingHooks.windowsChanged(wids)`: the pictures of `wids` are stale, and whatever is open should
+    /// repaint. `onlyWhileSwitcherOpen` marks a change that only matters to a UI that is on screen. The shell
+    /// passes every change on: see `TrackedWindowStateBridge`.
     case refreshUi(wids: [CGWindowID], onlyWhileSwitcherOpen: Bool)
     /// Reconcile attention's default selection before a modifier release can commit it.
     case refreshUiImmediately(wids: [CGWindowID])
@@ -38,8 +38,8 @@ enum ReducerEffect: Equatable {
     case retireSurface(CGWindowID)
     /// copy a sibling's thumbnail onto a freshly-active representative (the app-icon-gap placeholder)
     case copyThumbnail(from: CGWindowID, to: CGWindowID)
-    /// hold every capture of this window until its restore animation is over, then take one
-    /// (`WindowThumbnails.deferCaptureUntilRestoreEnds`)
+    /// hold every capture of this window until its restore animation is over, then take one. The shell does
+    /// nothing with it or with `copyThumbnail`: it holds no picture of a window.
     case deferCaptureUntilRestoreEnds(wid: CGWindowID)
     /// re-arm the hold-release re-check, `TrackedWindowStateBridge.recheckInterval` from now
     case scheduleHoldReleaseCheck(wid: CGWindowID, attempt: Int)

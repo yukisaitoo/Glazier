@@ -81,8 +81,7 @@ class Spaces {
     }
 
     /// MAIN-thread synchronous refresh, topology only — the per-window map is refreshed off-main in
-    /// `Applications.syncSpacesState`. Called on a Space switch, a screen change and launch, and on the summon
-    /// path during a Space transition (`Windows.updatesBeforeShowing`), so keep it cheap.
+    /// `Applications.syncSpacesState`. Called on every Space change, a screen change and launch, so keep it cheap.
     static func refresh() {
         let issuedAt = beginQuery()
         _ = applyTopology(query(mainScreenUuid(), includeWindowMap: false), issuedAt: issuedAt)

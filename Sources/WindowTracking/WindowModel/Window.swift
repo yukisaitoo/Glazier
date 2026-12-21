@@ -1,0 +1,480 @@
+import Cocoa
+import PrivateAPI
+
+/// Live switch destination. WindowServer surfaces which are not destinations remain in
+/// `WindowSurfaceInventory`; native tabs are grouped into logical destinations by `TabGroups`.
+@dynamicMemberLookup
+class Window {
+    private static var globalCreationCounter = Int.zero
+    private typealias FocusTarget = (wid: CGWindowID, pid: pid_t, element: AXUIElement?, isMinimized: Bool)
+
+    /// **The single backing record for every fact the reducer owns** (`TrackedWindow`), held as ONE value so
+    /// the bridge moves it whole: `TrackedWindowStateBridge.snapshot` reads it and `adopt(_:)` takes the
+    /// reduced one back. A field added to `TrackedWindow` therefore crosses in both directions by
+    /// construction; a field-by-field copy cannot promise that.
+    ///
+    /// `cgsPhantomLatch` must never be read off it directly (see its member below). Kernels receive `state`,
+    /// which patches the derived values in. `hasThumbnail` stays false: nothing here holds a picture of a window.
+    var tracked: TrackedWindow
+    /// Canonical data record this window exposes to the switcher's logic kernels (see `WindowState`), with
+    /// the derived facts (`isTabbed`, `isPhantom`, the tab hold) patched in.
+    var state: WindowState {
+        var s = tracked.storedWindowState
+        s.isTabbed = isTabbed
+        s.isPhantom = isPhantom
+        s.isHeldVisibleForTab = cgWindowId.map { Windows.windowsHeldVisibleForTab.contains($0) } ?? false
+        return s
+    }
+    var cgWindowId: CGWindowID? {
+        get { tracked.wid }
+        set { tracked.wid = newValue }
+    }
+    /// Shell-owned, so deliberately NOT in `tracked`: it records how this destination was acquired (AX vs
+    /// attention), which no reducer rule or kernel decides on. The AX init always sets it; the default only
+    /// reaches the windowless-app placeholder, which has no wid, so nothing that reads this status sees it.
+    var axStatus = AxSemanticStatus.axVerified
+    /// top-left global, like `position`
+    var frame: CGRect? {
+        guard let position = self.position, let size = self.size else { return nil }
+        return CGRect(origin: position, size: size)
+    }
+    /// DERIVED from the `TabGroups` registry (the single owner of group membership): the ordered members of
+    /// this window's group, or nil when it's in none. The registry can't hold a group of one, so the
+    /// `TabWindow` invariant (non-nil ⇒ ≥ 2 members) holds by construction.
+    var tabbedSiblingWids: [CGWindowID]? { cgWindowId.flatMap { TabGroups.siblingWids(of: $0) } }
+    /// DERIVED: a window is an inactive tab exactly when it belongs to a tab group AND is not the group's
+    /// representative (the member the group shows). Storing this as a flag is what allowed the contradictions
+    /// the registry exists to kill — a focused window flagged tabbed and hidden with nothing to correct it,
+    /// members disagreeing on who is visible. Get-only, so no call site can write it back.
+    var isTabbed: Bool { cgWindowId.map { TabGroups.isTabbed($0) } ?? false }
+    var isHidden: Bool { application.isHidden }
+    var screenId: ScreenUuid?
+    var axUiElement: AXUIElement?
+    /// Behavioral evidence is independent from AX availability. Once exact attention names this destination,
+    /// later semantic refreshes may refine it but cannot pretend the interaction did not happen.
+    var admissionEvidence: AdmissionEvidence
+    var semanticSurface: SemanticSurface?
+    var application: Application
+    var debugId: String!
+    /// AX answered this window's last title read, or its discovery, with an empty title
+    /// (`AxTitleNotificationPolicy.pushCoversTitle`).
+    var axTitleIsEmpty = false
+
+    /// Forwards every `TrackedWindow` field by name — `window.title` resolves to the backing record,
+    /// `window.isFullscreen = true` writes through, so call sites need no per-property boilerplate here.
+    /// `isTabbed`, `isPhantom` and `tabbedSiblingWids` are derived from the registries and have no
+    /// `TrackedWindow` field.
+    subscript<T>(dynamicMember keyPath: WritableKeyPath<TrackedWindow, T>) -> T {
+        get { tracked[keyPath: keyPath] }
+        set { tracked[keyPath: keyPath] = newValue }
+    }
+
+    /// Take the reduced record whole — the write half of the bridge (`TrackedWindowStateBridge.apply`).
+    /// `hasThumbnail` is the one field not adopted: the reducer setting it true states an intent to copy a
+    /// picture, and no picture is held here.
+    func adopt(_ record: TrackedWindow) {
+        tracked = record
+        tracked.hasThumbnail = false
+    }
+
+    /// `axUiElement` is optional for an exact-attention destination whose app has not answered yet.
+    init(_ axUiElement: AXUIElement?, _ application: Application, _ wid: CGWindowID, _ title: String?, _ isFullscreen: Bool, _ isMinimized: Bool, _ position: CGPoint?, _ size: CGSize?, _ axStatus: AxSemanticStatus, _ admissionEvidence: AdmissionEvidence) {
+        tracked = TrackedWindow(id: "wid-\(wid)", wid: wid, pid: application.pid,
+            spaceIds: [CGSSpaceID.max], spaceIndexes: [SpaceIndex.max])
+        self.axUiElement = axUiElement
+        self.admissionEvidence = admissionEvidence
+        self.application = application
+        self.axStatus = axStatus
+        self.lifecycle = axUiElement == nil ? .unverified : .alive
+        refreshFromSnapshot(title, size, position, isFullscreen, isMinimized)
+        // Default a new window to the current Space rather than fetching its Space here: that fetch is a
+        // blocking CGS call and `Window.init` runs on the main thread. A brand-new window is on the
+        // current Space ~always; the rare exception (an app restoring a window onto another Space) is
+        // corrected off-main by Applications.syncSpacesState. It runs after the geometry is set: without
+        // "Displays have separate Spaces", position and size are what pick the window's screen.
+        setSpacesAndScreen([Spaces.currentSpaceId])
+        mirrorAxElementForDestroyMatching()
+        debugId = "\(self.application.debugId) (wid:\(wid) title:\(self.title))"
+        Window.globalCreationCounter += 1
+        self.creationOrder = Window.globalCreationCounter
+        application.removeWindowlessAppWindow()
+        // ensure the app's AXUIElement exists for on-demand reads + window actions (it's skipped at app init
+        // for ineligible apps; having a window means the app is eligible now)
+        application.ensureAxUiElement()
+        checkIfFocused()
+        // debug, not info: the reducer's `.discoveryLanded` line is the one that names a new window with the
+        // facts a report needs, and this fired for the same event
+        Logger.debug { self.debugId }
+    }
+
+    init(_ application: Application) {
+        tracked = TrackedWindow(id: "pid-\(application.pid)", wid: nil, pid: application.pid,
+            spaceIds: [CGSSpaceID.max], spaceIndexes: [SpaceIndex.max], isWindowlessApp: true)
+        admissionEvidence = .discovery
+        self.application = application
+        self.title = bestEffortTitle(nil)
+        Window.globalCreationCounter += 1
+        self.creationOrder = Window.globalCreationCounter
+        debugId = "\(application.debugId) (title:\(self.title))"
+        Logger.debug { self.debugId }
+    }
+
+    deinit {
+        // debug, not info: `TrackedWindowState.removalLog` already names every removal WITH the reason that
+        // condemned it, which is the whole point of logging one
+        Logger.debug { self.debugId }
+    }
+
+    /// The AX title and the WindowServer snapshot's geometry and flags, as discovery read them.
+    func refreshFromSnapshot(_ title: String?, _ size: CGSize?, _ position: CGPoint?, _ isFullscreen: Bool, _ isMinimized: Bool) {
+        self.title = bestEffortTitle(title)
+        self.size = size
+        self.position = position
+        self.isFullscreen = isFullscreen
+        self.isMinimized = isMinimized
+        self.isFullscreenMirrored = false
+    }
+
+    /// See `TrackedWindow.isPhantom(app:held:groups:spaceIdsOf:)`. Runs for every window on every show, so
+    /// it reads the live registries in place rather than building a `TrackedWindowState`.
+    var isPhantom: Bool {
+        tracked.isPhantom(app: application.state, held: Windows.windowsHeldVisibleForTab, groups: TabGroups.table,
+            spaceIdsOf: { Windows.byWindowId[$0]?.spaceIds })
+    }
+
+    /// Get-only on purpose: shadows the writable `TrackedWindow` field, which only the reducer sets. Never
+    /// read this as the user-facing phantom; that's the derived `isPhantom` above.
+    var cgsPhantomLatch: Bool { tracked.cgsPhantomLatch }
+
+    func isEqualRobust(_ otherWindowAxUiElement: AXUIElement, _ otherWindowWid: CGWindowID?) -> Bool {
+        // the window can be deallocated by the OS, in which case its `CGWindowID` will be `-1`
+        // we check for equality both on the AXUIElement, and the CGWindowID, in order to catch all scenarios
+        return otherWindowAxUiElement == axUiElement || (cgWindowId != nil && cgWindowId != CGWindowID(bitPattern: -1) && otherWindowWid == cgWindowId)
+    }
+
+    /// Swap this window's cached AXUIElement for a fresher one (same wid). Some apps silently rebuild a
+    /// window's accessibility node, invalidating our ref, so on-demand reads + the window actions
+    /// would hit a dead node; swap in the freshly-resolved element.
+    func rebindAxElement(_ fresh: AXUIElement) {
+        axUiElement = fresh
+        self.lifecycle = .alive
+        mirrorAxElementForDestroyMatching()
+    }
+
+    /// Keep `AxObserverRegistry`'s element mirror in step with this window's cached element. That mirror is
+    /// the only way an `AXUIElementDestroyed` can be attributed to a window: its element is dead by callback
+    /// time, so `CFEqual` against what we cached is the identity, and a window missing from the mirror simply
+    /// falls back to the WindowServer's order-out.
+    private func mirrorAxElementForDestroyMatching() {
+        guard let wid = cgWindowId else { return }
+        AxObserverRegistry.noteTrackedElement(pid: application.pid, wid: wid, element: axUiElement)
+    }
+
+    /// `onFronted` runs on main once step 1 has fronted the target.
+    func focus(_ onFronted: @escaping () -> Void = {}) {
+        if let ownWindow = ownWindow() {
+            // Our windows are only ordered out when closed, and stay listed until the phantom verdict lands.
+            // Ordering one front would reopen what the user just dismissed.
+            guard ownWindow.isVisible || ownWindow.isMiniaturized || NSApp.isHidden else { return }
+            FocusIntents.shared.supersede()
+            NSApp.activate()
+            ownWindow.makeKeyAndOrderFront(nil)
+        } else if self.isWindowlessApp || cgWindowId == nil {
+            FocusIntents.shared.supersede()
+            if let bundleUrl = application.bundleURL, self.isWindowlessApp {
+                // `openApplication` reports its outcome on a background queue, so the fallback
+                // activation runs there. `NSRunningApplication.activate` is documented thread safe.
+                let runningApplication = application.runningApplication
+                NSWorkspace.shared.openApplication(at: bundleUrl, configuration: NSWorkspace.OpenConfiguration()) { app, _ in
+                    if app == nil { runningApplication.activate(options: .activateAllWindows) }
+                }
+            } else {
+                application.runningApplication.activate(options: .activateAllWindows)
+            }
+        } else {
+            // macOS bug: when switching to a System Preferences window in another space, it switches to that space,
+            // but quickly switches back to another window in that space
+            // You can reproduce this buggy behaviour by clicking on the dock icon, proving it's an OS bug
+            let originSpaceId = Spaces.currentSpaceId
+            // The window order is NOT moved here. It moves when the OS reports the focus.
+            let generation = FocusIntents.shared.request(wid: cgWindowId!, pid: application.pid)
+            Windows.promoteAttentionEvidence(cgWindowId!)
+            // Only repair the origin Space (step 4) when we KNOW the target is on another Space. Empty spaceIds
+            // means "Space unknown": the window was missing from the last CGS map (Slack windows drop out of it,
+            // and it goes stale after sleep/monitor changes until syncSpacesState re-queries). Treating unknown
+            // as cross-Space would run SLSSpaceSetFrontPSN on the CURRENT Space, re-fronting the previous app and
+            // undoing the raise while the window stays key (seen with Slack after sleep).
+            let targetMaybeCrossSpace = !self.spaceIds.isEmpty && !self.spaceIds.contains(originSpaceId)
+            let originFrontPid = targetMaybeCrossSpace
+                ? NSWorkspace.shared.frontmostApplication.flatMap(Applications.knownPid) : nil
+            let target: FocusTarget = (cgWindowId!, application.pid, axUiElement, self.isMinimized)
+            BackgroundWork.accessibilityCommandsQueue.addOperation { [weak self] in
+                self?.applyFocus(target, generation, originSpaceId, originFrontPid, onFronted)
+            }
+        }
+    }
+
+    /// Focusing another app's window reliably takes the steps below. The public APIs alone don't move key
+    /// focus across apps (macOS 14 downgraded NSRunningApplication.activate to an advisory "request").
+    ///   0. a minimized target is de-minimized first (an AX write).
+    ///   1. _SLPSSetFrontProcessWithOptions fronts the process + the target window (passing the wid raises
+    ///      only that window, not all the app's windows). For a cross-Space target it also makes macOS switch
+    ///      to a Space showing it. The global front clobbers the front process of other Spaces where the app
+    ///      has windows (they pop on Space entry); step 4 repairs the origin Space for a cross-Space
+    ///      focus.
+    ///   2. makeKeyWindow: make it key, via a synthetic mouse-down/up aimed just outside the window, so it
+    ///      becomes key without clicking its content (a top-left click would hit fullscreen UI).
+    ///   3. raiseWindow (kAXRaiseAction): raise it within the app's own window stack. If our cached element
+    ///      went stale (the app silently rebuilt the window's a11y node), this returns
+    ///      .invalidUIElement and no-ops, so re-resolve the live element by wid, retry, and heal the cache;
+    ///      _SLPS/makeKeyWindow above use the wid/psn directly so they're unaffected.
+    ///   4. cross-Space only: restore the origin Space's front process (snapshotted by the caller).
+    ///
+    /// This queue runs 4 operations at once, and steps 0 and 3 each block for up to the 1s AX messaging
+    /// timeout, so a second alt-tab starts a second operation while this one is still inside a step. Each step
+    /// is therefore skipped once a newer focus exists, and a superseded operation that already moved the
+    /// z-order re-asserts the newer intent on its way out — see FocusIntentPolicySpecs.md.
+    /// The target is captured on main; AX work cannot read state that the main-thread reducer adopts.
+    private func applyFocus(_ target: FocusTarget, _ generation: FocusGeneration, _ originSpaceId: CGSSpaceID, _ originFrontPid: pid_t?, _ onFronted: @escaping () -> Void) {
+        guard FocusIntents.shared.mayProceed(generation) else { return }
+        if target.isMinimized, let element = target.element {
+            try? element.setAttribute(kAXMinimizedAttribute, false)
+        }
+        // Step 0 is the only step that blocks BEFORE this operation has touched the screen, so a supersede
+        // caught here owes no repair: one would re-front while macOS is still animating the window out of the
+        // Dock, and the restore draws over it afterwards (measured).
+        guard FocusIntents.shared.mayProceed(generation) else { return }
+        var psn = ProcessSerialNumber()
+        GetProcessForPID(target.pid, &psn)
+        _SLPSSetFrontProcessWithOptions(&psn, target.wid, UInt32(kCPSUserGenerated))
+        FocusIntents.shared.noteReordered(generation)
+        DispatchQueue.main.async(execute: onFronted)
+        makeKeyAndRaise(target, generation, &psn)
+        restoreOriginSpaceFront(originSpaceId, originFrontPid, target.pid)
+        repairIfSuperseded(generation, target.wid)
+        guard FocusIntents.shared.mayProceed(generation) else { return }
+        FocusIntents.shared.noteAsked(generation)
+        DispatchQueue.main.async { FocusedWindowReads.afterFocusing(target.pid) }
+        verifyNotCovered(target, generation)
+    }
+
+    /// Steps 1 to 3 can all report success and still leave the previous app's window over the target.
+    /// In the reporter's captures (macOS 26.6.2) the target app was front, the raise had returned success, and
+    /// another app's window stayed above the target at every sample from +30ms to +150ms after the switch;
+    /// nothing moved it on its own. A second raise brought the target forward every time. So the on-screen
+    /// order is read once the switch has settled, and only the raise is repeated: step 1 has visibly landed
+    /// (the app is front), and step 2's synthetic click is not something to post twice.
+    private func verifyNotCovered(_ target: FocusTarget, _ generation: FocusGeneration) {
+        let deadline = ProcessInfo.processInfo.systemUptime + FocusIntentPolicy.repairHorizon
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
+            CgsCallScheduler.run { [weak self] in
+                guard let self, FocusIntents.shared.mayProceed(generation) else { return }
+                let surfaces = Self.onScreenSurfaces()
+                let frontPid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+                let current = FocusIntents.shared.mayProceed(generation)
+                guard FocusOutcomePolicy.needsRaise(target.wid, target.pid, frontPid: frontPid, current: current,
+                    surfaces: surfaces) else { return }
+                BackgroundWork.addCommand(pid: target.pid) { [weak self] in
+                    self?.raiseIfStillFocused(target, generation, deadline: deadline)
+                }
+            }
+        }
+    }
+
+    private func raiseIfStillFocused(_ target: FocusTarget, _ generation: FocusGeneration, deadline: TimeInterval) {
+        let pid = target.pid
+        guard FocusIntents.shared.mayProceed(generation), ProcessInfo.processInfo.systemUptime <= deadline,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+        let focused = try? AXUIElement.focusedWindow(pid: pid)
+        let focusedWid = focused.flatMap { try? $0.cgWindowId(pid: pid) }
+        let wid = target.wid
+        guard let focused,
+              FocusOutcomePolicy.mayRaise(wid, pid,
+                  frontPid: NSWorkspace.shared.frontmostApplication?.processIdentifier, focusedWid: focusedWid,
+                  current: FocusIntents.shared.mayProceed(generation),
+                  now: ProcessInfo.processInfo.systemUptime, deadline: deadline) else { return }
+        let raised = raise(focused, generation)
+        repairIfSuperseded(generation, wid)
+        // The log distinguishes a repaired switch from one that landed on its first raise.
+        if raised { Logger.debug { "focus verification: raised #\(wid) again over another app's window" } }
+    }
+
+    private static func onScreenSurfaces() -> [FocusOutcomePolicy.Surface] {
+        CGWindow.windows(.optionOnScreenOnly).compactMap { window in
+            guard let wid = window.id(), let pid = window.ownerPID(), let layer = window.layer(),
+                  let bounds = window.bounds() else { return nil }
+            return .init(wid: wid, pid: pid, layer: layer, bounds: bounds, alpha: window.alpha() ?? 1)
+        }
+    }
+
+    /// Steps 2 and 3. Step 3 is the only AX-dependent step: 1 and 2 use the wid and psn directly, so a window
+    /// with no element still gets fronted and made key — which is the whole point of keeping a hung app's
+    /// window trackable.
+    private func makeKeyAndRaise(_ target: FocusTarget, _ generation: FocusGeneration, _ psn: inout ProcessSerialNumber) {
+        guard FocusIntents.shared.mayProceed(generation) else { return }
+        makeKeyWindow(&psn, target.wid)
+        FocusIntents.shared.noteReordered(generation)
+        guard FocusIntents.shared.mayProceed(generation) else { return }
+        raiseHealingStaleElement(target, generation)
+    }
+
+    /// Step 3. The guard before the stale-element re-resolve is the one that pays:
+    /// it follows a call that may have blocked for the full 1s timeout, and the re-resolve itself costs up to
+    /// 1.25s more.
+    private func raiseHealingStaleElement(_ target: FocusTarget, _ generation: FocusGeneration) {
+        if let element = target.element, raise(element, generation) { return }
+        // re-resolve the live element by matching the wid against the app's windows: AX IPC, off main
+        guard FocusIntents.shared.mayProceed(generation), let fresh = WindowElementAcquisition.element(
+            for: target.wid, pid: target.pid, route: .otherSpaceViaBruteForce) else { return }
+        _ = raise(fresh, generation)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.axUiElement != fresh else { return }
+            self.rebindAxElement(fresh)
+            Windows.promoteVerified(target.wid)
+        }
+    }
+
+    /// A raise reports the touch only when it lands: a `.invalidUIElement` no-op moved nothing, and stamping
+    /// it would make a repair look owed for a screen this operation never changed.
+    private func raise(_ element: AXUIElement, _ generation: FocusGeneration) -> Bool {
+        guard element.raiseWindow() == .success else { return false }
+        FocusIntents.shared.noteReordered(generation)
+        return true
+    }
+
+    /// Step 4: undo step 1's clobber of the origin Space. The front-switch made that Space remember
+    /// our app as its front; restore the app that was there before so returning shows it, not our window.
+    /// Cross-Space only (originFrontPid is nil otherwise), and skipped when the origin's front was already
+    /// this app. Owed by whoever ran step 1, so it is never skipped for being superseded.
+    private func restoreOriginSpaceFront(_ originSpaceId: CGSSpaceID, _ originFrontPid: pid_t?, _ targetPid: pid_t) {
+        guard let originFrontPid, originFrontPid != targetPid else { return }
+        var originPsn = ProcessSerialNumber()
+        GetProcessForPID(originFrontPid, &originPsn)
+        SLSSpaceSetFrontPSN(CGS_CONNECTION, originSpaceId, originPsn)
+    }
+
+    /// A z-order call is a post to another process, so it can land after a newer focus already switched and
+    /// leave the menu bar naming the new app while the old window sits on top. Re-assert the newer intent.
+    /// The wid goes in so the policy can tell that apart from a stale operation aiming at the SAME window as
+    /// the newer one, whose late raise puts exactly the right window on top and owes nothing.
+    /// Steps 1 and 2 only: step 3 would need that window's AX element, and `Windows` is main-thread state,
+    /// while the wid and psn are enough to front it and make it key again.
+    private func repairIfSuperseded(_ generation: FocusGeneration, _ wid: CGWindowID) {
+        guard let intent = FocusIntents.shared.finish(generation, wid: wid) else { return }
+        var psn = ProcessSerialNumber()
+        GetProcessForPID(intent.pid, &psn)
+        _SLPSSetFrontProcessWithOptions(&psn, intent.wid, UInt32(kCPSUserGenerated))
+        makeKeyWindow(&psn, intent.wid)
+        Logger.debug { "focus repair: re-asserting #\(intent.wid) over the late \(wid)" }
+        DispatchQueue.main.async { FocusedWindowReads.afterFocusing(intent.pid) }
+    }
+
+    /// The AX title, or the WindowServer's read live when AX has none. Called OFF-main, next to the AX read
+    /// it completes, since it is a WindowServer round trip. Chrome web apps answer AX with an empty title on
+    /// every window, so without it their title is the inventory snapshot's, which is only as fresh as the
+    /// last sweep and lags every rename in between.
+    static func axOrLiveWindowServerTitle(_ axTitle: String?, _ wid: CGWindowID) -> String? {
+        guard let axTitle, !axTitle.isEmpty else { return wid.title() ?? axTitle }
+        return axTitle
+    }
+
+    /// For some windows (e.g. Slack) the AX API returns no title, so we fall back to the WindowServer's, and
+    /// finally to the app name.
+    ///
+    /// The WindowServer title is taken from the inventory snapshot rather than asked for: this runs on the
+    /// MAIN thread (`Window.init`, and the apply half of every title read), where `CGSCopyWindowProperty` is a
+    /// synchronous WindowServer round trip on the show path — and the batched query that fills the inventory
+    /// already fetched exactly this string (`SLSWindowIteratorCopyTitle`), refreshed on every geometry event.
+    /// The live call remains for a wid the inventory has no row for.
+    /// Flattened on the way in, so no consumer ever sees a line break: `WindowTitle` says what that costs
+    /// when one gets through.
+    func bestEffortTitle(_ axTitle: String?) -> String {
+        WindowTitle.singleLine(rawBestEffortTitle(axTitle))
+    }
+
+    private func rawBestEffortTitle(_ axTitle: String?) -> String {
+        if let axTitle, !axTitle.isEmpty {
+            return axTitle
+        }
+        if let cgWindowId {
+            if let row = WindowSurfaceInventory.raw(cgWindowId) {
+                if !row.title.isEmpty { return row.title }
+            } else if let cgTitle = cgWindowId.title(), !cgTitle.isEmpty {
+                return cgTitle
+            }
+        }
+        return application.localizedName ?? ""
+    }
+
+    /// Only for a window the reducer has not seen yet (`init`, `Windows.findOrCreateCandidate`); every later Space
+    /// answer goes through `TrackedWindowState.applyWindowSpaces`.
+    func setSpacesAndScreen(_ answer: [CGSSpaceID]) {
+        tracked.setSpaces(answer, activeTabSpaces: activeTabSibling()?.spaceIds,
+            spaceIndexById: Dictionary(Spaces.idsAndIndexes, uniquingKeysWith: { first, _ in first }))
+        updateScreenId()
+    }
+
+    /// Internal (not private): also invoked by `TrackedWindowStateBridge` for the reducer's `updateScreenId` effect
+    /// — an `NSScreen`-coupled derivation the pure layer can't do.
+    func updateScreenId() {
+        screenId = NSScreen.screens.first { isOnScreen($0) }?.cachedUuid()
+    }
+
+    /// window may not be visible on that screen (e.g. the window is not on the current Space)
+    func isOnScreen(_ screen: NSScreen) -> Bool {
+        if NSScreen.screensHaveSeparateSpaces {
+            if let screenUuid = screen.cachedUuid(), let screenSpaces = Spaces.screenSpacesMap[screenUuid] {
+                return screenSpaces.contains { self.spaceIds.contains($0) }
+            }
+        } else {
+            if let windowRect = referenceWindowForTabbedWindow()?.frame {
+                var screenFrameInQuartzCoordinates = screen.frame
+                screenFrameInQuartzCoordinates.origin.y = NSMaxY(NSScreen.screens[0].frame) - NSMaxY(screen.frame)
+                return windowRect.intersects(screenFrameInQuartzCoordinates)
+            }
+        }
+        return true
+    }
+
+    private func referenceWindowForTabbedWindow() -> Window? {
+        // if the window is tabbed, we can't know its position/size before it's focused, so we use the currently
+        // visible window-tab. Its data will match the tabbed window's
+        // fallback to the focusedWindow
+        self.isTabbed ? (activeTabSibling() ?? application.focusedWindow) : self
+    }
+
+    private func activeTabSibling() -> Window? {
+        cgWindowId.flatMap { TabGroups.table.activeTabSibling(of: $0) }.flatMap { Windows.byWindowId[$0] }
+    }
+
+    private func ownWindow() -> NSWindow? {
+        if application.pid == getpid(), let cgWindowId {
+            return NSApp.window(withWindowNumber: Int(cgWindowId))
+        }
+        return nil
+    }
+
+    /// Seed the per-app focused-window fact after discovery. An app already frontmost when AltTab starts has
+    /// produced no activation or AX focus change, so `kAXFocusedWindow` is the only initial answer.
+    ///
+    /// The answer is always recorded as a fact about that process; `AttentionModel` alone decides whether the
+    /// process is frontmost when it lands. The scheduler key is per pid rather than per wid so a startup batch
+    /// does not ask the same app once for every window.
+    private func checkIfFocused() {
+        let app = application
+        guard let appAxUiElement = app.axUiElement else { return }
+        AxCallScheduler.shared.schedule(key: "pid-\(app.pid)-discovery-focus", context: debugId, pid: app.pid) { [weak app] in
+            guard let app, let focusedWindow = try appAxUiElement.attributes([kAXFocusedWindowAttribute], pid: app.pid).focusedWindow else { return }
+            let focusedWid = try focusedWindow.cgWindowId(pid: app.pid)
+            DispatchQueue.main.async {
+                guard let window = (Windows.list.first { $0.isEqualRobust(focusedWindow, focusedWid) }) else { return }
+                // This shell cache feeds actions and shortcut checks; the attention model independently owns
+                // whether the per-app fact moves the visible front.
+                app.focusedWindow = window
+                guard let wid = window.cgWindowId else { return }
+                TrackedWindowStateBridge.dispatch(.axFocusedWindowRead(pid: app.pid, wid: wid,
+                    viaActivationRead: false))
+            }
+        }
+    }
+}
