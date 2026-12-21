@@ -42,9 +42,10 @@ Filled in as each module lands. A module not listed is original to Glazier.
 | `PrivateAPI` (ten more private calls and the two process calls, declared in C. Not carried: `CGSHWCaptureWindowList`, `CGSSetSymbolicHotKeyEnabled`, `CGSCopyActiveMenuBarDisplayIdentifier`) | AltTab fork | `src/macos/api-wrappers/SkyLight.framework.swift`, `ApplicationServices.HIServices.framework.swift` | `4bb159d` |
 | `PrivateAPI` (the window query calls, declared in C) | AltTab fork | `src/macos/api-wrappers/SkyLight.framework.swift` (`SLSWindowQuery*`, `SLSWindowIterator*`) | `21ce13e` |
 | `ExceptionCatcher` (carried over as it is) | AltTab fork | `src/objc/ObjCExceptionCatcher.h`, `ObjCExceptionCatcher.m` | `21ce13e` |
+| `Snapping` (`FrameWriter`: the order size, position, size, and the reason for it. Written fresh against `SnapWindow`, with no Accessibility call of its own) | Rectangle | `Rectangle/General/AccessibilityElement.swift` (`setFrame`) | `ade68ec` |
 | `Input` (`HotkeyRegistry`, `HotkeyTable`, `SystemShortcuts`, `ShortcutLabel`) | InstantSpaceSwitcher | `Sources/InstantSpaceSwitcher/Hotkeys/HotkeyManager.swift`, `HotkeyConfiguration.swift`, `Tests/ISSTests/HotkeyCombinationTests.swift` | `b915290` |
 
-Rule: code derived from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`. That keeps it clear which modules are GPL by origin and which are original or MIT by origin. `PrivateAPI` holds declarations of Apple's symbols only: which ones AltTab led to is in the table above.
+Rule: code derived from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`. Code derived from Rectangle stays inside `Snapping`. That keeps it clear which modules are GPL by origin and which are original or MIT by origin. `PrivateAPI` holds declarations of Apple's symbols only: which ones AltTab led to is in the table above.
 
 ## Upstream work worth a look later
 
