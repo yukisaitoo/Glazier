@@ -16,13 +16,7 @@ public struct SpaceSettings: Equatable, Sendable {
     /// launch. So it is read from the store and never written to it.
     public var jumpsToPickedWindow: Bool
 
-    // A dev build starts with the feature off, so it cannot act on the same keys and swipes as a running
-    // InstantSpaceSwitcher until the owner turns it on.
-    #if DEBUG
-    public static let isEnabledKey = SettingKey(.spaces, "enabled", default: false)
-    #else
     public static let isEnabledKey = SettingKey(.spaces, "enabled", default: true)
-    #endif
     public static let isSmoothKey = SettingKey(.spaces, "smoothSwitching", default: false)
     public static let overridesSwipeKey = SettingKey(.spaces, "swipeOverride", default: false)
     public static let detectsOverlaysKey = SettingKey(.spaces, "overlayDetection", default: true)

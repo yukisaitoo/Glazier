@@ -40,11 +40,6 @@ public enum SystemCommandTab {
         set(true)
     }
 
-    /// The release build and the dev build share the one switch. The bundle ID of the other of the two.
-    public static func siblingBundleID(of bundleID: String) -> String {
-        bundleID.hasSuffix(".dev") ? String(bundleID.dropLast(4)) : bundleID + ".dev"
-    }
-
     private static func set(_ isOn: Bool) {
         guard isAvailable else { return }
         for shortcut in shortcuts { CGSSetSymbolicHotKeyEnabled(shortcut, isOn) }

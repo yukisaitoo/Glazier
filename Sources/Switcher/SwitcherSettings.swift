@@ -15,12 +15,7 @@ public struct SwitcherSettings: Equatable, Sendable {
     /// False: a Dock preview lists the app's windows on every Space. True: only those on a Space that is showing.
     public var dockPreviewsCurrentSpaceOnly = false
 
-    // A dev build starts with the feature off, so that it and a running release build never both take Command Tab.
-    #if DEBUG
-    public static let isEnabledKey = SettingKey(.switcher, "enabled", default: false)
-    #else
     public static let isEnabledKey = SettingKey(.switcher, "enabled", default: true)
-    #endif
     public static let staysOpenOnReleaseKey = SettingKey(.switcher, "staysOpenOnRelease", default: true)
     /// Stored by name: `small`, `medium` or `large`.
     public static let sizeKey = SettingKey(.switcher, "size", default: SwitcherMetrics.Size.medium.rawValue)

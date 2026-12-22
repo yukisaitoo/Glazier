@@ -1,9 +1,9 @@
 #!/bin/bash
-# Print which permissions the dev build holds. With --request, macOS also shows its permission prompts.
+# Print which permissions the app holds. With --request, macOS also shows its permission prompts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APP="build/Glazier Dev.app"
-[[ -d "$APP" ]] || scripts/build.sh >/dev/null
+APP="build/test/Glazier.app"
+[[ -d "$APP" ]] || scripts/build.sh --test >/dev/null
 mkdir -p build/probe
 OUT="$(pwd)/build/probe/permissions.json"
 rm -f "$OUT"

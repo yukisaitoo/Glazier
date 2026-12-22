@@ -11,11 +11,11 @@
 # It asks for no new permission. If macOS asks for one, say so.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh >/dev/null
+scripts/build.sh --test >/dev/null
 mkdir -p build/probe
 OUT="$(pwd)/build/probe/dock-hover.json"
 rm -f "$OUT"
 echo "Building is done. Watching starts at the first beep, about a second from now, for ${1:-25} seconds."
-open -n -g -W "build/Glazier Dev.app" --args --probe dock-hover --seconds "${1:-25}" --out "$OUT"
+open -n -g -W "build/test/Glazier.app" --args --probe dock-hover --seconds "${1:-25}" --out "$OUT"
 cat "$OUT"
 echo

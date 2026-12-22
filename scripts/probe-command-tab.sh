@@ -3,7 +3,7 @@
 # It changes a system setting, so ask the owner before running it: each step switches macOS's Command Tab and
 # Command Shift Tab off for about a second, three times in all. Quit any Glazier that has the window switcher on
 # first: the check refuses to start while Command Tab is already off. It shows nothing and presses nothing.
-# Steps, each in a short-lived copy of the dev build:
+# Steps, each in a short-lived test copy of the app:
 #   1. take Command Tab, then quit the ordinary way
 #   2. take it, then be ended by `kill -TERM`, as Activity Monitor's Quit and a logout do
 #   3. only with --with-crash: take it, then crash on purpose. macOS may show its "quit unexpectedly" window.
@@ -11,14 +11,14 @@
 # it back on at the end and says so.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh >/dev/null
+scripts/build.sh --test >/dev/null
 mkdir -p build/probe
 OUT="$(pwd)/build/probe/command-tab"
 rm -f "$OUT"-*.json
 
 step() { # name, then anything for `open`
   local name="$1"; shift
-  open -n -g "$@" "build/Glazier Dev.app" --args --probe command-tab --step "$name" --out "$OUT-$name.json"
+  open -n -g "$@" "build/test/Glazier.app" --args --probe command-tab --step "$name" --out "$OUT-$name.json"
 }
 field() { /usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]))' "$1" "$2"; }
 is_on() {
@@ -34,7 +34,7 @@ report() { # what happened, the state read afterwards
 }
 
 if [ "$(is_on)" != True ]; then
-  echo "Command Tab is off before the check began. Quit the Glazier that holds it, or run this script again after: open -n -g -W \"build/Glazier Dev.app\" --args --probe command-tab --step repair --out /tmp/repair.json"
+  echo "Command Tab is off before the check began. Quit the Glazier that holds it, or run this script again after: open -n -g -W \"build/test/Glazier.app\" --args --probe command-tab --step repair --out /tmp/repair.json"
   exit 1
 fi
 

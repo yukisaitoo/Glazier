@@ -10,12 +10,7 @@ public struct SnapSettings: Equatable, Sendable {
     /// A snapped window that is dragged away gets back the size it had before.
     public var restoresSizeOnDrag: Bool
 
-    // A dev build starts with the feature off, so that it and a running release build never both act on one key press.
-    #if DEBUG
-    public static let isEnabledKey = SettingKey(.snapping, "enabled", default: false)
-    #else
     public static let isEnabledKey = SettingKey(.snapping, "enabled", default: true)
-    #endif
     public static let cyclesSizesKey = SettingKey(.snapping, "cyclesSizes", default: true)
     public static let snapsOnDragKey = SettingKey(.snapping, "snapsOnDrag", default: true)
     public static let restoresSizeOnDragKey = SettingKey(.snapping, "restoresSizeOnDrag", default: true)

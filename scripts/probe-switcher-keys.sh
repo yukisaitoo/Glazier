@@ -1,6 +1,6 @@
 #!/bin/bash
-# Hands-on check (tier T5: only a real key press shows that macOS delivers Command Tab to the app). A copy of the
-# dev build runs the window switcher for 30 seconds or the number given, with Command Tab taken from macOS, and
+# Hands-on check (tier T5: only a real key press shows that macOS delivers Command Tab to the app). The test
+# copy of the app runs the window switcher for 30 seconds or the number given, with Command Tab taken from macOS, and
 # writes out what the switcher's keys heard and decided. The switcher is the real one: its panel comes up over
 # everything with your real windows, as app icons and titles, and picking a window brings it forward.
 # macOS's own app switcher must not appear while it runs. Quit Glazier first if its window switcher is on.
@@ -18,11 +18,11 @@
 # a permission, say so.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh >/dev/null
+scripts/build.sh --test >/dev/null
 mkdir -p build/probe
 OUT="$(pwd)/build/probe/switcher-keys.json"
 rm -f "$OUT"
 echo "Building is done. It starts at the first beep, about four seconds from now, for ${1:-30} seconds."
-open -n -g -W "build/Glazier Dev.app" --args --probe switcher-keys --seconds "${1:-30}" --out "$OUT"
+open -n -g -W "build/test/Glazier.app" --args --probe switcher-keys --seconds "${1:-30}" --out "$OUT"
 cat "$OUT"
 echo

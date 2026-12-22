@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hands-on check (tier T5: only a real drag makes macOS move a window with the pointer). A copy of the dev build
+# Hands-on check (tier T5: only a real drag makes macOS move a window with the pointer). The test copy of the app
 # starts window tracking and listens to the left mouse button and to drags, swallowing nothing, for 20 seconds or
 # the number given. You drag windows while it listens. It moves nothing and shows nothing. For each drag it writes
 # what the model knew of the window and when, which is what drag to snap is built on.
@@ -12,11 +12,11 @@
 # It listens to the pointer only. If macOS asks for a permission, say so: none is expected.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh >/dev/null
+scripts/build.sh --test >/dev/null
 mkdir -p build/probe
 OUT="$(pwd)/build/probe/drag-watch.json"
 rm -f "$OUT"
 echo "Building is done. Listening starts at the first beep, about three seconds from now, for ${1:-20} seconds."
-open -n -g -W "build/Glazier Dev.app" --args --probe drag-watch --seconds "${1:-20}" --out "$OUT"
+open -n -g -W "build/test/Glazier.app" --args --probe drag-watch --seconds "${1:-20}" --out "$OUT"
 cat "$OUT"
 echo

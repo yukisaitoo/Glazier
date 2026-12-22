@@ -9,16 +9,16 @@ import Switcher
 extension AppDelegate {
     private var switcherLog: Logger { Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "switcher") }
 
-    /// The release build and the dev build share macOS's one switch for Command Tab, so a copy leaves it alone,
-    /// and its switcher off, while the other of the two runs.
-    private var siblingIsRunning: Bool {
-        let sibling = SystemCommandTab.siblingBundleID(of: Bundle.main.bundleIdentifier ?? "")
-        return !NSRunningApplication.runningApplications(withBundleIdentifier: sibling).isEmpty
+    /// Every copy of the app shares macOS's one switch for Command Tab, so a copy leaves it alone, and its
+    /// switcher off, while another one runs.
+    private var anotherCopyIsRunning: Bool {
+        NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            .contains { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
     }
 
     /// A run that died with Command Tab taken left it dead. Every launch gives it back before anything else.
     func repairSystemCommandTab() {
-        guard !siblingIsRunning, !SystemCommandTab.isOn else { return }
+        guard !anotherCopyIsRunning, !SystemCommandTab.isOn else { return }
         SystemCommandTab.repair()
         switcherLog.info("gave Command Tab back to macOS: an earlier run had left it off")
     }
@@ -26,7 +26,7 @@ extension AppDelegate {
     func startSwitcher() {
         let switcherSettings = SwitcherSettings(from: settings)
         guard switcherSettings.isEnabled, windowSwitcher == nil, let eventTaps else { return }
-        guard !siblingIsRunning else { return switcherLog.error("the other Glazier is running, so the window switcher is off") }
+        guard !anotherCopyIsRunning else { return switcherLog.error("the other Glazier is running, so the window switcher is off") }
         guard SystemCommandTab.isAvailable else { return switcherLog.error("macOS lacks the call that frees Command Tab") }
         guard let switcher = WindowSwitcher(taps: eventTaps, settings: switcherSettings, desktop: jumpingDesktop) else {
             return switcherLog.error("macOS refused the modifier key tap, so the window switcher is off")

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Live check (tier T4): add a display with no hardware behind it, put the fixture window on it, and report
-# what that did to the rest of the desktop. Needs Accessibility and Screen Recording granted to Glazier Dev.
+# what that did to the rest of the desktop. Needs Accessibility and Screen Recording granted to Glazier.
 #
 # For a few seconds the Mac has an extra display nobody can see. Windows can shift, and the pointer can
 # leave the real screen. The display is removed when the fixture process exits.
@@ -10,11 +10,11 @@
 #                  to see whether that display gets a second Space and what it does to focus.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh >/dev/null
+scripts/build.sh --test >/dev/null
 DIR="$(pwd)/build/probe/virtual-display"
 rm -rf "$DIR"
 mkdir -p "$DIR"
-APP="build/Glazier Dev.app"
+APP="build/test/Glazier.app"
 
 snapshot() { # name, extra probe arguments...
   local name="$1"
