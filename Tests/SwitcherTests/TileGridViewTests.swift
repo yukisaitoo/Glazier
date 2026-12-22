@@ -18,6 +18,19 @@ import TestSupport
         return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
+    /// Tiles whose windows have the shapes of `SwitcherSample`'s, with their pictures or still waiting for them.
+    private func pictured(_ count: Int, captured: Bool) -> [TileContent] {
+        let sizes = [CGSize(width: 1280, height: 800), CGSize(width: 720, height: 900), CGSize(width: 480, height: 320)]
+        return contents(count).enumerated().map { index, content in
+            let size = sizes[index % sizes.count]
+            let capture = captured ? SwitcherSample.picture(of: size, tint: CGFloat(index % 5) / 4) : nil
+            return TileContent(
+                windowID: content.windowID, title: content.title, icon: content.icon,
+                picture: SwitcherPresenter.picture(capture, windowSize: size, awaitsPictures: true), capture: capture,
+                isDimmed: content.isDimmed)
+        }
+    }
+
     private func contents(_ count: Int) -> [TileContent] {
         let apps: [(String, NSColor)] = [
             ("Budget 2027.numbers", .systemGreen), ("Inbox (3)", .systemBlue), ("Glazier: project/HANDOFF.md", .systemOrange),
@@ -82,6 +95,42 @@ import TestSupport
             let hovered = try render(7, selected: 1, hovered: 3, appearance: appearance, name: "switcher-hover-\(name)")
             #expect(plain.tiffRepresentation != hovered.tiffRepresentation)
         }
+    }
+
+    @Test func drawsPicturesOfTheWindowsAndTheIconsThatStandInBeforeTheyLand() throws {
+        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            for (state, captured) in [("pictures", true), ("awaited", false)] {
+                let view = TileGridView()
+                let style = TileStyle(metrics: metrics, isDark: appearance == .darkAqua, scale: 2)
+                let size = view.show(pictured(7, captured: captured), style)
+                view.select(1, scrollsIntoView: true)
+                let bitmap = try #require(OffscreenRenderer.render(view, size: size, appearance: appearance))
+                if let folder = ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] {
+                    let file = URL(fileURLWithPath: folder).appendingPathComponent("switcher-tiles-\(state)-\(name).png")
+                    try OffscreenRenderer.writePng(bitmap, to: file)
+                }
+            }
+        }
+    }
+
+    @Test func aTileIsAsWideAsItsPictureNeeds() {
+        let view = TileGridView()
+        view.show(pictured(3, captured: true), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        let widths = view.grid.frames.map(\.width)
+        // A wide window, a tall one and a small one: the wide one's tile is the widest.
+        #expect(widths[0] > widths[1])
+        view.show(pictured(3, captured: false), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        // Waiting for its picture, a tile already has the width the picture will need.
+        #expect(view.grid.frames.map(\.width) == widths)
+    }
+
+    @Test func theTilesInViewAreTheOnesTheScrollViewShows() {
+        let view = TileGridView()
+        view.show(contents(40), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        let first = view.tilesInView
+        #expect(first.first == 0 && first.count < 40)
+        view.select(39, scrollsIntoView: true)
+        #expect(view.tilesInView.contains(39) && !view.tilesInView.contains(0))
     }
 
     @Test func theViewportIsTheGridInsideThePadding() {

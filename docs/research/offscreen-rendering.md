@@ -69,6 +69,15 @@ Drawing a view to an image with nothing on screen, so UI can be reviewed without
 - **Recheck when:** a macOS update, or a change to `OffscreenRenderer`.
 - **Relied on by:** the switcher's T3 renders. This answers open spike 3 in `docs/testing.md` for the switcher: layout, type and icons can be judged from a render, the glass cannot.
 
+## A shadow cast by an empty layer does not show offscreen
+
+- **Rule:** A layer with no contents and no background that has a `shadowPath` casts a shadow on screen. Drawn offscreen it casts none. The rounded corners of a layer that clips to its bounds do draw offscreen.
+- **Evidence:** The switcher's tiles put such a layer behind each window's picture (`TileLayer`, as the fork's `TileView` does). In the render `switcher-pictures-light.png` no picture has a shadow, and each has its rounded corners.
+- **How verified:** `VERIFIED (command)` for the render: `scripts/render.sh <dir>`, then the bottom edge of a picture in `switcher-pictures-light.png` enlarged. `UNVERIFIED (read in source)` that the shadow shows on screen: `AltTab: src/switcher/main-window/TileView.swift:284-287`, `src/kit/NativeLook.swift`.
+- **Verified on:** macOS 27.2.1, 2026-12-21.
+- **Recheck when:** the renderer changes.
+- **Relied on by:** whoever judges the switcher's tiles from a render: the shadow under a picture is only seen on screen.
+
 ## Not yet known
 
 - Larger text sizes and Increase Contrast. Not tried yet.

@@ -11,15 +11,28 @@ public struct SwitcherDesktop {
     public var hasFrontmostApp: () -> Bool
     /// Brings a window forward. The closure it is given runs once the window's app has been asked to the front.
     public var focus: (CGWindowID, @escaping @MainActor () -> Void) -> Void
-    /// Calls the closure after every change to the windows or the focus, until `stopObserving` is called.
-    public var observe: (@escaping @MainActor () -> Void) -> Void
+    /// Calls the closure after every change to the windows, the focus or a window's picture, until
+    /// `stopObserving` is called.
+    public var observe: (@escaping @MainActor (DesktopChange) -> Void) -> Void
     public var stopObserving: () -> Void
+    /// Whether pictures of windows will come: the app holds Screen Recording.
+    public var capturesPictures: () -> Bool = { false }
+    /// The window as it was last captured, if it ever was.
+    public var picture: (CGWindowID) -> DesktopPicture? = { _ in nil }
+    /// Asks for fresh pictures of these windows, in this order, the second argument's first. Returns the windows
+    /// a capture was sent for. Each picture is announced through `observe`.
+    public var capturePictures: ([CGWindowID], Set<CGWindowID>) -> Set<CGWindowID> = { _, _ in [] }
+    /// Tells the desktop whether the panel is up, which is when windows are captured again as they change.
+    public var setPictureUiOpen: (Bool) -> Void = { _ in }
+    /// Tells the desktop the largest size, in pixels, a picture is shown at.
+    public var setPictureMaxPixelSize: (CGSize) -> Void = { _ in }
 
     public init(
         prepareToShow: @escaping () -> Bool = { true }, windows: @escaping () -> [DesktopWindow],
         hasFrontmostApp: @escaping () -> Bool = { true },
         focus: @escaping (CGWindowID, @escaping @MainActor () -> Void) -> Void = { _, fronted in fronted() },
-        observe: @escaping (@escaping @MainActor () -> Void) -> Void = { _ in }, stopObserving: @escaping () -> Void = {}
+        observe: @escaping (@escaping @MainActor (DesktopChange) -> Void) -> Void = { _ in },
+        stopObserving: @escaping () -> Void = {}
     ) {
         self.prepareToShow = prepareToShow
         self.windows = windows
@@ -31,7 +44,7 @@ public struct SwitcherDesktop {
 
     public static var live: SwitcherDesktop {
         var observation: Desktop.Observation?
-        return SwitcherDesktop(
+        var desktop = SwitcherDesktop(
             prepareToShow: { Desktop.prepareToShow() }, windows: { Desktop.windows }, hasFrontmostApp: { Desktop.hasFrontmostApp },
             focus: { id, fronted in
                 // A window cannot be brought forward under Mission Control, which has the screen. Show Desktop can.
@@ -40,11 +53,17 @@ public struct SwitcherDesktop {
             },
             observe: { changed in
                 observation.map(Desktop.stopObserving)
-                observation = Desktop.observe { _ in changed() }
+                observation = Desktop.observe(changed)
             },
             stopObserving: {
                 observation.map(Desktop.stopObserving)
                 observation = nil
             })
+        desktop.capturesPictures = { Desktop.capturesPictures }
+        desktop.picture = { Desktop.picture(of: $0) }
+        desktop.capturePictures = { Desktop.capturePictures($0, prioritized: $1) }
+        desktop.setPictureUiOpen = { Desktop.isPictureUiOpen = $0 }
+        desktop.setPictureMaxPixelSize = { Desktop.pictureMaxPixelSize = $0 }
+        return desktop
     }
 }

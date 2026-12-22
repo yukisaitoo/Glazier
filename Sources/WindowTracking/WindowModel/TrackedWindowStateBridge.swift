@@ -177,10 +177,11 @@ class TrackedWindowStateBridge {
                     w.application.focusedWindow = w
                     TrackingHooks.focusedWindowChanged(w, nil)
                 }
-            // `onlyWhileSwitcherOpen` is for a listener that draws pictures of windows. None does yet, so the
-            // hook is told of every change.
-            case .refreshUi(let wids, _):
-                TrackingHooks.windowsChanged(wids.compactMap { Windows.byWindowId[$0] }, false)
+            // The hook is told of every change. `onlyWhileSwitcherOpen` is about the pictures alone: with no UI
+            // up that shows them, such a change names no window to capture again.
+            case .refreshUi(let wids, let onlyWhileSwitcherOpen):
+                let capturesToo = !onlyWhileSwitcherOpen || WindowThumbnails.isUiOpen
+                TrackingHooks.windowsChanged(capturesToo ? wids.compactMap { Windows.byWindowId[$0] } : [], false)
             case .refreshUiImmediately(let wids):
                 TrackingHooks.windowsChanged(wids.compactMap { Windows.byWindowId[$0] }, true)
             case .removeWindow(let wid):
@@ -189,9 +190,13 @@ class TrackedWindowStateBridge {
                 WindowCloseConfirmation.reconcileAxElementEnd(wid)
             case .retireSurface(let wid):
                 Windows.retireSurfaceForReplacement(wid)
-            // Both are about pictures of windows, which nothing here holds.
-            case .deferCaptureUntilRestoreEnds, .copyThumbnail:
-                break
+            case .deferCaptureUntilRestoreEnds(let wid):
+                if let w = Windows.byWindowId[wid] { WindowThumbnails.deferCaptureUntilRestoreEnds(w) }
+            case .copyThumbnail(let from, let to):
+                if let src = Windows.byWindowId[from], let dst = Windows.byWindowId[to], dst.thumbnail == nil {
+                    dst.thumbnail = src.thumbnail
+                    dst.capturedArea = src.capturedArea
+                }
             case .scheduleHoldReleaseCheck(let wid, let attempt):
                 // Re-checked, not released after one fixed delay: the hold then lasts exactly as long as a
                 // discovery is pending, where a fixed delay can expire mid-gap on a slow OS and drop the tile.

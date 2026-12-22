@@ -7,6 +7,7 @@ class BackgroundWork {
     static var axSemanticsThread: BackgroundThreadWithRunLoop!
 
     static var accessibilityCommandsQueue: LabeledOperationQueue!
+    static var screenshotsQueue: LabeledOperationQueue!
 
     private static var totalPotentialThreadCount = 0
     private static let threadCountLock = NSLock()
@@ -17,6 +18,7 @@ class BackgroundWork {
         // calls to focus/close/minimize/etc windows
         // Each is tried once; a call that timed out is not retried, because the OS seems to execute it anyway
         accessibilityCommandsQueue = LabeledOperationQueue("axCommands", .userInteractive, 4)
+        screenshotsQueue = LabeledOperationQueue("screenshots", .userInteractive, 8)
         // ONE runloop for every app's AXObserver, however many apps are running. Per-app runloops would put
         // the thread budget in each user's app count.
         axSemanticsThread = BackgroundThreadWithRunLoop("axSemantics", .userInteractive)
@@ -56,7 +58,7 @@ class BackgroundWork {
         defer { threadCountLock.unlock() }
         totalPotentialThreadCount += additionalCount
         // a macos process has a soft limit of 64 threads. We need to be careful to don't spawn too many threads through DispatchQueues.
-        // budget: BackgroundWork (5) + AxCallScheduler (20: 8+6+6) + CgsCallScheduler (4) + ProcessCallScheduler (2) = 31
+        // budget: BackgroundWork (13) + AxCallScheduler (20: 8+6+6) + CgsCallScheduler (4) + ProcessCallScheduler (2) = 39
         assert(totalPotentialThreadCount <= 50)
     }
 

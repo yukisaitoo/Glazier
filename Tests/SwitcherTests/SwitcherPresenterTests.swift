@@ -27,6 +27,24 @@ import Testing
         #expect(frame.minY == 270)
     }
 
+    @Test func aTileShowsThePictureWhenThereIsOne() throws {
+        let capture = try #require(SwitcherSample.picture(of: CGSize(width: 900, height: 700), tint: 0))
+        let picture = SwitcherPresenter.picture(capture, windowSize: CGSize(width: 800, height: 600), awaitsPictures: true)
+        // The picture's own area, which a sheet can make larger than the window.
+        #expect(picture == .captured(CGSize(width: 900, height: 700)))
+    }
+
+    @Test func aTileKeepsTheWindowsShapeWhileItsPictureIsToCome() {
+        let size = CGSize(width: 800, height: 600)
+        #expect(SwitcherPresenter.picture(nil, windowSize: size, awaitsPictures: true) == .awaited(windowSize: size))
+    }
+
+    @Test func aTileShowsTheIconAloneWithoutScreenRecordingOrWithoutASize() {
+        #expect(SwitcherPresenter.picture(nil, windowSize: CGSize(width: 800, height: 600), awaitsPictures: false) == .icon)
+        #expect(SwitcherPresenter.picture(nil, windowSize: nil, awaitsPictures: true) == .icon)
+        #expect(SwitcherPresenter.picture(nil, windowSize: .zero, awaitsPictures: true) == .icon)
+    }
+
     @Test func aPanelLargerThanTheDisplayStartsAtItsCorner() {
         let frame = SwitcherPresenter.frame(ofPanel: CGSize(width: 2000, height: 1200), on: main, mainHeight: 1050)
         #expect(frame.minX == 0)

@@ -11,6 +11,6 @@ enum TrackingHooks {
     /// A window that is not ours was created, destroyed, ordered in or ordered out. Mission Control and App
     /// Exposé show as such windows, so this is the moment to look for them again.
     static var surfacesChanged: () -> Void = {}
-    /// A window left the model.
-    static var windowRemoved: (CGWindowID) -> Void = { _ in }
+    /// A capture of this window landed and is now its picture.
+    static var pictureArrived: (CGWindowID) -> Void = { _ in }
 }

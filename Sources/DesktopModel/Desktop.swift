@@ -76,6 +76,8 @@ public enum DesktopChange: Sendable, Equatable {
     case windows
     /// The focused window or the frontmost app changed.
     case focus
+    /// A new picture of this window is there to be read with `Desktop.picture(of:)`.
+    case picture(CGWindowID)
 }
 
 /// What the app knows about the windows and Spaces on screen. The one place a feature asks.
@@ -94,7 +96,11 @@ public enum Desktop {
     @discardableResult
     public static func start() -> Bool {
         TrackingEngine.onChange = { change in
-            let change: DesktopChange = change == .focus ? .focus : .windows
+            let change: DesktopChange = switch change {
+            case .windows: .windows
+            case .focus: .focus
+            case .picture(let id): .picture(id)
+            }
             for observer in observers.values { observer(change) }
         }
         return TrackingEngine.start()
@@ -169,6 +175,46 @@ public enum Desktop {
     public static func focus(_ id: CGWindowID, onFronted: @escaping @MainActor () -> Void = {}) -> Bool {
         TrackingEngine.focus(id, onFronted: onFronted)
     }
+
+    /// Whether windows may be captured: set it to whether the app holds Screen Recording. While false nothing is
+    /// asked of ScreenCaptureKit. See docs/research/permissions.md
+    /// "Asking ScreenCaptureKit without the permission shows the prompt, and the call can hang".
+    public static var capturesPictures: Bool {
+        get { TrackingEngine.capturesPictures }
+        set { TrackingEngine.capturesPictures = newValue }
+    }
+
+    /// The largest size, in pixels, at which any feature shows a picture. No capture is taken larger, and none
+    /// at all while this is zero.
+    public static var pictureMaxPixelSize: CGSize {
+        get { TrackingEngine.pictureMaxPixelSize }
+        set { TrackingEngine.pictureMaxPixelSize = newValue }
+    }
+
+    /// Whether something that shows pictures is on screen. While it is, every change to a window captures it
+    /// again. While it is not, only a focus change, a new window and a settled Space switch do.
+    public static var isPictureUiOpen: Bool {
+        get { TrackingEngine.isPictureUiOpen }
+        set { TrackingEngine.isPictureUiOpen = newValue }
+    }
+
+    /// The window as it looked when it was last captured. Nil until a capture has landed.
+    public static func picture(of id: CGWindowID) -> DesktopPicture? {
+        TrackingEngine.picture(of: id).flatMap(DesktopPicture.init)
+    }
+
+    /// Asks for a fresh picture of each of these windows, for something that is opening: in the order given,
+    /// those in `prioritized` first. Each lands as a `.picture` change. Returns the windows a capture was sent
+    /// for: none without Screen Recording or with the screen locked.
+    @discardableResult
+    public static func capturePictures(_ ids: [CGWindowID], prioritized: Set<CGWindowID>) -> Set<CGWindowID> {
+        TrackingEngine.capturePictures(ids, prioritized: prioritized)
+    }
+
+    /// Call on the way out of the process, from any thread. It sends no further capture and waits, at most five
+    /// seconds, for the ones macOS has not answered.
+    /// See docs/research/permissions.md "A capture still out when the process dies makes macOS show a permission dialog".
+    public nonisolated static func finishCaptures() { TrackingEngine.finishCaptures() }
 
     public static var spaces: DesktopSpaces {
         let spaces = TrackingEngine.spaces()

@@ -97,3 +97,21 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 - **Evidence:** `AltTab: alt_tab_macos.entitlements`. Rectangle's entitlements files are empty.
 - **Recheck when:** never expected to change.
 - **Relied on by:** `scripts/build.sh`.
+
+## A capture still out when the process dies makes macOS show a permission dialog
+
+- **Rule:** A ScreenCaptureKit capture that macOS has not answered when its process ends makes macOS ask the user for Screen Recording again, once for each such capture. So a process that captures waits for its outstanding captures on every way out it has a say in, and sends no new one meanwhile. A capture macOS never answers is given up after 5 seconds, which is also how long the wait may take.
+- **Evidence:** `AltTab: src/main.swift:20-22` ("leaves macOS to ask the user for screen-recording consent, once per in-flight capture"), `:74-80`, and `src/window-capture/WindowCaptureScreenshots.swift:324-325` ("macOS pops permission dialogs for a capture still outstanding when the process dies").
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Verified on:** not yet.
+- **Recheck when:** a Screen Recording dialog is seen after a quit.
+- **Relied on by:** `WindowTracking` (`ActiveWindowCaptures`, `TrackingEngine.finishCaptures`), `AppShell` (`applicationShouldTerminate`), `Switcher` (`ExitSignals`). A Swift trap does not wait: its handler runs on the thread that trapped.
+
+## Every capture costs macOS's permission service, and too many make it ask again
+
+- **Rule:** Each ScreenCaptureKit capture makes macOS validate the app's signature three times in its permission service, about 39 ms of that service's processor time. Capturing every window on every Space switch is enough, on a busy desktop, to exhaust the service and make macOS ask for Screen Recording again. So with no UI open only a few events capture: a focus change (the two windows involved), a new window, and a settled Space switch (the windows on the Spaces now showing). Captures are also kept to two in flight and one per window per 200 ms.
+- **Evidence:** `AltTab: src/window-model/WindowEventReducer.swift:929-935` ("measured on macOS 27"), `src/window-capture/WindowCaptureScreenshots.swift:331-336` for the two in flight, `WindowThumbnails.swift:6` for the 200 ms.
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Verified on:** not yet.
+- **Recheck when:** macOS asks for Screen Recording again though it is granted, or the menu bar shows the recording indicator for longer than a moment.
+- **Relied on by:** `WindowTracking` (`WindowEventReducer`, `WindowThumbnails`, `ActiveWindowCaptures`).

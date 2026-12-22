@@ -118,6 +118,17 @@ final class TileGridView: NSView {
     /// How far down the tiles are scrolled.
     var scrollOffset: CGFloat { scrollView.contentView.bounds.minY }
 
+    /// The tiles that show now, in whole or in part, as places in the list last shown.
+    var tilesInView: [Int] {
+        let visible = scrollView.documentVisibleRect
+        return grid.frames.indices.filter { grid.frames[$0].intersects(visible) }
+    }
+
+    /// Lets go of every tile's images, the largest thing a hidden panel would hold on to.
+    func clear() {
+        withoutAnimation { tiles.forEach { $0.clear() } }
+    }
+
     /// Lights up the tile at `index`, or none. It is drawn under the selection and is not the selection: a pick
     /// by key still takes the selected tile.
     func hover(_ index: Int?) {

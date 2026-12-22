@@ -1,4 +1,5 @@
 import CoreGraphics
+import DesktopModel
 
 /// How every tile of one showing is drawn.
 struct TileStyle {
@@ -16,6 +17,8 @@ struct TileContent {
     let icon: CGImage?
     /// What goes under the title row.
     let picture: TileLayout.Picture
+    /// The window's picture, when `picture` says there is one.
+    var capture: DesktopPicture?
     /// A minimised window, or a window of a hidden app.
     let isDimmed: Bool
 }

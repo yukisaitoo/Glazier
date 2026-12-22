@@ -1,4 +1,5 @@
 import AppKit
+import DesktopModel
 
 /// One tile, drawn with layers alone: the app icon and the title in a row at the top, and under it the window's
 /// picture or the app icon standing in for it. A tile is no view, so AppKit has nothing to walk, lay out or
@@ -6,7 +7,12 @@ import AppKit
 final class TileLayer: CALayer {
     private let icon = ImageLayer()
     private let title = CATextLayer()
+    /// Behind the picture and of its size. The picture is clipped to its rounded corners, which would clip a
+    /// shadow of its own.
+    private let shadow = CALayer()
     private let picture = ImageLayer()
+    /// A captured picture's surface belongs to this value, so it is held for as long as the layer shows it.
+    private var capture: DesktopPicture?
 
     override init() {
         super.init()
@@ -14,7 +20,9 @@ final class TileLayer: CALayer {
         title.delegate = NoAnimationDelegate.shared
         title.truncationMode = .end
         title.alignmentMode = .left
-        [icon, title, picture].forEach(addSublayer)
+        shadow.delegate = NoAnimationDelegate.shared
+        NativeLook.roundThumbnail(picture)
+        [icon, title, shadow, picture].forEach(addSublayer)
     }
 
     override init(layer: Any) {
@@ -35,15 +43,25 @@ final class TileLayer: CALayer {
         title.foregroundColor = style.isDark ? CGColor(gray: 1, alpha: 0.85) : CGColor(gray: 0, alpha: 0.8)
         title.contentsScale = style.scale
         title.frame = layout.title
-        picture.contentsGravity = .resizeAspect
-        picture.show(content.icon, in: layout.picture)
+        capture = content.capture
+        // A captured picture fills its frame, which has its shape. The app icon standing in for one keeps its
+        // own shape inside a frame that may have the window's.
+        picture.contentsGravity = capture == nil ? .resizeAspect : .resize
+        picture.show(capture?.layerContents ?? content.icon, in: layout.picture)
         picture.opacity = content.isDimmed ? NativeLook.dimmedOpacity : 1
+        shadow.isHidden = capture == nil
+        guard capture != nil else { return }
+        shadow.frame = layout.picture
+        shadow.opacity = picture.opacity
+        NativeLook.applyThumbnailShadow(shadow, size: layout.picture.size)
     }
 
     /// Lets go of the images of a tile that is not in use: they are the largest thing a tile holds.
     func clear() {
         icon.contents = nil
         picture.contents = nil
+        capture = nil
+        shadow.isHidden = true
         title.string = nil
     }
 }

@@ -76,6 +76,7 @@ final class PreviewSession {
         state.show(in: settingsWindow.model)
         onboarding.update(accessibility: state.accessibility, screenRecording: state.screenRecording)
         menuBarItem?.offersSetup = state.offersSetup
+        menuBarItem?.offersScreenRecording = state.offersScreenRecording
     }
 
     private func showOnboarding() {
@@ -103,8 +104,8 @@ final class PreviewSession {
             spaceNumber.update(state.spaces)
             spaceNumber.switchDidLand(index: 1, isMissionControlOpen: false)
             if isBlank { spaceNumber.switchWillStart() }
-        case .switcher(let windows):
-            windowSwitcher = SwitcherSample.switcher(windows: windows, settings: state.switcher)
+        case .switcher(let windows, let pictures):
+            windowSwitcher = SwitcherSample.switcher(windows: windows, settings: state.switcher, pictures: pictures)
             // On a later turn: the picker's click must finish first, or its window takes the keyboard back.
             Task { [windowSwitcher] in windowSwitcher?.triggerPressed() }
         case .menu:

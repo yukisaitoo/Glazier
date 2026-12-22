@@ -54,6 +54,7 @@ struct PreviewState: Equatable {
 
     /// Whether the menu offers "Finish Setting Up Glazier…".
     var offersSetup: Bool { !hasStarted }
+    var offersScreenRecording: Bool { hasStarted && screenRecording != .granted }
 
     /// Stands in for the whole trip to System Settings: the permission is granted at once.
     mutating func grant(_ step: PermissionFlow.Step) -> PermissionChangePolicy.Effect {

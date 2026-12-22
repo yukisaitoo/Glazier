@@ -1,6 +1,5 @@
-import CoreGraphics
+import AppKit
 import DesktopModel
-import Foundation
 import Input
 import os
 import Synchronization
@@ -24,6 +23,7 @@ public final class WindowSwitcher {
     private let keys = KeyMonitor()
     private let watch = CommandWatch()
     private var refreshIsPending = false
+    private var screenObservation: (any NSObjectProtocol)?
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "switcher")
 
     /// How long changes to the windows are gathered before the open panel is laid out again. Windows change many
@@ -37,7 +37,7 @@ public final class WindowSwitcher {
     public init?(taps: EventTapService?, settings: SwitcherSettings, desktop: SwitcherDesktop = .live) {
         (self.taps, self.settings, self.desktop) = (taps, settings, desktop)
         policy = SwitcherKeyPolicy(staysOpenOnRelease: settings.staysOpenOnRelease)
-        presenter = SwitcherPresenter(settings: settings)
+        presenter = SwitcherPresenter(settings: settings, desktop: desktop)
         if let taps {
             let events = CGEventMask(1) << CGEventType.flagsChanged.rawValue
             tap = taps.add(at: .cgSessionEventTap, events: events, canSwallow: false) { [watch, weak self] type, event in
@@ -57,6 +57,13 @@ public final class WindowSwitcher {
             if clickTap == nil { log.error("macOS refused the mouse button tap, so clicks in the switcher do nothing") }
         }
         presenter.onPointerMap = { [pointer] in pointer.publish($0) }
+        desktop.setPictureMaxPixelSize(presenter.maxPicturePixelSize)
+        // A display added, taken away or set to another resolution changes how large a picture can be drawn.
+        screenObservation = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self.map { $0.desktop.setPictureMaxPixelSize($0.presenter.maxPicturePixelSize) } }
+        }
         keys.start { [weak self] press in self?.takes(press) ?? false }
     }
 
@@ -68,11 +75,14 @@ public final class WindowSwitcher {
         self.settings = settings
         policy.staysOpenOnRelease = settings.staysOpenOnRelease
         presenter.settings = settings
+        desktop.setPictureMaxPixelSize(presenter.maxPicturePixelSize)
     }
 
     public func stop() {
         [tap, clickTap].forEach { $0.map { taps?.remove($0) } }
         (tap, clickTap) = (nil, nil)
+        screenObservation.map(NotificationCenter.default.removeObserver)
+        screenObservation = nil
         keys.stop()
         close()
     }
@@ -118,7 +128,7 @@ public final class WindowSwitcher {
         case .open:
             guard desktop.prepareToShow() else { return close() }
             presenter.show(list(), hasFrontmostApp: desktop.hasFrontmostApp())
-            desktop.observe { [weak self] in self?.windowsChanged() }
+            desktop.observe { [weak self] in self?.desktopChanged($0) }
         case .move(let direction, let isRepeat):
             presenter.move(direction, isRepeat: isRepeat)
         case .pick:
@@ -135,6 +145,7 @@ public final class WindowSwitcher {
     private func openChanged() {
         watch.setOpen(policy.isOpen)
         clickTap.map { taps?.setEnabled($0, policy.isOpen) }
+        desktop.setPictureUiOpen(policy.isOpen)
     }
 
     private func pick() {
@@ -160,6 +171,12 @@ public final class WindowSwitcher {
 
     private func list() -> [DesktopWindow] {
         SwitcherListResolver.list(of: desktop.windows(), exceptions: settings.exceptions)
+    }
+
+    /// The picture the invisible panel waits for is shown at once. Anything else is gathered up.
+    private func desktopChanged(_ change: DesktopChange) {
+        if case .picture(let windowID) = change, presenter.pictureArrived(of: windowID) { return }
+        windowsChanged()
     }
 
     private func windowsChanged() {

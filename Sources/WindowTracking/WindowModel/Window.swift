@@ -14,7 +14,7 @@ class Window {
     /// construction; a field-by-field copy cannot promise that.
     ///
     /// `cgsPhantomLatch` must never be read off it directly (see its member below). Kernels receive `state`,
-    /// which patches the derived values in. `hasThumbnail` stays false: nothing here holds a picture of a window.
+    /// which patches the derived values in. Nor may `hasThumbnail` be written: it mirrors `thumbnail`.
     var tracked: TrackedWindow
     /// Canonical data record this window exposes to the switcher's logic kernels (see `WindowState`), with
     /// the derived facts (`isTabbed`, `isPhantom`, the tab hold) patched in.
@@ -33,6 +33,14 @@ class Window {
     /// attention), which no reducer rule or kernel decides on. The AX init always sets it; the default only
     /// reaches the windowless-app placeholder, which has no wid, so nothing that reads this status sees it.
     var axStatus = AxSemanticStatus.axVerified
+    /// The pixels are shell-owned; `tracked.hasThumbnail` is the reducer's view of them, so it mirrors this.
+    var thumbnail: CALayerContents? {
+        didSet { tracked.hasThumbnail = thumbnail != nil }
+    }
+    /// The screen area `thumbnail` shows, when its capture reported one (`CaptureArea`): a sheet hanging past
+    /// the window makes it larger than `frame`. Read `thumbnailArea`, which falls back to the frame.
+    var capturedArea: CGRect?
+    var thumbnailArea: CGRect? { capturedArea ?? frame }
     /// top-left global, like `position`
     var frame: CGRect? {
         guard let position = self.position, let size = self.size else { return nil }
@@ -70,11 +78,12 @@ class Window {
     }
 
     /// Take the reduced record whole — the write half of the bridge (`TrackedWindowStateBridge.apply`).
-    /// `hasThumbnail` is the one field not adopted: the reducer setting it true states an intent to copy a
-    /// picture, and no picture is held here.
+    /// `hasThumbnail` is the one field re-derived instead of adopted (see `thumbnail`): the reducer setting it
+    /// true states an INTENT that the `copyThumbnail` effect fulfils after this runs, and may not (the source
+    /// window can be gone by then).
     func adopt(_ record: TrackedWindow) {
         tracked = record
-        tracked.hasThumbnail = false
+        tracked.hasThumbnail = thumbnail != nil
     }
 
     /// `axUiElement` is optional for an exact-attention destination whose app has not answered yet.
@@ -168,6 +177,15 @@ class Window {
     private func mirrorAxElementForDestroyMatching() {
         guard let wid = cgWindowId else { return }
         AxObserverRegistry.noteTrackedElement(pid: application.pid, wid: wid, element: axUiElement)
+    }
+
+    func refreshThumbnail(_ screenshot: CALayerContents, _ area: CGRect?) {
+        // a frame the OS drew mid-animation is much smaller than this window: keep the previous thumbnail,
+        // stale but correct, while another capture is asked for (`WindowThumbnails.acceptCapture`)
+        guard WindowThumbnails.acceptCapture(self, screenshot) else { return }
+        thumbnail = screenshot
+        capturedArea = area
+        if let cgWindowId { TrackingHooks.pictureArrived(cgWindowId) }
     }
 
     /// `onFronted` runs on main once step 1 has fronted the target.

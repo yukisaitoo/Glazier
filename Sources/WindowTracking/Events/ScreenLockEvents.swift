@@ -1,7 +1,8 @@
 import Cocoa
 
 class ScreenLockEvents {
-    // Written on main (notifications + startup).
+    // Written on main (notifications + startup). Also read off main by the capture guards on the
+    // concurrent screenshotsQueue — a benign Bool read, same as `WindowThumbnails.isUiOpen` in those closures.
     static var isScreenLocked = false
 
     static func observe() {

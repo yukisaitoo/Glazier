@@ -11,6 +11,12 @@ final class SwitcherPresenter {
     /// the panel goes.
     var onPointerMap: (PointerMap) -> Void = { _ in }
 
+    /// How long the panel waits, invisible, for a fresh picture of the selected window before it shows with
+    /// the picture it has. One capture takes about 66 ms.
+    /// See docs/research/window-tracking/WindowCaptureSpecs.md "Summon".
+    static let pictureWait = DispatchTimeInterval.milliseconds(100)
+
+    private let desktop: SwitcherDesktop
     private let grid = TileGridView()
     private let panel: SwitcherPanel
     private let icons = AppIconCache()
@@ -24,9 +30,13 @@ final class SwitcherPresenter {
     private var panelOrigin = CGPoint.zero
     /// True from `show` until the panel is let go.
     private var isShowing = false
+    /// Counts the showings, so that a wait begun in one leaves the next alone.
+    private var showing = 0
+    /// The window whose fresh picture the invisible panel is waiting for.
+    private var awaitedPicture: CGWindowID?
 
-    init(settings: SwitcherSettings) {
-        self.settings = settings
+    init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
+        (self.settings, self.desktop) = (settings, desktop)
         panel = SwitcherPanel(content: grid)
         icons.onLoad = { [weak self] in self?.iconArrived() }
         grid.onScroll = { [weak self] in self?.publishPointerMap() }
@@ -41,14 +51,63 @@ final class SwitcherPresenter {
     func show(_ windows: [DesktopWindow], hasFrontmostApp: Bool) {
         guard let display = chosenDisplay() else { return }
         self.display = display
-        metrics = SwitcherMetrics(
-            size: settings.size, displaySize: display.frame.size, physicalWidth: Self.physicalWidth(of: display),
-            titleHeight: titleHeight(for: settings.size))
+        metrics = metrics(on: display)
         selection = SwitcherSelection()
         isShowing = true
+        showing += 1
         grid.restHover()
         panel.present(at: fill(windows, hasFrontmostApp: hasFrontmostApp), isDark: isDark)
+        revealOnceThePictureIsFresh()
+    }
+
+    /// A window that kept changing while the switcher was closed would open on the picture from last time and
+    /// then jump. The one most likely to have changed is the one the user is on, which is the selected one, so
+    /// it is captured first and the panel stays invisible until its picture lands, or `pictureWait` has passed.
+    /// The panel has the keyboard meanwhile.
+    private func revealOnceThePictureIsFresh() {
+        let ids = list.map(\.id), selected = selectedWindow?.id
+        let order = selected.map { first in [first] + ids.filter { $0 != first } } ?? ids
+        let sent = desktop.capturePictures(order, Set(grid.tilesInView.map { ids[$0] }))
+        guard let selected, sent.contains(selected) else { return panel.reveal() }
+        awaitedPicture = selected
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pictureWait) { [showing] in
+            MainActor.assumeIsolated {
+                guard self.isShowing, self.showing == showing, self.awaitedPicture != nil else { return }
+                self.awaitedPicture = nil
+                self.panel.reveal()
+            }
+        }
+    }
+
+    /// A new picture of a window has landed. True when it was the one the invisible panel waited for: the panel
+    /// is then laid out with it and shown at once. False for any other, which whoever heard of it shows by
+    /// calling `update` when it suits.
+    func pictureArrived(of windowID: CGWindowID) -> Bool {
+        guard isShowing, windowID == awaitedPicture else { return false }
+        awaitedPicture = nil
+        panel.setFrame(fill(list, hasFrontmostApp: hasFrontmostApp), display: true)
         panel.reveal()
+        return true
+    }
+
+    /// The largest size, in pixels, a picture is drawn at on any display with the size setting as it is.
+    var maxPicturePixelSize: CGSize {
+        Desktop.displays.reduce(.zero) { largest, display in
+            let box = metrics(on: display).pictureBox, scale = Self.scale(of: display)
+            return CGSize(width: max(largest.width, box.width * scale), height: max(largest.height, box.height * scale))
+        }
+    }
+
+    private func metrics(on display: DesktopDisplay) -> SwitcherMetrics {
+        SwitcherMetrics(
+            size: settings.size, displaySize: display.frame.size, physicalWidth: Self.physicalWidth(of: display),
+            titleHeight: titleHeight(for: settings.size))
+    }
+
+    /// How many pixels the display has to a point.
+    private static func scale(of display: DesktopDisplay) -> CGFloat {
+        NSScreen.screens.first { $0.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID == display.id }?
+            .backingScaleFactor ?? 2
     }
 
     /// Shows another list in the panel that is up, the selection following its window.
@@ -98,14 +157,16 @@ final class SwitcherPresenter {
         list = windows.filter { $0.id != CGWindowID(panel.windowNumber) }
         self.hasFrontmostApp = hasFrontmostApp
         selection.reconcile(with: list, hasFrontmostApp: hasFrontmostApp)
-        let scale = NSScreen.screens.first { $0.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID == display.id }?
-            .backingScaleFactor ?? 2
+        let scale = Self.scale(of: display)
         // One image per app serves the small icon and the large one, so it is drawn for the large one.
         let side = Int((TileLayout.pictureSize(.icon, metrics).height * scale).rounded())
+        let awaitsPictures = desktop.capturesPictures()
         let contents = list.map { window in
-            TileContent(
-                windowID: window.id, title: window.title, icon: icons.icon(of: window.processID, side: side), picture: .icon,
-                isDimmed: window.isMinimized || window.isOfHiddenApp)
+            let capture = desktop.picture(window.id)
+            return TileContent(
+                windowID: window.id, title: window.title, icon: icons.icon(of: window.processID, side: side),
+                picture: Self.picture(capture, windowSize: window.frame?.size, awaitsPictures: awaitsPictures),
+                capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp)
         }
         icons.keep(only: Set(list.map(\.processID)))
         let size = grid.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: scale))
@@ -132,6 +193,8 @@ final class SwitcherPresenter {
         list = []
         selection = SwitcherSelection()
         isShowing = false
+        awaitedPicture = nil
+        grid.clear()
         onPointerMap(PointerMap())
     }
 
@@ -173,6 +236,14 @@ final class SwitcherPresenter {
         let height = NSLayoutManager().defaultLineHeight(for: .systemFont(ofSize: fontSize, weight: .medium)).rounded(.up)
         titleHeights[fontSize] = height
         return height
+    }
+
+    /// What a tile shows under its title: the picture when there is one, the app icon in a box of the window's
+    /// shape while one is to come, and else the app icon alone.
+    static func picture(_ capture: DesktopPicture?, windowSize: CGSize?, awaitsPictures: Bool) -> TileLayout.Picture {
+        if let capture { return .captured(capture.size) }
+        guard awaitsPictures, let windowSize, windowSize.width > 0, windowSize.height > 0 else { return .icon }
+        return .awaited(windowSize: windowSize)
     }
 
     /// The top left corner of the panel centred on the display's visible part, in the display's own coordinates.

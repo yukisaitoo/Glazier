@@ -55,3 +55,12 @@ How the app learns what windows exist and where they are. All entries, unless on
 - **Rule:** Rectangle finds its target through `NSWorkspace.frontmostApplication`. While our own panel is key, that would be us.
 - **Evidence:** `Rectangle: Rectangle/General/AccessibilityElement.swift:442`.
 - **Relied on by:** `DesktopModel` tracks the last focused window that is not ours. `Snapping` asks for that.
+
+## A window is captured with captureScreenshot, and a full screen window with captureSampleBuffer
+
+- **Rule:** ScreenCaptureKit has two calls for one picture of a window, and each fails in its own way. `SCScreenshotManager.captureSampleBuffer` makes and destroys a capture stream per call, which on some Macs leaks window server memory until macOS logs the session out. `captureScreenshot` makes no stream, and fails with `SCStreamError` -3811 for a full screen window whose Space is not showing and for a tab that is not the one its window shows. So every window is captured with `captureScreenshot` except a full screen one, and a tab is captured while it is the active one. Finding the windows (`SCShareableContent`) is costly, so its answer is kept and asked for again only for a window it does not hold. A window coming back from the Dock is drawn scaled down for about 0.65 seconds, and a capture taken then shows a small window in an empty frame.
+- **Evidence:** `docs/research/window-tracking/WindowCaptureSpecs.md`, carried from the fork with its measurements (macOS 26.5.1 and 27). `AltTab: src/window-capture/WindowCaptureScreenshots.swift:211-215`, `WindowThumbnails.swift:41-45`.
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Verified on:** not yet.
+- **Recheck when:** a macOS update, or a tile that keeps an old or empty picture.
+- **Relied on by:** `WindowTracking` (`WindowCaptureScreenshots`, `WindowThumbnails`).

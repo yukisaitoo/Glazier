@@ -1,7 +1,10 @@
 import Darwin
+import DesktopModel
 import Foundation
 
 /// The ways this process can die that AppKit does not announce, each made to give macOS's Command Tab back first.
+/// A signal that asks the process to end also waits for window captures macOS has not answered yet. A trap does
+/// not: its handler runs on the thread that trapped, in the middle of whatever that thread held.
 /// A quit through the menu or `terminate` is not one of them: the app delegate hears of that.
 /// Nothing can be done about a hard kill or a crash in native code. The next launch repairs those.
 /// See docs/research/input.md "A process can run code on its way out for some signals and not for others".
@@ -21,6 +24,7 @@ public enum ExitSignals {
             let source = DispatchSource.makeSignalSource(signal: number, queue: queue)
             source.setEventHandler {
                 SystemCommandTab.giveBack()
+                Desktop.finishCaptures()
                 // Not `exit`: that runs the exit handlers and static destructors while other threads still run.
                 _exit(0)
             }

@@ -7,6 +7,7 @@ final class MenuBarItem: NSObject {
     /// One row of the menu.
     enum Entry: Equatable {
         case finishSetup
+        case allowScreenRecording
         case about
         case settings
         case quit
@@ -18,6 +19,7 @@ final class MenuBarItem: NSObject {
         var title: String {
             switch self {
             case .finishSetup: "Finish Setting Up Glazier…"
+            case .allowScreenRecording: "Allow Screen Recording for Window Previews…"
             case .about: "About Glazier"
             case .settings: "Settings…"
             case .quit: "Quit Glazier"
@@ -34,6 +36,8 @@ final class MenuBarItem: NSObject {
     private let showSetup: () -> Void
     private let showAbout: () -> Void
     private let hidesTestAction: Bool
+    /// Called for the menu's offer to allow Screen Recording.
+    var allowScreenRecording: () -> Void = {}
 
     static let isShownKey = SettingKey(.general, "showsMenuBarItem", default: true)
 
@@ -45,6 +49,12 @@ final class MenuBarItem: NSObject {
 
     /// Whether the menu offers to open onboarding. True while a permission the app needs is missing.
     var offersSetup = false {
+        didSet { fillMenu() }
+    }
+
+    /// Whether the menu offers to allow Screen Recording. True while the app runs without it: the window switcher
+    /// then shows app icons where pictures of the windows would be.
+    var offersScreenRecording = false {
         didSet { fillMenu() }
     }
 
@@ -61,8 +71,9 @@ final class MenuBarItem: NSObject {
     }
 
     /// The menu from top to bottom.
-    nonisolated static func entries(offersSetup: Bool, hidesTestAction: Bool = false) -> [Entry] {
-        var entries: [Entry] = offersSetup ? [.finishSetup, .separator] : []
+    nonisolated static func entries(offersSetup: Bool, offersScreenRecording: Bool = false, hidesTestAction: Bool = false) -> [Entry] {
+        // Setup asks for Screen Recording too, so its line stands for both.
+        var entries: [Entry] = offersSetup ? [.finishSetup, .separator] : offersScreenRecording ? [.allowScreenRecording, .separator] : []
         entries += [.about, .separator, .settings]
         #if DEBUG
         if !hidesTestAction { entries.append(.testAction) }
@@ -71,9 +82,11 @@ final class MenuBarItem: NSObject {
     }
 
     private func fillMenu() {
-        statusItem.menu?.items = Self.entries(offersSetup: offersSetup, hidesTestAction: hidesTestAction).map { entry in
+        let entries = Self.entries(offersSetup: offersSetup, offersScreenRecording: offersScreenRecording, hidesTestAction: hidesTestAction)
+        statusItem.menu?.items = entries.map { entry in
             switch entry {
             case .finishSetup: item(entry, #selector(finishSetup))
+            case .allowScreenRecording: item(entry, #selector(askForScreenRecording))
             case .about: item(entry, #selector(openAbout))
             case .settings: item(entry, #selector(openSettings), key: ",")
             case .quit: item(entry, #selector(quit), key: "q")
@@ -112,6 +125,10 @@ final class MenuBarItem: NSObject {
 
     @objc private func finishSetup() {
         showSetup()
+    }
+
+    @objc private func askForScreenRecording() {
+        allowScreenRecording()
     }
 
     @objc private func quit() {

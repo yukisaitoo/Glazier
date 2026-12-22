@@ -15,7 +15,7 @@ struct PreviewScenario: Identifiable, Equatable {
         /// next switch has started and not yet landed.
         case spaceNumber(isBlank: Bool)
         /// The window switcher's panel, listing this many made-up windows.
-        case switcher(windows: Int)
+        case switcher(windows: Int, pictures: SwitcherSample.Pictures = .none)
     }
 
     /// Also the name of the scenario's pictures in the gallery.
@@ -56,7 +56,8 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("menu-normal", "Menu", "Setup finished", .menu),
         scenario("menu-finish-setup", "Menu", "A permission is missing", .menu) {
             ($0.accessibility, $0.screenRecording, $0.hasStarted) = (.notGranted, .notGranted, false)
-        }
+        },
+        scenario("menu-screen-recording-skipped", "Menu", "Screen recording skipped", .menu) { $0.screenRecording = .skipped }
     ]
 
     private static let general = [
@@ -113,7 +114,13 @@ struct PreviewScenario: Identifiable, Equatable {
     ]
 
     private static let switcher = [
-        scenario("switcher-few", "Window switcher panel", "A few windows", .switcher(windows: 5), hint: switcherHint),
+        scenario("switcher-few", "Window switcher panel", "A few windows, no screen recording", .switcher(windows: 5), hint: switcherHint),
+        scenario(
+            "switcher-pictures", "Window switcher panel", "Pictures of the windows", .switcher(windows: 12, pictures: .captured),
+            hint: switcherHint),
+        scenario(
+            "switcher-pictures-awaited", "Window switcher panel", "Before the first pictures land",
+            .switcher(windows: 12, pictures: .awaited), hint: switcherHint),
         scenario("switcher-rows", "Window switcher panel", "More than one row", .switcher(windows: 12), hint: switcherHint),
         scenario("switcher-many", "Window switcher panel", "More windows than fit", .switcher(windows: 40), hint: switcherHint),
         scenario("switcher-small", "Window switcher panel", "Small", .switcher(windows: 12), hint: switcherHint) {

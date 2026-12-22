@@ -17,6 +17,8 @@ class Windows {
         let expiresAt: TimeInterval
         let focusedAt: TimeInterval
         let creationOrder: Int
+        let thumbnail: CALayerContents?
+        let capturedArea: CGRect?
         let groupMembers: [CGWindowID]
         let groupRepresentative: CGWindowID?
         let wasFocusedWindow: Bool
@@ -285,7 +287,7 @@ class Windows {
         let representative = TabGroups.groupId(of: wid).flatMap { TabGroups.representativeByGroup[$0] }
         surfaceRetirements.append(SurfaceRetirement(oldWid: wid, pid: window.application.pid,
             element: element, expiresAt: now + surfaceRetirementLifetime, focusedAt: window.focusedAt,
-            creationOrder: window.creationOrder, groupMembers: members,
+            creationOrder: window.creationOrder, thumbnail: window.thumbnail, capturedArea: window.capturedArea, groupMembers: members,
             groupRepresentative: representative,
             wasFocusedWindow: window.application.focusedWindow === window))
         DispatchQueue.main.asyncAfter(deadline: .now() + surfaceRetirementLifetime) {
@@ -309,6 +311,8 @@ class Windows {
         let retirement = surfaceRetirements.remove(at: i)
         window.focusedAt = retirement.focusedAt
         window.creationOrder = retirement.creationOrder
+        window.thumbnail = retirement.thumbnail
+        window.capturedArea = retirement.capturedArea
         // Any app's newer focus blocks the restore, so a surface replaced while the user is in another app
         // leaves this app's `focusedWindow` nil until its next focused-window read (on activation).
         let newerFocusExists = list.contains { $0 !== window && $0.focusedAt > retirement.focusedAt }
@@ -361,6 +365,14 @@ class Windows {
             w.lastFocusOrder -= removedRanks.reduce(0) { $1 < w.lastFocusOrder ? $0 + 1 : $0 }
             return false
         }
+        // Drop the cached `SCWindow` for any window we're removing. Otherwise the array
+        // grows over time as new shareable-content refreshes leave stale entries behind.
+        let removedWids = Set(windows.compactMap { $0.cgWindowId })
+        if !removedWids.isEmpty {
+            BackgroundWork.screenshotsQueue.addOperation {
+                WindowCaptureScreenshots.cachedSCWindows.withLock { $0.removeAll { removedWids.contains($0.windowID) } }
+            }
+        }
         for w in windows {
             bumpAppWindowSetVersion(w.application.pid)
             if let wid = w.cgWindowId {
@@ -368,7 +380,7 @@ class Windows {
                 Applications.titleThrottler.removeEntry(withKey: "\(wid)-title")
                 Applications.forgetTabRead(wid)
                 Applications.forgetAcquisitionFailure(wid)
-                TrackingHooks.windowRemoved(wid)
+                WindowThumbnails.forgetWindow(wid)
                 TabGroups.remove(wid, reason: "windowRemoved")
             }
         }

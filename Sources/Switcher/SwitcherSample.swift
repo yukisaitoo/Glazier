@@ -6,6 +6,16 @@ import DesktopModel
 /// for the gallery, or shown for real in the preview.
 @MainActor
 public enum SwitcherSample {
+    /// What the tiles show under their titles.
+    public enum Pictures: Equatable, Sendable {
+        /// App icons: the app runs without Screen Recording.
+        case none
+        /// App icons in boxes of the windows' shapes: pictures will come and none has landed.
+        case awaited
+        /// A made-up picture of each window.
+        case captured
+    }
+
     private struct App {
         let name: String
         let path: String
@@ -33,17 +43,47 @@ public enum SwitcherSample {
             let processID = processIDs.isEmpty ? pid_t(90_000 + index % all.count) : processIDs[index % processIDs.count]
             return DesktopWindow(
                 id: CGWindowID(9_000 + index), processID: processID, bundleIdentifier: nil, appName: app,
-                title: index < all.count ? title : "\(title) \(index / all.count + 1)", frame: nil, spaceIDs: [1],
+                title: index < all.count ? title : "\(title) \(index / all.count + 1)",
+                frame: CGRect(origin: CGPoint(x: 80, y: 60), size: sizes[index % sizes.count]), spaceIDs: [1],
                 isMinimized: index % 4 == 3, isFullscreen: false, isOfHiddenApp: false, isInactiveTab: false,
                 focusRank: (index + count - 1) % count, creationOrder: index)
         }
         return SwitcherListResolver.list(of: windows, exceptions: [])
     }
 
+    /// Window sizes of several shapes: wide, tall, small.
+    private static let sizes = [
+        CGSize(width: 1280, height: 800), CGSize(width: 720, height: 900), CGSize(width: 1100, height: 760),
+        CGSize(width: 480, height: 320), CGSize(width: 1440, height: 900)
+    ]
+
+    /// A made-up picture of a window of this size: a title bar, a sidebar and a few lines.
+    static func picture(of size: CGSize, tint: CGFloat) -> DesktopPicture? {
+        let bitmapInfo = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        guard let context = CGContext(
+            data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: bitmapInfo) else { return nil }
+        // A bitmap context's y grows upward.
+        let fill = { (gray: CGFloat, rect: CGRect) in
+            context.setFillColor(CGColor(gray: gray, alpha: 1))
+            context.fill(rect)
+        }
+        fill(0.97, CGRect(origin: .zero, size: size))
+        fill(0.88, CGRect(x: 0, y: size.height - 52, width: size.width, height: 52))
+        context.setFillColor(CGColor(srgbRed: 0.25 + tint * 0.5, green: 0.55, blue: 0.9 - tint * 0.5, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: size.width * 0.22, height: size.height - 52))
+        for line in 0..<6 {
+            let width = size.width * (0.6 - CGFloat(line) * 0.05)
+            fill(0.78, CGRect(x: size.width * 0.27, y: size.height - 110 - CGFloat(line) * 44, width: width, height: 16))
+        }
+        return context.makeImage().map { DesktopPicture(image: $0, size: size) }
+    }
+
     /// The panel's content for `count` made-up windows, laid out for a display of `displaySize`, with the tile at
     /// `selected` highlighted. For drawing offscreen: it is in no window.
     public static func view(
-        windows count: Int, selected: Int?, size: SwitcherMetrics.Size, displaySize: CGSize, isDark: Bool
+        windows count: Int, selected: Int?, size: SwitcherMetrics.Size, displaySize: CGSize, isDark: Bool,
+        pictures: Pictures = .none
     ) -> NSView {
         let font = NSFont.systemFont(ofSize: size.fontSize, weight: .medium)
         let metrics = SwitcherMetrics(
@@ -51,9 +91,11 @@ public enum SwitcherSample {
             titleHeight: NSLayoutManager().defaultLineHeight(for: font).rounded(.up))
         let icons = Dictionary(uniqueKeysWithValues: apps.map { ($0.name, icon(at: $0.path)) })
         let contents = windows(count).map { window in
-            TileContent(
-                windowID: window.id, title: window.title, icon: icons[window.appName ?? ""] ?? nil, picture: .icon,
-                isDimmed: window.isMinimized)
+            let capture = pictures == .captured ? picture(of: window) : nil
+            return TileContent(
+                windowID: window.id, title: window.title, icon: icons[window.appName ?? ""] ?? nil,
+                picture: SwitcherPresenter.picture(capture, windowSize: window.frame?.size, awaitsPictures: pictures != .none),
+                capture: capture, isDimmed: window.isMinimized)
         }
         let view = TileGridView()
         view.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: 2))
@@ -64,10 +106,17 @@ public enum SwitcherSample {
     /// A switcher that lists `count` made-up windows and brings none forward. It has no hotkey and no tap: open it
     /// with `triggerPressed`. Its keys work as the real one's do, since they come to its panel. The tiles show the
     /// icons of apps that are running now.
-    public static func switcher(windows count: Int, settings: SwitcherSettings) -> WindowSwitcher? {
+    public static func switcher(windows count: Int, settings: SwitcherSettings, pictures: Pictures = .none) -> WindowSwitcher? {
         let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.map(\.processIdentifier)
         let made = windows(count, processIDs: running)
-        return WindowSwitcher(taps: nil, settings: settings, desktop: SwitcherDesktop(windows: { made }))
+        var desktop = SwitcherDesktop(windows: { made })
+        desktop.capturesPictures = { pictures != .none }
+        if pictures == .captured { desktop.picture = { id in made.first { $0.id == id }.flatMap(picture) } }
+        return WindowSwitcher(taps: nil, settings: settings, desktop: desktop)
+    }
+
+    private static func picture(of window: DesktopWindow) -> DesktopPicture? {
+        window.frame.flatMap { picture(of: $0.size, tint: CGFloat(window.id % 5) / 4) }
     }
 
     private static func icon(at path: String) -> CGImage? {

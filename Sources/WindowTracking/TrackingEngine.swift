@@ -45,6 +45,24 @@ public enum TrackingEngine {
         case windows
         /// The focused window or the frontmost app changed.
         case focus
+        /// A new picture of this window is there to be read with `picture(of:)`.
+        case picture(CGWindowID)
+    }
+
+    /// A window as it last looked. Not `Sendable`: it is made and used on the main thread.
+    public struct Picture {
+        let contents: CALayerContents
+        /// What a layer takes as its contents: an image, or a surface. The surface belongs to a pixel buffer that
+        /// this value keeps alive, so hold on to the value for as long as a layer shows it.
+        public var layerContents: Any? {
+            switch contents {
+            case .cgImage(let image): return image
+            case .pixelBuffer(let buffer): return buffer.flatMap { CVPixelBufferGetIOSurface($0)?.takeUnretainedValue() }
+            }
+        }
+        /// The size, in points, of the screen area the picture shows. A sheet that hangs past its window makes
+        /// that area larger than the window.
+        public let size: CGSize
     }
 
     /// Called on every change, on the main thread. One listener: `DesktopModel` hands changes on to the rest.
@@ -63,7 +81,11 @@ public enum TrackingEngine {
             return false
         }
         isStarted = true
-        TrackingHooks.windowsChanged = { _, _ in MainActor.assumeIsolated { onChange(.windows) } }
+        TrackingHooks.windowsChanged = { stale, _ in
+            WindowThumbnails.refreshAsync(stale, .refreshUiAfterExternalEvent)
+            MainActor.assumeIsolated { onChange(.windows) }
+        }
+        TrackingHooks.pictureArrived = { windowID in MainActor.assumeIsolated { onChange(.picture(windowID)) } }
         TrackingHooks.focusedWindowChanged = { _, _ in MainActor.assumeIsolated { onChange(.focus) } }
         BackgroundWork.start()
         AXUIElement.setGlobalTimeout()
@@ -270,6 +292,53 @@ public enum TrackingEngine {
         guard let window = Windows.byWindowId[windowID] else { return false }
         window.focus { MainActor.assumeIsolated { onFronted() } }
         return true
+    }
+
+    /// Whether windows may be captured: the app holds Screen Recording. While false nothing is asked of
+    /// ScreenCaptureKit, which would answer a process without the grant by showing the system's prompt.
+    public static var capturesPictures: Bool {
+        get { WindowThumbnails.isPermitted }
+        set { WindowThumbnails.isPermitted = newValue }
+    }
+
+    /// The largest size, in pixels, at which any picture is shown. No capture is taken larger, and none is
+    /// taken at all while this is zero.
+    public static var pictureMaxPixelSize: CGSize {
+        get { WindowThumbnails.maxPixelSize.withLock { $0 } }
+        set { WindowThumbnails.maxPixelSize.withLock { $0 = newValue } }
+    }
+
+    /// Whether a UI that shows pictures is on screen. While it is, every change to a window captures it again.
+    /// While it is not, only a focus change, a new window and a settled Space switch do, and captures asked for
+    /// with `capturePictures` that have not yet been sent are dropped.
+    public static var isPictureUiOpen: Bool {
+        get { WindowThumbnails.isUiOpen }
+        set { WindowThumbnails.isUiOpen = newValue }
+    }
+
+    public static func picture(of windowID: CGWindowID) -> Picture? {
+        guard let window = Windows.byWindowId[windowID], let contents = window.thumbnail, let area = window.thumbnailArea,
+            area.width > 0, area.height > 0 else { return nil }
+        return Picture(contents: contents, size: area.size)
+    }
+
+    /// Asks for a fresh picture of each of these windows, for a UI that is opening: in the order given, those in
+    /// `prioritized` first. Each lands as a `.picture` change. Returns the windows a capture was sent for, which
+    /// leaves out one that is being drawn back out of the Dock, and is empty without Screen Recording or with
+    /// the screen locked.
+    @discardableResult
+    public static func capturePictures(_ windowIDs: [CGWindowID], prioritized: Set<CGWindowID>) -> Set<CGWindowID> {
+        WindowThumbnails.refreshAsync(
+            windowIDs.compactMap { Windows.byWindowId[$0] }, .refreshOnlyThumbnailsAfterShowUi, prioritizedIds: prioritized)
+    }
+
+    /// Call on the way out of the process, from any thread. No capture is sent from now on, and the call waits,
+    /// at most five seconds, for the ones macOS has not answered: macOS shows a Screen Recording dialog for a
+    /// capture that is still out when its process dies.
+    public nonisolated static func finishCaptures() {
+        ActiveWindowCaptures.beginTermination()
+        let deadline = Date().addingTimeInterval(5)
+        while ActiveWindowCaptures.outstandingCount() > 0, Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
     }
 
     public static func spaces() -> SpacesRecord {

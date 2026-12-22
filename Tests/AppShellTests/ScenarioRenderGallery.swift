@@ -49,7 +49,8 @@ import TestSupport
         let state = scenario.state
         switch scenario.surface {
         case .menu:
-            let entries = MenuBarItem.entries(offersSetup: state.offersSetup, hidesTestAction: true)
+            let entries = MenuBarItem.entries(
+                offersSetup: state.offersSetup, offersScreenRecording: state.offersScreenRecording, hidesTestAction: true)
             let items = entries.map { $0 == .separator ? "---" : $0.title }.joined(separator: "\n") + "\n"
             try items.write(to: folder.appendingPathComponent("\(scenario.id).txt"), atomically: true, encoding: .utf8)
             return "text"
@@ -66,12 +67,12 @@ import TestSupport
                 try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))
             }
             return "image"
-        case .switcher(let windows):
+        case .switcher(let windows, let pictures):
             for (suffix, appearance) in Self.appearances {
                 // The owner's display, and the tile a switcher opened from the second window starts on.
                 let view = SwitcherSample.view(
                     windows: windows, selected: windows > 1 ? 1 : nil, size: state.switcher.size,
-                    displaySize: CGSize(width: 1680, height: 1050), isDark: appearance == .darkAqua)
+                    displaySize: CGSize(width: 1680, height: 1050), isDark: appearance == .darkAqua, pictures: pictures)
                 let bitmap = try #require(OffscreenRenderer.render(view, size: view.frame.size, appearance: appearance))
                 try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))
             }

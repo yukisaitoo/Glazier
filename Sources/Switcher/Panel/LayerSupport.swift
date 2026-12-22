@@ -39,8 +39,9 @@ final class ImageLayer: CALayer {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    /// A nil image clears the layer: tiles are reused, and the last window's picture must not stay.
-    func show(_ image: CGImage?, in frame: CGRect) {
+    /// `image` is an image or a surface. Nil clears the layer: tiles are reused, and the last window's picture
+    /// must not stay.
+    func show(_ image: Any?, in frame: CGRect) {
         contents = image
         if self.frame != frame { self.frame = frame }
     }

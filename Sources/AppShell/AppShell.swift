@@ -70,13 +70,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         menuBarItem?.isShown = settings.value(MenuBarItem.isShownKey)
+        menuBarItem?.allowScreenRecording = { [weak self] in self?.grant(.screenRecording) }
         connectSettings()
         trackPermissions()
-    }
-
-    /// A quit through the menu, `terminate` or a logout. The other ways out are `ExitSignals`'.
-    func applicationWillTerminate(_ notification: Notification) {
-        SystemCommandTab.giveBack()
     }
 
     /// Opening the app while it runs is the way back to Settings when the menu bar item is hidden.
@@ -101,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         onboarding.update(accessibility: permissions.accessibility, screenRecording: shownScreenRecording)
         settingsWindow.model.accessibility = permissions.accessibility
         settingsWindow.model.screenRecording = permissions.screenRecording
+        Desktop.capturesPictures = permissions.screenRecording == .granted
         let effect = PermissionChangePolicy.effect(
             accessibility: permissions.accessibility, screenRecording: permissions.screenRecording, hasStarted: hasStarted
         )
@@ -127,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .nothing:
             break
         }
+        menuBarItem?.offersScreenRecording = hasStarted && permissions.screenRecording != .granted
     }
 
     private var shownScreenRecording: PermissionStatus {
@@ -327,3 +325,19 @@ extension AppDelegate {
     }
 }
 #endif
+
+/// A quit through the menu, `terminate` or a logout. The other ways out are `ExitSignals`'.
+extension AppDelegate {
+    func applicationWillTerminate(_ notification: Notification) {
+        SystemCommandTab.giveBack()
+    }
+
+    /// A quit waits, at most five seconds, for window captures macOS has not answered yet. Command Tab goes
+    /// back first, so that it is macOS's again during the wait.
+    /// See docs/research/permissions.md "A capture still out when the process dies makes macOS show a permission dialog".
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        SystemCommandTab.giveBack()
+        Desktop.finishCaptures()
+        return .terminateNow
+    }
+}
