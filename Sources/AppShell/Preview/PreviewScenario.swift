@@ -16,6 +16,8 @@ struct PreviewScenario: Identifiable, Equatable {
         case spaceNumber(isBlank: Bool)
         /// The window switcher's panel, listing this many made-up windows.
         case switcher(windows: Int, pictures: SwitcherSample.Pictures = .none)
+        /// A Dock preview of this many made-up windows of one app.
+        case dockPreview(windows: Int)
     }
 
     /// Also the name of the scenario's pictures in the gallery.
@@ -105,6 +107,9 @@ struct PreviewScenario: Identifiable, Equatable {
         + "one brings nothing forward. Tab and the arrow keys move, Return and Escape close. A click does nothing yet. The picture "
         + "shows the glass as a flat fill."
 
+    private static let dockPreviewHint = "In the preview it shows in the middle of the screen, on made-up windows, and stays until "
+        + "another scenario is picked. The real one shows beside the Dock icon the pointer rests on."
+
     private static let switcherPage = [
         scenario("switcher-page-off", "Window Switcher", "Off", .settings(.windowSwitcher)) { $0.switcher.isEnabled = false },
         scenario("switcher-page-on", "Window Switcher", "On", .settings(.windowSwitcher)),
@@ -129,7 +134,9 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("switcher-large", "Window switcher panel", "Large", .switcher(windows: 12), hint: switcherHint) {
             $0.switcher.size = .large
         },
-        scenario("switcher-empty", "Window switcher panel", "No windows", .switcher(windows: 0), hint: switcherHint)
+        scenario("switcher-empty", "Window switcher panel", "No windows", .switcher(windows: 0), hint: switcherHint),
+        scenario("dock-preview", "Dock preview", "An app with three windows", .dockPreview(windows: 3), hint: dockPreviewHint),
+        scenario("dock-preview-many", "Dock preview", "More windows than fit", .dockPreview(windows: 24), hint: dockPreviewHint)
     ]
 
     // Key codes: 123 and 124 are the left and right arrow keys, 43 is the comma key.

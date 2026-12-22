@@ -106,7 +106,7 @@ final class TileGridView: NSView {
             for (index, tile) in tiles.enumerated() {
                 tile.isHidden = index >= contents.count
                 guard index < contents.count else { tile.clear(); continue }
-                tile.show(contents[index], layouts[index], at: frames[index].origin, style)
+                tile.show(contents[index], layouts[index], at: frames[index].origin, style.look)
             }
             arrange(gridSize: CGSize(width: gridWidth, height: gridHeight), documentSize: CGSize(width: gridWidth, height: placed.maxY))
         }

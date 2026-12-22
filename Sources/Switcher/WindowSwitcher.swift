@@ -27,6 +27,7 @@ public final class WindowSwitcher {
     private let presenter: SwitcherPresenter
     private let keys = KeyMonitor()
     private let quitter: AppQuitter
+    private let dockPreviews: DockPreviews
     private let watch = CommandWatch()
     private var refreshIsPending = false
     private var screenObservation: (any NSObjectProtocol)?
@@ -46,6 +47,7 @@ public final class WindowSwitcher {
         policy = SwitcherKeyPolicy(staysOpenOnRelease: settings.staysOpenOnRelease)
         presenter = SwitcherPresenter(settings: settings, desktop: desktop)
         quitter = AppQuitter(send: desktop.quit)
+        dockPreviews = DockPreviews(settings: settings, desktop: desktop)
         if let taps {
             let events = CGEventMask(1) << CGEventType.flagsChanged.rawValue
             tap = taps.add(at: .cgSessionEventTap, events: events, canSwallow: false) { [watch, weak self] type, event in
@@ -65,6 +67,8 @@ public final class WindowSwitcher {
             if clickTap == nil { log.error("macOS refused the mouse button tap, so clicks in the switcher do nothing") }
         }
         presenter.onPointerMap = { [pointer] in pointer.publish($0) }
+        dockPreviews.isSwitcherOpen = { [weak self] in self?.policy.isOpen ?? false }
+        dockPreviews.onShowingChanged = { [weak self] in self?.openChanged() }
         desktop.setPictureMaxPixelSize(presenter.maxPicturePixelSize)
         // A display added, taken away or set to another resolution changes how large a picture can be drawn.
         screenObservation = NotificationCenter.default.addObserver(
@@ -97,6 +101,7 @@ public final class WindowSwitcher {
         self.settings = settings
         policy.staysOpenOnRelease = settings.staysOpenOnRelease
         presenter.settings = settings
+        dockPreviews.update(settings)
         desktop.setPictureMaxPixelSize(presenter.maxPicturePixelSize)
         frontAppChanged()
     }
@@ -108,6 +113,7 @@ public final class WindowSwitcher {
         screenObservation = nil
         endFocusObservation()
         endFocusObservation = {}
+        dockPreviews.stop()
         keys.stop()
         close()
     }
@@ -153,6 +159,7 @@ public final class WindowSwitcher {
         case .open:
             guard desktop.prepareToShow() else { return close() }
             quitter.reset()
+            dockPreviews.hide()
             presenter.show(list(), hasFrontmostApp: desktop.hasFrontmostApp())
             desktop.observe { [weak self] in self?.desktopChanged($0) }
         case .move(let direction, let isRepeat):
@@ -189,7 +196,7 @@ public final class WindowSwitcher {
     private func openChanged() {
         watch.setOpen(policy.isOpen)
         clickTap.map { taps?.setEnabled($0, policy.isOpen) }
-        desktop.setPictureUiOpen(policy.isOpen)
+        desktop.setPictureUiOpen(policy.isOpen || dockPreviews.isShowing)
     }
 
     private func pick() {

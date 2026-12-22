@@ -20,6 +20,8 @@ final class PreviewSession {
     private lazy var spaceNumber = SpaceNumberPanel(settings: state.spaces)
     /// The made-up switcher of the scenario picked last. Picking another replaces it.
     private var windowSwitcher: WindowSwitcher?
+    /// Takes the made-up Dock preview of the scenario picked last off the screen.
+    private var hideDockPreview: () -> Void = {}
 
     init(dispatcher: Dispatcher, onboarding: OnboardingWindow, settingsWindow: SettingsWindow) {
         self.onboarding = onboarding
@@ -88,6 +90,8 @@ final class PreviewSession {
         refresh()
         windowSwitcher?.stop()
         windowSwitcher = nil
+        hideDockPreview()
+        hideDockPreview = {}
         switch scenario.surface {
         case .onboarding:
             showOnboarding()
@@ -104,6 +108,8 @@ final class PreviewSession {
             spaceNumber.update(state.spaces)
             spaceNumber.switchDidLand(index: 1, isMissionControlOpen: false)
             if isBlank { spaceNumber.switchWillStart() }
+        case .dockPreview(let windows):
+            hideDockPreview = SwitcherSample.showDockPreview(windows: windows)
         case .switcher(let windows, let pictures):
             windowSwitcher = SwitcherSample.switcher(windows: windows, settings: state.switcher, pictures: pictures)
             // On a later turn: the picker's click must finish first, or its window takes the keyboard back.

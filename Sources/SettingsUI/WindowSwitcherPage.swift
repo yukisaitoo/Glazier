@@ -34,6 +34,18 @@ struct WindowSwitcherPage: View {
                         Text("Screen with the menu bar").tag(SwitcherScreenResolver.ShowOn.screenWithMenuBar)
                     }
                 }
+                Section {
+                    Toggle(isOn: binding(\.showsDockPreviews)) {
+                        Text("Show an app's windows when the pointer rests on its Dock icon")
+                    }
+                    Picker("Show windows from", selection: binding(\.dockPreviewsCurrentSpaceOnly)) {
+                        Text("All Spaces").tag(false)
+                        Text("The current Space").tag(true)
+                    }
+                    .disabled(!model.switcher.showsDockPreviews)
+                } header: {
+                    Text("Dock previews")
+                }
                 exceptions
             }
             .disabled(!model.switcher.isEnabled)
@@ -68,6 +80,7 @@ struct WindowSwitcherPage: View {
                             Text("In full screen").tag(AppException.ShortcutOff.inFullScreen)
                             Text("Always").tag(AppException.ShortcutOff.always)
                         }
+                        Toggle("Leave out of Dock previews", isOn: flag(row.id, \.isLeftOutOfDockPreviews))
                         Divider()
                         Button("Remove") { set(AppExceptionRow.removing(row.id, from: model.switcher.exceptions)) }
                     }

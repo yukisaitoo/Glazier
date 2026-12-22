@@ -59,6 +59,18 @@ public enum TrackingEngine {
         case focus
         /// A new picture of this window is there to be read with `picture(of:)`.
         case picture(CGWindowID)
+        /// The pointer went onto an icon of the Dock, or off one. Only announced while `watchesDockHover` is set.
+        case dockHover
+    }
+
+    /// The icon of a running app in the Dock, with the pointer on it.
+    public struct DockHover: Sendable, Equatable {
+        public let processID: pid_t
+        public let bundleIdentifier: String?
+        /// Origin at the top left of the main display.
+        public let iconFrame: CGRect
+        /// The Dock's whole row of icons, in the same coordinates.
+        public let listFrame: CGRect
     }
 
     /// A window as it last looked. Not `Sendable`: it is made and used on the main thread.
@@ -98,6 +110,7 @@ public enum TrackingEngine {
             MainActor.assumeIsolated { onChange(.windows) }
         }
         TrackingHooks.pictureArrived = { windowID in MainActor.assumeIsolated { onChange(.picture(windowID)) } }
+        TrackingHooks.dockHoverChanged = { MainActor.assumeIsolated { onChange(.dockHover) } }
         TrackingHooks.focusedWindowChanged = { _, _ in MainActor.assumeIsolated { onChange(.focus) } }
         BackgroundWork.start()
         AXUIElement.setGlobalTimeout()
@@ -384,6 +397,27 @@ public enum TrackingEngine {
             // Badges are only read while something shows them, so the quiet second has no next read to hold back.
             // Left running it would delay the first read of the next showing, which would draw a stale badge.
             if !newValue { Applications.dockBadgeThrottler.reset() }
+        }
+    }
+
+    /// Whether the Dock is asked to tell of the pointer coming onto and leaving its icons. While set, the
+    /// subscription is checked again whenever the Dock may have rebuilt its row of icons, which makes the old one
+    /// go silent: at wake, on a change of the screens, and each time another app comes to the front.
+    public static var watchesDockHover: Bool {
+        get { DockEvents.watchesHover }
+        set { DockEvents.watchesHover = newValue }
+    }
+
+    /// Asks the Dock, off the main thread, which icon the pointer is on. `completion` runs on the main thread:
+    /// with nil when the pointer is on no icon of a running app the engine knows, or the Dock did not answer.
+    public static func readDockHover(_ completion: @escaping @MainActor (DockHover?) -> Void) {
+        DockEvents.readHoveredItem { item in
+            MainActor.assumeIsolated {
+                guard let item, let application = DockEvents.application(for: item) else { return completion(nil) }
+                completion(DockHover(
+                    processID: application.pid, bundleIdentifier: application.bundleIdentifier ?? item.bundleId,
+                    iconFrame: item.axFrame, listFrame: item.listAxFrame))
+            }
         }
     }
 

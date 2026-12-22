@@ -7,7 +7,7 @@ import DesktopModel
 final class TileLayer: CALayer {
     private let buttons = DesktopWindow.Command.allCases.map { _ in ImageLayer() }
     /// What the tile shows now and how, kept for redrawing the window buttons.
-    private var shown: (content: TileContent, style: TileStyle)?
+    private var shown: (content: TileContent, look: TileLook)?
     private let icon = ImageLayer()
     private let title = CATextLayer()
     /// Behind the picture and of its size. The picture is clipped to its rounded corners, which would clip a
@@ -37,23 +37,23 @@ final class TileLayer: CALayer {
     required init?(coder: NSCoder) { nil }
 
     @MainActor
-    func show(_ content: TileContent, _ layout: TileLayout, at origin: CGPoint, _ style: TileStyle) {
+    func show(_ content: TileContent, _ layout: TileLayout, at origin: CGPoint, _ look: TileLook) {
         frame = CGRect(origin: origin, size: layout.size)
-        shown = (content, style)
+        shown = (content, look)
         for (index, button) in buttons.enumerated() {
             button.isHidden = index >= layout.buttons.count
             if index < layout.buttons.count { button.frame = layout.buttons[index] }
         }
         showButtons(isActive: false, hovered: nil)
         icon.show(content.icon, in: layout.icon)
-        showBadge(content.badge, onIcon: layout.icon, style)
+        showBadge(content.badge, onIcon: layout.icon, look)
         title.string = content.title
-        title.font = NSFont.systemFont(ofSize: style.metrics.fontSize, weight: .medium)
-        title.fontSize = style.metrics.fontSize
+        title.font = NSFont.systemFont(ofSize: look.fontSize, weight: look.isMedium ? .medium : .regular)
+        title.fontSize = look.fontSize
         // Fixed colours, not the system's label colour: a dynamic colour resolves against the current appearance,
         // which is not always that of the panel.
-        title.foregroundColor = style.isDark ? CGColor(gray: 1, alpha: 0.85) : CGColor(gray: 0, alpha: 0.8)
-        title.contentsScale = style.scale
+        title.foregroundColor = look.isDark ? CGColor(gray: 1, alpha: 0.85) : CGColor(gray: 0, alpha: 0.8)
+        title.contentsScale = look.scale
         title.frame = layout.title
         capture = content.capture
         // A captured picture fills its frame, which has its shape. The app icon standing in for one keeps its
@@ -70,12 +70,12 @@ final class TileLayer: CALayer {
 
     /// The Dock's red badge, over the top right corner of the app icon.
     @MainActor
-    private func showBadge(_ text: String?, onIcon icon: CGRect, _ style: TileStyle) {
+    private func showBadge(_ text: String?, onIcon icon: CGRect, _ look: TileLook) {
         badge.isHidden = text == nil
         guard let text else { return badge.contents = nil }
         let size = DockBadgeImage.size(text, iconSize: icon.width)
         badge.show(
-            DockBadgeImage.image(text, iconSize: icon.width, scale: style.scale),
+            DockBadgeImage.image(text, iconSize: icon.width, scale: look.scale),
             in: DockBadgeLayout(iconSize: icon.width).frame(of: size, onIcon: icon))
     }
 
@@ -83,11 +83,11 @@ final class TileLayer: CALayer {
     /// one the pointer is on with its symbol.
     @MainActor
     func showButtons(isActive: Bool, hovered: DesktopWindow.Command?) {
-        guard let (content, style) = shown else { return }
+        guard let (content, look) = shown else { return }
         for (command, button) in zip(content.buttons, buttons) {
             button.contents = WindowButtonImage.image(WindowButtonImage.Look(
                 command: command, isActive: isActive, isHovered: command == hovered, isFullscreen: content.isFullscreen,
-                isDark: style.isDark, scale: style.scale))
+                isDark: look.isDark, scale: look.scale))
         }
     }
 

@@ -20,6 +20,15 @@ public struct SwitcherDesktop {
     /// Calls the closure whenever the app in front or its focused window may have changed, until the closure it
     /// returns is called.
     public var observeFocus: (@escaping @MainActor () -> Void) -> () -> Void = { _ in {} }
+    /// Calls the closure after every change of any kind, until the closure it returns is called. Unlike
+    /// `observe`, any number of these stand at once.
+    public var observeAll: (@escaping @MainActor (DesktopChange) -> Void) -> () -> Void = { _ in {} }
+    /// The Space each display is showing.
+    public var visibleSpaces: () -> [UInt64] = { [] }
+    /// Asks the Dock to tell of the pointer coming onto and leaving its icons, or to stop.
+    public var watchDockHover: (Bool) -> Void = { _ in }
+    /// Asks the Dock which icon the pointer is on. The closure gets nil when it is on none of a running app.
+    public var readDockHover: (@escaping @MainActor (DesktopDockHover?) -> Void) -> Void = { $0(nil) }
     /// Reads the Dock's red badges again. `observe` hears of a changed one.
     public var refreshDockBadges: () -> Void = {}
     /// Asks the window's app to close it, to minimise it or bring it back, or to make it full screen or not.
@@ -76,6 +85,13 @@ public struct SwitcherDesktop {
             let standing = Desktop.observe { if $0 == .focus { changed() } }
             return { Desktop.stopObserving(standing) }
         }
+        desktop.observeAll = { changed in
+            let standing = Desktop.observe(changed)
+            return { Desktop.stopObserving(standing) }
+        }
+        desktop.visibleSpaces = { Desktop.spaces.visible }
+        desktop.watchDockHover = { Desktop.watchesDockHover = $0 }
+        desktop.readDockHover = { Desktop.readDockHover($0) }
         desktop.refreshDockBadges = { Desktop.refreshDockBadges() }
         desktop.perform = { Desktop.perform($0, on: $1) }
         desktop.quit = { processID, kills in

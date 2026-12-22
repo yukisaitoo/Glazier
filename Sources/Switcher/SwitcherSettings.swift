@@ -10,6 +10,10 @@ public struct SwitcherSettings: Equatable, Sendable {
     public var size: SwitcherMetrics.Size
     public var showOn: SwitcherScreenResolver.ShowOn
     public var exceptions: [AppException]
+    /// Resting the pointer on a running app's Dock icon shows a panel of that app's windows.
+    public var showsDockPreviews = true
+    /// False: a Dock preview lists the app's windows on every Space. True: only those on a Space that is showing.
+    public var dockPreviewsCurrentSpaceOnly = false
 
     // Off until the user turns it on: with it on, Command Tab is taken from macOS.
     public static let isEnabledKey = SettingKey(.switcher, "enabled", default: false)
@@ -21,6 +25,8 @@ public struct SwitcherSettings: Equatable, Sendable {
     /// The exceptions as JSON text, readable with `defaults read`. Only a list that differs from the built-in one
     /// is stored, so that a user who never changed theirs gets the built-in list of whichever version runs.
     public static let exceptionsKey = SettingKey(.switcher, "exceptions", default: "")
+    public static let showsDockPreviewsKey = SettingKey(.switcher, "dockPreviews", default: true)
+    public static let dockPreviewsCurrentSpaceOnlyKey = SettingKey(.switcher, "dockPreviewsCurrentSpaceOnly", default: false)
 
     public init(
         isEnabled: Bool, staysOpenOnRelease: Bool = true, size: SwitcherMetrics.Size = .medium,
@@ -40,6 +46,8 @@ public struct SwitcherSettings: Equatable, Sendable {
         size = SwitcherMetrics.Size(rawValue: store.value(Self.sizeKey)) ?? .medium
         showOn = SwitcherScreenResolver.ShowOn(rawValue: store.value(Self.showOnKey)) ?? .activeScreen
         exceptions = Self.exceptions(fromJSON: store.value(Self.exceptionsKey))
+        showsDockPreviews = store.value(Self.showsDockPreviewsKey)
+        dockPreviewsCurrentSpaceOnly = store.value(Self.dockPreviewsCurrentSpaceOnlyKey)
     }
 
     public func write(to store: SettingsStore) {
@@ -47,6 +55,8 @@ public struct SwitcherSettings: Equatable, Sendable {
         store.set(staysOpenOnRelease, for: Self.staysOpenOnReleaseKey)
         store.set(size.rawValue, for: Self.sizeKey)
         store.set(showOn.rawValue, for: Self.showOnKey)
+        store.set(showsDockPreviews, for: Self.showsDockPreviewsKey)
+        store.set(dockPreviewsCurrentSpaceOnly, for: Self.dockPreviewsCurrentSpaceOnlyKey)
         guard exceptions != AppException.builtIn else { return store.reset(Self.exceptionsKey) }
         store.set(Self.json(for: exceptions), for: Self.exceptionsKey)
     }

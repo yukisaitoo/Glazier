@@ -18,7 +18,7 @@ What Glazier reads from the Dock's process through Accessibility: its row of ico
 - **How verified:** UNVERIFIED (read in source). The subscription is accepted (`dock icon list` above, AXError 0). Whether the notification comes needs the pointer over the Dock: `scripts/probe-dock-hover.sh`, not yet run by the owner. The same run samples two other ways to read a hover, the list's selected child and `AXUIElementCopyElementAtPosition` on the Dock at the pointer, in case the notification is silent.
 - **Verified on:** not yet.
 - **Recheck when:** macOS is updated.
-- **Relied on by:** nothing yet. The design of Dock previews in `project/tasks/05-window-switcher.md` waits on it.
+- **Relied on by:** `WindowTracking` (`DockEvents.subscribeHover`, `handleEvent`) and through it `Switcher` (`DockPreviews`), built without the probe on the owner's word. The release build writes `the Dock reported a hover` to its log, category `switcher`, the first time the notification comes in a run: that line, after the owner has rested the pointer on a Dock icon, verifies the rule, and its absence then says the Dock is silent.
 
 ## An icon's unread count is its `AXStatusLabel`
 
@@ -37,3 +37,12 @@ What Glazier reads from the Dock's process through Accessibility: its row of ico
 - **Verified on:** not yet.
 - **Recheck when:** macOS is updated.
 - **Relied on by:** nothing yet.
+
+## The Dock's row of icons is rebuilt, and the old one goes silent
+
+- **Rule:** The Dock makes its `AXList` of icons anew after a wake, a change of displays, a change of a Dock setting and its own relaunch. An observer subscribed on the old list gets no error and no more notifications. So the subscription is checked, by comparing the Dock's current list with the subscribed one, on wake, on a screen change and whenever another app comes to the front (a Dock setting is changed in System Settings, and leaving it activates another app), and once more 3 seconds after the first two and after a Dock launch, when the Dock may still be building its list.
+- **Evidence:** `AltTab: src/dock-previews/DockPreviews.swift` (`dockMayHaveRebuiltList`, `settleDelay`), `src/events/DockEvents.swift` (`checkHoverSubscription`).
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Verified on:** not yet.
+- **Recheck when:** Dock previews stop showing after a wake or a display change.
+- **Relied on by:** `WindowTracking` (`DockEvents.dockMayHaveRebuiltList`, called from `SleepWakeEvents`, `ScreensEvents` and `WindowServerEvents`).

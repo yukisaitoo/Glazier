@@ -14,6 +14,7 @@ class ScreensEvents {
             Spaces.refresh()
             Screens.refresh()
             TrackingHooks.windowsChanged(Windows.list, false)
+            DockEvents.dockMayHaveRebuiltList(settling: true)
             Logger.info { "screens:\(NSScreen.screens.map { ($0.cachedUuid() ?? "nil" as CFString, $0.frame) })" }
             Logger.info { "currentSpace:\(Spaces.currentSpaceIndex) (id:\(Spaces.currentSpaceId)) spaces:\(Spaces.screenSpacesMap)" }
         }

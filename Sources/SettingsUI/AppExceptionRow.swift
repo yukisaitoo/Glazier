@@ -17,13 +17,12 @@ struct AppExceptionRow: Identifiable, Equatable {
         case .inFullScreen: parts.append("Command Tab off in full screen")
         case .never: break
         }
+        if exception.isLeftOutOfDockPreviews { parts.append("No Dock preview") }
         return parts.isEmpty ? "No exception" : parts.joined(separator: ", ")
     }
 
-    /// The rows to list. An entry whose only rule is about Dock previews is kept in the list and not shown: the
-    /// page has no control for that rule.
     static func rows(for exceptions: [AppException]) -> [AppExceptionRow] {
-        exceptions.filter { $0.isHiddenFromSwitcher || $0.shortcutOff != .never || !$0.isLeftOutOfDockPreviews }.map(AppExceptionRow.init)
+        exceptions.map(AppExceptionRow.init)
     }
 
     /// The list with an entry for `bundleID` at its end. An app that has an entry keeps the one it has.

@@ -102,6 +102,25 @@ public enum DesktopChange: Sendable, Equatable {
     case focus
     /// A new picture of this window is there to be read with `Desktop.picture(of:)`.
     case picture(CGWindowID)
+    /// The pointer went onto an icon of the Dock, or off one. Only announced while `Desktop.watchesDockHover` is set.
+    case dockHover
+}
+
+/// The icon of a running app in the Dock, with the pointer on it.
+public struct DesktopDockHover: Sendable, Equatable {
+    public let processID: pid_t
+    public let bundleIdentifier: String?
+    /// Origin at the top left of the main display, as a window's frame.
+    public let iconFrame: CGRect
+    /// The Dock's whole row of icons, in the same coordinates.
+    public let listFrame: CGRect
+
+    public init(processID: pid_t, bundleIdentifier: String?, iconFrame: CGRect, listFrame: CGRect) {
+        self.processID = processID
+        self.bundleIdentifier = bundleIdentifier
+        self.iconFrame = iconFrame
+        self.listFrame = listFrame
+    }
 }
 
 /// What the app knows about the windows and Spaces on screen. The one place a feature asks.
@@ -124,6 +143,7 @@ public enum Desktop {
             case .windows: .windows
             case .focus: .focus
             case .picture(let id): .picture(id)
+            case .dockHover: .dockHover
             }
             for observer in observers.values { observer(change) }
         }
@@ -249,6 +269,25 @@ public enum Desktop {
     /// Reads the red badges off the Dock's icons again, off the main thread and at most once a second. A
     /// `.windows` change follows when one has changed. Call it while something shows badges.
     public static func refreshDockBadges() { TrackingEngine.refreshDockBadges() }
+
+    /// Whether the Dock is asked to tell of the pointer coming onto and leaving its icons, as `.dockHover` changes.
+    /// See docs/research/dock.md "The Dock tells an observer when the icon under the pointer changes".
+    public static var watchesDockHover: Bool {
+        get { TrackingEngine.watchesDockHover }
+        set { TrackingEngine.watchesDockHover = newValue }
+    }
+
+    /// Asks the Dock, off the main thread, which icon the pointer is on. `completion` runs on the main thread,
+    /// with nil when the pointer is on no icon of a running app, when the Dock did not answer, and while
+    /// Mission Control or App Exposé is up.
+    public static func readDockHover(_ completion: @escaping @MainActor (DesktopDockHover?) -> Void) {
+        TrackingEngine.readDockHover { hover in
+            guard let hover, MissionControl.gesture() == .none else { return completion(nil) }
+            completion(DesktopDockHover(
+                processID: hover.processID, bundleIdentifier: hover.bundleIdentifier, iconFrame: hover.iconFrame,
+                listFrame: hover.listFrame))
+        }
+    }
 
     /// Asks a tracked window's app to close it, to put it in the Dock or take it out, or to make it full screen or
     /// not. Nothing on this thread waits for the app. The system beeps for a window that cannot take the

@@ -122,6 +122,37 @@ public enum SwitcherSample {
         return WindowSwitcher(taps: nil, settings: settings, desktop: desktop)
     }
 
+    /// The content of a Dock preview for `count` made-up windows of one app, laid out for a room of `room`. For
+    /// drawing offscreen: it is in no window. The tile at `hovered`, if any, is drawn as under the pointer.
+    public static func dockPreviewView(windows count: Int, room: CGSize, isDark: Bool) -> NSView {
+        let icon = icon(at: apps[1].path)
+        let contents = windows(count).map { window in
+            let capture = picture(of: window)
+            return TileContent(
+                windowID: window.id, title: window.title, icon: icon, picture: .icon, capture: window.isMinimized ? nil : capture,
+                isDimmed: window.isMinimized, buttons: DesktopWindow.Command.allCases)
+        }
+        let view = AppWindowsView()
+        _ = view.show(
+            contents, windowSizes: windows(count).map { $0.frame?.size },
+            look: TileLook(fontSize: 12, isMedium: false, isDark: isDark, scale: 2), room: room)
+        return view
+    }
+
+    /// A Dock preview of `count` made-up windows in the middle of the main screen, with the icons of an app that
+    /// is running. Picking a window brings none forward and closes the preview. Call the closure it returns to
+    /// take the preview away.
+    public static func showDockPreview(windows count: Int) -> () -> Void {
+        let running = NSWorkspace.shared.runningApplications.first { $0.activationPolicy == .regular }?.processIdentifier ?? 0
+        let made = windows(count, processIDs: [running])
+        var desktop = SwitcherDesktop(windows: { made })
+        desktop.picture = { id in made.first { $0.id == id }.flatMap(picture) }
+        desktop.visibleSpaces = { [1] }
+        let presenter = AppWindowsPresenter(settings: SwitcherSettings(isEnabled: true), desktop: desktop)
+        presenter.show(running, anchor: .centered(screen: NSScreen.main?.visibleFrame ?? .zero))
+        return { presenter.hide() }
+    }
+
     private static func picture(of window: DesktopWindow) -> DesktopPicture? {
         window.frame.flatMap { picture(of: $0.size, tint: CGFloat(window.id % 5) / 4) }
     }

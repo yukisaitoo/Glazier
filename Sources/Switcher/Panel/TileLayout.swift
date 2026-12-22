@@ -22,6 +22,11 @@ public struct TileLayout: Equatable, Sendable {
     /// The frame of the picture, or of the app icon that stands in for it.
     public let picture: CGRect
 
+    /// A tile laid out by other rules than the switcher's: the Dock preview's.
+    init(size: CGSize, buttons: [CGRect], icon: CGRect, title: CGRect, picture: CGRect) {
+        (self.size, self.buttons, self.icon, self.title, self.picture) = (size, buttons, icon, title, picture)
+    }
+
     /// `buttons` is how many window buttons the tile shows. A window that offers fewer leaves no gap.
     public init(_ picture: Picture, metrics: SwitcherMetrics, buttons count: Int = 0) {
         let inset = SwitcherMetrics.tileInset

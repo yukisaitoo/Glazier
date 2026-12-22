@@ -115,3 +115,12 @@ Windows the app floats over everything else and that never take focus: the Space
 - **Verified on:** not yet.
 - **Recheck when:** a tooltip is seen to stay behind, or VoiceOver is tried on the switcher.
 - **Relied on by:** `Switcher` (`TileGridView.showToolTips`, `describeTiles`, `TileAccessibilityElement`).
+
+## A panel that never has the keyboard still takes clicks, the first one included
+
+- **Rule:** A borderless `.nonactivatingPanel` whose `canBecomeKey` is false is clicked like any window without its app becoming active and without taking the keyboard from the app in front. Its content view gets `mouseDown` and `mouseUp` for the very first click when it answers `acceptsFirstMouse` with true. Ordered in with `orderFrontRegardless` at the `.statusBar` level it shows above the Dock.
+- **Evidence:** `AltTab: src/app-windows-panel/AppWindowsPanel.swift` (`canBecomeKey`, `level`, `orderFrontInvisible`), `AppWindowTile.swift` (`acceptsFirstMouse`, `mouseUp`).
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Verified on:** not yet.
+- **Recheck when:** a click on a Dock preview does nothing, or takes the keyboard from the app in front.
+- **Relied on by:** `Switcher` (`AppWindowsPanel`, `AppWindowsView`).

@@ -9,6 +9,19 @@ struct TileStyle {
     let scale: CGFloat
 }
 
+/// How one tile's own layers are drawn, whatever lays the tiles out.
+struct TileLook {
+    let fontSize: CGFloat
+    /// The title's weight: medium in the switcher.
+    var isMedium = true
+    let isDark: Bool
+    let scale: CGFloat
+}
+
+extension TileStyle {
+    var look: TileLook { TileLook(fontSize: metrics.fontSize, isDark: isDark, scale: scale) }
+}
+
 /// What one tile shows, as values.
 struct TileContent {
     let windowID: CGWindowID

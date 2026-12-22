@@ -92,6 +92,47 @@ class DockEvents {
             .first { (try? $0.attributes([kAXRoleAttribute]))?.role == kAXListRole }
     }
 
+    /// What a read of the Dock found under the pointer: a running app's icon.
+    struct HoveredItem {
+        let bundleId: String?
+        let url: URL
+        /// top-left global, as Accessibility reports it
+        let axFrame: CGRect
+        let listAxFrame: CGRect
+    }
+
+    /// Reads the icon under the pointer off main, and calls back on main with it, or with nil when the pointer
+    /// is on no icon of a running app.
+    static func readHoveredItem(_ completion: @escaping (HoveredItem?) -> Void) {
+        guard let list, let dockPid else { return completion(nil) }
+        AxCallScheduler.shared.schedule(key: "dock-hover", context: "dock", pid: dockPid) {
+            let item = try readItem(list)
+            DispatchQueue.main.async { completion(item) }
+        }
+    }
+
+    /// Off main: IPC with the Dock.
+    private static func readItem(_ list: AXUIElement) throws -> HoveredItem? {
+        let listAttributes = try list.attributes([kAXSelectedChildrenAttribute, kAXPositionAttribute, kAXSizeAttribute])
+        guard let element = listAttributes.selectedChildren?.first,
+              let listPosition = listAttributes.position, let listSize = listAttributes.size else { return nil }
+        let a = try element.attributes([kAXSubroleAttribute, kAXIsApplicationRunningAttribute, kAXURLAttribute, kAXPositionAttribute, kAXSizeAttribute])
+        guard a.subrole == kAXApplicationDockItemSubrole, a.appIsRunning == true,
+              let url = a.url, let position = a.position, let size = a.size else { return nil }
+        return HoveredItem(bundleId: Bundle(url: url)?.bundleIdentifier, url: url, axFrame: CGRect(origin: position, size: size),
+            listAxFrame: CGRect(origin: listPosition, size: listSize))
+    }
+
+    /// The tracked app a Dock icon stands for: by its bundle's path, or failing that by its bundle id.
+    static func application(for item: HoveredItem) -> Application? {
+        let path = item.url.standardizedFileURL.path
+        if let application = Applications.list.first(where: { $0.bundleURL?.standardizedFileURL.path == path }) {
+            return application
+        }
+        guard let bundleId = item.bundleId else { return nil }
+        return Applications.list.first { $0.bundleIdentifier == bundleId }
+    }
+
     private static let handleEvent: AXObserverCallback = { _, _, notificationName, _ in
         guard notificationName as String == kAXSelectedChildrenChangedNotification else { return }
         DispatchQueue.main.async { TrackingHooks.dockHoverChanged() }

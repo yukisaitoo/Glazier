@@ -16,16 +16,16 @@ import Testing
         #expect(summary(hidden: true, .inFullScreen) == "Hidden, Command Tab off in full screen")
     }
 
-    @Test func anEntryThatIsOnlyAboutDockPreviewsIsNotListed() {
+    @Test func anEntryThatIsOnlyAboutDockPreviewsIsListedAndSaysSo() {
         let dockOnly = AppException(bundleIdentifier: "com.example.dock", isLeftOutOfDockPreviews: true)
         let rows = AppExceptionRow.rows(for: AppException.builtIn + [dockOnly])
-        #expect(!rows.contains { $0.id == "com.example.dock" })
-        #expect(rows.count == AppException.builtIn.count)
+        #expect(rows.last?.summary == "No Dock preview")
+        #expect(rows.count == AppException.builtIn.count + 1)
     }
 
-    @Test func faceTimeIsListedAsHidden() {
+    @Test func faceTimeIsListedAsHiddenAndLeftOutOfDockPreviews() {
         let row = AppExceptionRow.rows(for: AppException.builtIn).first { $0.id == "com.apple.FaceTime" }
-        #expect(row?.summary == "Hidden")
+        #expect(row?.summary == "Hidden, No Dock preview")
     }
 
     @Test func anAppAddedIsListedThoughItHasNoRuleYet() {

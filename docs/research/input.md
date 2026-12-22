@@ -192,3 +192,12 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 - **Verified on:** macOS 27.2.1, 2026-12-21, for the tap being made.
 - **Recheck when:** a macOS update.
 - **Relied on by:** `Switcher` (`PointerPolicy`, `PointerMap`, `WindowSwitcher`'s click tap).
+
+## A global monitor hears the pointer and mouse presses that go to other apps
+
+- **Rule:** `NSEvent.addGlobalMonitorForEvents` gives an app that holds Accessibility a copy of the mouse events that go to other apps: the pointer moving, and a button going down. It cannot hold an event back, and it is not told of events that go to the app's own windows: those need a local monitor. Both run their handler on the main thread. No event tap is made.
+- **Evidence:** `AltTab: src/app-windows-panel/AppWindowsPanel.swift` (`installClickMonitor`: mouse presses, "Clicks in other apps only; clicks in the panel never reach a global monitor"). `Rectangle: Utilities/EventMonitor.swift:12-47`: mouse drags, its default way of following a drag. Apple's reference for the call. That it reports the pointer moving as well is from Apple's reference alone: neither app asks for it.
+- **How verified:** `UNVERIFIED (read in source)` for presses, `UNVERIFIED (inferred)` for the pointer moving.
+- **Verified on:** not yet.
+- **Recheck when:** a Dock preview stays on screen after the pointer has left it and its icon.
+- **Relied on by:** `Input` (`PointerMonitor`), started by `Switcher` (`DockPreviews`) only while a preview is up or an app waits for the pointer to leave its Dock icon. The fork follows the pointer with a timer every 0.2 seconds there.
