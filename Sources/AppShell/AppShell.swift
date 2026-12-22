@@ -30,7 +30,7 @@ public func runApp() -> Never {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = SettingsStore(defaults: .standard)
     let dispatcher = Dispatcher()
-    private let onboarding = OnboardingWindow()
+    private let onboarding = OnboardingWindow(menuBarGlyph: MenuBarGlyph.image)
     private let settingsWindow = SettingsWindow()
     private var permissions: PermissionTracker?
     var hotkeys: HotkeyRegistry?

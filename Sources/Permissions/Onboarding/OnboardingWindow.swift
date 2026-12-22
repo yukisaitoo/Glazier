@@ -8,8 +8,12 @@ public final class OnboardingWindow {
 
     private var window: NSWindow?
     private var content: NSHostingController<OnboardingView>?
+    private let menuBarGlyph: NSImage?
 
-    public init() {}
+    /// `menuBarGlyph` is the app's menu bar icon, for the line that says where the app lives.
+    public init(menuBarGlyph: NSImage? = nil) {
+        self.menuBarGlyph = menuBarGlyph
+    }
 
     public var isVisible: Bool {
         window?.isVisible ?? false
@@ -17,7 +21,7 @@ public final class OnboardingWindow {
 
     /// Shows the window, or brings it forward if it is open behind another.
     public func show(accessibility: PermissionStatus, screenRecording: PermissionStatus) {
-        let view = OnboardingView(accessibility: accessibility, screenRecording: screenRecording, actions: actions)
+        let view = view(accessibility: accessibility, screenRecording: screenRecording)
         if let content { content.rootView = view } else { makeWindow(showing: view) }
         // An accessory app is never frontmost by itself, so the window would open behind other apps.
         NSApp.activate()
@@ -28,7 +32,11 @@ public final class OnboardingWindow {
     /// in System Settings granting a permission, and bringing this window forward would take focus from there.
     public func update(accessibility: PermissionStatus, screenRecording: PermissionStatus) {
         guard isVisible else { return }
-        content?.rootView = OnboardingView(accessibility: accessibility, screenRecording: screenRecording, actions: actions)
+        content?.rootView = view(accessibility: accessibility, screenRecording: screenRecording)
+    }
+
+    private func view(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> OnboardingView {
+        OnboardingView(accessibility: accessibility, screenRecording: screenRecording, menuBarGlyph: menuBarGlyph, actions: actions)
     }
 
     public func close() {

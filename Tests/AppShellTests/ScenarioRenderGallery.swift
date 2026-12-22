@@ -59,7 +59,8 @@ import TestSupport
             try items.write(to: folder.appendingPathComponent("\(scenario.id).txt"), atomically: true, encoding: .utf8)
             return "text"
         case .onboarding:
-            let view = OnboardingView(accessibility: state.accessibility, screenRecording: state.screenRecording)
+            let view = OnboardingView(
+                accessibility: state.accessibility, screenRecording: state.screenRecording, menuBarGlyph: MenuBarGlyph.image)
             try write(view, size: NSHostingView(rootView: view).fittingSize, scenario, to: folder)
             return "image"
         case .spaceNumber(let isBlank):

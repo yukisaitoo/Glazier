@@ -7,7 +7,7 @@ public struct PermissionRow: View {
     private let status: PermissionStatus
     private let grant: (() -> Void)?
 
-    /// With no `grant`, the row only reports: the window showing it has its own button.
+    /// With no `grant`, the row only reports.
     public init(_ step: PermissionFlow.Step, status: PermissionStatus, grant: (() -> Void)? = nil) {
         self.step = step
         self.status = status

@@ -7,10 +7,10 @@ public enum PermissionStatus: Sendable {
 }
 
 /// Pure decisions for the onboarding window: which of the two steps the user is on, how each step's row is
-/// shown, and what the bottom bar offers.
+/// shown, and whether the window offers to leave Screen Recording for later.
 ///
-/// The window walks one step at a time. The bottom bar's main button always acts on the live step, and an
-/// upcoming step's row is greyed, so exactly one thing on screen asks to be acted on.
+/// The window walks one step at a time. Only the live step's row holds a button, and an upcoming step's row is
+/// greyed, so exactly one thing on screen asks to be acted on.
 ///
 /// The two steps are not equal. Accessibility is required: Glazier can neither move nor focus a window without
 /// it. Screen Recording can be waived: the user continues with app icons in place of window previews, which is
@@ -50,7 +50,7 @@ public enum PermissionFlow {
         }
     }
 
-    /// Whether the bottom bar offers to continue without window previews. Only on the Screen Recording step:
+    /// Whether the window offers to continue without window previews. Only on the Screen Recording step:
     /// Accessibility cannot be waived, and once every step is resolved there is nothing left to waive.
     public static func showsWaiveOption(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> Bool {
         liveStep(accessibility: accessibility, screenRecording: screenRecording) == .screenRecording
