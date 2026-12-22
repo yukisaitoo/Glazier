@@ -7,10 +7,7 @@ struct WindowSnappingPage: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: binding(\.isEnabled)) {
-                    Text("Snap windows")
-                    Text("Moves and resizes the focused window with the shortcuts on the Shortcuts page.")
-                }
+                Toggle("Snap windows", isOn: binding(\.isEnabled))
             }
             Group {
                 Section {
@@ -21,6 +18,8 @@ struct WindowSnappingPage: View {
                         Text("Press a shortcut again to cycle sizes")
                         Text("Left half, then two thirds, then one third.")
                     }
+                } footer: {
+                    ShortcutsButton(model: model)
                 }
             }
             .disabled(!model.snapping.isEnabled)

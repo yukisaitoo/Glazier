@@ -21,6 +21,8 @@ struct SpacesPage: View {
             .disabled(!model.spaces.isEnabled)
             Section {
                 Toggle("Show the Space number after switching", isOn: binding(\.showsNumber))
+            } footer: {
+                ShortcutsButton(model: model)
             }
             .disabled(!model.spaces.isEnabled)
         }
