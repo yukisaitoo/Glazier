@@ -70,7 +70,7 @@ enum DesktopModelProbe {
     /// The full inventory starts a second after `start`, and windows on other Spaces come in after it. Done when
     /// two seconds have gone by, no discovery is under way, and two looks a quarter of a second apart find the
     /// same windows. Gives up after eight seconds.
-    private static func settle() async {
+    static func settle() async {
         var previous: [DesktopWindow]?
         for look in 1...32 {
             try? await Task.sleep(for: .milliseconds(250))
@@ -90,7 +90,7 @@ enum DesktopModelProbe {
             spaces: window.spaceIDs, state: states.compactMap { $0 }.joined(separator: ", "), focusRank: window.focusRank)
     }
 
-    private static func systemWindows() -> [DesktopComparison.SystemWindow] {
+    static func systemWindows() -> [DesktopComparison.SystemWindow] {
         let listed = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
         var regularApps = [pid_t: Bool]()
         return listed.compactMap { window in

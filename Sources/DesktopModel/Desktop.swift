@@ -3,11 +3,13 @@ import Foundation
 import WindowTracking
 
 /// One window, as plain values. An app with no window has none, and neither has a window the tracking holds
-/// to be gone though macOS still lists it.
+/// to be gone or closing though macOS still lists it.
 public struct DesktopWindow: Sendable, Equatable {
     public let id: CGWindowID
     public let processID: pid_t
     public let bundleIdentifier: String?
+    /// The app's name as the Dock shows it, in the user's language.
+    public let appName: String?
     public let title: String
     /// Origin at the top left of the main display, as Accessibility and the window server report it.
     public let frame: CGRect?
@@ -19,14 +21,20 @@ public struct DesktopWindow: Sendable, Equatable {
     public let isInactiveTab: Bool
     /// 0 for the window focused last, counting up.
     public let focusRank: Int
+    /// Counts up with each window the tracking comes to know, so the older of two windows has the lower number.
+    public let creationOrder: Int
+    /// Every window of the tab group this one belongs to, itself included. Empty for a window with no tabs.
+    public let tabSiblingIDs: [CGWindowID]
 
     public init(
-        id: CGWindowID, processID: pid_t, bundleIdentifier: String?, title: String, frame: CGRect?, spaceIDs: [UInt64],
-        isMinimized: Bool, isFullscreen: Bool, isOfHiddenApp: Bool, isInactiveTab: Bool, focusRank: Int
+        id: CGWindowID, processID: pid_t, bundleIdentifier: String?, appName: String? = nil, title: String, frame: CGRect?,
+        spaceIDs: [UInt64], isMinimized: Bool, isFullscreen: Bool, isOfHiddenApp: Bool, isInactiveTab: Bool, focusRank: Int,
+        creationOrder: Int = 0, tabSiblingIDs: [CGWindowID] = []
     ) {
         self.id = id
         self.processID = processID
         self.bundleIdentifier = bundleIdentifier
+        self.appName = appName
         self.title = title
         self.frame = frame
         self.spaceIDs = spaceIDs
@@ -35,13 +43,16 @@ public struct DesktopWindow: Sendable, Equatable {
         self.isOfHiddenApp = isOfHiddenApp
         self.isInactiveTab = isInactiveTab
         self.focusRank = focusRank
+        self.creationOrder = creationOrder
+        self.tabSiblingIDs = tabSiblingIDs
     }
 
     init(_ record: TrackingEngine.WindowRecord) {
         self.init(
-            id: record.windowID, processID: record.processID, bundleIdentifier: record.bundleIdentifier, title: record.title,
-            frame: record.frame, spaceIDs: record.spaceIDs, isMinimized: record.isMinimized, isFullscreen: record.isFullscreen,
-            isOfHiddenApp: record.isOfHiddenApp, isInactiveTab: record.isInactiveTab, focusRank: record.focusRank)
+            id: record.windowID, processID: record.processID, bundleIdentifier: record.bundleIdentifier, appName: record.appName,
+            title: record.title, frame: record.frame, spaceIDs: record.spaceIDs, isMinimized: record.isMinimized,
+            isFullscreen: record.isFullscreen, isOfHiddenApp: record.isOfHiddenApp, isInactiveTab: record.isInactiveTab,
+            focusRank: record.focusRank, creationOrder: record.creationOrder, tabSiblingIDs: record.tabSiblingIDs)
     }
 }
 
@@ -110,6 +121,19 @@ public enum Desktop {
 
     /// Tells the tracking that this app has just posted a Space switch. Does nothing before `start`.
     public static func spaceSwitchPosted() { TrackingEngine.spaceSwitchPosted() }
+
+    /// Call when a list of windows is about to be shown to the user, then read `windows`.
+    /// False while Mission Control or App Exposé is up: they show the windows themselves, and a list over them
+    /// would be picked from blind. One round trip to the window server, and a second during a Space change.
+    public static func prepareToShow() -> Bool {
+        let gesture = MissionControl.gesture()
+        guard gesture != .missionControl, gesture != .appExpose else { return false }
+        TrackingEngine.prepareToShow()
+        return true
+    }
+
+    /// Whether some app is in front. Just after login, and when the front app has quit, none is.
+    public static var hasFrontmostApp: Bool { TrackingEngine.hasFrontmostApp }
 
     /// Whether the first inventory of windows after `start` is still under way.
     public static var isDiscovering: Bool { TrackingEngine.isDiscovering }

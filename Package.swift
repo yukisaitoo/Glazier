@@ -15,8 +15,8 @@ let package = Package(
         .target(
             name: "AppShell",
             dependencies: [
-                "SettingsUI", "Snapping", "SpaceSwitching", "DesktopModel", "Actions", "Input", "Permissions", "Settings",
-                "SpaceSwitchCore", "PrivateAPI"
+                "SettingsUI", "Snapping", "SpaceSwitching", "Switcher", "DesktopModel", "Actions", "Input", "Permissions",
+                "Settings", "SpaceSwitchCore", "PrivateAPI"
             ],
             swiftSettings: strict
         ),
@@ -32,6 +32,7 @@ let package = Package(
             swiftSettings: strict
         ),
         .target(name: "Snapping", dependencies: ["DesktopModel", "Input", "Settings"], swiftSettings: strict),
+        .target(name: "Switcher", dependencies: ["DesktopModel", "Settings"], swiftSettings: strict),
         .target(name: "DesktopModel", dependencies: ["WindowTracking"], swiftSettings: strict),
         .target(name: "WindowTracking", dependencies: ["ExceptionCatcher", "PrivateAPI"], swiftSettings: carriedOver),
         .target(name: "ExceptionCatcher"),
@@ -48,13 +49,14 @@ let package = Package(
         .testTarget(
             name: "AppShellTests",
             dependencies: [
-                "AppShell", "Actions", "DesktopModel", "SettingsUI", "Snapping", "SpaceSwitching", "Input", "Permissions", "Settings",
-                "TestSupport"
+                "AppShell", "Actions", "DesktopModel", "SettingsUI", "Snapping", "SpaceSwitching", "Switcher", "Input", "Permissions",
+                "Settings", "TestSupport"
             ],
             swiftSettings: strict
         ),
         .testTarget(name: "DesktopModelTests", dependencies: ["DesktopModel", "WindowTracking"], swiftSettings: strict),
         .testTarget(name: "SnappingTests", dependencies: ["Snapping", "DesktopModel", "Settings", "TestSupport"], swiftSettings: strict),
+        .testTarget(name: "SwitcherTests", dependencies: ["Switcher", "DesktopModel", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: strict),
         .testTarget(name: "PermissionsTests", dependencies: ["Permissions", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings", "TestSupport"], swiftSettings: strict),

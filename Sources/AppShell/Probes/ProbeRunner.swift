@@ -16,6 +16,8 @@ enum ProbeRunner {
             write(AccessibilityOutlineProbe.run(pid: pid, depth: depth), to: output)
         case .desktopModel(let output):
             write(await DesktopModelProbe.run(), to: output)
+        case .switcherList(let output):
+            write(await SwitcherListProbe.run(), to: output)
         case .doctor(let keyTap, let output):
             write(await DoctorProbe.run(keyTap: keyTap), to: output)
         case .dragWatch(let seconds, let output):

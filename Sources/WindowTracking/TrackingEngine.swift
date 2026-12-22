@@ -5,12 +5,15 @@ import PrivateAPI
 /// the engine keeps its state, except the two members for the click tap.
 @MainActor
 public enum TrackingEngine {
-    /// One tracked window, as values. An app with no window has no record, and neither has a window the engine
-    /// holds to be gone though macOS still lists it.
+    /// One tracked window, as values. An app with no window has no record. Neither has a window the engine holds
+    /// to be gone though macOS still lists it, nor one whose app has ended its element and taken it off screen,
+    /// which is closed to the user before the engine is sure of it.
     public struct WindowRecord: Sendable, Equatable {
         public let windowID: CGWindowID
         public let processID: pid_t
         public let bundleIdentifier: String?
+        /// The app's name as the Dock shows it, in the user's language.
+        public let appName: String?
         public let title: String
         /// Origin at the top left of the main display, as Accessibility and the window server report it.
         public let frame: CGRect?
@@ -22,6 +25,10 @@ public enum TrackingEngine {
         public let isInactiveTab: Bool
         /// 0 for the window focused last, counting up.
         public let focusRank: Int
+        /// Counts up with each window the engine comes to know, so the older of two windows has the lower number.
+        public let creationOrder: Int
+        /// Every window of the tab group this one belongs to, itself included. Empty for a window with no tabs.
+        public let tabSiblingIDs: [CGWindowID]
     }
 
     public struct SpacesRecord: Sendable, Equatable {
@@ -96,13 +103,28 @@ public enum TrackingEngine {
     }
 
     private static func record(_ window: Window) -> WindowRecord? {
-        guard !window.isWindowlessApp, !window.isPhantom, let windowID = window.cgWindowId else { return nil }
+        guard !window.isWindowlessApp, !window.isPhantom, let windowID = window.cgWindowId,
+            !window.tracked.isClosingOffScreen(appHidden: window.application.isHidden) else { return nil }
         return WindowRecord(
             windowID: windowID, processID: window.application.pid, bundleIdentifier: window.application.bundleIdentifier,
-            title: window.title, frame: window.frame, spaceIDs: window.spaceIds, isMinimized: window.isMinimized,
-            isFullscreen: window.isFullscreen, isOfHiddenApp: window.isHidden, isInactiveTab: window.isTabbed,
-            focusRank: window.lastFocusOrder)
+            appName: window.application.localizedName, title: window.title, frame: window.frame, spaceIDs: window.spaceIds,
+            isMinimized: window.isMinimized, isFullscreen: window.isFullscreen, isOfHiddenApp: window.isHidden,
+            isInactiveTab: window.isTabbed, focusRank: window.lastFocusOrder, creationOrder: window.creationOrder,
+            tabSiblingIDs: window.tabbedSiblingWids ?? [])
     }
+
+    /// Call when a list of windows is about to be shown to the user. From the first call on, the order in which
+    /// windows were focused is the user's own history, and the guess made at launch from how windows are stacked
+    /// is no longer redone. During a Space change the Spaces are read again first: one round trip to the window
+    /// server on this thread, so that the list is not built against the Space being left.
+    public static func prepareToShow() {
+        guard isStarted else { return }
+        Windows.endStartupOrderSeeding()
+        if WindowServerEvents.inSpaceTransition { Spaces.refresh() }
+    }
+
+    /// Whether some app is in front. Just after login, and when the front app has quit, none is.
+    public static var hasFrontmostApp: Bool { Applications.frontmostPid != nil }
 
     /// What an Accessibility call on a window came back with.
     public enum Answer<Value> {

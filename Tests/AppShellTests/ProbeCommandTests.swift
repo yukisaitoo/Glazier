@@ -31,6 +31,11 @@ import Testing
             == .dragWatch(seconds: 8, output: "/tmp/a.json"))
     }
 
+    @Test func parsesSwitcherList() throws {
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "switcher-list", "--out", "/tmp/a.json"])
+            == .switcherList(output: "/tmp/a.json"))
+    }
+
     @Test func parsesDockHover() throws {
         #expect(try ProbeCommand.parse(["Glazier", "--probe", "dock-hover", "--out", "/tmp/a.json"])
             == .dockHover(seconds: 25, output: "/tmp/a.json"))

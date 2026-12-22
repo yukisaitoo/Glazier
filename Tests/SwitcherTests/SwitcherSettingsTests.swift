@@ -1,0 +1,44 @@
+import Settings
+@testable import Switcher
+import Testing
+import TestSupport
+
+@Suite struct SwitcherSettingsTests {
+    @Test func aNewUserHasTheBuiltInExceptions() throws {
+        let store = SettingsStore(defaults: try TemporaryDefaults.empty("SwitcherSettingsTests.aNewUserHasTheBuiltInExceptions"))
+        #expect(SwitcherSettings(from: store).exceptions == AppException.builtIn)
+    }
+
+    @Test func everySettingIsReadBackAsWritten() throws {
+        let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.everySettingIsReadBackAsWritten")
+        let both = [
+            SwitcherSettings(isEnabled: true, exceptions: [AppException(bundleIdentifier: "com.foo", shortcutOff: .always)]),
+            SwitcherSettings(isEnabled: false, exceptions: AppException.builtIn)
+        ]
+        for written in both {
+            written.write(to: SettingsStore(defaults: defaults))
+            #expect(SwitcherSettings(from: SettingsStore(defaults: defaults)) == written)
+        }
+    }
+
+    @Test func aListTheUserEmptiedStaysEmpty() throws {
+        let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.aListTheUserEmptiedStaysEmpty")
+        SwitcherSettings(isEnabled: true, exceptions: []).write(to: SettingsStore(defaults: defaults))
+        #expect(SwitcherSettings(from: SettingsStore(defaults: defaults)).exceptions.isEmpty)
+    }
+
+    @Test func anEntryThatCannotBeReadIsLeftOutAndTheOthersAreKept() {
+        let text = """
+            [{"bundleIdentifier":"com.a","isHiddenFromSwitcher":true,"shortcutOff":"never","isLeftOutOfDockPreviews":false},
+             {"bundleIdentifier":"com.b","isHiddenFromSwitcher":false,"shortcutOff":"onTuesdays","isLeftOutOfDockPreviews":false},
+             3,
+             {"bundleIdentifier":"com.c","isHiddenFromSwitcher":false,"shortcutOff":"inFullScreen","isLeftOutOfDockPreviews":true}]
+            """
+        #expect(SwitcherSettings.exceptions(fromJSON: text).map(\.bundleIdentifier) == ["com.a", "com.c"])
+    }
+
+    @Test func textThatIsNotAListGivesTheBuiltInExceptions() {
+        #expect(SwitcherSettings.exceptions(fromJSON: #"{"bundleIdentifier":"com.a"}"#) == AppException.builtIn)
+        #expect(SwitcherSettings.exceptions(fromJSON: "not json") == AppException.builtIn)
+    }
+}

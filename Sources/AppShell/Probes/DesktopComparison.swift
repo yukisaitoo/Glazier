@@ -40,7 +40,7 @@ struct DesktopComparison: Encodable, Equatable {
     }
 
     /// A window a person would call a window: at the ordinary level, visible, of an app with a Dock icon.
-    private static func isOrdinary(_ window: SystemWindow, _ ownProcess: pid_t) -> Bool {
+    static func isOrdinary(_ window: SystemWindow, _ ownProcess: pid_t) -> Bool {
         window.layer == 0 && window.isOnScreen && window.alpha > 0 && window.isOfRegularApp && window.processID != ownProcess
     }
 
