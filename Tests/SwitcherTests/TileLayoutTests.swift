@@ -59,9 +59,20 @@ import Testing
         #expect(TileLayout(.awaited(windowSize: CGSize(width: 0, height: 300)), metrics: metrics).picture.width == 104)
     }
 
-    @Test func somethingBeforeTheIconPushesTheIconAndTheTitleAlong() {
+    @Test func aWindowThatOffersTwoButtonsLeavesNoGap() {
+        let two = TileLayout(.icon, metrics: metrics, buttons: 2)
+        #expect(two.buttons.map(\.minX) == [12, 33])
+        // 12 of inset, two buttons of 14 with 7 between, 8 before the icon.
+        #expect(two.icon.minX == 55)
+    }
+
+    @Test func theWindowButtonsPushTheIconAndTheTitleAlong() {
         let plain = TileLayout(.captured(CGSize(width: 1680, height: 1050)), metrics: metrics)
-        let pushed = TileLayout(.captured(CGSize(width: 1680, height: 1050)), metrics: metrics, leading: 64)
+        let pushed = TileLayout(.captured(CGSize(width: 1680, height: 1050)), metrics: metrics, buttons: 3)
+        // Three buttons of 14 with 7 between them, and 8 before the icon.
+        #expect(pushed.buttons.map(\.minX) == [12, 33, 54])
+        #expect(pushed.buttons.allSatisfy { $0.size == CGSize(width: 14, height: 14) && $0.midY == pushed.icon.midY })
+        #expect(plain.buttons.isEmpty)
         #expect(pushed.icon.minX == plain.icon.minX + 64)
         #expect(pushed.title.minX == plain.title.minX + 64)
         #expect(pushed.title.maxX == plain.title.maxX)

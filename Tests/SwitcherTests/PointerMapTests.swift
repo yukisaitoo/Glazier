@@ -42,6 +42,15 @@ import Testing
         #expect(map().place(of: CGPoint(x: 130, y: 335)) == .panel)
     }
 
+    @Test func aPointOnAWindowButtonNamesTheButtonAndScrollsWithItsTile() {
+        var map = map()
+        map.tiles[2].buttons = [.init(command: .toggleFullScreen, frame: CGRect(x: 10, y: 120, width: 14, height: 14))]
+        // Scrolled by 110, the third tile's top left is at the viewport's.
+        map.scrollOffset = 110
+        #expect(map.place(of: CGPoint(x: 135, y: 235)) == .button(.toggleFullScreen, 3))
+        #expect(map.place(of: CGPoint(x: 160, y: 235)) == .tile(3))
+    }
+
     @Test func aClosedMapHasNothingOnIt() {
         var closed = map()
         closed.isOpen = false

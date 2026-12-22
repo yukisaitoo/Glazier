@@ -25,6 +25,16 @@ public struct DesktopWindow: Sendable, Equatable {
     public let creationOrder: Int
     /// Every window of the tab group this one belongs to, itself included. Empty for a window with no tabs.
     public let tabSiblingIDs: [CGWindowID]
+    /// The commands the window's own title bar offers a button for, or would take without one.
+    public var offeredCommands = Set(Command.allCases)
+
+    /// What the three buttons of a window's title bar do, in the order the title bar has them.
+    public enum Command: Sendable, CaseIterable {
+        case close
+        /// Into the Dock, or back out of it.
+        case toggleMinimized
+        case toggleFullScreen
+    }
 
     public init(
         id: CGWindowID, processID: pid_t, bundleIdentifier: String?, appName: String? = nil, title: String, frame: CGRect?,
@@ -53,6 +63,17 @@ public struct DesktopWindow: Sendable, Equatable {
             title: record.title, frame: record.frame, spaceIDs: record.spaceIDs, isMinimized: record.isMinimized,
             isFullscreen: record.isFullscreen, isOfHiddenApp: record.isOfHiddenApp, isInactiveTab: record.isInactiveTab,
             focusRank: record.focusRank, creationOrder: record.creationOrder, tabSiblingIDs: record.tabSiblingIDs)
+        offeredCommands = Set(Command.allCases.filter { record.offeredCommands.contains($0.engineCommand) })
+    }
+}
+
+extension DesktopWindow.Command {
+    var engineCommand: TrackingEngine.WindowCommand {
+        switch self {
+        case .close: .close
+        case .toggleMinimized: .toggleMinimized
+        case .toggleFullScreen: .toggleFullScreen
+        }
     }
 }
 
@@ -215,6 +236,15 @@ public enum Desktop {
     /// seconds, for the ones macOS has not answered.
     /// See docs/research/permissions.md "A capture still out when the process dies makes macOS show a permission dialog".
     public nonisolated static func finishCaptures() { TrackingEngine.finishCaptures() }
+
+    /// Asks a tracked window's app to close it, to put it in the Dock or take it out, or to make it full screen or
+    /// not. Nothing on this thread waits for the app. The system beeps for a window that cannot take the
+    /// command. `windows` changes when macOS says the window has. False, with nothing done, when the window is
+    /// not tracked.
+    @discardableResult
+    public static func perform(_ command: DesktopWindow.Command, on id: CGWindowID) -> Bool {
+        TrackingEngine.perform(command.engineCommand, on: id)
+    }
 
     public static var spaces: DesktopSpaces {
         let spaces = TrackingEngine.spaces()

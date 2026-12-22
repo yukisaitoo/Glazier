@@ -21,6 +21,7 @@ public final class WindowSwitcher {
     private let desktop: SwitcherDesktop
     private let presenter: SwitcherPresenter
     private let keys = KeyMonitor()
+    private let quitter: AppQuitter
     private let watch = CommandWatch()
     private var refreshIsPending = false
     private var screenObservation: (any NSObjectProtocol)?
@@ -38,6 +39,7 @@ public final class WindowSwitcher {
         (self.taps, self.settings, self.desktop) = (taps, settings, desktop)
         policy = SwitcherKeyPolicy(staysOpenOnRelease: settings.staysOpenOnRelease)
         presenter = SwitcherPresenter(settings: settings, desktop: desktop)
+        quitter = AppQuitter(send: desktop.quit)
         if let taps {
             let events = CGEventMask(1) << CGEventType.flagsChanged.rawValue
             tap = taps.add(at: .cgSessionEventTap, events: events, canSwallow: false) { [watch, weak self] type, event in
@@ -127,6 +129,7 @@ public final class WindowSwitcher {
         switch effect {
         case .open:
             guard desktop.prepareToShow() else { return close() }
+            quitter.reset()
             presenter.show(list(), hasFrontmostApp: desktop.hasFrontmostApp())
             desktop.observe { [weak self] in self?.desktopChanged($0) }
         case .move(let direction, let isRepeat):
@@ -135,9 +138,27 @@ public final class WindowSwitcher {
             pick()
         case .close:
             close()
-        case .closeWindow, .toggleMinimized, .toggleFullScreen, .quitApp:
-            break
+        case .closeWindow: act(.close)
+        case .toggleMinimized: act(.toggleMinimized)
+        case .toggleFullScreen: act(.toggleFullScreen)
+        case .quitApp(let isRepeat): quitSelectedApp(isRepeat: isRepeat)
         }
+    }
+
+    /// A command on the selected window. The panel stays up, and the list follows when macOS says the window has
+    /// changed. Each command reorders the list, so from here the selection follows this window and not the
+    /// window the user is on.
+    private func act(_ command: DesktopWindow.Command) {
+        guard let window = presenter.commitToAction(closesOneTab: command == .close) else { return }
+        desktop.perform(command, window.id)
+    }
+
+    private func quitSelectedApp(isRepeat: Bool) {
+        guard let processID = presenter.selectedWindow?.processID else { return }
+        quitter.press(
+            processID: processID, isRepeat: isRepeat,
+            isStillSelected: { [weak self] in self?.policy.isOpen == true && self?.presenter.selectedWindow?.processID == processID },
+            willAct: { [weak self] in _ = self?.presenter.commitToAction(closesOneTab: false) })
     }
 
     /// Tells both taps whether the panel is up. The click tap swallows mouse buttons, so it is off the moment
@@ -166,6 +187,9 @@ public final class WindowSwitcher {
             policy.closed()
             openChanged()
             pick()
+        case .command(let command, let windowID):
+            guard presenter.window(windowID) != nil else { return }
+            if windowID == presenter.selectedWindow?.id { act(command) } else { desktop.perform(command, windowID) }
         }
     }
 

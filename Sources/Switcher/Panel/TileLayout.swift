@@ -15,19 +15,25 @@ public struct TileLayout: Equatable, Sendable {
     }
 
     public let size: CGSize
+    /// The window buttons, at the start of the title row as in a title bar, before the icon.
+    public let buttons: [CGRect]
     public let icon: CGRect
     public let title: CGRect
     /// The frame of the picture, or of the app icon that stands in for it.
     public let picture: CGRect
 
-    /// `leading` is the room at the start of the title row that something before the icon takes.
-    public init(_ picture: Picture, metrics: SwitcherMetrics, leading: CGFloat = 0) {
+    /// `buttons` is how many window buttons the tile shows. A window that offers fewer leaves no gap.
+    public init(_ picture: Picture, metrics: SwitcherMetrics, buttons count: Int = 0) {
         let inset = SwitcherMetrics.tileInset
+        let (side, step) = (NativeLook.windowButtonSize, NativeLook.windowButtonSize + NativeLook.windowButtonSpacing)
+        let leading = count > 0 ? CGFloat(count) * step - NativeLook.windowButtonSpacing + NativeLook.windowButtonsGap : 0
         let pictureSize = Self.pictureSize(picture, metrics)
         let width = max(pictureSize.width + inset * 2, metrics.minTileWidth).rounded()
         size = CGSize(width: width, height: metrics.tileHeight)
         let rowHeight = metrics.titleRowHeight
         let iconY = inset + ((rowHeight - metrics.iconSize) / 2).rounded()
+        let buttonY = inset + ((rowHeight - side) / 2).rounded()
+        buttons = (0..<count).map { CGRect(x: inset + CGFloat($0) * step, y: buttonY, width: side, height: side) }
         icon = CGRect(x: inset + leading, y: iconY, width: metrics.iconSize, height: metrics.iconSize)
         let titleX = icon.maxX + SwitcherMetrics.iconToTitleSpacing
         title = CGRect(

@@ -1,4 +1,5 @@
 import AppKit
+import DesktopModel
 
 /// The panel's content: the glass, and on it the tiles in rows, the highlight of the selected one, and a line of
 /// text when there is no window to list. Tiles are made once and reused from one opening to the next.
@@ -19,6 +20,11 @@ final class TileGridView: NSView {
     private let emptyLabel = NSTextField(labelWithString: "No windows")
     private var tiles: [TileLayer] = []
     private var isDark = false
+    /// Each tile's window buttons, in the document view's coordinates as `grid.frames` are.
+    private(set) var buttons: [[PointerMap.Button]] = []
+    private var selected: Int?
+    private var hovered: Int?
+    private var hoveredButton: DesktopWindow.Command?
 
     init() {
         super.init(frame: .zero)
@@ -67,7 +73,7 @@ final class TileGridView: NSView {
     func show(_ contents: [TileContent], _ style: TileStyle) -> CGSize {
         let metrics = style.metrics
         isDark = style.isDark
-        let layouts = contents.map { TileLayout($0.picture, metrics: metrics) }
+        let layouts = contents.map { TileLayout($0.picture, metrics: metrics, buttons: $0.buttons.count) }
         let spacing = SwitcherMetrics.tileSpacing
         let placed = TileGridLayout.compute(TileGridLayout.Input(
             widths: layouts.map(\.size.width), tileHeight: metrics.tileHeight, widthMax: metrics.maxGridWidth, padding: spacing))
@@ -79,6 +85,14 @@ final class TileGridView: NSView {
         var frames = zip(placed.origins, layouts).map { CGRect(origin: $0, size: $1.size) }
         for (row, indexes) in placed.rows.enumerated() { indexes.forEach { frames[$0].origin.x += offsets[row] } }
         grid = TileRowResolver.Grid(rows: placed.rows, frames: frames, width: gridWidth)
+        buttons = contents.indices.map { index in
+            let origin = frames[index].origin
+            return zip(contents[index].buttons, layouts[index].buttons).map {
+                PointerMap.Button(command: $0, frame: $1.offsetBy(dx: origin.x, dy: origin.y))
+            }
+        }
+        // The tiles have moved: what the pointer is on is worked out afresh below.
+        (hovered, hoveredButton, hover.isHidden) = (nil, nil, true)
         withoutAnimation {
             while tiles.count < contents.count {
                 let tile = TileLayer()
@@ -100,12 +114,22 @@ final class TileGridView: NSView {
     /// Highlights the tile at `index`, or none. `scrollsIntoView` is for a move by key: the tile is brought into
     /// the part of a long list that shows.
     func select(_ index: Int?, scrollsIntoView: Bool) {
+        selected = index.flatMap { grid.frames.indices.contains($0) ? $0 : nil }
         withoutAnimation {
-            guard let index, grid.frames.indices.contains(index) else { return selection.isHidden = true }
+            showButtons()
+            guard let index = selected else { return selection.isHidden = true }
             selection.backgroundColor = NativeLook.selectionFill(isDark: isDark)
             selection.frame = grid.frames[index]
             selection.isHidden = false
             if scrollsIntoView { scrollView.contentView.scrollToVisible(grid.frames[index]) }
+        }
+    }
+
+    /// The window buttons are in colour on the selected tile and on the one under the pointer, and grey on the
+    /// rest. The button the pointer is on shows its symbol.
+    private func showButtons() {
+        for (index, tile) in tiles.enumerated() where index < grid.frames.count {
+            tile.showButtons(isActive: index == selected || index == hovered, hovered: index == hovered ? hoveredButton : nil)
         }
     }
 
@@ -131,9 +155,13 @@ final class TileGridView: NSView {
 
     /// Lights up the tile at `index`, or none. It is drawn under the selection and is not the selection: a pick
     /// by key still takes the selected tile.
-    func hover(_ index: Int?) {
+    func hover(_ index: Int?, button: DesktopWindow.Command? = nil) {
+        let index = index.flatMap { grid.frames.indices.contains($0) ? $0 : nil }
+        guard index != hovered || button != hoveredButton || (index == nil) != hover.isHidden else { return }
+        (hovered, hoveredButton) = (index, index == nil ? nil : button)
         withoutAnimation {
-            guard let index, grid.frames.indices.contains(index) else { return hover.isHidden = true }
+            showButtons()
+            guard let index else { return hover.isHidden = true }
             hover.backgroundColor = NativeLook.hoverFill(isDark: isDark)
             hover.frame = grid.frames[index]
             hover.isHidden = false
@@ -165,7 +193,8 @@ final class TileGridView: NSView {
     private func hoverUnderPointer() {
         guard hoverPolicy.isAwake, let window else { return }
         let point = document.convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        hover(document.visibleRect.contains(point) ? grid.frames.firstIndex { $0.contains(point) } : nil)
+        let index = document.visibleRect.contains(point) ? grid.frames.firstIndex { $0.contains(point) } : nil
+        hover(index, button: index.flatMap { buttons[$0].first { $0.frame.contains(point) }?.command })
     }
 
     private func arrange(gridSize: CGSize, documentSize: CGSize) {

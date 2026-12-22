@@ -1,4 +1,5 @@
 import AppKit
+import DesktopModel
 @testable import Switcher
 import Testing
 import TestSupport
@@ -27,7 +28,7 @@ import TestSupport
             return TileContent(
                 windowID: content.windowID, title: content.title, icon: content.icon,
                 picture: SwitcherPresenter.picture(capture, windowSize: size, awaitsPictures: true), capture: capture,
-                isDimmed: content.isDimmed)
+                isDimmed: content.isDimmed, buttons: content.buttons)
         }
     }
 
@@ -38,7 +39,11 @@ import TestSupport
         ]
         return (0..<count).map { index in
             let (title, color) = apps[index % apps.count]
-            return TileContent(windowID: CGWindowID(100 + index), title: title, icon: icon(color), picture: .icon, isDimmed: index % 4 == 3)
+            // The third window is a dialog that can only be closed, the fifth offers no button at all.
+            let buttons: [DesktopWindow.Command] = index == 2 ? [.close] : index == 4 ? [] : DesktopWindow.Command.allCases
+            return TileContent(
+                windowID: CGWindowID(100 + index), title: title, icon: icon(color), picture: .icon, isDimmed: index % 4 == 3,
+                buttons: buttons)
         }
     }
 
@@ -131,6 +136,30 @@ import TestSupport
         #expect(first.first == 0 && first.count < 40)
         view.select(39, scrollsIntoView: true)
         #expect(view.tilesInView.contains(39) && !view.tilesInView.contains(0))
+    }
+
+    @Test func eachTilesButtonsAreWhereItsLayoutPutsThem() {
+        let view = TileGridView()
+        view.show(contents(5), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        #expect(view.buttons.map(\.count) == [3, 3, 1, 3, 0])
+        #expect(view.buttons[1].map(\.command) == [.close, .toggleMinimized, .toggleFullScreen])
+        let tile = view.grid.frames[1]
+        #expect(view.buttons[1][0].frame.origin == CGPoint(x: tile.minX + 12, y: tile.minY + 15))
+        #expect(view.buttons[1].allSatisfy { tile.contains($0.frame) })
+    }
+
+    @Test func drawsTheButtonUnderThePointerWithItsSymbol() throws {
+        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            let view = TileGridView()
+            let size = view.show(contents(7), TileStyle(metrics: metrics, isDark: appearance == .darkAqua, scale: 2))
+            view.select(1, scrollsIntoView: true)
+            view.hover(3, button: .close)
+            let bitmap = try #require(OffscreenRenderer.render(view, size: size, appearance: appearance))
+            if let folder = ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] {
+                let file = URL(fileURLWithPath: folder).appendingPathComponent("switcher-tiles-buttons-\(name).png")
+                try OffscreenRenderer.writePng(bitmap, to: file)
+            }
+        }
     }
 
     @Test func theViewportIsTheGridInsideThePadding() {

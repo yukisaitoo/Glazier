@@ -15,6 +15,11 @@ public struct SwitcherDesktop {
     /// `stopObserving` is called.
     public var observe: (@escaping @MainActor (DesktopChange) -> Void) -> Void
     public var stopObserving: () -> Void
+    /// Asks the window's app to close it, to minimise it or bring it back, or to make it full screen or not.
+    public var perform: (DesktopWindow.Command, CGWindowID) -> Void = { _, _ in }
+    /// Asks the app with this process ID to quit as its own Quit item does, or, with true, ends it without
+    /// asking. False when the request could not be sent.
+    public var quit: (pid_t, Bool) -> Bool = { _, _ in true }
     /// Whether pictures of windows will come: the app holds Screen Recording.
     public var capturesPictures: () -> Bool = { false }
     /// The window as it was last captured, if it ever was.
@@ -59,6 +64,16 @@ public struct SwitcherDesktop {
                 observation.map(Desktop.stopObserving)
                 observation = nil
             })
+        desktop.perform = { Desktop.perform($0, on: $1) }
+        desktop.quit = { processID, kills in
+            // This app quits the ordinary way: a kill would skip giving Command Tab back to macOS.
+            guard processID != ProcessInfo.processInfo.processIdentifier else {
+                NSApp.terminate(nil)
+                return true
+            }
+            guard let app = NSRunningApplication(processIdentifier: processID) else { return false }
+            return kills ? app.forceTerminate() : app.terminate()
+        }
         desktop.capturesPictures = { Desktop.capturesPictures }
         desktop.picture = { Desktop.picture(of: $0) }
         desktop.capturePictures = { Desktop.capturePictures($0, prioritized: $1) }

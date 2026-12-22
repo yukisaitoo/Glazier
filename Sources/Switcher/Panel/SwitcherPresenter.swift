@@ -137,6 +137,18 @@ final class SwitcherPresenter {
         return true
     }
 
+    /// Call before a command that may take the selected window out of the list. The selection then stays with
+    /// that window, and goes to a neighbour chosen now if the window goes. Returns the window, if one is selected.
+    func commitToAction(closesOneTab: Bool) -> DesktopWindow? {
+        selection.commitToAction(in: list, closesOneTab: closesOneTab)
+        return selectedWindow
+    }
+
+    /// The listed window with this ID, if the list still has it.
+    func window(_ windowID: CGWindowID) -> DesktopWindow? {
+        list.first { $0.id == windowID }
+    }
+
     func hide() {
         panel.dismiss()
         release()
@@ -166,7 +178,8 @@ final class SwitcherPresenter {
             return TileContent(
                 windowID: window.id, title: window.title, icon: icons.icon(of: window.processID, side: side),
                 picture: Self.picture(capture, windowSize: window.frame?.size, awaitsPictures: awaitsPictures),
-                capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp)
+                capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp,
+                buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isFullscreen: window.isFullscreen)
         }
         icons.keep(only: Set(list.map(\.processID)))
         let size = grid.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: scale))
@@ -181,7 +194,7 @@ final class SwitcherPresenter {
         onPointerMap(PointerMap(
             isOpen: true, panel: CGRect(origin: panelOrigin, size: grid.frame.size),
             viewport: grid.viewport.offsetBy(dx: panelOrigin.x, dy: panelOrigin.y), scrollOffset: grid.scrollOffset,
-            tiles: zip(list, grid.grid.frames).map { PointerMap.Tile(windowID: $0.id, frame: $1) }))
+            tiles: list.indices.map { PointerMap.Tile(windowID: list[$0].id, frame: grid.grid.frames[$0], buttons: grid.buttons[$0]) }))
     }
 
     private func iconArrived() {

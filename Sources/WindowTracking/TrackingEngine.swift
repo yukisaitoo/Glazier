@@ -29,6 +29,16 @@ public enum TrackingEngine {
         public let creationOrder: Int
         /// Every window of the tab group this one belongs to, itself included. Empty for a window with no tabs.
         public let tabSiblingIDs: [CGWindowID]
+        /// The commands the window's own title bar offers a button for, or would take without one.
+        public let offeredCommands: Set<WindowCommand>
+    }
+
+    /// What the three buttons of a window's title bar do.
+    public enum WindowCommand: Sendable, CaseIterable {
+        case close
+        /// Into the Dock, or back out of it.
+        case toggleMinimized
+        case toggleFullScreen
     }
 
     public struct SpacesRecord: Sendable, Equatable {
@@ -132,7 +142,32 @@ public enum TrackingEngine {
             appName: window.application.localizedName, title: window.title, frame: window.frame, spaceIDs: window.spaceIds,
             isMinimized: window.isMinimized, isFullscreen: window.isFullscreen, isOfHiddenApp: window.isHidden,
             isInactiveTab: window.isTabbed, focusRank: window.lastFocusOrder, creationOrder: window.creationOrder,
-            tabSiblingIDs: window.tabbedSiblingWids ?? [])
+            tabSiblingIDs: window.tabbedSiblingWids ?? [], offeredCommands: commands(window.offeredButtons))
+    }
+
+    private static func commands(_ buttons: TitleBarButtons) -> Set<WindowCommand> {
+        var commands = Set<WindowCommand>()
+        if buttons.contains(.close) { commands.insert(.close) }
+        if buttons.contains(.minimize) { commands.insert(.toggleMinimized) }
+        if buttons.contains(.fullscreen) { commands.insert(.toggleFullScreen) }
+        return commands
+    }
+
+    /// Asks a tracked window's app to close it, to put it in the Dock or take it out, or to make it full screen or
+    /// not. The calls that wait on the app are made off the main thread, each once, at most two per app at a
+    /// time. A window in full screen leaves it first and is closed or minimised a second later. The system
+    /// beeps for a window that cannot take the command: one whose app has not answered for it yet, or a tab
+    /// that is not showing, for the two toggles. Nothing is changed here: the list follows when macOS says
+    /// the window has changed. False, with nothing done, when the window is not tracked.
+    @discardableResult
+    public static func perform(_ command: WindowCommand, on windowID: CGWindowID) -> Bool {
+        guard let window = Windows.byWindowId[windowID] else { return false }
+        switch command {
+        case .close: window.close()
+        case .toggleMinimized: window.minDemin()
+        case .toggleFullScreen: window.toggleFullscreen()
+        }
+        return true
     }
 
     /// Call when a list of windows is about to be shown to the user. From the first call on, the order in which

@@ -188,6 +188,105 @@ class Window {
         if let cgWindowId { TrackingHooks.pictureArrived(cgWindowId) }
     }
 
+    /// Which window buttons the window's tile shows. Display only: the commands keep their own checks, so a
+    /// shortcut still reaches a window whose tile hides the button. Buttons never read count as offered.
+    var offeredButtons: TitleBarButtons {
+        let offered = semanticSurface?.titleBarButtons ?? .all
+        var shown = TitleBarButtons()
+        if canBeClosed() && offered.contains(.close) { shown.insert(.close) }
+        if canBeMinDeminOrFullscreened() { shown.formUnion(offered.intersection([.minimize, .fullscreen])) }
+        return shown
+    }
+
+    /// Closing presses the window's AX close button, so it needs an element too; see `canBeMinDeminOrFullscreened`.
+    func canBeClosed() -> Bool {
+        return !self.isWindowlessApp && (axUiElement != nil || ownWindow() != nil)
+    }
+
+    func close() {
+        guard canBeClosed() else {
+            NSSound.beep()
+            return
+        }
+        if let ownWindow = ownWindow() {
+            ownWindow.close()
+            return
+        }
+        guard let element = axUiElement else { return }
+        let wasFullscreen = self.isFullscreen
+        let pid = application.pid
+        let press = {
+            if let closeButton = try? element.attributes([kAXCloseButtonAttribute]).closeButton {
+                try? closeButton.performAction(kAXPressAction)
+            }
+        }
+        BackgroundWork.addCommand(pid: pid) {
+            if wasFullscreen {
+                try? element.setAttribute(kAXFullscreenAttribute, false)
+                // wait for the fullscreen exit animation to finish before pressing close
+                BackgroundWork.addCommand(pid: pid, afterSeconds: 1) { press() }
+            } else {
+                press()
+            }
+        }
+        // No optimistic removal: the window leaves Windows.list only when the OS confirms it's gone, and
+        // three signals can say so. The app's own AXUIElementDestroyed is normally first and is the only one
+        // that reaches a close while the window is minimized, hidden, on another Space or a background tab.
+        // The order-out (816) covers the on-screen close for an app that has never been seen to deliver a
+        // destroy, via an AX-liveness probe. The WindowServer's destroy (804) is the last backstop, and it can
+        // lag by seconds — measured 7.4s behind the destroy — or never fire for an app that retains its
+        // CGWindow. The switcher reflects OS state, never a predicted one.
+    }
+
+    /// Every one of these commands is an AX write. A window kept on WindowServer evidence alone has no
+    /// element to write to, so it fails safely with the same beep an ineligible window gets rather than
+    /// force-unwrapping nil.
+    func canBeMinDeminOrFullscreened() -> Bool {
+        return !self.isWindowlessApp && !self.isTabbed && (axUiElement != nil || ownWindow() != nil)
+    }
+
+    func minDemin() {
+        guard canBeMinDeminOrFullscreened() else {
+            NSSound.beep()
+            return
+        }
+        if let ownWindow = ownWindow() {
+            self.isMinimized ? ownWindow.deminiaturize(nil) : ownWindow.miniaturize(nil)
+            return
+        }
+        guard let element = axUiElement else { return }
+        let wasFullscreen = self.isFullscreen
+        let wasMinimized = self.isMinimized
+        let pid = application.pid
+        BackgroundWork.addCommand(pid: pid) {
+            if wasFullscreen {
+                try? element.setAttribute(kAXFullscreenAttribute, false)
+                // AX ignores minimizing during the fullscreen exit animation.
+                BackgroundWork.addCommand(pid: pid, afterSeconds: 1) {
+                    try? element.setAttribute(kAXMinimizedAttribute, true)
+                }
+            } else {
+                try? element.setAttribute(kAXMinimizedAttribute, !wasMinimized)
+            }
+        }
+    }
+
+    func toggleFullscreen() {
+        guard canBeMinDeminOrFullscreened() else {
+            NSSound.beep()
+            return
+        }
+        if let ownWindow = ownWindow() {
+            ownWindow.toggleFullScreen(nil)
+            return
+        }
+        guard let element = axUiElement else { return }
+        let wasFullscreen = self.isFullscreen
+        BackgroundWork.addCommand(pid: application.pid) {
+            try? element.setAttribute(kAXFullscreenAttribute, !wasFullscreen)
+        }
+    }
+
     /// `onFronted` runs on main once step 1 has fronted the target.
     func focus(_ onFronted: @escaping () -> Void = {}) {
         if let ownWindow = ownWindow() {

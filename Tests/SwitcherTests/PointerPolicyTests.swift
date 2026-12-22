@@ -8,8 +8,15 @@ import Testing
         viewport: CGRect(x: 120, y: 220, width: 300, height: 100), scrollOffset: 0,
         tiles: [
             .init(windowID: 1, frame: CGRect(x: 0, y: 0, width: 140, height: 100)),
-            .init(windowID: 2, frame: CGRect(x: 150, y: 0, width: 140, height: 100))
+            .init(
+                windowID: 2, frame: CGRect(x: 150, y: 0, width: 140, height: 100),
+                buttons: [
+                    .init(command: .close, frame: CGRect(x: 160, y: 50, width: 14, height: 14)),
+                    .init(command: .toggleMinimized, frame: CGRect(x: 181, y: 50, width: 14, height: 14))
+                ])
         ])
+    private let onClose = CGPoint(x: 285, y: 275)
+    private let onMinimize = CGPoint(x: 306, y: 275)
     private let onFirst = CGPoint(x: 130, y: 230)
     private let onSecond = CGPoint(x: 400, y: 230)
     private let onPadding = CGPoint(x: 105, y: 205)
@@ -50,6 +57,22 @@ import Testing
             _ = policy.handle(.down(.left), at: start, map: map)
             #expect(policy.handle(.upped(.left), at: outside, map: map) == .swallow)
         }
+    }
+
+    @Test func aClickOnAWindowButtonRunsItsCommandAndPicksNothing() {
+        let policy = Pointer()
+        #expect(policy.handle(.down(.left), at: onClose, map: map) == .swallow)
+        #expect(policy.handle(.upped(.left), at: onClose, map: map) == Verdict(swallows: true, effect: .command(.close, 2)))
+    }
+
+    @Test func aPressOnOneButtonThatEndsOnAnotherOrOnTheTileDoesNothing() {
+        let policy = Pointer()
+        _ = policy.handle(.down(.left), at: onClose, map: map)
+        #expect(policy.handle(.upped(.left), at: onMinimize, map: map) == .swallow)
+        _ = policy.handle(.down(.left), at: onClose, map: map)
+        #expect(policy.handle(.upped(.left), at: onSecond, map: map) == .swallow)
+        _ = policy.handle(.down(.left), at: onSecond, map: map)
+        #expect(policy.handle(.upped(.left), at: onClose, map: map) == .swallow)
     }
 
     @Test func aClickOnThePaddingDoesNothing() {

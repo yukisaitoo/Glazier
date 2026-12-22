@@ -1,4 +1,5 @@
 import CoreGraphics
+import DesktopModel
 
 /// What a mouse button does while the switcher's panel is up: whether the press reaches the app under the
 /// pointer, and what the switcher does with it. It runs on the tap thread and decides from the event and the
@@ -38,6 +39,8 @@ struct PointerPolicy: Equatable, Sendable {
         case pick(CGWindowID)
         /// The left button went down and came up outside the panel.
         case close
+        /// The left button went down and came up on this window button of the tile of this window.
+        case command(DesktopWindow.Command, CGWindowID)
     }
 
     struct Verdict: Equatable, Sendable {
@@ -66,11 +69,18 @@ struct PointerPolicy: Equatable, Sendable {
         case .upped(let button):
             guard let pressed = held.removeValue(forKey: button) else { return .pass }
             guard button == .left, map.isOpen else { return .swallow }
-            switch (pressed, map.place(of: point)) {
-            case (.outside, .outside): return Verdict(swallows: true, effect: .close)
-            case (.tile(let from), .tile(let onto)) where from == onto: return Verdict(swallows: true, effect: .pick(onto))
-            default: return .swallow
-            }
+            // A press acts only where it began: on the same tile, the same button, or outside as it began.
+            guard pressed == map.place(of: point) else { return .swallow }
+            return Verdict(swallows: true, effect: Self.effect(ofClickOn: pressed))
+        }
+    }
+
+    private static func effect(ofClickOn place: PointerMap.Place) -> Effect? {
+        switch place {
+        case .outside: .close
+        case .tile(let windowID): .pick(windowID)
+        case .button(let command, let windowID): .command(command, windowID)
+        case .panel: nil
         }
     }
 }

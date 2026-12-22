@@ -5,6 +5,9 @@ import DesktopModel
 /// picture or the app icon standing in for it. A tile is no view, so AppKit has nothing to walk, lay out or
 /// redraw per window when the panel opens.
 final class TileLayer: CALayer {
+    private let buttons = DesktopWindow.Command.allCases.map { _ in ImageLayer() }
+    /// What the tile shows now and how, kept for redrawing the window buttons.
+    private var shown: (content: TileContent, style: TileStyle)?
     private let icon = ImageLayer()
     private let title = CATextLayer()
     /// Behind the picture and of its size. The picture is clipped to its rounded corners, which would clip a
@@ -22,7 +25,7 @@ final class TileLayer: CALayer {
         title.alignmentMode = .left
         shadow.delegate = NoAnimationDelegate.shared
         NativeLook.roundThumbnail(picture)
-        [icon, title, shadow, picture].forEach(addSublayer)
+        (buttons + [icon, title, shadow, picture]).forEach(addSublayer)
     }
 
     override init(layer: Any) {
@@ -32,8 +35,15 @@ final class TileLayer: CALayer {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    @MainActor
     func show(_ content: TileContent, _ layout: TileLayout, at origin: CGPoint, _ style: TileStyle) {
         frame = CGRect(origin: origin, size: layout.size)
+        shown = (content, style)
+        for (index, button) in buttons.enumerated() {
+            button.isHidden = index >= layout.buttons.count
+            if index < layout.buttons.count { button.frame = layout.buttons[index] }
+        }
+        showButtons(isActive: false, hovered: nil)
         icon.show(content.icon, in: layout.icon)
         title.string = content.title
         title.font = NSFont.systemFont(ofSize: style.metrics.fontSize, weight: .medium)
@@ -56,8 +66,21 @@ final class TileLayer: CALayer {
         NativeLook.applyThumbnailShadow(shadow, size: layout.picture.size)
     }
 
+    /// Draws the window buttons in colour, for the selected tile and the one under the pointer, or grey, and the
+    /// one the pointer is on with its symbol.
+    @MainActor
+    func showButtons(isActive: Bool, hovered: DesktopWindow.Command?) {
+        guard let (content, style) = shown else { return }
+        for (command, button) in zip(content.buttons, buttons) {
+            button.contents = WindowButtonImage.image(WindowButtonImage.Look(
+                command: command, isActive: isActive, isHovered: command == hovered, isFullscreen: content.isFullscreen,
+                isDark: style.isDark, scale: style.scale))
+        }
+    }
+
     /// Lets go of the images of a tile that is not in use: they are the largest thing a tile holds.
     func clear() {
+        shown = nil
         icon.contents = nil
         picture.contents = nil
         capture = nil
