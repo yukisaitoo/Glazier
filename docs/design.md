@@ -29,7 +29,7 @@ This file is a starting point written in Phase 0. Phase 1 fills in the settings 
 
 ## Settings layout
 
-A sidebar, as System Settings has. General, Window Snapping, Spaces, Shortcuts, Permissions and About are built.
+A sidebar, as System Settings has. General, Window Snapping, Window Switcher, Spaces, Shortcuts, Permissions and About are built.
 
 The window is built as a Mac window is: the sidebar runs the full height with the close buttons on it, and the window's title is the name of the chosen page, drawn over the page. No page repeats its name as a heading.
 
@@ -43,7 +43,7 @@ Every state of each page is drawn in `build/gallery/index.html` after `scripts/g
 | --- | --- |
 | General | Open at Login, Show in menu bar. |
 | Window Snapping | The feature's switch, drag to snap, restore on drag away, repeat behaviour. Its shortcuts are on the Shortcuts page. |
-| Window Switcher | The feature's switch, appearance, what is shown, Dock previews, exceptions. Its shortcuts are on the Shortcuts page. |
+| Window Switcher | The feature's switch, whether it stays open when Command comes up, size, which screen, and the app exceptions: a row per app with a menu for what the exception does, and Add App. Dock previews come with their feature. Its keys cannot be changed, so none is on the Shortcuts page: the switch's own line names Command Tab. |
 | Spaces | Switch Spaces instantly (the whole feature), Transition (None or Quick slide), Also apply to trackpad swipes, Show the Space number after switching. Its shortcuts are on the Shortcuts page. |
 | Shortcuts | Every shortcut in the app on one page, and nowhere else. Related shortcuts share a box under a heading (Spaces, Window Snapping and so on), in one long page that scrolls. Each is a standard button: click it to record a new one, and click the small cross beside it to remove it. A shortcut with a problem gets one sentence under it that says what is wrong and what to do, and so does a shortcut that was just typed and turned down. Restore Defaults. |
 | Permissions | What is granted, what each grant enables, and an Open System Settings button for one that is missing. |
