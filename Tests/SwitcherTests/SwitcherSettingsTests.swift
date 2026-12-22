@@ -38,6 +38,16 @@ import TestSupport
         #expect(settings.showOn == .activeScreen)
     }
 
+    @Test func theBuiltInListIsNotStoredSoALaterVersionsListApplies() throws {
+        let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.theBuiltInListIsNotStored")
+        let store = SettingsStore(defaults: defaults)
+        SwitcherSettings(isEnabled: true, exceptions: [AppException(bundleIdentifier: "com.foo")]).write(to: store)
+        #expect(defaults.object(forKey: SwitcherSettings.exceptionsKey.name) != nil)
+        SwitcherSettings(isEnabled: true).write(to: store)
+        #expect(defaults.object(forKey: SwitcherSettings.exceptionsKey.name) == nil)
+        #expect(SwitcherSettings(from: store).exceptions == AppException.builtIn)
+    }
+
     @Test func aListTheUserEmptiedStaysEmpty() throws {
         let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.aListTheUserEmptiedStaysEmpty")
         SwitcherSettings(isEnabled: true, exceptions: []).write(to: SettingsStore(defaults: defaults))

@@ -18,7 +18,8 @@ public struct SwitcherSettings: Equatable, Sendable {
     public static let sizeKey = SettingKey(.switcher, "size", default: SwitcherMetrics.Size.medium.rawValue)
     /// Stored by name: `activeScreen`, `screenWithPointer` or `screenWithMenuBar`.
     public static let showOnKey = SettingKey(.switcher, "showOn", default: SwitcherScreenResolver.ShowOn.activeScreen.rawValue)
-    /// The exceptions as JSON text, readable with `defaults read`. Empty until the user changes the list.
+    /// The exceptions as JSON text, readable with `defaults read`. Only a list that differs from the built-in one
+    /// is stored, so that a user who never changed theirs gets the built-in list of whichever version runs.
     public static let exceptionsKey = SettingKey(.switcher, "exceptions", default: "")
 
     public init(
@@ -46,6 +47,7 @@ public struct SwitcherSettings: Equatable, Sendable {
         store.set(staysOpenOnRelease, for: Self.staysOpenOnReleaseKey)
         store.set(size.rawValue, for: Self.sizeKey)
         store.set(showOn.rawValue, for: Self.showOnKey)
+        guard exceptions != AppException.builtIn else { return store.reset(Self.exceptionsKey) }
         store.set(Self.json(for: exceptions), for: Self.exceptionsKey)
     }
 

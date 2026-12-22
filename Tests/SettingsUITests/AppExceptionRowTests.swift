@@ -17,9 +17,15 @@ import Testing
     }
 
     @Test func anEntryThatIsOnlyAboutDockPreviewsIsNotListed() {
-        let rows = AppExceptionRow.rows(for: AppException.builtIn)
-        #expect(!rows.contains { $0.id == "com.apple.FaceTime" })
-        #expect(rows.count == AppException.builtIn.count - 1)
+        let dockOnly = AppException(bundleIdentifier: "com.example.dock", isLeftOutOfDockPreviews: true)
+        let rows = AppExceptionRow.rows(for: AppException.builtIn + [dockOnly])
+        #expect(!rows.contains { $0.id == "com.example.dock" })
+        #expect(rows.count == AppException.builtIn.count)
+    }
+
+    @Test func faceTimeIsListedAsHidden() {
+        let row = AppExceptionRow.rows(for: AppException.builtIn).first { $0.id == "com.apple.FaceTime" }
+        #expect(row?.summary == "Hidden")
     }
 
     @Test func anAppAddedIsListedThoughItHasNoRuleYet() {

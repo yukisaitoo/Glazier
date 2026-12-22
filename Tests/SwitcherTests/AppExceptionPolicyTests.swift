@@ -79,6 +79,7 @@ import Testing
         #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.parallels.desktop.console", isFullScreen: true, exceptions: builtIn))
         #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.utmapp.UTM", isFullScreen: false, exceptions: builtIn))
         #expect(AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: "com.apple.FaceTime", exceptions: builtIn))
+        #expect(AppExceptionPolicy.hidesFromSwitcher(bundleID: "com.apple.FaceTime", exceptions: builtIn))
         #expect(!AppExceptionPolicy.hidesFromSwitcher(bundleID: "com.apple.finder", exceptions: builtIn))
     }
 }

@@ -23,10 +23,11 @@ public struct AppException: Codable, Equatable, Sendable {
         self.isLeftOutOfDockPreviews = isLeftOutOfDockPreviews
     }
 
-    /// The list a new user starts with. The remote desktop and virtual machine apps show another computer's
-    /// screen, and in full screen Command Tab is meant for that computer.
+    /// The list a new user starts with. FaceTime is left out of the switcher and of Dock previews. The remote
+    /// desktop and virtual machine apps show another computer's screen, and in full screen Command Tab is meant
+    /// for that computer.
     public static let builtIn: [AppException] = [
-        AppException(bundleIdentifier: "com.apple.FaceTime", isLeftOutOfDockPreviews: true),
+        AppException(bundleIdentifier: "com.apple.FaceTime", isHiddenFromSwitcher: true, isLeftOutOfDockPreviews: true),
         AppException(bundleIdentifier: "com.McAfee.McAfeeSafariHost", isHiddenFromSwitcher: true)
     ] + [
         "com.apple.ScreenSharing", "com.microsoft.rdc.macos", "com.teamviewer.TeamViewer", "org.virtualbox.app.VirtualBoxVM",
