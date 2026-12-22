@@ -23,9 +23,9 @@ import TestSupport
         }
     }
 
-    @Test func aNewUsersSwitcherIsOffAndStaysOpenWhenCommandComesUp() throws {
-        let store = SettingsStore(defaults: try TemporaryDefaults.empty("SwitcherSettingsTests.aNewUsersSwitcherIsOff"))
-        #expect(!SwitcherSettings(from: store).isEnabled)
+    @Test func aNewUsersSwitcherIsOnAndStaysOpenWhenCommandComesUp() throws {
+        let store = SettingsStore(defaults: try TemporaryDefaults.empty("SwitcherSettingsTests.aNewUsersSwitcherIsOn"))
+        #expect(SwitcherSettings(from: store).isEnabled)
         #expect(SwitcherSettings(from: store).staysOpenOnRelease)
     }
 
