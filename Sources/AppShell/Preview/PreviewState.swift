@@ -18,16 +18,13 @@ struct PreviewState: Equatable {
         var group: String?
         /// Set when the shortcut only works while that feature is on.
         var feature: Action.Feature?
-        /// False for a key that only counts while the switcher is open: it is not registered with macOS, so it is
-        /// not checked as a hotkey is.
-        var isGlobal = true
         var shortcut: Shortcut?
         let defaultShortcut: Shortcut?
 
         init(
-            id: String, title: String, group: String? = nil, feature: Action.Feature? = nil, isGlobal: Bool = true, shortcut: Shortcut?
+            id: String, title: String, group: String? = nil, feature: Action.Feature? = nil, shortcut: Shortcut?
         ) {
-            (self.id, self.title, self.group, self.feature, self.isGlobal) = (id, title, group, feature, isGlobal)
+            (self.id, self.title, self.group, self.feature) = (id, title, group, feature)
             (self.shortcut, defaultShortcut) = (shortcut, shortcut)
         }
 
@@ -98,7 +95,7 @@ struct PreviewState: Equatable {
         var features = Set<Action.Feature>()
         if spaces.isEnabled { features.insert(.spaces) }
         if snapping.isEnabled { features.insert(.snapping) }
-        let active = shortcuts.filter { slot in slot.isGlobal && (slot.feature.map(features.contains) ?? true) }
+        let active = shortcuts.filter { slot in slot.feature.map(features.contains) ?? true }
         let held = Dictionary(uniqueKeysWithValues: active.compactMap { slot in slot.shortcut.map { (slot.id, $0) } })
         let table = HotkeyTable(held)
         let rows = shortcuts.map { SettingsModel.ShortcutRow(id: $0.id, title: $0.title, group: $0.group, shortcut: $0.shortcut) }
@@ -110,6 +107,7 @@ struct PreviewState: Equatable {
     @MainActor
     func show(in model: SettingsModel) {
         (model.loginItem, model.showsMenuBarItem, model.spaces, model.snapping) = (loginItem, showsMenuBarItem, spaces, snapping)
+        model.switcher = switcher
         (model.accessibility, model.screenRecording) = (accessibility, screenRecording)
         model.shortcutRows = shortcutRows
         model.version = "Version 0.1.0"

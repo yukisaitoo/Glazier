@@ -16,9 +16,7 @@ public struct SettingsPageView: View {
         case .shortcuts: ShortcutsPage(model: model)
         case .permissions: PermissionsPage(model: model)
         case .about: AboutPage(version: model.version)
-        #if DEBUG
-        case .windowSwitcher: WindowSwitcherSketch()
-        #endif
+        case .windowSwitcher: WindowSwitcherPage(model: model)
         }
     }
 }

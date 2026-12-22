@@ -34,7 +34,6 @@ final class PreviewSession {
             },
             hidesTestAction: true
         )
-        settingsWindow.model.showsSketchPages = true
         connectWindows()
         refresh()
         picker = PreviewPicker { [weak self] in self?.show($0) }
@@ -49,6 +48,7 @@ final class PreviewSession {
         model.setShowsMenuBarItem = { [weak self] isShown in self?.change { $0.showsMenuBarItem = isShown } }
         model.setSpaces = { [weak self] spaces in self?.change { $0.spaces = spaces } }
         model.setSnapping = { [weak self] snapping in self?.change { $0.snapping = snapping } }
+        model.setSwitcher = { [weak self] switcher in self?.change { $0.switcher = switcher } }
         model.setShortcut = { [weak self] id, shortcut in self?.change { $0.setShortcut(id, shortcut) } }
         model.restoreDefaultShortcuts = { [weak self] in self?.change { $0.restoreDefaultShortcuts() } }
         model.grant = { [weak self] step in self?.changePermissions { $0.grant(step) } }

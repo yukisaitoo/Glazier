@@ -51,13 +51,12 @@ enum SettingsWindowProbe {
         return result
     }
 
-    /// Every page, sketches included, light and dark, as `window-<page>-<appearance>.png`, with `windows.tsv`
+    /// Every page, light and dark, as `window-<page>-<appearance>.png`, with `windows.tsv`
     /// listing them for the gallery. Run through `scripts/gallery.sh --captures`.
     static func captureEveryPage(into folder: URL) async -> CapturesResult {
         var result = CapturesResult(frontmostBefore: frontmostApp)
         let window = SettingsWindow()
         PreviewState().show(in: window.model)
-        window.model.showsSketchPages = true
         let number = window.showAtBack()
         for page in SettingsPage.allCases {
             window.model.page = page

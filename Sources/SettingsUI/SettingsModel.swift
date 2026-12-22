@@ -3,28 +3,18 @@ import Permissions
 import Settings
 import Snapping
 import SpaceSwitching
+import Switcher
 
 public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     case general
     case windowSnapping
-    #if DEBUG
     case windowSwitcher
-    #endif
     case spaces
     case shortcuts
     case permissions
     case about
 
     public var id: Self { self }
-
-    /// Whether the page is a sketch: its feature is not built, its controls do nothing, and only the preview lists it.
-    var isSketch: Bool {
-        #if DEBUG
-        self == .windowSwitcher
-        #else
-        false
-        #endif
-    }
 
     public var title: String {
         switch self {
@@ -34,9 +24,7 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         case .permissions: "Permissions"
         case .about: "About"
         case .windowSnapping: "Window Snapping"
-        #if DEBUG
         case .windowSwitcher: "Window Switcher"
-        #endif
         }
     }
 
@@ -48,9 +36,7 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         case .permissions: "lock.shield"
         case .about: "info.circle"
         case .windowSnapping: "rectangle.split.2x1"
-        #if DEBUG
         case .windowSwitcher: "macwindow.on.rectangle"
-        #endif
         }
     }
 }
@@ -94,18 +80,16 @@ public final class SettingsModel {
     public var shortcutRows: [ShortcutRow] = []
     public var spaces = SpaceSettings(isEnabled: false, isSmooth: false, overridesSwipe: false, detectsOverlays: true)
     public var snapping = SnapSettings(isEnabled: false)
+    public var switcher = SwitcherSettings(isEnabled: false)
     public var accessibility = PermissionStatus.notGranted
     public var screenRecording = PermissionStatus.notGranted
     public var version = ""
-    #if DEBUG
-    /// Lists the sketch pages in the sidebar. Only the preview turns it on.
-    public var showsSketchPages = false
-    #endif
 
     public var setLoginItem: (Bool) -> Void = { _ in }
     public var setShowsMenuBarItem: (Bool) -> Void = { _ in }
     public var setSpaces: (SpaceSettings) -> Void = { _ in }
     public var setSnapping: (SnapSettings) -> Void = { _ in }
+    public var setSwitcher: (SwitcherSettings) -> Void = { _ in }
     public var setShortcut: (_ id: String, Shortcut?) -> Void = { _, _ in }
     public var restoreDefaultShortcuts: () -> Void = {}
     /// Called when a shortcut field starts and stops listening for keys.
@@ -115,11 +99,5 @@ public final class SettingsModel {
     public init() {}
 
     /// The pages the sidebar lists, top to bottom.
-    var pages: [SettingsPage] {
-        #if DEBUG
-        SettingsPage.allCases.filter { showsSketchPages || !$0.isSketch }
-        #else
-        SettingsPage.allCases
-        #endif
-    }
+    var pages: [SettingsPage] { SettingsPage.allCases }
 }

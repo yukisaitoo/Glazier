@@ -181,6 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         model.setSpaces = { [weak self] in self?.applySpaceSettings($0) }
         model.setSnapping = { [weak self] in self?.applySnapSettings($0) }
+        model.setSwitcher = { [weak self] in self?.applySwitcherSettings($0) }
         model.setRecording = { [weak self] in self?.hotkeys?.isPaused = $0 }
         model.grant = { [weak self] in self?.grant($0) }
         dispatcher.setHandler(for: .openSettings) { [weak self] in
@@ -195,6 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.showsMenuBarItem = settings.value(MenuBarItem.isShownKey)
         model.spaces = SpaceSettings(from: settings)
         model.snapping = SnapSettings(from: settings)
+        model.switcher = SwitcherSettings(from: settings)
         // Read from the settings, not from the table: the table leaves out a feature that is off.
         let problems = hotkeyTable.problems(systemShortcuts: SystemShortcuts.enabled())
         model.shortcutRows = ShortcutAdvice.adding(

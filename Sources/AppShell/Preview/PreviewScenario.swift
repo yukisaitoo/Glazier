@@ -29,8 +29,8 @@ struct PreviewScenario: Identifiable, Equatable {
     /// The ID of the shortcut row whose button starts out listening for keys.
     var recordsShortcutOf: String?
 
-    static let all: [PreviewScenario] = onboarding + menu + general + snapping + spaces + spaceNumber + switcher + shortcuts + permissions
-        + about + sketches
+    static let all: [PreviewScenario] = onboarding + menu + general + snapping + spaces + spaceNumber + switcherPage + switcher
+        + shortcuts + permissions + about
 
     private static func scenario(
         _ id: String, _ group: String, _ title: String, _ surface: Surface, hint: String? = nil,
@@ -104,13 +104,25 @@ struct PreviewScenario: Identifiable, Equatable {
         + "one brings nothing forward. Tab and the arrow keys move, Return and Escape close. A click does nothing yet. The picture "
         + "shows the glass as a flat fill."
 
+    private static let switcherPage = [
+        scenario("switcher-page-off", "Window Switcher", "Off", .settings(.windowSwitcher)) { $0.switcher.isEnabled = false },
+        scenario("switcher-page-on", "Window Switcher", "On", .settings(.windowSwitcher)),
+        scenario("switcher-page-picks-on-release", "Window Switcher", "On, releasing Command chooses", .settings(.windowSwitcher)) {
+            $0.switcher.staysOpenOnRelease = false
+        }
+    ]
+
     private static let switcher = [
-        scenario("switcher-few", "Window switcher", "A few windows", .switcher(windows: 5), hint: switcherHint),
-        scenario("switcher-rows", "Window switcher", "More than one row", .switcher(windows: 12), hint: switcherHint),
-        scenario("switcher-many", "Window switcher", "More windows than fit", .switcher(windows: 40), hint: switcherHint),
-        scenario("switcher-small", "Window switcher", "Small", .switcher(windows: 12), hint: switcherHint) { $0.switcher.size = .small },
-        scenario("switcher-large", "Window switcher", "Large", .switcher(windows: 12), hint: switcherHint) { $0.switcher.size = .large },
-        scenario("switcher-empty", "Window switcher", "No windows", .switcher(windows: 0), hint: switcherHint)
+        scenario("switcher-few", "Window switcher panel", "A few windows", .switcher(windows: 5), hint: switcherHint),
+        scenario("switcher-rows", "Window switcher panel", "More than one row", .switcher(windows: 12), hint: switcherHint),
+        scenario("switcher-many", "Window switcher panel", "More windows than fit", .switcher(windows: 40), hint: switcherHint),
+        scenario("switcher-small", "Window switcher panel", "Small", .switcher(windows: 12), hint: switcherHint) {
+            $0.switcher.size = .small
+        },
+        scenario("switcher-large", "Window switcher panel", "Large", .switcher(windows: 12), hint: switcherHint) {
+            $0.switcher.size = .large
+        },
+        scenario("switcher-empty", "Window switcher panel", "No windows", .switcher(windows: 0), hint: switcherHint)
     ]
 
     // Key codes: 123 and 124 are the left and right arrow keys, 43 is the comma key.
@@ -159,14 +171,5 @@ struct PreviewScenario: Identifiable, Equatable {
     ]
 
     private static let about = [scenario("about", "About", "About", .settings(.about))]
-
-    private static let sketchHint = "A sketch of what is not built: the controls move and nothing is behind them."
-
-    private static let sketches = [
-        scenario("sketch-window-switcher", "Sketches", "Window Switcher page", .settings(.windowSwitcher), hint: sketchHint),
-        scenario("sketch-shortcuts", "Sketches", "Every shortcut the finished app has", .settings(.shortcuts), hint: sketchHint) {
-            $0.shortcuts = PreviewState.ShortcutSlot.finishedApp
-        }
-    ]
 }
 #endif

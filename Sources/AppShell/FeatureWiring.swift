@@ -36,6 +36,23 @@ extension AppDelegate {
         switcherLog.info("window switcher started")
     }
 
+    /// Saves the settings and makes the running app match them: the switcher itself, its hotkey, and whose
+    /// Command Tab it is.
+    func applySwitcherSettings(_ switcherSettings: SwitcherSettings) {
+        switcherSettings.write(to: settings)
+        if !switcherSettings.isEnabled, let windowSwitcher {
+            windowSwitcher.stop()
+            self.windowSwitcher = nil
+            dispatcher.removeHandler(for: .showSwitcher)
+        }
+        windowSwitcher?.update(switcherSettings)
+        let wasRunning = windowSwitcher != nil
+        if hasStarted { startSwitcher() }
+        // The hotkey follows the switcher: registered when it has just started, gone when it has just stopped.
+        shortcutsChanged()
+        if windowSwitcher == nil { SystemCommandTab.giveBack() } else if !wasRunning { takeSystemCommandTab() }
+    }
+
     /// Takes Command Tab from macOS once the hotkey for it is registered. Without the hotkey the keys stay macOS's.
     func takeSystemCommandTab() {
         guard windowSwitcher != nil else { return }
