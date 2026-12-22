@@ -61,5 +61,5 @@ The general comment rules are in the user-level instructions. In this repo:
 ## Identity
 
 - Bundle ID `com.yukisaitoo.Glazier`. Signed with the `Local Self-Signed` certificate, hardened runtime, no sandbox, not notarized.
-- Code derived from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`. Code derived from Rectangle stays inside `Snapping`. Record every port in `docs/upstream.md` and keep `NOTICES.md` current.
+- Code carried over from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`. Code carried over from Rectangle stays inside `Snapping`. Code written fresh after an upstream's behaviour may sit in another module, and code from InstantSpaceSwitcher has no one home: the rule under the table in `docs/upstream.md` names the modules. Record every port in `docs/upstream.md` and keep `NOTICES.md` current.
 - No file in the repo holds an absolute path.

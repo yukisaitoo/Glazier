@@ -64,6 +64,8 @@ cp Resources/Info.plist "${APP}/Contents/Info.plist"
 # See docs/research/app-icon.md "actool compiles an icon document straight into a bundle's resources".
 xcrun actool Resources/AppIcon.icon --compile "${APP}/Contents/Resources" --app-icon AppIcon \
   --platform macosx --minimum-deployment-target 27.0 --output-partial-info-plist /dev/null >/dev/null
+# The MIT licences in NOTICES.md ask for their notice in every copy, so a built app carries both files.
+cp LICENSE NOTICES.md "${APP}/Contents/Resources/"
 /usr/libexec/PlistBuddy -c "Add :GitCommitHash string $(git rev-parse --short HEAD 2>/dev/null || echo unknown)" "${APP}/Contents/Info.plist"
 
 # --options runtime: hardened runtime.

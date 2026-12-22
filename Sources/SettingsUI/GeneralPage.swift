@@ -11,10 +11,7 @@ struct GeneralPage: View {
                 if let loginItemNote { Text(loginItemNote) }
             }
             .disabled(model.loginItem == .unavailable)
-            Toggle(isOn: Binding { model.showsMenuBarItem } set: { model.setShowsMenuBarItem($0) }) {
-                Text("Show in menu bar")
-                if !model.showsMenuBarItem { Text("To get back to Settings, open Glazier again from Finder or Spotlight.") }
-            }
+            Toggle("Show in menu bar", isOn: Binding { model.showsMenuBarItem } set: { model.setShowsMenuBarItem($0) })
         }
         .formStyle(.grouped)
     }
