@@ -92,9 +92,8 @@ extension AppDelegate {
                 snapper.press(layout, cyclesSizes: SnapSettings(from: settings).cyclesSizes)
             }
         }
-        dragSnapper?.restoresSize = snapSettings.restoresSizeOnDrag
         guard snapSettings.snapsOnDrag, dragSnapper == nil, let eventTaps else { return }
-        dragSnapper = DragSnapper(taps: eventTaps, snapper: snapper, restoresSize: snapSettings.restoresSizeOnDrag)
+        dragSnapper = DragSnapper(taps: eventTaps, snapper: snapper)
         if dragSnapper == nil {
             Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "snapping")
                 .error("macOS refused the mouse tap, so drag to snap is off")

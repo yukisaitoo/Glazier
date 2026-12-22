@@ -16,12 +16,10 @@ public final class DragSnapper {
     /// As they were when the button last went down.
     private var displays: [DesktopDisplay] = []
     private var pressedWindow: CGWindowID = 0
-    /// Whether a snapped window that is dragged away gets its earlier size back.
-    public var restoresSize: Bool
 
     /// Nil when macOS will not create the tap, which listens to the left mouse button and swallows nothing.
-    public init?(taps: EventTapService, snapper: Snapper, restoresSize: Bool) {
-        (self.taps, self.snapper, self.restoresSize) = (taps, snapper, restoresSize)
+    public init?(taps: EventTapService, snapper: Snapper) {
+        (self.taps, self.snapper) = (taps, snapper)
         let tracker = DragTracker()
         let events = [CGEventType.leftMouseDown, .leftMouseDragged, .leftMouseUp].reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
         tap = taps.add(at: .cgSessionEventTap, events: events, canSwallow: false) { [inbox, weak self] type, event in
@@ -61,7 +59,7 @@ public final class DragSnapper {
         for effect in effects {
             switch effect {
             case .dragBegan(let press):
-                if restoresSize { snapper.giveBackSize(to: press) }
+                snapper.giveBackSize(to: press)
             case .forgetSnap(let windowID):
                 snapper.forgetSnap(of: windowID)
             case .showPreview(let area):

@@ -9,17 +9,16 @@ struct SnapSettingsTests {
         #expect(SnapSettings(from: store).cyclesSizes)
     }
 
-    @Test func draggingToAnEdgeSnapsAndDraggingAwayRestoresUntilTurnedOff() throws {
+    @Test func draggingToAnEdgeSnapsUntilTurnedOff() throws {
         let store = SettingsStore(defaults: try TemporaryDefaults.empty("SnapSettingsTests.draggingToAnEdgeSnaps"))
         #expect(SnapSettings(from: store).snapsOnDrag)
-        #expect(SnapSettings(from: store).restoresSizeOnDrag)
     }
 
     @Test func everySettingIsReadBackAsWritten() throws {
         let defaults = try TemporaryDefaults.empty("SnapSettingsTests.everySettingIsReadBackAsWritten")
         let both = [
-            SnapSettings(isEnabled: true, cyclesSizes: false, snapsOnDrag: true, restoresSizeOnDrag: false),
-            SnapSettings(isEnabled: false, cyclesSizes: true, snapsOnDrag: false, restoresSizeOnDrag: true)
+            SnapSettings(isEnabled: true, cyclesSizes: false, snapsOnDrag: true),
+            SnapSettings(isEnabled: false, cyclesSizes: true, snapsOnDrag: false)
         ]
         for written in both {
             written.write(to: SettingsStore(defaults: defaults))

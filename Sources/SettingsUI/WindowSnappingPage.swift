@@ -15,8 +15,6 @@ struct WindowSnappingPage: View {
             Group {
                 Section {
                     Toggle("Snap windows dragged to a screen edge", isOn: binding(\.snapsOnDrag))
-                    Toggle("Restore size when a snapped window is dragged away", isOn: binding(\.restoresSizeOnDrag))
-                        .disabled(!model.snapping.snapsOnDrag)
                 }
                 Section {
                     Toggle(isOn: binding(\.cyclesSizes)) {
