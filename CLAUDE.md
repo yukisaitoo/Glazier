@@ -7,14 +7,13 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 ## Commands
 
 - `scripts/check.sh`: build, lint, test. Run before every commit.
-- `scripts/build.sh`: build and sign `build/Glazier Dev.app`. Start it with `open`, never by running the binary.
+- `scripts/build.sh`: build and sign the app at `build/Glazier.app`. Start it with `open`, never by running the binary. With `--test` it builds the test copy at `build/test/Glazier.app`: the app with the probes and the preview compiled in, under the app's bundle ID, settings and permissions. The test copy only runs with `--probe` or `--preview`, and the scripts that need it build it.
 - `scripts/render.sh <dir>`: write offscreen UI renders as PNGs for review.
 - `scripts/gallery.sh`: draw every preview scenario offscreen and write `build/gallery/index.html`. With `--captures` it also captures the real settings window, which sits behind the other windows for about 20 seconds: say so first.
-- `open -n "build/Glazier Dev.app" --args --preview`: the real windows on made-up data, with a scenario picker. It brings windows forward, so the owner starts it. A new state worth looking at is a new entry in `PreviewScenario.all`.
+- `scripts/build.sh --test`, then `open -n "build/test/Glazier.app" --args --preview`: the real windows on made-up data, with a scenario picker. It brings windows forward, so the owner starts it. A new state worth looking at is a new entry in `PreviewScenario.all`.
 - `scripts/icon.sh Resources`: draw the app icon to PNGs in `build/icon` as macOS shows it. The icon is `Resources/AppIcon.icon`: edit its SVG layers and `icon.json` by hand.
-- `scripts/action.sh <name>`: run an action in the running dev build through the control channel. No keys, no windows.
 - `scripts/doctor.sh`: read-only report on permissions, private APIs, event taps and whether window tracking agrees with macOS. Run it after a macOS update. Never add `--key-tap` without the owner's go-ahead: macOS may show a permission prompt.
-- `scripts/probe-*.sh`: live checks run by the dev build (`--probe`). They put a window on screen, so say so before running one. `probe-virtual-display.sh` changes the screen resolution while it runs: never run it without the owner's go-ahead for that run. The same holds for `probe-command-tab.sh` and `probe-switcher-keys.sh`, which switch macOS's Command Tab off while they run.
+- `scripts/probe-*.sh`: live checks run by the test copy (`--probe`), beside the app in use. A probe may read the app's settings and never writes them. They put a window on screen, so say so before running one. `probe-virtual-display.sh` changes the screen resolution while it runs: never run it without the owner's go-ahead for that run. The same holds for `probe-command-tab.sh` and `probe-switcher-keys.sh`, which switch macOS's Command Tab off while they run.
 - Don't open Xcode to develop. There is no Xcode project. Xcode must be installed all the same: `scripts/build.sh` and `scripts/icon.sh` use tools that ship inside it.
 
 ## Where things are
@@ -56,7 +55,7 @@ The general comment rules are in the user-level instructions. In this repo:
 
 - New tests use Swift Testing. Tests carried over from AltTab stay XCTest.
 - A UI change comes with an offscreen render test, and the renders are looked at before and after.
-- Tests never read or write real settings. Dev builds use the bundle ID `com.yukisaitoo.Glazier.dev`.
+- Tests never read or write real settings.
 
 ## Identity
 

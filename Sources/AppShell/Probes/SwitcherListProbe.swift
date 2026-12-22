@@ -8,7 +8,7 @@ import Switcher
 /// window switcher would show now, in its order, with the window the selection would start on. Beside it: the
 /// tracked windows the list leaves out and why, and every ordinary window macOS has on screen that is not in the
 /// list though nothing says to leave it out, which is the fault this probe looks for. It shows nothing and moves
-/// nothing. The exceptions are the ones saved in the dev build's settings.
+/// nothing. The exceptions are the ones saved in the app's settings.
 @MainActor
 enum SwitcherListProbe {
     struct Entry: Encodable {

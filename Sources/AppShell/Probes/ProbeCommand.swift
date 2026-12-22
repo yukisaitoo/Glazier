@@ -1,12 +1,10 @@
 #if DEBUG
 import Foundation
 
-/// A one-shot job a dev build does instead of starting the menu bar app:
-/// `open -n -g -W "build/Glazier Dev.app" --args --probe <name> --out <file> ...`, or `--action <name> --out <file>`
-/// to run an action in the copy that is already running.
+/// A one-shot job the test copy of the app does and then quits:
+/// `open -n -g -W "build/test/Glazier.app" --args --probe <name> --out <file> ...`.
 /// The result is written to the file as JSON, because an app started through `open` has no terminal to print to.
 enum ProbeCommand: Equatable {
-    case sendAction(name: String, output: String)
     case permissions(request: Bool, output: String)
     case windowMove(pid: Int32, output: String)
     case snap(windowID: UInt32, output: String)
@@ -28,15 +26,11 @@ enum ProbeCommand: Equatable {
         let message: String
     }
 
-    /// Returns nil when the arguments ask for neither a probe nor an action.
+    /// Returns nil when the arguments ask for no probe.
     static func parse(_ arguments: [String]) throws(ArgumentError) -> ProbeCommand? {
-        for flag in ["--probe", "--action"] where arguments.contains(flag) && value(after: flag, in: arguments) == nil {
-            throw ArgumentError(message: "\(flag) needs a name")
-        }
-        let action = value(after: "--action", in: arguments)
-        guard let name = value(after: "--probe", in: arguments) ?? action else { return nil }
+        guard arguments.contains("--probe") else { return nil }
+        guard let name = value(after: "--probe", in: arguments) else { throw ArgumentError(message: "--probe needs a name") }
         guard let output = value(after: "--out", in: arguments) else { throw ArgumentError(message: "--out <file> is required") }
-        if let action { return .sendAction(name: action, output: output) }
         return try probe(named: name, arguments, output: output)
     }
 

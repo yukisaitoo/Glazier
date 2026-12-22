@@ -51,7 +51,7 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 
 - **Rule:** `CGSCopyManagedDisplaySpaces` returns one dictionary per display. `"Display Identifier"` is a UUID string. `"Spaces"` is an array of Space dictionaries. `"Current Space"` is one Space dictionary. In a Space dictionary, `"ManagedSpaceID"` is its number and `"type"` is 0 for an ordinary desktop and 4 for a full-screen Space. A full-screen Space appears in the list of the display its window is on, after the ordinary ones.
 - **Evidence:** Read through `DesktopSnapshotProbe`. This Mac reported three type 0 Spaces for the built-in display, and a fourth of type 4 while a window was in full screen.
-- **How verified:** `VERIFIED (command)`: `open -n -g -W "build/Glazier Dev.app" --args --probe desktop-snapshot --out <file>`, field `displaySpaces`. Compare with the number of desktops shown in Mission Control.
+- **How verified:** `VERIFIED (command)`: `open -n -g -W "build/test/Glazier.app" --args --probe desktop-snapshot --out <file>`, field `displaySpaces`. Compare with the number of desktops shown in Mission Control.
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Recheck when:** any macOS update.
 - **Relied on by:** `DesktopSnapshotProbe` now. `DesktopModel` and `SpaceSwitching` later. Other keys in these dictionaries have not been looked at.

@@ -2,7 +2,7 @@
 
 What a test can do to a real window on the real desktop without disturbing whoever is using the Mac. These are the facts tier T4 in `docs/testing.md` rests on.
 
-The tools: `GlazierFixture` opens one plain window in a separate process. A dev build started with `--probe` runs one check and writes its result as JSON. `scripts/probe-window-move.sh` ties them together.
+The tools: `GlazierFixture` opens one plain window in a separate process. The test copy of the app (`scripts/build.sh --test`) started with `--probe` runs one check and writes its result as JSON. `scripts/probe-window-move.sh` ties them together.
 
 ## Moving and resizing a window through Accessibility does not bring it forward
 
@@ -24,12 +24,12 @@ The tools: `GlazierFixture` opens one plain window in a separate process. A dev 
 - **Relied on by:** `GlazierFixture`, which defaults to the back.
 - **Limits of the evidence:** "Behind" was behind a single window. If the desktop is showing, the fixture window is visible on it.
 
-## Starting the dev build with `open -g` does not bring it forward
+## Starting the app with `open -g` does not bring it forward
 
 - **Rule:** `open -n -g -W <app> --args ...` starts a new copy in the background and waits for it to quit. The probe recorded the front app after it had started, and it was the app the owner was using, not Glazier.
 - **How verified:** `VERIFIED (command)`: `scripts/probe-window-move.sh`, field `frontmostBefore`.
 - **Verified on:** macOS 27.2, 2026-12-17.
-- **Relied on by:** every script that starts the dev build for a test.
+- **Relied on by:** every script that starts the test copy.
 
 ## The window list is readable without Screen Recording
 

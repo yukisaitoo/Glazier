@@ -25,7 +25,12 @@ enum CommandTabProbe {
         case "state":
             write(result)
         case "repair":
-            SystemCommandTab.repair()
+            // With the app running, Command Tab is off because the app holds it, and nothing is broken.
+            if OtherCopies.includeTheApp {
+                result.error = "Glazier is running and holds Command Tab: quit it, or turn its window switcher off"
+            } else {
+                SystemCommandTab.repair()
+            }
             write(result)
         case "take-quit", "take-wait", "take-trap":
             guard result.wasOnAtStart else {

@@ -6,7 +6,7 @@ import SettingsUI
 import SpaceSwitching
 import Switcher
 
-/// What a dev build runs when it is started with `--preview`: the app's real windows and menu on made-up data,
+/// What the test copy of the app runs when it is started with `--preview`: the app's real windows and menu on made-up data,
 /// for looking at states that are hard to reach for real. It starts no permission tracking, hotkeys, event taps
 /// or Space switching, reads and writes no setting, and leaves a running copy of the app alone. Every click
 /// changes a `PreviewState` and nothing else.
@@ -33,8 +33,7 @@ final class PreviewSession {
             showAbout: {
                 settingsWindow.model.page = .about
                 settingsWindow.show()
-            },
-            hidesTestAction: true
+            }
         )
         connectWindows()
         refresh()
@@ -45,8 +44,8 @@ final class PreviewSession {
     private func connectWindows() {
         let model = settingsWindow.model
         model.setLoginItem = { [weak self] isOn in self?.change { $0.setLoginItem(isOn) } }
-        // Only the page changes. macOS keeps a menu bar item's visibility in the app's settings, which a running
-        // dev build shares. See docs/research/preferences.md "macOS keeps a menu bar item's visibility in the app's settings".
+        // Only the page changes. macOS keeps a menu bar item's visibility in the app's settings, which the running
+        // app shares. See docs/research/preferences.md "macOS keeps a menu bar item's visibility in the app's settings".
         model.setShowsMenuBarItem = { [weak self] isShown in self?.change { $0.showsMenuBarItem = isShown } }
         model.setSpaces = { [weak self] spaces in self?.change { $0.spaces = spaces } }
         model.setSnapping = { [weak self] snapping in self?.change { $0.snapping = snapping } }

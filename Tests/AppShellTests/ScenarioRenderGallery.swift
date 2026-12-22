@@ -53,8 +53,7 @@ import TestSupport
         let state = scenario.state
         switch scenario.surface {
         case .menu:
-            let entries = MenuBarItem.entries(
-                offersSetup: state.offersSetup, offersScreenRecording: state.offersScreenRecording, hidesTestAction: true)
+            let entries = MenuBarItem.entries(offersSetup: state.offersSetup, offersScreenRecording: state.offersScreenRecording)
             let items = entries.map { $0 == .separator ? "---" : $0.title }.joined(separator: "\n") + "\n"
             try items.write(to: folder.appendingPathComponent("\(scenario.id).txt"), atomically: true, encoding: .utf8)
             return "text"

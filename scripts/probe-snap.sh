@@ -19,7 +19,8 @@ rm -f "$OUT" "$LOG" "$READY"
 
 "$(swift build --disable-sandbox --show-bin-path)/GlazierFixture" "$@" >"$READY" &
 FIXTURE=$!
-/usr/bin/log stream --level debug --style compact --predicate 'subsystem == "com.yukisaitoo.Glazier"' >"$LOG" 2>&1 &
+/usr/bin/log stream --level debug --style compact \
+  --predicate 'subsystem == "com.yukisaitoo.Glazier" AND processImagePath CONTAINS "/build/test/"' >"$LOG" 2>&1 &
 STREAM=$!
 trap 'kill "$FIXTURE" "$STREAM" 2>/dev/null || true' EXIT
 for _ in $(seq 1 50); do

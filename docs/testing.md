@@ -11,14 +11,13 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 | `scripts/check.sh` | Build with warnings as errors, lint, run every T1 to T3 test. Run before every commit. | seconds |
 | `swift test --disable-sandbox` | Tests only. | seconds |
 | `swift test --disable-sandbox --filter <Name>` | One test or suite. | seconds |
-| `scripts/build.sh` | Build, bundle and sign the app at `build/Glazier.app`. With `--test`, the test copy at `build/test/Glazier.app`: the same app, same bundle ID, with the probes, the preview and the control channel compiled in. The scripts below build it themselves. | under a minute |
+| `scripts/build.sh` | Build, bundle and sign the app at `build/Glazier.app`. With `--test`, the test copy at `build/test/Glazier.app`: the same app, same bundle ID, with the probes and the preview compiled in. It only runs with `--probe` or `--preview`. The scripts below build it themselves. | under a minute |
 | `scripts/render.sh <dir>` | Write the offscreen UI renders as PNGs into a folder, for visual review. With `GLAZIER_RENDER_CONTRAST=1`, the settings pages and onboarding are drawn with increased contrast. | seconds |
 | `scripts/gallery.sh` | T3. Draw every preview scenario offscreen, light and dark, and write `build/gallery/index.html`. Shows no windows. With `--captures`, also T4: the test copy of the app shows the real settings window behind every other window and captures each page in both appearances. | under a minute. With `--captures`, the window is up for about 20 seconds |
 | `open -n "build/test/Glazier.app" --args --preview` | T5, by the owner. The test copy of the app shows the app's real windows and menu on made-up data, with a picker that puts them into each scenario. It starts no hotkeys, taps or permission tracking and saves nothing. It brings windows forward, so the owner starts it. Close the picker to quit. | until quit |
 | `scripts/icon.sh Resources` | Draw the app icon to PNGs in `build/icon` as macOS shows it, light and dark. Shows no windows. | seconds |
 | `scripts/probe-permissions.sh` | Print which permissions the app holds. `--request` makes macOS show its prompts. | seconds |
 | `scripts/probe-virtual-display.sh` | **Disruptive.** Adds a virtual display for about 10 seconds. The built-in screen's resolution changes while it is attached. Ask first. | about 20 seconds |
-| `scripts/action.sh <name>` | T4. Runs an action in the dev build that is already running, through the control channel, and prints the reply. No keys, no windows. Start the dev build first with `open -g "build/test/Glazier.app"`. | about a second |
 | `scripts/doctor.sh` | T4. The test copy of the app reads its permissions, calls each private API, creates and removes one event tap that sees no keyboard or pointer input, reads the Dock's row of icons through Accessibility, reads whether macOS answers Command Tab, starts window tracking and compares it with macOS, and prints a report. Changes nothing, shows nothing. With `--key-tap` it also listens to the keyboard for a moment, which may make macOS show a permission prompt: ask first. | about 10 seconds |
 | `open -n -g -W "build/test/Glazier.app" --args --probe accessibility-outline --pid <pid> --depth 5 --out <file>` | T4, read-only. Writes the role and frame of each element in another app's first window, read through Accessibility. For measuring how a system app lays its window out. The other app's window must be on screen: one that is closed or hidden is not listed. | seconds |
 | `scripts/probe-settings-window.sh [page]` | T4. The test copy of the app shows the real settings window behind every other window for about a second, captures it, writes its layers out as text (how each is composited) and quits. It does not become the front app. | about 5 seconds |
@@ -49,7 +48,7 @@ Use the lowest tier that can prove the claim.
 | **T1 Pure logic** | Snap geometry on fake displays, repeat-press cycling, switcher ordering and filtering, space index maths, hotkey matching and conflict detection, settings encode and migrate, permission flow. | No |
 | **T2 Simulated desktop** | A fake desktop replays scripted and recorded event traces in every ordering: a window appears, an app hangs, the Space changes mid-action. Proves the trackers and coordinators. | No |
 | **T3 Offscreen render** | Settings panes, switcher panel, snap preview and space number box drawn to PNG with no window on screen. Light and dark. The settings pages and onboarding also with increased contrast. | No |
-| **T4 Live but polite** | Real window server, touching only what the test owns: a fixture app with its own windows, driven through the control channel, which calls the same dispatcher a hotkey does. Results are read back through Accessibility and capture by window ID. Includes `doctor`, which probes every private API read-only. | Windows may appear. Keyboard and pointer are untouched. |
+| **T4 Live but polite** | Real window server, touching only what the test owns: a fixture app with its own windows, moved by a probe through the same calls a feature makes. Results are read back through Accessibility and capture by window ID. Includes `doctor`, which probes every private API read-only. | Windows may appear. Keyboard and pointer are untouched. |
 | **T5 Hands-off** | Real key presses through the tap, real focus changes, Mission Control, trackpad gestures, Dock hover. | Yes |
 
 ## Rules
@@ -57,8 +56,8 @@ Use the lowest tier that can prove the claim.
 1. **Every claim names its tier.** A task doc lists what was verified and at which tier. Nothing is "done" without one.
 2. **T5 needs a written reason.** A behaviour may only be verified at T5 if the task doc says why T1 to T4 cannot cover it.
 3. **T5 is batched and announced.** One short scripted run at a milestone. The person is told first what it will do and how long it takes, and starts it themselves.
-4. **No fake keystrokes below T5.** "Key press leads to action" is split in two: key to action is a pure function (T1), and action to effect goes through the control channel (T4). T5 only proves that macOS delivers the key to the tap.
-5. **Dev builds are isolated.** They use the bundle ID `com.yukisaitoo.Glazier` and so their own settings. Tests never read or write the settings of a release build or of the three source apps.
+4. **No fake keystrokes below T5.** "Key press leads to action" is split in two: key to action is a pure function (T1), and action to effect is shown by a probe that makes the same calls (T4). T5 only proves that macOS delivers the key to the tap.
+5. **The test copy shares the app's identity.** `scripts/build.sh --test` builds it with the app's bundle ID, so a probe sees the app's settings and permissions and runs beside the app in use. A probe may read the settings and never writes them. The test copy refuses to start without `--probe` or `--preview`. Automated tests never read or write the app's settings or those of the three source apps.
 6. **Launch through `open`.** A permission grant is judged on the launching process (see `research/permissions.md`).
 7. **A research entry is only `VERIFIED` when it names the test or command.**
 
@@ -73,7 +72,7 @@ Use the lowest tier that can prove the claim.
 | A settings pane's look | T3 | `OffscreenRenderer` in `TestSupport`. Each state worth seeing is a `PreviewScenario`, and `ScenarioRenderGallery` draws them all. |
 | What a click does in a state that is hard to reach for real | T1 for the decision (`PreviewStateTests`), T5 in the preview for the look. |
 | The switcher panel's look and layout | T1 for layout numbers, T3 for the picture. |
-| A snap actually moves a real window | T4 | Fixture window, control channel, read the frame back. |
+| A snap actually moves a real window | T4 | Fixture window, `scripts/probe-snap.sh`, read the frame back. |
 | A Space switch actually happens | T5 for now. T4 only if the virtual display becomes usable. |
 | A key press reaches the app | T5 | |
 | Trackpad swipe override | T5 | A faked swipe is exactly what the tap is built to ignore. |

@@ -136,10 +136,10 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** `DistributedNotificationCenter` holds notifications back from an app that is not the active app and hands them over when it becomes active. A menu-bar-only app is rarely active. Posting with `deliverImmediately: true` delivers at once whatever the receiver's state.
 - **Evidence:** Apple's documentation of the centre's suspended state and of `postNotificationName(_:object:userInfo:deliverImmediately:)`, from memory, not re-read for this entry. Experiment here: the control channel posts both its request and its reply this way. A copy started with `open -n -g` (never active) and the running menu-bar-only copy exchanged a request and a reply, with a dictionary of strings and a number as user info.
-- **How verified:** `VERIFIED (command)` for delivery with the flag: start the dev build with `open -g "build/Glazier Dev.app"`, then `scripts/action.sh test` prints `"outcome" : "ran"`. `UNVERIFIED (inferred)` for the held-back half: posting without the flag was not tried.
+- **How verified:** `VERIFIED (command)` for delivery with the flag, on 2026-12-17, with a control channel and a script the repo no longer has: a request posted by one copy of the app ran an action in another and its reply came back. `UNVERIFIED (inferred)` for the held-back half: posting without the flag was not tried.
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Recheck when:** any macOS update.
-- **Relied on by:** `AppShell` (`ControlChannel`, dev builds only).
+- **Relied on by:** nothing. No code posts or hears a distributed notification.
 
 ## Keyboard layout lookups are main-thread only
 

@@ -30,6 +30,10 @@ Every entry's "How verified" line starts with one of these, so they can be searc
 
 An entry moves up this table as the project touches it. Code must not rely on an `UNVERIFIED` entry without the task doc saying so.
 
+## The builds an entry names
+
+Entries dated up to 2026-12-21 speak of two builds. "The release build" is the app. "The dev build" or "Glazier Dev" was a debug build with its own bundle ID, `com.yukisaitoo.Glazier.dev`, and so its own settings, permissions and log. It is gone. What ran in it runs in the test copy, `scripts/build.sh --test`, which has the app's bundle ID.
+
 ## Source references
 
 Evidence lines name files in the three source apps. Paths are relative to each app's repo root, at the commits listed in `docs/upstream.md`:

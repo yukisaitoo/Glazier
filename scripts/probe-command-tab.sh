@@ -34,7 +34,7 @@ report() { # what happened, the state read afterwards
 }
 
 if [ "$(is_on)" != True ]; then
-  echo "Command Tab is off before the check began. Quit the Glazier that holds it, or run this script again after: open -n -g -W \"build/test/Glazier.app\" --args --probe command-tab --step repair --out /tmp/repair.json"
+  echo "Command Tab is off before the check began. Glazier holds it while its window switcher is on: quit Glazier, then run this script again."
   exit 1
 fi
 

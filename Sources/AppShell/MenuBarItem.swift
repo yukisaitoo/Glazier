@@ -12,9 +12,6 @@ final class MenuBarItem: NSObject {
         case settings
         case quit
         case separator
-        #if DEBUG
-        case testAction
-        #endif
 
         var title: String {
             switch self {
@@ -24,9 +21,6 @@ final class MenuBarItem: NSObject {
             case .settings: "Settings…"
             case .quit: "Quit Glazier"
             case .separator: ""
-            #if DEBUG
-            case .testAction: Action.test.title
-            #endif
             }
         }
     }
@@ -35,7 +29,6 @@ final class MenuBarItem: NSObject {
     private let dispatcher: Dispatcher
     private let showSetup: () -> Void
     private let showAbout: () -> Void
-    private let hidesTestAction: Bool
     /// Called for the menu's offer to allow Screen Recording.
     var allowScreenRecording: () -> Void = {}
 
@@ -58,12 +51,10 @@ final class MenuBarItem: NSObject {
         didSet { fillMenu() }
     }
 
-    /// `hidesTestAction` leaves the dev build's test action out, so the menu reads as a release build's does.
-    init(dispatcher: Dispatcher, showSetup: @escaping () -> Void, showAbout: @escaping () -> Void, hidesTestAction: Bool = false) {
+    init(dispatcher: Dispatcher, showSetup: @escaping () -> Void, showAbout: @escaping () -> Void) {
         self.dispatcher = dispatcher
         self.showSetup = showSetup
         self.showAbout = showAbout
-        self.hidesTestAction = hidesTestAction
         super.init()
         statusItem.button?.image = MenuBarGlyph.image
         statusItem.menu = NSMenu()
@@ -71,18 +62,14 @@ final class MenuBarItem: NSObject {
     }
 
     /// The menu from top to bottom.
-    nonisolated static func entries(offersSetup: Bool, offersScreenRecording: Bool = false, hidesTestAction: Bool = false) -> [Entry] {
+    nonisolated static func entries(offersSetup: Bool, offersScreenRecording: Bool = false) -> [Entry] {
         // Setup asks for Screen Recording too, so its line stands for both.
-        var entries: [Entry] = offersSetup ? [.finishSetup, .separator] : offersScreenRecording ? [.allowScreenRecording, .separator] : []
-        entries += [.about, .separator, .settings]
-        #if DEBUG
-        if !hidesTestAction { entries.append(.testAction) }
-        #endif
-        return entries + [.separator, .quit]
+        let entries: [Entry] = offersSetup ? [.finishSetup, .separator] : offersScreenRecording ? [.allowScreenRecording, .separator] : []
+        return entries + [.about, .separator, .settings, .separator, .quit]
     }
 
     private func fillMenu() {
-        let entries = Self.entries(offersSetup: offersSetup, offersScreenRecording: offersScreenRecording, hidesTestAction: hidesTestAction)
+        let entries = Self.entries(offersSetup: offersSetup, offersScreenRecording: offersScreenRecording)
         statusItem.menu?.items = entries.map { entry in
             switch entry {
             case .finishSetup: item(entry, #selector(finishSetup))
@@ -91,9 +78,6 @@ final class MenuBarItem: NSObject {
             case .settings: item(entry, #selector(openSettings), key: ",")
             case .quit: item(entry, #selector(quit), key: "q")
             case .separator: .separator()
-            #if DEBUG
-            case .testAction: item(entry, #selector(runTestAction))
-            #endif
             }
         }
     }
@@ -109,10 +93,6 @@ final class MenuBarItem: NSObject {
     }
 
     #if DEBUG
-    @objc private func runTestAction() {
-        dispatcher.dispatch(.test, from: .menu)
-    }
-
     /// Opens the menu as a click on the item does. It returns when the menu closes.
     func openMenu() {
         statusItem.button?.performClick(nil)

@@ -47,6 +47,12 @@ if [[ -z "${CODESIGN_IDENTITY:-}" ]]; then
     CODESIGN_IDENTITY="-"
   fi
 fi
+# The test copy has the app's bundle ID. Signed another way than the app, macOS would take it for a different
+# program under the same name when it reads or asks for a permission.
+if [[ "${CONFIG}" == "debug" && "${CODESIGN_IDENTITY}" == "-" ]]; then
+  echo "The test copy needs a signing certificate: see README.md. An ad-hoc signature is not enough." >&2
+  exit 1
+fi
 
 echo "Building (${CONFIG})..."
 # --disable-sandbox: see scripts/check.sh.
@@ -63,6 +69,10 @@ cp Resources/Info.plist "${APP}/Contents/Info.plist"
 # See docs/research/app-icon.md "actool compiles an icon document straight into a bundle's resources".
 xcrun actool Resources/AppIcon.icon --compile "${APP}/Contents/Resources" --app-icon AppIcon \
   --platform macosx --minimum-deployment-target 27.0 --output-partial-info-plist /dev/null >/dev/null
+# How a running app tells the test copy from the app: OtherCopies in Sources/AppShell.
+if [[ "${CONFIG}" == "debug" ]]; then
+  /usr/libexec/PlistBuddy -c "Add :GlazierTestCopy bool true" "${APP}/Contents/Info.plist"
+fi
 # The MIT licences in NOTICES.md ask for their notice in every copy, so a built app carries both files.
 cp LICENSE NOTICES.md "${APP}/Contents/Resources/"
 /usr/libexec/PlistBuddy -c "Add :GitCommitHash string $(git rev-parse --short HEAD 2>/dev/null || echo unknown)" "${APP}/Contents/Info.plist"

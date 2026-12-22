@@ -143,7 +143,7 @@ struct PreviewScenario: Identifiable, Equatable {
     private static let controlLeft = Shortcut(keyCode: 123, modifiers: [.control])
     private static let controlCommandLeft = Shortcut(keyCode: 123, modifiers: [.control, .command])
     private static let controlCommandRight = Shortcut(keyCode: 124, modifiers: [.control, .command])
-    private static let recordHint = "Click a shortcut and type Shift A to see one turned down. A shortcut the running Glazier Dev holds "
+    private static let recordHint = "Click a shortcut and type Shift A to see one turned down. A shortcut the running Glazier holds "
         + "fires there and cannot be recorded here."
 
     private static let shortcuts = [

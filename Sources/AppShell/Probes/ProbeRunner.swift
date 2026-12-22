@@ -7,8 +7,6 @@ import Switcher
 enum ProbeRunner {
     static func run(_ command: ProbeCommand) async {
         switch command {
-        case .sendAction(let name, let output):
-            write(await ControlChannel.send(name), to: output)
         case .permissions(let request, let output):
             write(await PermissionProbe.run(request: request), to: output)
         case .desktopSnapshot(let earlier, let ignored, let output):

@@ -53,8 +53,4 @@ import Testing
         #expect(Action.showSwitcher.feature == .switcher)
         #expect(Action.allCases.filter { $0.fixedShortcut != nil } == [.showSwitcher])
     }
-
-    @Test func theTestActionIsOnControlOptionCommandG() {
-        #expect(Action.test.shortcutKey.defaultValue == Shortcut(keyCode: 5, modifiers: [.control, .option, .command]))
-    }
 }

@@ -37,7 +37,7 @@ import Testing
     @Test func aHandlerOnlyRunsForItsOwnAction() {
         let dispatcher = Dispatcher()
         var runs = 0
-        dispatcher.setHandler(for: .test) { runs += 1 }
+        dispatcher.setHandler(for: .nextSpace) { runs += 1 }
         dispatcher.dispatch(.openSettings, from: .menu)
         #expect(runs == 0)
     }

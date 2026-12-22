@@ -44,22 +44,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
     var hasStarted = false
     #if DEBUG
-    private var controlChannel: ControlChannel?
     private var preview: PreviewSession?
-    private var testRuns = 0
     #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         if runProbeIfRequested() { return }
-        // Before the control channel exists, so a preview never answers a request meant for the running app.
         if CommandLine.arguments.contains("--preview") {
             preview = PreviewSession(dispatcher: dispatcher, onboarding: onboarding, settingsWindow: settingsWindow)
             return
         }
-        dispatcher.setHandler(for: .test) { [weak self] in self?.testRuns += 1 }
-        controlChannel = ControlChannel(dispatcher: dispatcher) { [weak self] in self?.testRuns ?? 0 }
-        #endif
+        // The test copy has the app's bundle ID and settings. Started as the app, it would be a second Glazier on
+        // the same keys, beside the one in use.
+        FileHandle.standardError.write(Data("The test copy only runs with --probe or --preview.\n".utf8))
+        exit(2)
+        #else
         repairSystemCommandTab()
         menuBarItem = MenuBarItem(
             dispatcher: dispatcher,
@@ -73,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarItem?.allowScreenRecording = { [weak self] in self?.grant(.screenRecording) }
         connectSettings()
         trackPermissions()
+        #endif
     }
 
     /// Opening the app while it runs is the way back to Settings when the menu bar item is hidden.
@@ -214,7 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var loginItem: SettingsModel.LoginItem {
         #if DEBUG
-        // A dev build must never become a login item: it would start at login next to the release build.
+        // The test copy must never become the login item: it has the app's bundle ID.
         .unavailable
         #else
         switch SMAppService.mainApp.status {
@@ -310,7 +310,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 #if DEBUG
 extension AppDelegate {
-    /// A dev build started with `--probe` or `--action` does that one job and quits, with no menu bar item.
+    /// The test copy started with `--probe` does that one job and quits, with no menu bar item.
     fileprivate func runProbeIfRequested() -> Bool {
         do {
             guard let command = try ProbeCommand.parse(CommandLine.arguments) else { return false }

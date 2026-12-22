@@ -11,10 +11,6 @@ public enum Action: String, CaseIterable, Sendable {
     case bottomHalf
     case fillScreen
     case showSwitcher
-    #if DEBUG
-    /// Does nothing but count its runs. It shows that a hotkey, the menu and the control channel reach the dispatcher.
-    case test
-    #endif
 
     /// A part of the app that can be switched off as a whole. An action that belongs to one only has a hotkey
     /// while that part is on.
@@ -66,9 +62,6 @@ public enum Action: String, CaseIterable, Sendable {
         case .bottomHalf: "Move window to the bottom half"
         case .fillScreen: "Fill the screen"
         case .showSwitcher: "Show the window switcher"
-        #if DEBUG
-        case .test: "Run Test Action"
-        #endif
         }
     }
 
@@ -95,10 +88,6 @@ public enum Action: String, CaseIterable, Sendable {
         case .topHalf: Shortcut(keyCode: 126, modifiers: [.control, .option])
         case .bottomHalf: Shortcut(keyCode: 125, modifiers: [.control, .option])
         case .fillScreen: Shortcut(keyCode: 36, modifiers: [.control, .option])
-        #if DEBUG
-        // Key code 5 is the G key.
-        case .test: Shortcut(keyCode: 5, modifiers: [.control, .option, .command])
-        #endif
         }
     }
 }

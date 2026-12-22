@@ -16,12 +16,17 @@ enum WindowWatchProbe {
         var errors: [String] = []
     }
 
-    /// Watches the largest ordinary window of the app with this bundle ID.
+    /// Watches the largest ordinary window of the app with this bundle ID. Never a window of this process, which
+    /// has the app's bundle ID.
     static func run(bundleID: String, seconds: Int, folder: URL) async -> Result {
         var result = Result()
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-            let ofTheApp = content.windows.filter { $0.owningApplication?.bundleIdentifier == bundleID && $0.windowLayer == 0 }
+            let ownProcess = ProcessInfo.processInfo.processIdentifier
+            let ofTheApp = content.windows.filter { window in
+                guard let owner = window.owningApplication, owner.processID != ownProcess else { return false }
+                return owner.bundleIdentifier == bundleID && window.windowLayer == 0
+            }
             guard let window = ofTheApp.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else {
                 result.errors.append("\(bundleID) has no window on screen")
                 return result
