@@ -15,6 +15,8 @@ Declared in `Sources/PrivateAPI` and called by Glazier so far:
 
 - `CGSSetSymbolicHotKeyEnabled` and `CGSIsSymbolicHotKeyEnabled`, as weak imports with `SystemShortcutCallsAreAvailable`. Both exist on macOS 27.2.1 and the second answers (`scripts/doctor.sh`, 2026-12-21). The first is only called by `SystemCommandTab` in `Switcher`. See `input.md` "Turning off a system shortcut outlives the app".
 
+- `CGSCopyActiveMenuBarDisplayIdentifier`, as a weak import with `MenuBarDisplayCallIsAvailable`. It exists on macOS 27.2.1 (looked up by name on 2026-12-21). It is only called with more than one display, to find the one the user is working on when no window has the focus, so it has never run here: `UNVERIFIED (read in source)`.
+
 How a C declaration reaches Swift, learned while writing these:
 
 - A header that marks one pointer `_Nullable` must mark every pointer, or the module does not build. `PrivateAPI.h` marks none, so every object result is an implicitly unwrapped optional in Swift.

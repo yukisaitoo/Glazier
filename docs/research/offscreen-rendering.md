@@ -60,6 +60,15 @@ Drawing a view to an image with nothing on screen, so UI can be reviewed without
 - **Recheck when:** a macOS update, or a change to `OffscreenRenderer`.
 - **Relied on by:** anyone reviewing a render of a panel. A capture of the real window does not show the material either: see `live-testing.md` "A capture of one window shows a material with nothing behind it". Judge a material by eye, in the preview.
 
+## Plain layers draw offscreen, and a glass view draws as a flat fill
+
+- **Rule:** `cacheDisplay` draws the sublayers a layer-backed view was given by hand: image layers, text layers with their truncation, a rounded fill, opacity, all in the flipped coordinates of a flipped view, also inside a scroll view. An `NSGlassEffectView` comes out as one flat colour that follows the appearance, in its rounded shape, with its content view drawn on top.
+- **Evidence:** Renders of the window switcher's tiles, which are layers and not views, on 2026-12-21: icons, titles cut short with dots, the dimmed icon of a minimised window, the highlight under the selected tile, three rows inside the scroll view.
+- **How verified:** `VERIFIED (command)`: `scripts/render.sh build/renders`, then look at `switcher-rows-dark.png` and `switcher-many-light.png`. `TileGridViewTests` draws the same view and checks its sizes, not its pixels.
+- **Verified on:** macOS 27.2.1, 2026-12-21.
+- **Recheck when:** a macOS update, or a change to `OffscreenRenderer`.
+- **Relied on by:** the switcher's T3 renders. This answers open spike 3 in `docs/testing.md` for the switcher: layout, type and icons can be judged from a render, the glass cannot.
+
 ## Not yet known
 
 - Larger text sizes and Increase Contrast. Not tried yet.

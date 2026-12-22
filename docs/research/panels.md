@@ -70,3 +70,30 @@ Windows the app floats over everything else and that never take focus: the Space
 - **Verified on:** macOS 27.2.1, 2026-12-21, as far as that goes.
 - **Recheck when:** the outline covers the window being dragged, or hides behind other windows.
 - **Relied on by:** `Snapping` (`SnapPreviewPanel`).
+
+## A non-activating panel takes keys and leaves the front app in front
+
+- **Rule:** An `NSPanel` with the `.nonactivatingPanel` style whose `canBecomeKey` is true becomes the key window on `makeKeyAndOrderFront` without its app becoming the active one. The app the user was in stays the front app, with its menu bar, and the panel gets the keys, which reach the app as ordinary key events that a local `NSEvent` monitor sees. Made key while its alpha is 0, it takes keys before anything is drawn. When another window takes the keyboard from it, asking for it back in the same turn of the run loop is ignored: it has to be asked for on the next turn.
+- **Evidence:** `AltTab: src/switcher/main-window/TilesPanel.swift` (`show`, `windowDidResignKey`), `src/events/KeyboardEvents.swift`.
+- **How verified:** `UNVERIFIED (read in source)`. `scripts/probe-switcher-keys.sh` and the preview's "Window switcher" scenarios show it: the panel takes Tab, the arrows, Return and Escape while the app behind stays in front. Not yet run by the owner.
+- **Verified on:** not yet.
+- **Recheck when:** macOS is updated.
+- **Relied on by:** `Switcher` (`SwitcherPanel`, `WindowSwitcher`).
+
+## A panel that gives the keyboard back too early loses the window that was picked
+
+- **Rule:** Ordering the key panel out makes the app that was in front the key app again for a moment. Some apps answer that by bringing themselves forward again, over the window that was just asked to the front (the fork saw it with CapCut). So the panel is made invisible at once and ordered out only when the picked window's app has been asked forward, or after 100 ms.
+- **Evidence:** `AltTab: src/switcher/main-window/TilesPanel.swift` (`orderOutOnceFronted`, `keyHoldLimit`).
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Verified on:** not yet.
+- **Recheck when:** a picked window comes forward and falls back again.
+- **Relied on by:** `Switcher` (`SwitcherPanel.dismissOnceFronted`).
+
+## A glass view needs its layer clipped to its corners
+
+- **Rule:** `NSGlassEffectView` draws only what is inside its `contentView`. With its `cornerRadius` set and nothing else, macOS 27 draws a straight outline outside the rounded glass. Making the view layer-backed and clipping the layer to the same radius, with the continuous corner curve, hides it.
+- **Evidence:** `AltTab: src/kit/EffectView.swift`, `EffectViewSpecs.md`, which says the cause is not known and that the clip should be rechecked on a later macOS.
+- **How verified:** `UNVERIFIED (read in source)`. An offscreen render draws the glass as a flat fill and cannot show the outline: look at all four corners of the real panel, light and dark.
+- **Verified on:** not yet.
+- **Recheck when:** macOS is updated.
+- **Relied on by:** `Switcher` (`TileGridView`).
