@@ -52,9 +52,48 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 ## Turning off a system shortcut outlives the app
 
-- **Rule:** `CGSSetSymbolicHotKeyEnabled` switches a system shortcut (such as Command Tab) off for the whole login session. It stays off after the app quits or crashes unless the app turns it back on.
-- **Evidence:** `AltTab: SkyLight.framework.swift:82-92`. The fork restores it on exit, including from signal handlers (`src/main.swift`).
-- **Relied on by:** `Input` owns this, with restore on every exit path.
+- **Rule:** `CGSSetSymbolicHotKeyEnabled` switches a system shortcut off for the whole login session. It stays off after the app quits or crashes unless something turns it back on. `CGSIsSymbolicHotKeyEnabled` reads the switch. Command Tab is number 1 and Command Shift Tab is number 2.
+- **Evidence:** `AltTab: SkyLight.framework.swift:82-92`, `src/macos/api-wrappers/CGSSymbolicHotKey.swift`. The fork restores it on exit, including from signal handlers (`src/main.swift`).
+- **How verified:** `VERIFIED (command)` for the two calls being there and for the read: `scripts/doctor.sh`, check `system command tab calls exist`, reports "macOS answers Command Tab: yes". `UNVERIFIED (read in source)` for the switch itself and for its outliving the process: `scripts/probe-command-tab.sh` takes Command Tab in a short-lived copy, ends the copy three ways and reads the switch after each. Not yet run: it needs the owner's go-ahead.
+- **Verified on:** macOS 27.2.1, 2026-12-21, for the read.
+- **Recheck when:** macOS is updated.
+- **Relied on by:** `Switcher` (`SystemCommandTab`, the one owner of the switch: it gives it back on quit, on relaunch and through `ExitSignals`, and `AppShell` repairs it at every launch).
+
+## The Dock answers Command Tab before any app's hotkey
+
+- **Rule:** While macOS's own Command Tab is on, the Dock takes the keys inside the window server, ahead of any Carbon hotkey. An app's hotkey on Command Tab registers and is never called. So an app that wants Command Tab must switch macOS's off. Command with the key above Tab is different: macOS delivers that to the front app, after hotkeys, so nothing has to be switched off for it.
+- **Evidence:** `AltTab: src/switcher/NativeHotkeyResolverSpecs.md`, `src/macos/api-wrappers/CGSSymbolicHotKey.swift`.
+- **How verified:** `UNVERIFIED (read in source)`. `scripts/probe-switcher-keys.sh` registers the hotkey with macOS's Command Tab off and writes out each press it hears. Not yet run by the owner.
+- **Verified on:** not yet.
+- **Recheck when:** macOS is updated.
+- **Relied on by:** `Switcher`, `AppShell` (`takeSystemCommandTab`).
+
+## Carbon reports a hotkey's key coming up
+
+- **Rule:** A handler for `kEventHotKeyReleased` on the application event target is called when the key of a registered hotkey comes up, on the main thread, with the same hotkey ID as the press. A key that is held down is reported once: Carbon does not repeat it.
+- **Evidence:** `AltTab: src/events/KeyboardEvents.swift`, `src/switcher/KeyRepeatTimer.swift` (the fork runs its own timer because of the second half).
+- **How verified:** `UNVERIFIED (read in source)`. `scripts/probe-switcher-keys.sh` writes out each `triggerReleased` it hears.
+- **Verified on:** not yet.
+- **Recheck when:** macOS is updated.
+- **Relied on by:** `Input` (`HotkeyRegistry.onRelease`), `Switcher` (`SwitcherKeyPolicy`).
+
+## A modifier's release can come late, out of order, or not at all
+
+- **Rule:** The hotkey, the tap that sees modifier keys and the key monitor are three sources. Events keep their order within one source and not between them: a Command release can be handled before the Command Tab it followed, and macOS can drop a release. The state of the modifiers read at the moment of handling (`CGEventSource.flagsState`) is the one thing that is current.
+- **Evidence:** `AltTab: src/switcher/ShortcutDispatchSpecs.md`, `ShortcutBinding.swift` (`settleLostRelease`). The fork measured on 2026-10-18 that a release reached its tap on time and then waited 400 ms for the main thread. The fork also keeps a log of physical presses (`ModifierReleaseLog`) for two whole gestures made during one stall. Glazier does not carry that.
+- **How verified:** `UNVERIFIED (read in source)`. The decisions are `VERIFIED (test: SwitcherKeyPolicyTests)`.
+- **Verified on:** not yet.
+- **Recheck when:** a stuck or skipped switch is seen: `WindowSwitcher` logs each `pick(lostRelease)`.
+- **Relied on by:** `Switcher` (`SwitcherKeyPolicy`).
+
+## A process can run code on its way out for some signals and not for others
+
+- **Rule:** SIGTERM (Activity Monitor's Quit, `kill`, a logout that times out), SIGINT and SIGHUP end a process by default with no code run: `applicationWillTerminate` is not called. A dispatch source for the signal, with the signal itself set to be ignored, gets a turn. A Swift runtime trap arrives as SIGTRAP on the thread that trapped, stopped on the trapping instruction: a handler runs at once, and if it then restores the default action and returns, the instruction traps again and macOS writes its crash report. SIGKILL, and a crash in native code (SIGSEGV, SIGBUS, SIGABRT), give no such turn. A process starts with the signal mask of the thread that spawned it, so the signals have to be unblocked or neither a handler nor a source ever sees them.
+- **Evidence:** `AltTab: src/main.swift`, which records the mask as measured on 2026-09-01 and the reason the three signals are taken on a queue and not in a handler (one quit in 76 died re-entering a lock). The fork's SIGTRAP handler exits. Restoring the default action and returning is Glazier's own, so that a crash still leaves a report.
+- **How verified:** `UNVERIFIED (read in source)`, and `UNVERIFIED (inferred)` for the crash report after the handler. `scripts/probe-command-tab.sh` covers SIGTERM, and with `--with-crash` the trap. Not yet run.
+- **Verified on:** not yet.
+- **Recheck when:** macOS is updated.
+- **Relied on by:** `Switcher` (`ExitSignals`).
 
 ## An active event tap is disabled by macOS if its callback is slow
 
@@ -72,6 +111,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 | Mouse | AltTab | session, main run loop | yes | while the switcher shows (`CursorEvents.swift:36-45`) |
 | Clicks, type 13 | AltTab | annotated session | no | always |
 | Left mouse down, dragged and up | Glazier (`DragSnapper`) | session, the `Input` thread | no | while drag to snap is on |
+| Modifier keys going down and coming up | Glazier (`WindowSwitcher`) | session, the `Input` thread | no | while the window switcher is on. The main thread is only woken for a change of Command while the switcher is open |
 | Mouse drag | Rectangle | NSEvent global monitor by default. A session tap on its own thread only when the Mission Control drag clamp is on (`Utilities/EventMonitor.swift:12-47, 76-121`) | only the tap | always |
 
 ## Faked events carry a tag so taps can tell them apart
