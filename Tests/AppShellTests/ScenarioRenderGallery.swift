@@ -12,12 +12,16 @@ import TestSupport
 /// Draws every preview scenario offscreen, light and dark, as `<id>-light.png` and `<id>-dark.png`, and lists
 /// them in `scenarios.tsv` for `scripts/gallery.sh`. A menu cannot be drawn offscreen, so a menu scenario is
 /// written as `<id>.txt`, one item per line. Run it through `scripts/render.sh <dir>` or `scripts/gallery.sh`.
-/// Without GLAZIER_RENDER_DIR it does nothing.
+/// Without GLAZIER_RENDER_DIR it does nothing. With GLAZIER_RENDER_CONTRAST set, the settings pages and onboarding
+/// are drawn as SwiftUI draws them with Increase Contrast on: docs/research/offscreen-rendering.md "Increase
+/// Contrast draws offscreen only where SwiftUI does the drawing".
 @MainActor
 @Suite struct ScenarioRenderGallery {
     /// The page's share of the settings window: its width less the sidebar, its height less the title bar.
     private static let pageSize = CGSize(width: 500, height: 390)
     private static let appearances = [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)]
+    private static let contrast: ColorSchemeContrast =
+        ProcessInfo.processInfo.environment["GLAZIER_RENDER_CONTRAST"] == nil ? .standard : .increased
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] != nil))
     func writeScenarioRenders() throws {
@@ -101,8 +105,9 @@ import TestSupport
 
     private func write(_ view: some View, size: CGSize, _ scenario: PreviewScenario, to folder: URL) throws {
         let title = scenario.state.shortcuts.first { $0.id == scenario.recordsShortcutOf }?.title
+        let drawn = view.environment(\._colorSchemeContrast, Self.contrast)
         for (suffix, appearance) in Self.appearances {
-            let bitmap = try #require(OffscreenRenderer.render(view, size: size, appearance: appearance) { hosted in
+            let bitmap = try #require(OffscreenRenderer.render(drawn, size: size, appearance: appearance) { hosted in
                 if let title { hosted.pressShortcutButton(titled: title) }
             })
             try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))

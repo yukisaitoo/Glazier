@@ -12,7 +12,7 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 | `swift test --disable-sandbox` | Tests only. | seconds |
 | `swift test --disable-sandbox --filter <Name>` | One test or suite. | seconds |
 | `scripts/build.sh` | Build, bundle and sign `build/Glazier Dev.app`. Add `--release` for `build/Glazier.app`. | under a minute |
-| `scripts/render.sh <dir>` | Write the offscreen UI renders as PNGs into a folder, for visual review. | seconds |
+| `scripts/render.sh <dir>` | Write the offscreen UI renders as PNGs into a folder, for visual review. With `GLAZIER_RENDER_CONTRAST=1`, the settings pages and onboarding are drawn with increased contrast. | seconds |
 | `scripts/gallery.sh` | T3. Draw every preview scenario offscreen, light and dark, and write `build/gallery/index.html`. Shows no windows. With `--captures`, also T4: a copy of the dev build shows the real settings window behind every other window and captures each page in both appearances. | under a minute. With `--captures`, the window is up for about 20 seconds |
 | `open -n "build/Glazier Dev.app" --args --preview` | T5, by the owner. A second copy of the dev build shows the app's real windows and menu on made-up data, with a picker that puts them into each scenario. It starts no hotkeys, taps or permission tracking and saves nothing. It brings windows forward, so the owner starts it. Close the picker to quit. | until quit |
 | `scripts/icon.sh Resources` | Draw the app icon to PNGs in `build/icon` as macOS shows it, light and dark. Shows no windows. | seconds |
@@ -48,7 +48,7 @@ Use the lowest tier that can prove the claim.
 | **T0 Compiler** | Strict concurrency, lint, warnings as errors. | No |
 | **T1 Pure logic** | Snap geometry on fake displays, repeat-press cycling, switcher ordering and filtering, space index maths, hotkey matching and conflict detection, settings encode and migrate, permission flow. | No |
 | **T2 Simulated desktop** | A fake desktop replays scripted and recorded event traces in every ordering: a window appears, an app hangs, the Space changes mid-action. Proves the trackers and coordinators. | No |
-| **T3 Offscreen render** | Settings panes, switcher panel, snap preview and space number box drawn to PNG with no window on screen. Light, dark, large text, increased contrast. | No |
+| **T3 Offscreen render** | Settings panes, switcher panel, snap preview and space number box drawn to PNG with no window on screen. Light and dark. The settings pages and onboarding also with increased contrast. | No |
 | **T4 Live but polite** | Real window server, touching only what the test owns: a fixture app with its own windows, driven through the control channel, which calls the same dispatcher a hotkey does. Results are read back through Accessibility and capture by window ID. Includes `doctor`, which probes every private API read-only. | Windows may appear. Keyboard and pointer are untouched. |
 | **T5 Hands-off** | Real key presses through the tap, real focus changes, Mission Control, trackpad gestures, Dock hover. | Yes |
 

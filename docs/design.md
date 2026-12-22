@@ -12,7 +12,7 @@ This file is a starting point written in Phase 0. Phase 1 fills in the settings 
 4. **A setting earns its place.** Every setting is a choice a real person would want to make. Tuning values stay out of the window. If a default is right for nearly everyone, it is not a setting.
 5. **Never leave the user stuck.** Every permission step says why it is needed and what stops working without it. Every shortcut conflict says what it conflicts with and offers the fix.
 6. **Fast is part of the design.** The switcher appears and a snap lands with no visible delay. Visible work first, bookkeeping after.
-7. **Works for everyone.** Settings and onboarding are fully usable with VoiceOver and the keyboard. Respect Reduce Motion, Increase Contrast and larger text sizes.
+7. **Leave accessibility to the standard controls.** Settings and onboarding are standard controls in system colours, which macOS adapts by itself for Increase Contrast, the keyboard and VoiceOver. Glazier adds nothing of its own on top, and only the look with increased contrast is checked.
 
 ## Words
 
@@ -59,4 +59,4 @@ Not built yet: a last page that lists the default shortcuts. It waits until ther
 
 ## How design is checked
 
-Every pane and panel has an offscreen render (see `docs/testing.md`, tier T3) in light, dark, large text and increased contrast. A UI change is reviewed by looking at those renders before and after, against the principles above.
+Every pane and panel has an offscreen render (see `docs/testing.md`, tier T3) in light and dark. A UI change is reviewed by looking at those renders before and after, against the principles above. The settings pages and onboarding can also be drawn with increased contrast: `GLAZIER_RENDER_CONTRAST=1 scripts/render.sh <dir>`. There are no renders in larger text: a Mac app's text does not follow a text size setting. Both are in `docs/research/offscreen-rendering.md`.

@@ -78,8 +78,25 @@ Drawing a view to an image with nothing on screen, so UI can be reviewed without
 - **Recheck when:** the renderer changes.
 - **Relied on by:** whoever judges the switcher's tiles from a render: the shadow under a picture is only seen on screen.
 
+## Increase Contrast draws offscreen only where SwiftUI does the drawing
+
+- **Rule:** While Increase Contrast is off in System Settings, a window given the appearance `accessibilityHighContrastAqua` or `accessibilityHighContrastDarkAqua` draws exactly as with the plain one: `NSAppearance(named:)` answers with an appearance whose name is `NSAppearanceNameAqua` or `NSAppearanceNameDarkAqua`. SwiftUI's environment value `_colorSchemeContrast`, set to `.increased`, changes what SwiftUI draws itself: separators and secondary text get stronger, and so does the fill of a button and of a slider's track. It reaches nothing drawn by AppKit or by hand-made layers, so not the switcher's panel, the Space number box or the snap preview. The public `colorSchemeContrast` can only be read.
+- **Evidence:** Experiment here on 2026-12-21 with `SampleSettingsPane`. The renders with the two high contrast names were the same bytes as the plain light and dark ones. The render with the environment value differed, and looked as described. What the real setting adds beyond this (an outline around controls and boxes, materials without see-through) was not looked at.
+- **How verified:** `VERIFIED (test: OffscreenRendererTests.aHighContrastAppearanceDrawsAsThePlainOne)` and `VERIFIED (test: OffscreenRendererTests.theContrastEnvironmentValueChangesWhatSwiftUIDraws)`. `UNVERIFIED (inferred)` for what the real setting adds.
+- **Verified on:** macOS 27.2.1, 2026-12-21.
+- **Recheck when:** a macOS update. The environment value is underscored, so it can go without notice. The second test then stops compiling.
+- **Relied on by:** `GLAZIER_RENDER_CONTRAST=1 scripts/render.sh <dir>`, which draws the settings pages and onboarding this way. Test tooling only. How the app looks with the real setting on is judged by eye with the setting on.
+
+## Text in a Mac app does not follow a text size setting
+
+- **Rule:** SwiftUI on macOS draws text at one size whatever `dynamicTypeSize` its environment holds, and `NSFont.preferredFont(forTextStyle: .body)` is 13 points. The Text Size setting under System Settings > Accessibility > Display is kept per app, by bundle ID, and the saved list holds Apple's apps only.
+- **Evidence:** Experiment here on 2026-12-21: a line of body text drawn at `.large` and at `.accessibility5` came out as the same bytes. The saved list on this Mac names 13 apps, each `com.apple.`, and a `global` entry.
+- **How verified:** `VERIFIED (test: OffscreenRendererTests.textKeepsItsSizeAtALargerDynamicTypeSize)` for SwiftUI. `VERIFIED (command)` for the list: `defaults read com.apple.universalaccess FontSizeCategory`. `UNVERIFIED (inferred)` that an app of ours cannot join that list: no public way is known, and none was tried.
+- **Verified on:** macOS 27.2.1, 2026-12-21.
+- **Recheck when:** a macOS update, or the test fails: that would mean text has started to scale, and the pages need a look at the larger sizes.
+- **Relied on by:** `docs/design.md` "How design is checked": there are no renders in larger text.
+
 ## Not yet known
 
-- Larger text sizes and Increase Contrast. Not tried yet.
 - Whether the selected-row highlight of a sidebar list draws offscreen now that the window reports the key appearance.
 - Bitmap scale. The renders came out at 2x on this Mac. What decides the scale for a window that is on no screen has not been checked.

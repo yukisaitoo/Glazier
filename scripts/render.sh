@@ -1,5 +1,6 @@
 #!/bin/bash
 # Write every offscreen UI render as a PNG into a folder, for visual review. Shows no windows.
+# With GLAZIER_RENDER_CONTRAST=1 in the environment, the settings pages and onboarding are drawn with increased contrast.
 set -euo pipefail
 if [[ $# -ne 1 ]]; then
   echo "Usage: $0 <output folder>" >&2

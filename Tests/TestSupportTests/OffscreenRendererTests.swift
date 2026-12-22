@@ -6,6 +6,7 @@ import TestSupport
 @MainActor
 @Suite struct OffscreenRendererTests {
     private let size = CGSize(width: 120, height: 80)
+    private let paneSize = CGSize(width: 480, height: 300)
 
     @Test func drawsAnAppKitView() throws {
         let bitmap = try #require(OffscreenRenderer.render(FilledView(color: .systemRed), size: size))
@@ -36,7 +37,7 @@ import TestSupport
     }
 
     @Test func drawsWindowBackedSwiftUIControls() throws {
-        let bitmap = try #require(OffscreenRenderer.render(SampleSettingsPane(), size: CGSize(width: 480, height: 300)))
+        let bitmap = try #require(OffscreenRenderer.render(SampleSettingsPane(), size: paneSize))
         #expect(bitmap.distinctColorCount(samplesPerAxis: 40) > 8)
     }
 
@@ -46,6 +47,30 @@ import TestSupport
         let toggle = Toggle("", isOn: .constant(true)).toggleStyle(.switch).labelsHidden()
         let bitmap = try #require(OffscreenRenderer.render(toggle, size: CGSize(width: 60, height: 40)))
         #expect(bitmap.highestSaturation(samplesPerAxis: 40) > 0.5)
+    }
+
+    /// With Increase Contrast on in System Settings the two would differ, so the test is skipped there.
+    @Test(.enabled(if: !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast))
+    func aHighContrastAppearanceDrawsAsThePlainOne() throws {
+        let plain = try #require(OffscreenRenderer.render(SampleSettingsPane(), size: paneSize, appearance: .aqua))
+        let named = try #require(
+            OffscreenRenderer.render(SampleSettingsPane(), size: paneSize, appearance: .accessibilityHighContrastAqua))
+        #expect(plain.representation(using: .png, properties: [:]) == named.representation(using: .png, properties: [:]))
+    }
+
+    @Test func theContrastEnvironmentValueChangesWhatSwiftUIDraws() throws {
+        let increased = SampleSettingsPane().environment(\._colorSchemeContrast, .increased)
+        let plain = try #require(OffscreenRenderer.render(SampleSettingsPane(), size: paneSize))
+        let contrast = try #require(OffscreenRenderer.render(increased, size: paneSize))
+        #expect(plain.representation(using: .png, properties: [:]) != contrast.representation(using: .png, properties: [:]))
+    }
+
+    @Test func textKeepsItsSizeAtALargerDynamicTypeSize() throws {
+        let text = Text("Switch Spaces instantly").font(.body)
+        let size = CGSize(width: 300, height: 60)
+        let large = try #require(OffscreenRenderer.render(text.environment(\.dynamicTypeSize, .large), size: size))
+        let largest = try #require(OffscreenRenderer.render(text.environment(\.dynamicTypeSize, .accessibility5), size: size))
+        #expect(large.representation(using: .png, properties: [:]) == largest.representation(using: .png, properties: [:]))
     }
 }
 
