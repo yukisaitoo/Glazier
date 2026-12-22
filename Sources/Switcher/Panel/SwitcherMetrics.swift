@@ -6,6 +6,19 @@ public struct SwitcherMetrics: Equatable, Sendable {
         case small
         case medium
         case large
+
+        /// The side of the app icon in a tile's title row.
+        var iconSize: CGFloat { [.small: 16, .medium: 20, .large: 22][self] ?? 20 }
+        /// The title's font size. The font is the system's, at medium weight.
+        var fontSize: CGFloat { [.small: 13, .medium: 14, .large: 16][self] ?? 14 }
+        /// How many rows of tiles fit a display that is wider than high, and one that is higher than wide.
+        func rows(isLandscape: Bool) -> Int {
+            switch self {
+            case .small: isLandscape ? 4 : 7
+            case .medium: isLandscape ? 3 : 6
+            case .large: isLandscape ? 2 : 5
+            }
+        }
     }
 
     /// Between the panel's edge and the tiles.
@@ -24,7 +37,6 @@ public struct SwitcherMetrics: Equatable, Sendable {
 
     /// How many rows of tiles fit the panel at its tallest.
     public let rows: Int
-    /// The side of the app icon in a tile's title row.
     public let iconSize: CGFloat
     public let fontSize: CGFloat
     /// The height of one line of the title, in the title font.
@@ -38,12 +50,8 @@ public struct SwitcherMetrics: Equatable, Sendable {
     /// `physicalWidth` is the display's width in millimetres, nil when the display does not say. `titleHeight`
     /// depends on the font alone and is measured by whoever has AppKit.
     public init(size: Size, displaySize: CGSize, physicalWidth: CGFloat?, titleHeight: CGFloat) {
-        let isLandscape = displaySize.width >= displaySize.height
-        switch size {
-        case .small: (rows, iconSize, fontSize) = (isLandscape ? 4 : 7, 16, 13)
-        case .medium: (rows, iconSize, fontSize) = (isLandscape ? 3 : 6, 20, 14)
-        case .large: (rows, iconSize, fontSize) = (isLandscape ? 2 : 5, 22, 16)
-        }
+        rows = size.rows(isLandscape: displaySize.width >= displaySize.height)
+        (iconSize, fontSize) = (size.iconSize, size.fontSize)
         self.titleHeight = titleHeight
         self.displaySize = displaySize
         widthOnDisplay = TilesPanelLayout.comfortableWidth(physicalWidth.map(Double.init))

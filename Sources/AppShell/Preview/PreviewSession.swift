@@ -4,6 +4,7 @@ import AppKit
 import Permissions
 import SettingsUI
 import SpaceSwitching
+import Switcher
 
 /// What a dev build runs when it is started with `--preview`: the app's real windows and menu on made-up data,
 /// for looking at states that are hard to reach for real. It starts no permission tracking, hotkeys, event taps
@@ -17,6 +18,8 @@ final class PreviewSession {
     private var picker: PreviewPicker?
     private var state = PreviewState()
     private lazy var spaceNumber = SpaceNumberPanel(settings: state.spaces)
+    /// The made-up switcher of the scenario picked last. Picking another replaces it.
+    private var windowSwitcher: WindowSwitcher?
 
     init(dispatcher: Dispatcher, onboarding: OnboardingWindow, settingsWindow: SettingsWindow) {
         self.onboarding = onboarding
@@ -82,6 +85,8 @@ final class PreviewSession {
     private func show(_ scenario: PreviewScenario) {
         state = scenario.state
         refresh()
+        windowSwitcher?.stop()
+        windowSwitcher = nil
         switch scenario.surface {
         case .onboarding:
             showOnboarding()
@@ -98,6 +103,10 @@ final class PreviewSession {
             spaceNumber.update(state.spaces)
             spaceNumber.switchDidLand(index: 1, isMissionControlOpen: false)
             if isBlank { spaceNumber.switchWillStart() }
+        case .switcher(let windows):
+            windowSwitcher = SwitcherSample.switcher(windows: windows, settings: state.switcher)
+            // On a later turn: the picker's click must finish first, or its window takes the keyboard back.
+            Task { [windowSwitcher] in windowSwitcher?.triggerPressed() }
         case .menu:
             // On a later turn: the menu takes over the run loop until it closes, and the picker's click must finish first.
             Task { [menuBarItem] in menuBarItem?.openMenu() }

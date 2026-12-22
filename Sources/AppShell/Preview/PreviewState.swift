@@ -6,6 +6,7 @@ import Settings
 import SettingsUI
 import Snapping
 import SpaceSwitching
+import Switcher
 
 /// Everything the preview shows, as plain values, and what each click in it changes. Nothing here reads or writes
 /// a setting or asks macOS for anything: a click that would grant a permission or register a hotkey in the app
@@ -45,6 +46,7 @@ struct PreviewState: Equatable {
     var showsMenuBarItem = true
     var spaces = SpaceSettings(isEnabled: true, isSmooth: false, overridesSwipe: false, detectsOverlays: true)
     var snapping = SnapSettings(isEnabled: true)
+    var switcher = SwitcherSettings(isEnabled: true)
     /// The actions a release build has, in the order the Shortcuts page lists them.
     var shortcuts = [Action.openSettings, .previousSpace, .nextSpace, .leftHalf, .rightHalf, .topHalf, .bottomHalf, .fillScreen]
         .map(ShortcutSlot.init)

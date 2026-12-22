@@ -260,6 +260,18 @@ public enum TrackingEngine {
         return true
     }
 
+    /// Brings a tracked window forward and gives it the keyboard: its app comes to the front, the window is raised,
+    /// and macOS goes to the window's Space if it is on another. Nothing here waits on the window's app: the
+    /// calls that do are made off the main thread. `onFronted` runs on the main thread once the app has been asked
+    /// to come forward. It is not called for a window that could not be focused.
+    /// False, with nothing done, when the window is not tracked.
+    @discardableResult
+    public static func focus(_ windowID: CGWindowID, onFronted: @escaping @MainActor () -> Void = {}) -> Bool {
+        guard let window = Windows.byWindowId[windowID] else { return false }
+        window.focus { MainActor.assumeIsolated { onFronted() } }
+        return true
+    }
+
     public static func spaces() -> SpacesRecord {
         SpacesRecord(current: Spaces.currentSpaceId, visible: Spaces.visibleSpaces, all: Spaces.idsAndIndexes.map { $0.0 })
     }

@@ -162,6 +162,14 @@ public enum Desktop {
         TrackingEngine.act(on: id) { body(WindowAccess($0)) }
     }
 
+    /// Brings a tracked window forward and gives it the keyboard, going to its Space if it is on another.
+    /// `onFronted` runs on the main thread once the window's app has been asked to come forward, and not at all
+    /// for a window that could not be focused. False, with nothing done, when the window is not tracked.
+    @discardableResult
+    public static func focus(_ id: CGWindowID, onFronted: @escaping @MainActor () -> Void = {}) -> Bool {
+        TrackingEngine.focus(id, onFronted: onFronted)
+    }
+
     public static var spaces: DesktopSpaces {
         let spaces = TrackingEngine.spaces()
         return DesktopSpaces(current: spaces.current, visible: spaces.visible, all: spaces.all)

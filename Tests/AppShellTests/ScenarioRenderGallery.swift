@@ -5,6 +5,7 @@ import Permissions
 import SettingsUI
 import SpaceSwitching
 import SwiftUI
+import Switcher
 import Testing
 import TestSupport
 
@@ -61,6 +62,16 @@ import TestSupport
                 // The second Space, as the preview shows it.
                 let view = SpaceNumberView()
                 view.number = isBlank ? "" : "2"
+                let bitmap = try #require(OffscreenRenderer.render(view, size: view.frame.size, appearance: appearance))
+                try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))
+            }
+            return "image"
+        case .switcher(let windows):
+            for (suffix, appearance) in Self.appearances {
+                // The owner's display, and the tile a switcher opened from the second window starts on.
+                let view = SwitcherSample.view(
+                    windows: windows, selected: windows > 1 ? 1 : nil, size: state.switcher.size,
+                    displaySize: CGSize(width: 1680, height: 1050), isDark: appearance == .darkAqua)
                 let bitmap = try #require(OffscreenRenderer.render(view, size: view.frame.size, appearance: appearance))
                 try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))
             }

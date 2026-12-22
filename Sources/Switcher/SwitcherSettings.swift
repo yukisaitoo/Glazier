@@ -7,30 +7,45 @@ public struct SwitcherSettings: Equatable, Sendable {
     /// True: the switcher stays open when Command comes up, and a window is picked with Return or a click.
     /// False: letting go of Command picks the selected window.
     public var staysOpenOnRelease: Bool
+    public var size: SwitcherMetrics.Size
+    public var showOn: SwitcherScreenResolver.ShowOn
     public var exceptions: [AppException]
 
-    // Off until the user turns it on: with it on, Command Tab is taken from macOS, and the switcher has no panel
-    // to show for it.
+    // Off until the user turns it on: with it on, Command Tab is taken from macOS.
     public static let isEnabledKey = SettingKey(.switcher, "enabled", default: false)
     public static let staysOpenOnReleaseKey = SettingKey(.switcher, "staysOpenOnRelease", default: true)
+    /// Stored by name: `small`, `medium` or `large`.
+    public static let sizeKey = SettingKey(.switcher, "size", default: SwitcherMetrics.Size.medium.rawValue)
+    /// Stored by name: `activeScreen`, `screenWithPointer` or `screenWithMenuBar`.
+    public static let showOnKey = SettingKey(.switcher, "showOn", default: SwitcherScreenResolver.ShowOn.activeScreen.rawValue)
     /// The exceptions as JSON text, readable with `defaults read`. Empty until the user changes the list.
     public static let exceptionsKey = SettingKey(.switcher, "exceptions", default: "")
 
-    public init(isEnabled: Bool, staysOpenOnRelease: Bool = true, exceptions: [AppException] = AppException.builtIn) {
+    public init(
+        isEnabled: Bool, staysOpenOnRelease: Bool = true, size: SwitcherMetrics.Size = .medium,
+        showOn: SwitcherScreenResolver.ShowOn = .activeScreen, exceptions: [AppException] = AppException.builtIn
+    ) {
         self.isEnabled = isEnabled
         self.staysOpenOnRelease = staysOpenOnRelease
+        self.size = size
+        self.showOn = showOn
         self.exceptions = exceptions
     }
 
     public init(from store: SettingsStore) {
         isEnabled = store.value(Self.isEnabledKey)
         staysOpenOnRelease = store.value(Self.staysOpenOnReleaseKey)
+        // A name this version does not know reads as the default.
+        size = SwitcherMetrics.Size(rawValue: store.value(Self.sizeKey)) ?? .medium
+        showOn = SwitcherScreenResolver.ShowOn(rawValue: store.value(Self.showOnKey)) ?? .activeScreen
         exceptions = Self.exceptions(fromJSON: store.value(Self.exceptionsKey))
     }
 
     public func write(to store: SettingsStore) {
         store.set(isEnabled, for: Self.isEnabledKey)
         store.set(staysOpenOnRelease, for: Self.staysOpenOnReleaseKey)
+        store.set(size.rawValue, for: Self.sizeKey)
+        store.set(showOn.rawValue, for: Self.showOnKey)
         store.set(Self.json(for: exceptions), for: Self.exceptionsKey)
     }
 

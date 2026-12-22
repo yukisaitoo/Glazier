@@ -1,0 +1,109 @@
+import AppKit
+
+/// The panel's content: the glass, and on it the tiles in rows, the highlight of the selected one, and a line of
+/// text when there is no window to list. Tiles are made once and reused from one opening to the next.
+@MainActor
+final class TileGridView: NSView {
+    /// The tiles as they are laid out now, for moves by row.
+    private(set) var grid = TileRowResolver.Grid()
+
+    private let glass = NSGlassEffectView()
+    private let host = NSView()
+    private let scrollView = NSScrollView()
+    private let document = FlippedView()
+    private let selection = CALayer()
+    private let emptyLabel = NSTextField(labelWithString: "No windows")
+    private var tiles: [TileLayer] = []
+    private var isDark = false
+
+    init() {
+        super.init(frame: .zero)
+        // The glass only draws what is inside its content view.
+        glass.contentView = host
+        glass.cornerRadius = SwitcherMetrics.panelCornerRadius
+        // The glass draws a straight outline outside its own rounded shape unless its layer is clipped to the
+        // same corners. See docs/research/panels.md "A glass view needs its layer clipped to its corners".
+        glass.wantsLayer = true
+        glass.layer?.masksToBounds = true
+        glass.layer?.cornerCurve = .continuous
+        glass.layer?.cornerRadius = SwitcherMetrics.panelCornerRadius
+        addSubview(glass)
+        document.wantsLayer = true
+        scrollView.documentView = document
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.scrollerStyle = .overlay
+        scrollView.verticalScrollElasticity = .none
+        scrollView.horizontalScrollElasticity = .none
+        host.addSubview(scrollView)
+        emptyLabel.textColor = .secondaryLabelColor
+        emptyLabel.font = .systemFont(ofSize: 13)
+        emptyLabel.isHidden = true
+        host.addSubview(emptyLabel)
+        selection.delegate = NoAnimationDelegate.shared
+        selection.cornerRadius = SwitcherMetrics.tileCornerRadius
+        selection.cornerCurve = NativeLook.cornerCurve
+        selection.isHidden = true
+        document.layer?.addSublayer(selection)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    /// Lays `contents` out as tiles and sizes itself to hold them. Returns that size, which is the panel's.
+    @discardableResult
+    func show(_ contents: [TileContent], _ style: TileStyle) -> CGSize {
+        let metrics = style.metrics
+        isDark = style.isDark
+        let layouts = contents.map { TileLayout($0.picture, metrics: metrics) }
+        let spacing = SwitcherMetrics.tileSpacing
+        let placed = TileGridLayout.compute(TileGridLayout.Input(
+            widths: layouts.map(\.size.width), tileHeight: metrics.tileHeight, widthMax: metrics.maxGridWidth, padding: spacing))
+        // An empty grid still has a width, for the line of text.
+        let gridWidth = placed.maxX == 0 ? min(metrics.maxGridWidth, 320) : min(placed.maxX, metrics.maxGridWidth)
+        let gridHeight = min(placed.maxY, metrics.maxGridHeight)
+        let offsets = TileGridLayout.centeringOffsets(
+            rowWidths: placed.rows.map { $0.map { layouts[$0].size.width } }, padding: spacing, within: gridWidth)
+        var frames = zip(placed.origins, layouts).map { CGRect(origin: $0, size: $1.size) }
+        for (row, indexes) in placed.rows.enumerated() { indexes.forEach { frames[$0].origin.x += offsets[row] } }
+        grid = TileRowResolver.Grid(rows: placed.rows, frames: frames, width: gridWidth)
+        withoutAnimation {
+            while tiles.count < contents.count {
+                let tile = TileLayer()
+                tiles.append(tile)
+                document.layer?.addSublayer(tile)
+            }
+            for (index, tile) in tiles.enumerated() {
+                tile.isHidden = index >= contents.count
+                guard index < contents.count else { tile.clear(); continue }
+                tile.show(contents[index], layouts[index], at: frames[index].origin, style)
+            }
+            arrange(gridSize: CGSize(width: gridWidth, height: gridHeight), documentSize: CGSize(width: gridWidth, height: placed.maxY))
+        }
+        emptyLabel.isHidden = !contents.isEmpty
+        return frame.size
+    }
+
+    /// Highlights the tile at `index`, or none. `scrollsIntoView` is for a move by key: the tile is brought into
+    /// the part of a long list that shows.
+    func select(_ index: Int?, scrollsIntoView: Bool) {
+        withoutAnimation {
+            guard let index, grid.frames.indices.contains(index) else { return selection.isHidden = true }
+            selection.backgroundColor = NativeLook.selectionFill(isDark: isDark)
+            selection.frame = grid.frames[index]
+            selection.isHidden = false
+            if scrollsIntoView { scrollView.contentView.scrollToVisible(grid.frames[index]) }
+        }
+    }
+
+    private func arrange(gridSize: CGSize, documentSize: CGSize) {
+        let padding = SwitcherMetrics.panelPadding
+        setFrameSize(CGSize(width: gridSize.width + padding * 2, height: gridSize.height + padding * 2))
+        glass.frame = bounds
+        host.frame = bounds
+        scrollView.frame = CGRect(origin: CGPoint(x: padding, y: padding), size: gridSize)
+        document.setFrameSize(documentSize)
+        emptyLabel.sizeToFit()
+        emptyLabel.setFrameOrigin(CGPoint(x: bounds.midX - emptyLabel.frame.width / 2, y: bounds.midY - emptyLabel.frame.height / 2))
+    }
+}

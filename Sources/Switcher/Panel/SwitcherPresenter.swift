@@ -1,0 +1,156 @@
+import AppKit
+import DesktopModel
+import PrivateAPI
+
+/// Shows the switcher's panel for a list of windows and keeps the selection: which display, what size, which tile
+/// is highlighted. It decides nothing about keys and focuses nothing.
+@MainActor
+final class SwitcherPresenter {
+    var settings: SwitcherSettings
+
+    private let grid = TileGridView()
+    private let panel: SwitcherPanel
+    private let icons = AppIconCache()
+    private var list: [DesktopWindow] = []
+    private var hasFrontmostApp = true
+    private var selection = SwitcherSelection()
+    private var metrics: SwitcherMetrics?
+    private var display: DesktopDisplay?
+    private var titleHeights: [CGFloat: CGFloat] = [:]
+
+    init(settings: SwitcherSettings) {
+        self.settings = settings
+        panel = SwitcherPanel(content: grid)
+        icons.onLoad = { [weak self] in self?.iconArrived() }
+    }
+
+    /// The panel as a window, for telling which keys are meant for it.
+    var window: NSWindow { panel }
+    var selectedWindow: DesktopWindow? { selection.index.flatMap { list.indices.contains($0) ? list[$0] : nil } }
+
+    /// Puts the panel on screen with the keyboard, on the display the settings ask for, the selection on the
+    /// window the user is on.
+    func show(_ windows: [DesktopWindow], hasFrontmostApp: Bool) {
+        guard let display = chosenDisplay() else { return }
+        self.display = display
+        metrics = SwitcherMetrics(
+            size: settings.size, displaySize: display.frame.size, physicalWidth: Self.physicalWidth(of: display),
+            titleHeight: titleHeight(for: settings.size))
+        selection = SwitcherSelection()
+        panel.present(at: fill(windows, hasFrontmostApp: hasFrontmostApp), isDark: isDark)
+        panel.reveal()
+    }
+
+    /// Shows another list in the panel that is up, the selection following its window.
+    func update(_ windows: [DesktopWindow], hasFrontmostApp: Bool) {
+        guard panel.holdsKeyboard else { return }
+        panel.setFrame(fill(windows, hasFrontmostApp: hasFrontmostApp), display: true)
+    }
+
+    func move(_ direction: SwitcherKeyPolicy.Direction, isRepeat: Bool) {
+        switch direction {
+        case .next: selection.step(by: 1, in: list, isRepeat: isRepeat)
+        case .previous: selection.step(by: -1, in: list, isRepeat: isRepeat)
+        case .rowAbove, .rowBelow:
+            guard let from = selection.index, let target = TileRowResolver.index(
+                from: from, rowStep: direction == .rowBelow ? 1 : -1, in: grid.grid, wraps: !isRepeat) else { return }
+            selection.pick(target, in: list)
+        }
+        grid.select(selection.index, scrollsIntoView: true)
+    }
+
+    func hide() {
+        panel.dismiss()
+        release()
+    }
+
+    /// Hides the panel and keeps the keyboard until the returned closure runs: see `SwitcherPanel.dismissOnceFronted`.
+    func hideOnceFronted() -> @MainActor () -> Void {
+        let fronted = panel.dismissOnceFronted()
+        release()
+        return fronted
+    }
+
+    /// The windows as tiles, laid out, with the selection brought in line. Returns the panel's frame in AppKit's
+    /// coordinates.
+    private func fill(_ windows: [DesktopWindow], hasFrontmostApp: Bool) -> NSRect {
+        guard let metrics, let display else { return panel.frame }
+        // The panel is a window of this app, and must never list itself.
+        list = windows.filter { $0.id != CGWindowID(panel.windowNumber) }
+        self.hasFrontmostApp = hasFrontmostApp
+        selection.reconcile(with: list, hasFrontmostApp: hasFrontmostApp)
+        let scale = NSScreen.screens.first { $0.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID == display.id }?
+            .backingScaleFactor ?? 2
+        // One image per app serves the small icon and the large one, so it is drawn for the large one.
+        let side = Int((TileLayout.pictureSize(.icon, metrics).height * scale).rounded())
+        let contents = list.map { window in
+            TileContent(
+                windowID: window.id, title: window.title, icon: icons.icon(of: window.processID, side: side), picture: .icon,
+                isDimmed: window.isMinimized || window.isOfHiddenApp)
+        }
+        icons.keep(only: Set(list.map(\.processID)))
+        let size = grid.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: scale))
+        grid.select(selection.index, scrollsIntoView: !selection.isUsersPick)
+        return Self.frame(ofPanel: size, on: display)
+    }
+
+    private func iconArrived() {
+        guard panel.holdsKeyboard else { return }
+        panel.setFrame(fill(list, hasFrontmostApp: hasFrontmostApp), display: true)
+    }
+
+    private func release() {
+        list = []
+        selection = SwitcherSelection()
+    }
+
+    private var isDark: Bool { NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+
+    private func chosenDisplay() -> DesktopDisplay? {
+        let displays = Desktop.displays
+        // AppKit measures the pointer from the bottom left of the main display, a window's frame from its top left.
+        let mainHeight = displays.first?.frame.height ?? 0
+        let pointer = CGPoint(x: NSEvent.mouseLocation.x, y: mainHeight - NSEvent.mouseLocation.y)
+        return SwitcherScreenResolver.display(
+            settings.showOn, displays: displays, focusedWindowFrame: Desktop.lastFocusedWindow()?.frame, pointer: pointer,
+            displayWithActiveMenuBar: Self.displayWithActiveMenuBar(among: displays))
+    }
+
+    /// One round trip to the window server. Nil when macOS lacks the call, or names no display that is listed.
+    private static func displayWithActiveMenuBar(among displays: [DesktopDisplay]) -> CGDirectDisplayID? {
+        guard displays.count > 1, MenuBarDisplayCallIsAvailable(),
+            let active = CGSCopyActiveMenuBarDisplayIdentifier(CGSMainConnectionID()) as String? else { return nil }
+        return displays.first { display in
+            guard let uuid = CGDisplayCreateUUIDFromDisplayID(display.id)?.takeRetainedValue() else { return false }
+            return CFUUIDCreateString(nil, uuid) as String? == active
+        }?.id
+    }
+
+    /// The display's width in millimetres as it reports it. Nil when it reports none, or one that does not have
+    /// the shape of the display: such a report is wrong.
+    private static func physicalWidth(of display: DesktopDisplay) -> CGFloat? {
+        let size = CGDisplayScreenSize(display.id)
+        guard size.width > 0, size.height > 0, display.frame.height > 0,
+            abs(display.frame.width / display.frame.height - size.width / size.height) < 0.2 else { return nil }
+        return size.width
+    }
+
+    /// One line of the title's font. It depends on the font alone, never on a title.
+    private func titleHeight(for size: SwitcherMetrics.Size) -> CGFloat {
+        let fontSize = size.fontSize
+        if let known = titleHeights[fontSize] { return known }
+        let height = NSLayoutManager().defaultLineHeight(for: .systemFont(ofSize: fontSize, weight: .medium)).rounded(.up)
+        titleHeights[fontSize] = height
+        return height
+    }
+
+    /// The panel centred on the display's visible part, in AppKit's coordinates. `display` is in the coordinates
+    /// of a window's frame, origin at the top left of the main display.
+    static func frame(ofPanel size: CGSize, on display: DesktopDisplay, mainHeight: CGFloat? = nil) -> NSRect {
+        let visible = display.visibleFrame
+        let origin = CGPoint(
+            x: visible.minX + max(0, visible.width - size.width) / 2, y: visible.minY + max(0, visible.height - size.height) / 2)
+        let mainHeight = mainHeight ?? NSScreen.screens.first?.frame.height ?? display.frame.height
+        return NSRect(x: origin.x, y: mainHeight - origin.y - size.height, width: size.width, height: size.height)
+    }
+}

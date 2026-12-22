@@ -1,0 +1,35 @@
+import CoreGraphics
+import DesktopModel
+@testable import Switcher
+import Testing
+
+@MainActor
+@Suite struct SwitcherPresenterTests {
+    /// The main display, 1050 high with a menu bar of 25, and a second display to its right that starts 100 lower.
+    private let main = DesktopDisplay(
+        id: 1, frame: CGRect(x: 0, y: 0, width: 1680, height: 1050), visibleFrame: CGRect(x: 0, y: 25, width: 1680, height: 1025))
+    private let second = DesktopDisplay(
+        id: 2, frame: CGRect(x: 1680, y: 100, width: 1920, height: 1080), visibleFrame: CGRect(x: 1680, y: 100, width: 1920, height: 1080))
+
+    @Test func thePanelIsCentredOnTheDisplaysVisiblePart() {
+        let frame = SwitcherPresenter.frame(ofPanel: CGSize(width: 800, height: 300), on: main, mainHeight: 1050)
+        #expect(frame.minX == 440)
+        // 362.5 from the top of the visible part, which begins 25 down: AppKit measures 1050 - 387.5 - 300 up from the bottom.
+        #expect(frame.minY == 362.5)
+        #expect(frame.size == CGSize(width: 800, height: 300))
+    }
+
+    @Test func onASecondDisplayItIsMeasuredFromTheMainDisplaysBottom() {
+        let frame = SwitcherPresenter.frame(ofPanel: CGSize(width: 920, height: 280), on: second, mainHeight: 1050)
+        // The display begins at 1680 and is 1920 wide: 500 is left on each side of a panel 920 wide.
+        #expect(frame.minX == 2180)
+        // 400 from the display's top, which is 100 below the main display's: 1050 - 500 - 280.
+        #expect(frame.minY == 270)
+    }
+
+    @Test func aPanelLargerThanTheDisplayStartsAtItsCorner() {
+        let frame = SwitcherPresenter.frame(ofPanel: CGSize(width: 2000, height: 1200), on: main, mainHeight: 1050)
+        #expect(frame.minX == 0)
+        #expect(frame.maxY == 1025)
+    }
+}

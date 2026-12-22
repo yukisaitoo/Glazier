@@ -1,0 +1,21 @@
+import CoreGraphics
+
+/// How every tile of one showing is drawn.
+struct TileStyle {
+    let metrics: SwitcherMetrics
+    let isDark: Bool
+    /// How many pixels the panel's display has to a point: a text layer draws at one unless told.
+    let scale: CGFloat
+}
+
+/// What one tile shows, as values.
+struct TileContent {
+    let windowID: CGWindowID
+    let title: String
+    /// The app's icon, for the title row and for where a picture would be. Nil until it has been loaded.
+    let icon: CGImage?
+    /// What goes under the title row.
+    let picture: TileLayout.Picture
+    /// A minimised window, or a window of a hidden app.
+    let isDimmed: Bool
+}

@@ -13,8 +13,9 @@ import TestSupport
         let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.everySettingIsReadBackAsWritten")
         let both = [
             SwitcherSettings(
-                isEnabled: true, staysOpenOnRelease: false, exceptions: [AppException(bundleIdentifier: "com.foo", shortcutOff: .always)]),
-            SwitcherSettings(isEnabled: false, staysOpenOnRelease: true, exceptions: AppException.builtIn)
+                isEnabled: true, staysOpenOnRelease: false, size: .large, showOn: .screenWithPointer,
+                exceptions: [AppException(bundleIdentifier: "com.foo", shortcutOff: .always)]),
+            SwitcherSettings(isEnabled: false, staysOpenOnRelease: true, size: .small, showOn: .screenWithMenuBar)
         ]
         for written in both {
             written.write(to: SettingsStore(defaults: defaults))
@@ -26,6 +27,15 @@ import TestSupport
         let store = SettingsStore(defaults: try TemporaryDefaults.empty("SwitcherSettingsTests.aNewUsersSwitcherIsOff"))
         #expect(!SwitcherSettings(from: store).isEnabled)
         #expect(SwitcherSettings(from: store).staysOpenOnRelease)
+    }
+
+    @Test func aSizeOrScreenNameThisVersionDoesNotKnowReadsAsTheDefault() throws {
+        let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.anUnknownNameReadsAsTheDefault")
+        defaults.set("enormous", forKey: SwitcherSettings.sizeKey.name)
+        defaults.set("everyScreen", forKey: SwitcherSettings.showOnKey.name)
+        let settings = SwitcherSettings(from: SettingsStore(defaults: defaults))
+        #expect(settings.size == .medium)
+        #expect(settings.showOn == .activeScreen)
     }
 
     @Test func aListTheUserEmptiedStaysEmpty() throws {

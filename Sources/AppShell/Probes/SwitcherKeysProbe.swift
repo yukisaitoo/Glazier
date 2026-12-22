@@ -1,14 +1,17 @@
 #if DEBUG
 import Actions
 import AppKit
+import DesktopModel
 import Input
 import Switcher
 
-/// Takes Command Tab from macOS for a while and writes out what the switcher's keys did, with no panel: each
-/// Command Tab, each Tab coming up and each change of Command it heard, whether Command read as down, and what
-/// the key policy decided. The first half runs with "the panel stays open", the second, after a double beep,
-/// with "letting go of Command picks". macOS's own app switcher must not appear in between. Command Tab is given
-/// back at the end. Whoever runs it presses the keys themselves. Run through `scripts/probe-switcher-keys.sh`.
+/// Runs the window switcher for a while in this short-lived copy, with Command Tab taken from macOS, and writes
+/// out what its keys did: each Command Tab, each Tab coming up, each change of Command and each key in the panel
+/// it heard, whether Command read as down, and what the key policy decided. The panel is the real one on the real
+/// windows, and picking a window brings it forward. The first half runs with "the panel stays open", the second,
+/// after a double beep, with "letting go of Command picks". macOS's own app switcher must not appear in between.
+/// Command Tab is given back at the end. Whoever runs it presses the keys themselves.
+/// Run through `scripts/probe-switcher-keys.sh`.
 @MainActor
 enum SwitcherKeysProbe {
     struct Heard: Encodable {
@@ -26,6 +29,8 @@ enum SwitcherKeysProbe {
         var tapCreated = false
         var macOSAnsweredCommandTabWhileTaken: Bool?
         var macOSAnswersCommandTabAfterwards: Bool?
+        /// Whether window tracking listed the switcher's own panel as a window at any time. It must not.
+        var panelWasListedAsAWindow = false
         var heard: [Heard] = []
     }
 
@@ -33,6 +38,8 @@ enum SwitcherKeysProbe {
         var result = Result(seconds: seconds)
         guard SystemCommandTab.isAvailable else { return fail(&result, "macOS lacks a call for its own shortcuts") }
         guard SystemCommandTab.isOn else { return fail(&result, "Command Tab is already off: quit the Glazier that holds it first") }
+        guard Desktop.start() else { return fail(&result, "window tracking did not start") }
+        await DesktopModelProbe.settle()
         let taps = EventTapService(), registry = HotkeyRegistry()
         var settings = SwitcherSettings(isEnabled: true, staysOpenOnRelease: true)
         guard let switcher = WindowSwitcher(taps: taps, settings: settings) else {
@@ -42,7 +49,10 @@ enum SwitcherKeysProbe {
         result.tapCreated = true
         let began = ProcessInfo.processInfo.systemUptime
         var heard: [Heard] = []
+        var ownWindowListed = false
+        let ownProcess = ProcessInfo.processInfo.processIdentifier
         switcher.onHeard = { event, commandIsDown, effects in
+            if Desktop.windows.contains(where: { $0.processID == ownProcess }) { ownWindowListed = true }
             heard.append(Heard(
                 seconds: ProcessInfo.processInfo.systemUptime - began, staysOpenOnRelease: settings.staysOpenOnRelease,
                 event: String(describing: event), commandReadAsDown: commandIsDown, decided: effects.map { String(describing: $0) }))
@@ -59,13 +69,9 @@ enum SwitcherKeysProbe {
         NSSound.beep()
         try? await Task.sleep(for: .seconds(seconds / 2))
         // The second half starts from a closed panel in the other mode.
-        switcher.stop()
+        switcher.close()
         settings.staysOpenOnRelease = false
-        guard let second = WindowSwitcher(taps: taps, settings: settings) else { return fail(&result, "macOS refused the second tap") }
-        defer { second.stop() }
-        second.onHeard = switcher.onHeard
-        registry.onFire = { _ in second.triggerPressed() }
-        registry.onRelease = { _ in second.triggerReleased() }
+        switcher.update(settings)
         NSSound.beep()
         try? await Task.sleep(for: .milliseconds(300))
         NSSound.beep()
@@ -75,6 +81,7 @@ enum SwitcherKeysProbe {
         result.macOSAnswersCommandTabAfterwards = SystemCommandTab.isOn
         NSSound.beep()
         result.heard = heard
+        result.panelWasListedAsAWindow = ownWindowListed
         return result
     }
 

@@ -1,6 +1,7 @@
 #if DEBUG
 import Settings
 import SettingsUI
+import Switcher
 
 /// One state of the app's windows worth looking at, on made-up data. The preview's picker lists these, and the
 /// gallery draws each one.
@@ -13,6 +14,8 @@ struct PreviewScenario: Identifiable, Equatable {
         /// The Space number box as it is after a switch to the second Space, or, with `isBlank`, as it is when the
         /// next switch has started and not yet landed.
         case spaceNumber(isBlank: Bool)
+        /// The window switcher's panel, listing this many made-up windows.
+        case switcher(windows: Int)
     }
 
     /// Also the name of the scenario's pictures in the gallery.
@@ -26,8 +29,8 @@ struct PreviewScenario: Identifiable, Equatable {
     /// The ID of the shortcut row whose button starts out listening for keys.
     var recordsShortcutOf: String?
 
-    static let all: [PreviewScenario] = onboarding + menu + general + snapping + spaces + spaceNumber + shortcuts + permissions + about
-        + sketches
+    static let all: [PreviewScenario] = onboarding + menu + general + snapping + spaces + spaceNumber + switcher + shortcuts + permissions
+        + about + sketches
 
     private static func scenario(
         _ id: String, _ group: String, _ title: String, _ surface: Surface, hint: String? = nil,
@@ -95,6 +98,19 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("space-number-blank", "Space number", "Between two fast switches", .spaceNumber(isBlank: true), hint: spaceNumberHint) {
             $0.spaces.showsNumber = true
         }
+    ]
+
+    private static let switcherHint = "In the preview the windows are made up, with the icons of apps that are running, and picking "
+        + "one brings nothing forward. Tab and the arrow keys move, Return and Escape close. A click does nothing yet. The picture "
+        + "shows the glass as a flat fill."
+
+    private static let switcher = [
+        scenario("switcher-few", "Window switcher", "A few windows", .switcher(windows: 5), hint: switcherHint),
+        scenario("switcher-rows", "Window switcher", "More than one row", .switcher(windows: 12), hint: switcherHint),
+        scenario("switcher-many", "Window switcher", "More windows than fit", .switcher(windows: 40), hint: switcherHint),
+        scenario("switcher-small", "Window switcher", "Small", .switcher(windows: 12), hint: switcherHint) { $0.switcher.size = .small },
+        scenario("switcher-large", "Window switcher", "Large", .switcher(windows: 12), hint: switcherHint) { $0.switcher.size = .large },
+        scenario("switcher-empty", "Window switcher", "No windows", .switcher(windows: 0), hint: switcherHint)
     ]
 
     // Key codes: 123 and 124 are the left and right arrow keys, 43 is the comma key.

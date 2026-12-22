@@ -159,6 +159,12 @@ enum {
 
 bool SystemShortcutCallsAreAvailable(void);
 
+/// The UUID, as text, of the display whose menu bar is the lit one: the display the user is working on.
+/// A weak import: `MenuBarDisplayCallIsAvailable` says whether it exists.
+extern CFStringRef CGSCopyActiveMenuBarDisplayIdentifier(CGSConnectionID connection) CF_RETURNS_RETAINED __attribute__((weak_import));
+
+bool MenuBarDisplayCallIsAvailable(void);
+
 // Undocumented CGEvent fields and values, used to read and to post Dock swipes.
 // See docs/research/spaces.md "An instant switch is a faked trackpad swipe sent to the Dock".
 

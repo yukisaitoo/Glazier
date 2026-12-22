@@ -22,6 +22,10 @@ bool WindowTrackingCallsAreAvailable(void) {
         && &SLSWindowIteratorGetSpaceTypeMask != NULL && &SLSWindowIteratorCopyTitle != NULL;
 }
 
+bool MenuBarDisplayCallIsAvailable(void) {
+    return &CGSCopyActiveMenuBarDisplayIdentifier != NULL && &CGSMainConnectionID != NULL;
+}
+
 bool SystemShortcutCallsAreAvailable(void) {
     return &CGSSetSymbolicHotKeyEnabled != NULL && &CGSIsSymbolicHotKeyEnabled != NULL;
 }
