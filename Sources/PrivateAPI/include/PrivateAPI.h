@@ -208,6 +208,20 @@ enum {
     kCGGestureMotionHorizontal = 1,
 };
 
+// The direct Space switch is three Objective-C classes in SkyLight. They are found by name when first asked
+// for, so the app still links and runs if a macOS update removes or changes one.
+// See docs/research/spaces.md "A Space can be made current with three SkyLight operations".
+
+/// Whether the three classes exist with the methods `MakeSpaceCurrent` calls. Looked up once.
+bool DirectSpaceSwitchCallsAreAvailable(void);
+
+/// Makes `space` the Space its display shows, with no animation: shows it, hides `otherSpaces` and sets it
+/// current. `displayIdentifier` and the Space IDs are those of one entry of `CGSCopyManagedDisplaySpaces`, and
+/// `otherSpaces` holds every other Space of that entry as 64-bit numbers. The change reaches the screen after
+/// the call has returned. False, with nothing done, when a class is missing or an operation could not be made.
+/// Call it on the main thread.
+bool MakeSpaceCurrent(CFStringRef displayIdentifier, CGSSpaceID space, CFArrayRef otherSpaces);
+
 // The two calls below are looked up by name in the private TCC framework when first used, so the app still
 // links and runs if a macOS update removes them.
 

@@ -24,7 +24,7 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **Rule:** After posting the swipe, the switch counts as done only when `NSWorkspace.activeSpaceDidChangeNotification` fires. Until then a new switch request is refused, for up to 1 second.
 - **Evidence:** `ISS: ISS.c:39-47, 484-493`.
 - **How verified:** `UNVERIFIED (read in source)`.
-- **Relied on by:** `SpaceSwitching`. Hazard: any Space change clears the pending switch, including one caused by the switcher focusing a window on another Space (`ISS.c:707-718`). The shared model must tell these apart.
+- **Relied on by:** `SpaceSwitching`. Hazard: any Space change clears the pending switch, including one caused by the switcher focusing a window on another Space, or by the direct switch (`ssc_space_did_change` in `SpaceSwitchCore.c`). The time from swipe to notification is measured in "The window server announces a Space change three times, as NSWorkspace does once".
 
 ## A window that shows on every Space can break the instant switch
 
@@ -59,9 +59,9 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 ## Fronting a window on another Space makes macOS run its own animated switch
 
 - **Rule:** `_SLPSSetFrontProcessWithOptions` on a window in another Space makes macOS slide to that Space. Afterwards the Space that was left can show the wrong front app, which `SLSSpaceSetFrontPSN` repairs.
-- **Evidence:** `AltTab: src/window-model/Window.swift:343-398, 494-499`.
+- **Evidence:** `AltTab: src/window-model/Window.swift:343-398, 494-499`, here `Sources/WindowTracking/WindowModel/Window.swift`, `focus`, `applyFocus` and `restoreOriginSpaceFront`. AltTab's comment says the fronting call is what makes macOS switch, and no measurement there isolates it from the two steps after it. The repair must not run when no Space was left: AltTab's commit `d56abaf4` saw it "re-fronted the previous app and undid the focus while the window stayed key". It is decided from the current Space the tracking holds when `focus` is called.
 - **How verified:** `UNVERIFIED (read in source)`.
-- **Relied on by:** `Switcher`. Phase 6 replaces the slide with an instant switch followed by the focus.
+- **Relied on by:** `Switcher`, and `SpaceSwitching`: a jump goes to the window's Space first, so that this slide never starts, and reads the Spaces again before the focus, so that the repair is not run by mistake. See "A Space can be made current with three SkyLight operations".
 
 ## Window events around a Space change are discounted for half a second
 
@@ -73,7 +73,7 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 ## The window server announces a Space change three times, as NSWorkspace does once
 
 - **Rule:** For one instant Space switch the window server sends three notifications in the same millisecond: number 1329 (the current Space changed) twice and number 1401 (the active Space changed) once. They arrive within a millisecond of `NSWorkspace.activeSpaceDidChangeNotification`, 25 to 61 ms after the swipe is posted.
-- **Evidence:** The release build at `10d2713`, 2026-12-21, five minutes of the owner's use: 61 Space changes, each logged as three `WS` lines with one timestamp (122 of 1329, 61 of 1401). For the 52 switches made while the Space number was on, the nearest `WS` line is at most 1 ms from the `landed on Space` line, which is written when the `NSWorkspace` notification has reached the tap thread.
+- **Evidence:** The release build at `10d2713`, 2026-12-21, five minutes of the owner's use: 61 Space changes, each logged as three `WS` lines with one timestamp (122 of 1329, 61 of 1401). For the 52 switches made while the Space number was on, the nearest `WS` line is at most 1 ms from the `landed on Space` line, which is written when the `NSWorkspace` notification has reached the tap thread. The release build at `827a94c`, the same evening, 14 more switches: each landed 35 to 53 ms after the swipe, the `WS` lines were written 0 to 4 ms before the `landed on Space` line every time, and of the two 1329 lines the first named the Space arrived on and the second the Space left.
 - **How verified:** `VERIFIED (command)`: turn on the Space number, switch Spaces, then `/usr/bin/log show --last 10m --info --predicate 'subsystem == "com.yukisaitoo.Glazier"' --style compact` and compare the times of the `WS` lines (category `windows`) with the `landed on Space` lines (category `spaces`).
 - **Verified on:** macOS 27.2.1, 2026-12-21, switches by shortcut with no transition, one display.
 - **Recheck when:** any macOS update.
@@ -116,7 +116,17 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **Limits of the evidence:** It does not say why. Either the call does not cover a slide the Dock plays, or the notification only arrives once the slide is over. Measured since: with the slide on, the notification arrives 393 to 415 ms after the swipe is posted (about forty switches, log lines `landed on Space N, ... after the swipe`). How long the slide itself is on screen has not been measured, and neither has the same time with no transition, so it is still not known which comes first. One more hint: at rest the window manager has a screen-sized window at the desktop icon level (-2147483603), and at every landing that window is not listed.
 - **Relied on by:** nothing. The Space number's time on screen starts when the switch lands, as in InstantSpaceSwitcher (`ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:108`). **Open:** the owner would have it start when the Space has come to rest.
 
+## A Space can be made current with three SkyLight operations
+
+- **Rule:** SkyLight has Objective-C classes that each stand for one window management operation: an object is made from plain values and run with `-performWithWMBridgeDelegate`. Three of them, run in this order, make a Space the one its display shows, with no swipe and no animation: `SLSBridgedShowSpacesOperation` (`initWithSpaces:`, the target), `SLSBridgedHideSpacesOperation` (`initWithSpaces:`, the display's other Spaces), `SLSBridgedManagedDisplaySetCurrentSpaceOperation` (`initWithDisplayIdentifier:spaceID:`). The display identifier and the Space IDs are those of `CGSCopyManagedDisplaySpaces`. The change reaches the screen after the calls have returned. Afterwards the Space's own front app is the active one.
+- **Evidence:** InstantSpaceSwitcher upstream, branch `window-hold-switch-staging` at `31764b8`: `Sources/ISS/bridged_ops.c`, and the messages of `074de54`, `7826b80` and `6a744d7`. Measured there on macOS 27.0.1 (26A434), one display, between neighbouring Spaces only: "activate without drag (1->2, 2->1) <= 54 ms / <= 134 ms, correct windows on screen, no slide", and later "the bridged switch landed within one 16 ms sample". That branch never waits for a notification: it raises its window 20 ms and again 120 ms after the calls. It keeps full screen Spaces on the swipe and does not say why. The same commit says the Dock ignores a faked swipe while a mouse button is held.
+- **How verified:** `VERIFIED (command)` only that the three classes exist with those methods and argument types on this Mac: `scripts/doctor.sh`, check `direct Space switch calls exist`. Everything about what they do is `UNVERIFIED (read in source)`: nobody has run them here. The first evidence will be the `jump to Space N` lines of the release build: `/usr/bin/log show --last 30m --info --predicate 'subsystem == "com.yukisaitoo.Glazier" AND (category == "spaces" OR category == "windows")' --style compact`.
+- **Verified on:** macOS 27.2.1 (26B131), 2026-12-21, existence only.
+- **Recheck when:** any macOS update. A class or method that has gone or changed its arguments switches the jump off, and a pick slides again as macOS does it.
+- **Not known:** whether `NSWorkspace.activeSpaceDidChangeNotification` follows (the jump line ends `announced` if it did and `timedOut` if not). Whether the Dock stays in step: the first `landed on Space N` after a jump should be one away from the jump's Space, and Mission Control should highlight the Space the user is on. Whether it holds over more than one Space, on a second display, and for a full screen Space. What it does to a window that shows on every Space (see "A window that shows on every Space can break the instant switch").
+- **Relied on by:** `PrivateAPI` (`DirectSpaceSwitchCallsAreAvailable`, `MakeSpaceCurrent`), `SpaceSwitching` (`SpaceSwitcher.jump`, `SpaceJumpResolver`, `SpaceJumpPolicy`).
+
 ## Not carried over yet
 
-- ISS upstream has a branch `window-hold-switch-staging` (9 commits) that carries a held or dragged window across an instant switch. Worth reading for Phase 6.
-- ISS upstream has jump to Space N and last-used Space. The fork removed them. The switch mechanism is one step at a time.
+- ISS upstream's branch `window-hold-switch-staging` carries a held or dragged window across an instant switch. Its direct switch is carried (the entry above). The carrying is not: the owner dropped it on 2026-12-21.
+- ISS upstream has jump to Space N and last-used Space. The fork removed them as a cut in scope: its README lists them under Removed. Upstream's jump posts all its swipes at once and counts ahead. The fork's rule of one switch in flight came two days later and was about single steps: key taps, held keys, swipes made while Mission Control closes.

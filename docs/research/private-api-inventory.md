@@ -17,6 +17,8 @@ Declared in `Sources/PrivateAPI` and called by Glazier so far:
 
 - `CGSCopyActiveMenuBarDisplayIdentifier`, as a weak import with `MenuBarDisplayCallIsAvailable`. It exists on macOS 27.2.1 (looked up by name on 2026-12-21). It is only called with more than one display, to find the one the user is working on when no window has the focus, so it has never run here: `UNVERIFIED (read in source)`.
 
+- `SLSBridgedShowSpacesOperation`, `SLSBridgedHideSpacesOperation` and `SLSBridgedManagedDisplaySetCurrentSpaceOperation`, three Objective-C classes in SkyLight, behind `DirectSpaceSwitchCallsAreAvailable` and `MakeSpaceCurrent` in `PrivateAPI.c`. They are found by name through the Objective-C runtime at first use, and each method's argument types are compared with what the call passes, so nothing is declared or linked for them. All three exist with the expected methods on macOS 27.2.1 (`VERIFIED (command)`: `scripts/doctor.sh`, check `direct Space switch calls exist`, 2026-12-21). `doctor` does not run them: that would change Space. Only `SpaceSwitcher.jump` in `SpaceSwitching` does. See `spaces.md` "A Space can be made current with three SkyLight operations".
+
 How a C declaration reaches Swift, learned while writing these:
 
 - A header that marks one pointer `_Nullable` must mark every pointer, or the module does not build. `PrivateAPI.h` marks none, so every object result is an implicitly unwrapped optional in Swift.

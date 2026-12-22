@@ -135,6 +135,12 @@ public enum TrackingEngine {
         WindowServerEvents.spaceSwitchPosted()
     }
 
+    /// Reads the current Space and the Space list again now, on the main thread. Does nothing before `start`.
+    public static func rereadSpaces() {
+        guard isStarted else { return }
+        Spaces.refresh()
+    }
+
     /// Whether the first inventory, or the look at a window it found, is still under way.
     public static var isDiscovering: Bool { WindowSurfaceInventory.isDiscoveryPending }
 

@@ -303,6 +303,14 @@ public enum Desktop {
         return DesktopSpaces(current: spaces.current, visible: spaces.visible, all: spaces.all)
     }
 
+    /// Each display's Spaces in order, with the one it shows, read from the window server now and not from what
+    /// the tracking last heard. One round trip.
+    public static func spaceRows() -> [DesktopSpaceRow] { DesktopSpaceRow.all() }
+
+    /// Reads the current Space and the Space list again now, on this thread: one round trip. For a caller that
+    /// has just changed Space itself and acts before the window server's announcement has come round.
+    public static func rereadSpaces() { TrackingEngine.rereadSpaces() }
+
     /// The events `handleClickEvent` wants, from a listen-only tap at `.cgAnnotatedSessionEventTap`.
     public nonisolated static var clickEvents: CGEventMask { TrackingEngine.clickEvents }
 
