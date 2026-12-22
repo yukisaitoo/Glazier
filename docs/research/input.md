@@ -188,7 +188,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** A tap at `.cgSessionEventTap` made with `.defaultTap` for the mouse button events sees each press before the app under the pointer, and a press it returns nil for reaches no app, its own app included: the panel's views never see a swallowed click. A button coming up whose going down was not swallowed must be let through. It ends a drag begun in another app, and swallowing it leaves what is dragged stuck to the pointer. The location of a mouse event is in points from the top left of the main display.
 - **Evidence:** `AltTab: src/events/CursorEvents.swift:36-45, 68-101` (the tap, and "Swallowing a foreign drag's up leaves the file stuck on the cursor").
-- **How verified:** `UNVERIFIED (read in source)`. That the rule about a drag's end is kept is enforced by `PointerPolicyTests.theEndOfADragBegunBeforeThePanelShowedPasses` and `theWatchForgetsHeldButtonsWhenThePanelCloses`.
-- **Verified on:** not yet.
+- **How verified:** `VERIFIED (command)` only that macOS makes such a tap for a process that holds Accessibility and Screen Recording: the release build at `a910ba6` logged `window switcher started` and no `macOS refused the mouse button tap` (`/usr/bin/log show --last 15m --info --predicate 'subsystem == "com.yukisaitoo.Glazier"'`). `UNVERIFIED (read in source)` for the rest: no click has been seen to be swallowed or to pass. That the rule about a drag's end is kept is enforced by `PointerPolicyTests.theEndOfADragBegunBeforeThePanelShowedPasses` and `theWatchForgetsHeldButtonsWhenThePanelCloses`.
+- **Verified on:** macOS 27.2.1, 2026-12-21, for the tap being made.
 - **Recheck when:** a macOS update.
 - **Relied on by:** `Switcher` (`PointerPolicy`, `PointerMap`, `WindowSwitcher`'s click tap).
