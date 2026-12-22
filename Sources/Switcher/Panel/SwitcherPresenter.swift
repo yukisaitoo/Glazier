@@ -7,6 +7,9 @@ import PrivateAPI
 @MainActor
 final class SwitcherPresenter {
     var settings: SwitcherSettings
+    /// Called with where the panel and its tiles are on screen whenever that changes, and with a closed map when
+    /// the panel goes.
+    var onPointerMap: (PointerMap) -> Void = { _ in }
 
     private let grid = TileGridView()
     private let panel: SwitcherPanel
@@ -17,11 +20,16 @@ final class SwitcherPresenter {
     private var metrics: SwitcherMetrics?
     private var display: DesktopDisplay?
     private var titleHeights: [CGFloat: CGFloat] = [:]
+    /// The panel's top left corner in the coordinates of a window's frame, which are those of a mouse event.
+    private var panelOrigin = CGPoint.zero
+    /// True from `show` until the panel is let go.
+    private var isShowing = false
 
     init(settings: SwitcherSettings) {
         self.settings = settings
         panel = SwitcherPanel(content: grid)
         icons.onLoad = { [weak self] in self?.iconArrived() }
+        grid.onScroll = { [weak self] in self?.publishPointerMap() }
     }
 
     /// The panel as a window, for telling which keys are meant for it.
@@ -37,6 +45,8 @@ final class SwitcherPresenter {
             size: settings.size, displaySize: display.frame.size, physicalWidth: Self.physicalWidth(of: display),
             titleHeight: titleHeight(for: settings.size))
         selection = SwitcherSelection()
+        isShowing = true
+        grid.restHover()
         panel.present(at: fill(windows, hasFrontmostApp: hasFrontmostApp), isDark: isDark)
         panel.reveal()
     }
@@ -56,7 +66,16 @@ final class SwitcherPresenter {
                 from: from, rowStep: direction == .rowBelow ? 1 : -1, in: grid.grid, wraps: !isRepeat) else { return }
             selection.pick(target, in: list)
         }
+        grid.restHover()
         grid.select(selection.index, scrollsIntoView: true)
+    }
+
+    /// Selects the tile of the window with this ID, as a click on it does. False when the list no longer has it.
+    func select(_ windowID: CGWindowID) -> Bool {
+        guard let index = list.firstIndex(where: { $0.id == windowID }) else { return false }
+        selection.pick(index, in: list)
+        grid.select(selection.index, scrollsIntoView: false)
+        return true
     }
 
     func hide() {
@@ -91,7 +110,17 @@ final class SwitcherPresenter {
         icons.keep(only: Set(list.map(\.processID)))
         let size = grid.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: scale))
         grid.select(selection.index, scrollsIntoView: !selection.isUsersPick)
+        panelOrigin = Self.origin(ofPanel: size, on: display)
+        publishPointerMap()
         return Self.frame(ofPanel: size, on: display)
+    }
+
+    private func publishPointerMap() {
+        guard isShowing else { return }
+        onPointerMap(PointerMap(
+            isOpen: true, panel: CGRect(origin: panelOrigin, size: grid.frame.size),
+            viewport: grid.viewport.offsetBy(dx: panelOrigin.x, dy: panelOrigin.y), scrollOffset: grid.scrollOffset,
+            tiles: zip(list, grid.grid.frames).map { PointerMap.Tile(windowID: $0.id, frame: $1) }))
     }
 
     private func iconArrived() {
@@ -102,6 +131,8 @@ final class SwitcherPresenter {
     private func release() {
         list = []
         selection = SwitcherSelection()
+        isShowing = false
+        onPointerMap(PointerMap())
     }
 
     private var isDark: Bool { NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
@@ -144,12 +175,17 @@ final class SwitcherPresenter {
         return height
     }
 
+    /// The top left corner of the panel centred on the display's visible part, in the display's own coordinates.
+    static func origin(ofPanel size: CGSize, on display: DesktopDisplay) -> CGPoint {
+        let visible = display.visibleFrame
+        return CGPoint(
+            x: visible.minX + max(0, visible.width - size.width) / 2, y: visible.minY + max(0, visible.height - size.height) / 2)
+    }
+
     /// The panel centred on the display's visible part, in AppKit's coordinates. `display` is in the coordinates
     /// of a window's frame, origin at the top left of the main display.
     static func frame(ofPanel size: CGSize, on display: DesktopDisplay, mainHeight: CGFloat? = nil) -> NSRect {
-        let visible = display.visibleFrame
-        let origin = CGPoint(
-            x: visible.minX + max(0, visible.width - size.width) / 2, y: visible.minY + max(0, visible.height - size.height) / 2)
+        let origin = origin(ofPanel: size, on: display)
         let mainHeight = mainHeight ?? NSScreen.screens.first?.frame.height ?? display.frame.height
         return NSRect(x: origin.x, y: mainHeight - origin.y - size.height, width: size.width, height: size.height)
     }

@@ -1,0 +1,76 @@
+import CoreGraphics
+
+/// What a mouse button does while the switcher's panel is up: whether the press reaches the app under the
+/// pointer, and what the switcher does with it. It runs on the tap thread and decides from the event and the
+/// `PointerMap` alone.
+///
+/// A button coming up is swallowed exactly when its going down was. An up whose down was never seen ends a drag
+/// that began in another app before the panel showed, and swallowing it would leave what is being dragged stuck
+/// to the pointer.
+struct PointerPolicy: Equatable, Sendable {
+    enum Button: Hashable, Sendable {
+        case left
+        case right
+        /// The middle button, and any further one.
+        case other
+    }
+
+    enum Event: Equatable, Sendable {
+        case down(Button)
+        case upped(Button)
+
+        /// Nil for an event that is no button going down or coming up.
+        init?(_ type: CGEventType) {
+            switch type {
+            case .leftMouseDown: self = .down(.left)
+            case .leftMouseUp: self = .upped(.left)
+            case .rightMouseDown: self = .down(.right)
+            case .rightMouseUp: self = .upped(.right)
+            case .otherMouseDown: self = .down(.other)
+            case .otherMouseUp: self = .upped(.other)
+            default: return nil
+            }
+        }
+    }
+
+    enum Effect: Equatable, Sendable {
+        /// The left button went down and came up on the tile of this window.
+        case pick(CGWindowID)
+        /// The left button went down and came up outside the panel.
+        case close
+    }
+
+    struct Verdict: Equatable, Sendable {
+        /// True: the event stops here. False: it goes on to whatever is under the pointer.
+        let swallows: Bool
+        var effect: Effect?
+
+        static let pass = Verdict(swallows: false)
+        static let swallow = Verdict(swallows: true)
+    }
+
+    /// Where each button went down, for the buttons whose down was swallowed and has not come up yet.
+    private var held: [Button: PointerMap.Place] = [:]
+
+    mutating func handle(_ event: Event, at point: CGPoint, map: PointerMap) -> Verdict {
+        switch event {
+        case .down(let button):
+            held[button] = nil
+            guard map.isOpen else { return .pass }
+            let place = map.place(of: point)
+            // A right click outside is kept from the app behind, which would open a menu under the switcher. On
+            // the panel it passes: nothing there answers it.
+            guard button != .right || place == .outside else { return .pass }
+            held[button] = place
+            return .swallow
+        case .upped(let button):
+            guard let pressed = held.removeValue(forKey: button) else { return .pass }
+            guard button == .left, map.isOpen else { return .swallow }
+            switch (pressed, map.place(of: point)) {
+            case (.outside, .outside): return Verdict(swallows: true, effect: .close)
+            case (.tile(let from), .tile(let onto)) where from == onto: return Verdict(swallows: true, effect: .pick(onto))
+            default: return .swallow
+            }
+        }
+    }
+}

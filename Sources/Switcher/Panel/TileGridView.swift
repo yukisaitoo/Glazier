@@ -6,12 +6,16 @@ import AppKit
 final class TileGridView: NSView {
     /// The tiles as they are laid out now, for moves by row.
     private(set) var grid = TileRowResolver.Grid()
+    /// Called when the tiles have been scrolled, by the user or to bring the selected tile into view.
+    var onScroll: () -> Void = {}
 
     private let glass = NSGlassEffectView()
     private let host = NSView()
     private let scrollView = NSScrollView()
     private let document = FlippedView()
     private let selection = CALayer()
+    private let hover = CALayer()
+    private var hoverPolicy = HoverPolicy()
     private let emptyLabel = NSTextField(labelWithString: "No windows")
     private var tiles: [TileLayer] = []
     private var isDark = false
@@ -40,11 +44,19 @@ final class TileGridView: NSView {
         emptyLabel.font = .systemFont(ofSize: 13)
         emptyLabel.isHidden = true
         host.addSubview(emptyLabel)
-        selection.delegate = NoAnimationDelegate.shared
-        selection.cornerRadius = SwitcherMetrics.tileCornerRadius
-        selection.cornerCurve = NativeLook.cornerCurve
-        selection.isHidden = true
-        document.layer?.addSublayer(selection)
+        for highlight in [hover, selection] {
+            highlight.delegate = NoAnimationDelegate.shared
+            highlight.cornerRadius = SwitcherMetrics.tileCornerRadius
+            highlight.cornerCurve = NativeLook.cornerCurve
+            highlight.isHidden = true
+            document.layer?.addSublayer(highlight)
+        }
+        // `.activeAlways`: the panel belongs to an app that is never the active one.
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
     }
 
     @available(*, unavailable)
@@ -81,6 +93,7 @@ final class TileGridView: NSView {
             arrange(gridSize: CGSize(width: gridWidth, height: gridHeight), documentSize: CGSize(width: gridWidth, height: placed.maxY))
         }
         emptyLabel.isHidden = !contents.isEmpty
+        hoverUnderPointer()
         return frame.size
     }
 
@@ -94,6 +107,54 @@ final class TileGridView: NSView {
             selection.isHidden = false
             if scrollsIntoView { scrollView.contentView.scrollToVisible(grid.frames[index]) }
         }
+    }
+
+    /// The part of this view the tiles show through, measured from its top left corner.
+    var viewport: CGRect {
+        let frame = scrollView.frame
+        return CGRect(x: frame.minX, y: bounds.height - frame.maxY, width: frame.width, height: frame.height)
+    }
+
+    /// How far down the tiles are scrolled.
+    var scrollOffset: CGFloat { scrollView.contentView.bounds.minY }
+
+    /// Lights up the tile at `index`, or none. It is drawn under the selection and is not the selection: a pick
+    /// by key still takes the selected tile.
+    func hover(_ index: Int?) {
+        withoutAnimation {
+            guard let index, grid.frames.indices.contains(index) else { return hover.isHidden = true }
+            hover.backgroundColor = NativeLook.hoverFill(isDark: isDark)
+            hover.frame = grid.frames[index]
+            hover.isHidden = false
+        }
+    }
+
+    /// The panel has just shown, or a key has moved the selection: no tile is lit until the pointer has travelled.
+    func restHover() {
+        hoverPolicy.rest()
+        hover(nil)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        // The dead zone is measured on screen: the panel can move under a pointer that is still.
+        guard hoverPolicy.moved(to: NSEvent.mouseLocation) else { return }
+        hoverUnderPointer()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hover(nil)
+    }
+
+    @objc private func scrolled() {
+        hoverUnderPointer()
+        onScroll()
+    }
+
+    /// Tiles move under a pointer that is still when the list is laid out again or scrolled.
+    private func hoverUnderPointer() {
+        guard hoverPolicy.isAwake, let window else { return }
+        let point = document.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        hover(document.visibleRect.contains(point) ? grid.frames.firstIndex { $0.contains(point) } : nil)
     }
 
     private func arrange(gridSize: CGSize, documentSize: CGSize) {

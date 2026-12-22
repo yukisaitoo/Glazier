@@ -112,6 +112,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 | Clicks, type 13 | AltTab | annotated session | no | always |
 | Left mouse down, dragged and up | Glazier (`DragSnapper`) | session, the `Input` thread | no | while drag to snap is on |
 | Modifier keys going down and coming up | Glazier (`WindowSwitcher`) | session, the `Input` thread | no | while the window switcher is on. The main thread is only woken for a change of Command while the switcher is open |
+| Mouse buttons going down and coming up: left, right and other | Glazier (`WindowSwitcher`) | session, the `Input` thread | yes | only while the switcher's panel is up. Made switched off, switched on at each opening and off on every way out |
 | Mouse drag | Rectangle | NSEvent global monitor by default. A session tap on its own thread only when the Mission Control drag clamp is on (`Utilities/EventMonitor.swift:12-47, 76-121`) | only the tap | always |
 
 ## Faked events carry a tag so taps can tell them apart
@@ -173,3 +174,21 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 - **Verified on:** macOS 27.2.1, 2026-12-21, on the built-in trackpad or a mouse: not known which.
 - **Recheck when:** a macOS update.
 - **Relied on by:** `Snapping` (`DragSnapper`'s tap).
+
+## A new event tap is switched on
+
+- **Rule:** `CGEvent.tapCreate` returns a tap that is already enabled. A tap that should start off is switched off with `CGEvent.tapEnable` straight after it is made. A tap that macOS disabled for a slow callback tells the tap so with a `tapDisabledByTimeout` event, and that event can arrive after the owner has switched the tap off itself: a callback that switches the tap back on whenever it sees one would then undo the owner's call.
+- **Evidence:** `AltTab: src/events/CursorEvents.swift:45-46` ("`createRequiredTap` returns the tap enabled; it stays off until a show calls `toggle(true)`") and `:28-33`, where the tap is only switched back on while it is wanted. Apple's reference for `CGEventTapCreate`: "Event taps are normally enabled when created."
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Verified on:** not yet.
+- **Recheck when:** a macOS update.
+- **Relied on by:** `Input` (`EventTapService.add` with `startsEnabled`, `setEnabled`, and the callback's check of `isWanted`).
+
+## A tap that swallows mouse buttons sits in front of every click
+
+- **Rule:** A tap at `.cgSessionEventTap` made with `.defaultTap` for the mouse button events sees each press before the app under the pointer, and a press it returns nil for reaches no app, its own app included: the panel's views never see a swallowed click. A button coming up whose going down was not swallowed must be let through. It ends a drag begun in another app, and swallowing it leaves what is dragged stuck to the pointer. The location of a mouse event is in points from the top left of the main display.
+- **Evidence:** `AltTab: src/events/CursorEvents.swift:36-45, 68-101` (the tap, and "Swallowing a foreign drag's up leaves the file stuck on the cursor").
+- **How verified:** `UNVERIFIED (read in source)`. That the rule about a drag's end is kept is enforced by `PointerPolicyTests.theEndOfADragBegunBeforeThePanelShowedPasses` and `theWatchForgetsHeldButtonsWhenThePanelCloses`.
+- **Verified on:** not yet.
+- **Recheck when:** a macOS update.
+- **Relied on by:** `Switcher` (`PointerPolicy`, `PointerMap`, `WindowSwitcher`'s click tap).

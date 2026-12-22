@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Synchronization
 
 /// The app's only owner of event taps. Every tap runs on this service's one thread, never on the main run loop:
 /// a tap that can swallow events stalls them system-wide while its callback waits.
@@ -43,10 +44,12 @@ public final class EventTapService {
 
     /// Starts a tap, or returns nil when macOS will not create it. That is what happens without Accessibility:
     /// see docs/research/permissions.md "An event tap cannot be created before Accessibility is granted".
+    /// With `startsEnabled` false the tap sees nothing until `setEnabled` switches it on.
     public func add(
-        at location: CGEventTapLocation, events: CGEventMask, canSwallow: Bool, handler: @escaping Handler
+        at location: CGEventTapLocation, events: CGEventMask, canSwallow: Bool, startsEnabled: Bool = true,
+        handler: @escaping Handler
     ) -> Tap? {
-        let context = Unmanaged.passRetained(TapContext(handler))
+        let context = Unmanaged.passRetained(TapContext(handler, isWanted: startsEnabled))
         let port = CGEvent.tapCreate(
             tap: location, place: .headInsertEventTap, options: canSwallow ? .defaultTap : .listenOnly,
             eventsOfInterest: events, callback: eventTapCallback, userInfo: context.toOpaque()
@@ -55,6 +58,8 @@ public final class EventTapService {
             context.release()
             return nil
         }
+        // macOS hands a new tap over switched on.
+        if !startsEnabled { CGEvent.tapEnable(tap: port, enable: false) }
         // Set before the source is added, so the callback never runs without it.
         context.takeUnretainedValue().port = port
         CFRunLoopAddSource(runLoop, source, .commonModes)
@@ -62,6 +67,16 @@ public final class EventTapService {
         let tap = Tap(port: port, source: source, context: context)
         taps.append(tap)
         return tap
+    }
+
+    /// Switches a tap on or off. A tap that is off costs nothing and sees nothing. Asking for the state it is
+    /// already in does nothing.
+    public func setEnabled(_ tap: Tap, _ isEnabled: Bool) {
+        // A removed tap's context is freed.
+        guard taps.contains(where: { $0.port === tap.port }) else { return }
+        let context = tap.context.takeUnretainedValue()
+        guard context.isWanted.exchange(isEnabled, ordering: .relaxed) != isEnabled else { return }
+        CGEvent.tapEnable(tap: tap.port, enable: isEnabled)
     }
 
     public func remove(_ tap: Tap) {
@@ -97,8 +112,12 @@ private final class TapContext: @unchecked Sendable {
     /// Written once on the main actor before the tap's source joins the run loop, then only read on the tap thread.
     var port: CFMachPort?
 
-    init(_ handler: @escaping EventTapService.Handler) {
+    /// False while the tap's owner has it switched off. The callback then leaves it off.
+    let isWanted: Atomic<Bool>
+
+    init(_ handler: @escaping EventTapService.Handler, isWanted: Bool) {
         self.handler = handler
+        self.isWanted = Atomic(isWanted)
     }
 }
 
@@ -113,9 +132,10 @@ private func eventTapCallback(
     guard let userInfo else { return Unmanaged.passUnretained(event) }
     let context = Unmanaged<TapContext>.fromOpaque(userInfo).takeUnretainedValue()
     // macOS switches a tap off when its callback was too slow, or on some user input, and tells the tap so.
-    // Nothing switches it back on but the tap itself.
+    // Nothing switches it back on but the tap itself. A tap its owner switched off stays off: the news of a
+    // timeout can arrive after the owner's call.
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-        if let port = context.port { CGEvent.tapEnable(tap: port, enable: true) }
+        if let port = context.port, context.isWanted.load(ordering: .relaxed) { CGEvent.tapEnable(tap: port, enable: true) }
         _ = context.handler(type, event)
         return Unmanaged.passUnretained(event)
     }

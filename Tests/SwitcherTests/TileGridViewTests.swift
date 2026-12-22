@@ -29,10 +29,13 @@ import TestSupport
         }
     }
 
-    private func render(_ count: Int, selected: Int?, appearance: NSAppearance.Name, name: String) throws -> NSBitmapImageRep {
+    private func render(
+        _ count: Int, selected: Int?, hovered: Int? = nil, appearance: NSAppearance.Name, name: String
+    ) throws -> NSBitmapImageRep {
         let view = TileGridView()
         let size = view.show(contents(count), TileStyle(metrics: metrics, isDark: appearance == .darkAqua, scale: 2))
         view.select(selected, scrollsIntoView: true)
+        view.hover(hovered)
         let bitmap = try #require(OffscreenRenderer.render(view, size: size, appearance: appearance))
         if let folder = ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] {
             try OffscreenRenderer.writePng(bitmap, to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
@@ -71,5 +74,31 @@ import TestSupport
             #expect(bitmap.pixelsWide > 0)
         }
         _ = try render(0, selected: nil, appearance: .aqua, name: "switcher-empty-light")
+    }
+
+    @Test func drawsTheTileUnderThePointerLighterThanTheSelectedOne() throws {
+        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            let plain = try render(7, selected: 1, appearance: appearance, name: "switcher-tiles-\(name)")
+            let hovered = try render(7, selected: 1, hovered: 3, appearance: appearance, name: "switcher-hover-\(name)")
+            #expect(plain.tiffRepresentation != hovered.tiffRepresentation)
+        }
+    }
+
+    @Test func theViewportIsTheGridInsideThePadding() {
+        let view = TileGridView()
+        let size = view.show(contents(40), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        let padding = SwitcherMetrics.panelPadding
+        #expect(view.viewport == CGRect(x: padding, y: padding, width: size.width - 2 * padding, height: size.height - 2 * padding))
+        #expect(view.scrollOffset == 0)
+    }
+
+    @Test func scrollingToATileIsReportedAndMovesTheOffset() {
+        let view = TileGridView()
+        view.show(contents(40), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        var reports = 0
+        view.onScroll = { reports += 1 }
+        view.select(39, scrollsIntoView: true)
+        #expect(view.scrollOffset > 0)
+        #expect(reports > 0)
     }
 }

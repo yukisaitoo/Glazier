@@ -15,6 +15,8 @@ public final class WindowSwitcher {
 
     private let taps: EventTapService?
     private var tap: EventTapService.Tap?
+    private var clickTap: EventTapService.Tap?
+    private let pointer = PointerWatch()
     private var settings: SwitcherSettings
     private var policy: SwitcherKeyPolicy
     private let desktop: SwitcherDesktop
@@ -30,7 +32,8 @@ public final class WindowSwitcher {
 
     /// With `taps`, a tap is added that listens for modifier keys going down and coming up and swallows nothing:
     /// it hears no other key. Nil when macOS will not create it. Without `taps` the release of Command is never
-    /// heard, which is enough for a switcher that is opened by `triggerPressed` alone and stays open.
+    /// heard, which is enough for a switcher that is opened by `triggerPressed` alone and stays open. A second
+    /// tap, for the mouse buttons, is on only while the panel is up. Without it the switcher works by key alone.
     public init?(taps: EventTapService?, settings: SwitcherSettings, desktop: SwitcherDesktop = .live) {
         (self.taps, self.settings, self.desktop) = (taps, settings, desktop)
         policy = SwitcherKeyPolicy(staysOpenOnRelease: settings.staysOpenOnRelease)
@@ -43,9 +46,23 @@ public final class WindowSwitcher {
                 return event
             }
             guard tap != nil else { return nil }
+            clickTap = taps.add(
+                at: .cgSessionEventTap, events: Self.buttonEvents, canSwallow: true, startsEnabled: false
+            ) { [pointer, weak self] type, event in
+                guard let press = PointerPolicy.Event(type) else { return event }
+                let verdict = pointer.decide(press, at: event.location)
+                if let effect = verdict.effect { DispatchQueue.main.async { MainActor.assumeIsolated { self?.clicked(effect) } } }
+                return verdict.swallows ? nil : event
+            }
+            if clickTap == nil { log.error("macOS refused the mouse button tap, so clicks in the switcher do nothing") }
         }
+        presenter.onPointerMap = { [pointer] in pointer.publish($0) }
         keys.start { [weak self] press in self?.takes(press) ?? false }
     }
+
+    private static let buttonEvents = [
+        CGEventType.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp
+    ].reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
 
     public func update(_ settings: SwitcherSettings) {
         self.settings = settings
@@ -54,8 +71,8 @@ public final class WindowSwitcher {
     }
 
     public func stop() {
-        tap.map { taps?.remove($0) }
-        tap = nil
+        [tap, clickTap].forEach { $0.map { taps?.remove($0) } }
+        (tap, clickTap) = (nil, nil)
         keys.stop()
         close()
     }
@@ -70,7 +87,7 @@ public final class WindowSwitcher {
     /// switcher when it has to go.
     public func close() {
         policy.closed()
-        watch.setOpen(false)
+        openChanged()
         desktop.stopObserving()
         presenter.hide()
     }
@@ -88,7 +105,7 @@ public final class WindowSwitcher {
         // Asked of the session and not of AppKit: the answer holds for any thread and waits on no other process.
         let commandIsDown = CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand)
         let effects = policy.handle(event, commandIsDown: commandIsDown)
-        watch.setOpen(policy.isOpen)
+        openChanged()
         for effect in effects {
             log.info("\(String(describing: event), privacy: .public): \(String(describing: effect), privacy: .public)")
             run(effect)
@@ -105,13 +122,39 @@ public final class WindowSwitcher {
         case .move(let direction, let isRepeat):
             presenter.move(direction, isRepeat: isRepeat)
         case .pick:
-            desktop.stopObserving()
-            guard let picked = presenter.selectedWindow else { return presenter.hide() }
-            desktop.focus(picked.id, presenter.hideOnceFronted())
+            pick()
         case .close:
             close()
         case .closeWindow, .toggleMinimized, .toggleFullScreen, .quitApp:
             break
+        }
+    }
+
+    /// Tells both taps whether the panel is up. The click tap swallows mouse buttons, so it is off the moment
+    /// the panel is let go, on every way out.
+    private func openChanged() {
+        watch.setOpen(policy.isOpen)
+        clickTap.map { taps?.setEnabled($0, policy.isOpen) }
+    }
+
+    private func pick() {
+        desktop.stopObserving()
+        guard let picked = presenter.selectedWindow else { return presenter.hide() }
+        desktop.focus(picked.id, presenter.hideOnceFronted())
+    }
+
+    /// The click tap decided on a snapshot, and the panel may have changed or gone since.
+    private func clicked(_ effect: PointerPolicy.Effect) {
+        guard policy.isOpen else { return }
+        log.info("click: \(String(describing: effect), privacy: .public)")
+        switch effect {
+        case .close:
+            close()
+        case .pick(let windowID):
+            guard presenter.select(windowID) else { return }
+            policy.closed()
+            openChanged()
+            pick()
         }
     }
 

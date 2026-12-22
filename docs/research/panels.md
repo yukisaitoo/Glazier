@@ -97,3 +97,12 @@ Windows the app floats over everything else and that never take focus: the Space
 - **Verified on:** not yet.
 - **Recheck when:** macOS is updated.
 - **Relied on by:** `Switcher` (`TileGridView`).
+
+## A tracking area that is always active reports the pointer to a panel of an app that is not active
+
+- **Rule:** A view's `NSTrackingArea` made with `.activeAlways` sends `mouseMoved`, `mouseEntered` and `mouseExited` whatever the state of its window and its app. A panel of a menu bar app that is never the active app can so follow the pointer over itself with no event tap. With `.inVisibleRect` the area follows the view's visible part and needs no rebuilding when the view is resized.
+- **Evidence:** Apple's reference for `NSTrackingArea.Options.activeAlways`: "The owner of the tracking area receives messages regardless of first-responder status, window status, or application status."
+- **How verified:** `UNVERIFIED (inferred)`: read in Apple's reference, not seen in the switcher's panel.
+- **Verified on:** not yet.
+- **Recheck when:** the highlight under the pointer is seen not to follow it.
+- **Relied on by:** `Switcher` (`TileGridView`'s highlight under the pointer).
