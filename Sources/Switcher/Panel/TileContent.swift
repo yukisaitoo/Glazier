@@ -23,6 +23,8 @@ struct TileContent {
     let isDimmed: Bool
     /// Read out after the title by VoiceOver.
     var appName: String?
+    /// The text of the red badge on the app's Dock icon, if it has one.
+    var badge: String?
     /// The window buttons the tile shows, in the order a title bar has them.
     var buttons: [DesktopWindow.Command] = []
     /// Turns the full screen button's symbol around.

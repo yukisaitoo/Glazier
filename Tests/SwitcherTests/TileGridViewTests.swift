@@ -43,7 +43,7 @@ import TestSupport
             let buttons: [DesktopWindow.Command] = index == 2 ? [.close] : index == 4 ? [] : DesktopWindow.Command.allCases
             return TileContent(
                 windowID: CGWindowID(100 + index), title: title, icon: icon(color), picture: .icon, isDimmed: index % 4 == 3,
-                buttons: buttons)
+                appName: index == 1 ? "Mail" : nil, badge: index == 1 ? "3" : index == 5 ? "128" : nil, buttons: buttons)
         }
     }
 
@@ -172,6 +172,14 @@ import TestSupport
         #expect(texts.filter { $0 == "Close Window" }.count == 4)
         #expect(texts.filter { $0 == "Enter Full Screen" }.count == 3)
         #expect(view.toolTips.allSatisfy { tip in view.grid.frames.contains { $0.contains(tip.rect) } })
+    }
+
+    @Test func voiceOverReadsTheAppAndItsUnreadCountAsHelp() {
+        let view = TileGridView()
+        view.show(contents(6), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        #expect(view.tileElements[1].accessibilityHelp() == "Mail, Red badge with number 3")
+        #expect(view.tileElements[5].accessibilityHelp() == "Red badge with number 128")
+        #expect(view.tileElements[0].accessibilityHelp() == "")
     }
 
     @Test func voiceOverIsGivenOneElementPerTileWithItsTitle() {

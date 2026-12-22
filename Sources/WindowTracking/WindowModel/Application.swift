@@ -11,6 +11,8 @@ class Application: NSObject {
     var axUiElement: AXUIElement?
     var bundleURL: URL?
     var executableURL: URL?
+    /// The text of the red badge on the app's Dock icon, as last read: an unread count, most often.
+    var dockLabel: String?
     /// Mirrors of the two `NSRunningApplication` properties this class reads repeatedly. Reading either one
     /// off `runningApplication` triggers a full LaunchServices dynamic-property refresh, and
     /// `canShowWindowlessPlaceholder` reads both of them per call. Both are KVO-compliant, so the observers

@@ -14,6 +14,7 @@ final class TileLayer: CALayer {
     /// shadow of its own.
     private let shadow = CALayer()
     private let picture = ImageLayer()
+    private let badge = ImageLayer()
     /// A captured picture's surface belongs to this value, so it is held for as long as the layer shows it.
     private var capture: DesktopPicture?
 
@@ -25,7 +26,7 @@ final class TileLayer: CALayer {
         title.alignmentMode = .left
         shadow.delegate = NoAnimationDelegate.shared
         NativeLook.roundThumbnail(picture)
-        (buttons + [icon, title, shadow, picture]).forEach(addSublayer)
+        (buttons + [icon, title, shadow, picture, badge]).forEach(addSublayer)
     }
 
     override init(layer: Any) {
@@ -45,6 +46,7 @@ final class TileLayer: CALayer {
         }
         showButtons(isActive: false, hovered: nil)
         icon.show(content.icon, in: layout.icon)
+        showBadge(content.badge, onIcon: layout.icon, style)
         title.string = content.title
         title.font = NSFont.systemFont(ofSize: style.metrics.fontSize, weight: .medium)
         title.fontSize = style.metrics.fontSize
@@ -66,6 +68,17 @@ final class TileLayer: CALayer {
         NativeLook.applyThumbnailShadow(shadow, size: layout.picture.size)
     }
 
+    /// The Dock's red badge, over the top right corner of the app icon.
+    @MainActor
+    private func showBadge(_ text: String?, onIcon icon: CGRect, _ style: TileStyle) {
+        badge.isHidden = text == nil
+        guard let text else { return badge.contents = nil }
+        let size = DockBadgeImage.size(text, iconSize: icon.width)
+        badge.show(
+            DockBadgeImage.image(text, iconSize: icon.width, scale: style.scale),
+            in: DockBadgeLayout(iconSize: icon.width).frame(of: size, onIcon: icon))
+    }
+
     /// Draws the window buttons in colour, for the selected tile and the one under the pointer, or grey, and the
     /// one the pointer is on with its symbol.
     @MainActor
@@ -83,6 +96,7 @@ final class TileLayer: CALayer {
         shown = nil
         icon.contents = nil
         picture.contents = nil
+        badge.contents = nil
         capture = nil
         shadow.isHidden = true
         title.string = nil

@@ -167,6 +167,9 @@ final class SwitcherPresenter {
         guard let metrics, let display else { return panel.frame }
         // The panel is a window of this app, and must never list itself.
         list = windows.filter { $0.id != CGWindowID(panel.windowNumber) }
+        // The badges are read again while the panel is up, at most once a second. A changed one comes back as a
+        // change to the windows.
+        desktop.refreshDockBadges()
         self.hasFrontmostApp = hasFrontmostApp
         selection.reconcile(with: list, hasFrontmostApp: hasFrontmostApp)
         let scale = Self.scale(of: display)
@@ -178,7 +181,7 @@ final class SwitcherPresenter {
             return TileContent(
                 windowID: window.id, title: window.title, icon: icons.icon(of: window.processID, side: side),
                 picture: Self.picture(capture, windowSize: window.frame?.size, awaitsPictures: awaitsPictures),
-                capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName,
+                capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName, badge: window.dockBadge,
                 buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isFullscreen: window.isFullscreen)
         }
         icons.keep(only: Set(list.map(\.processID)))

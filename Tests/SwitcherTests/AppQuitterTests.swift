@@ -4,24 +4,28 @@ import Testing
 
 @MainActor
 @Suite struct AppQuitterTests {
-    /// What the quitter sent, in order.
+    /// What the quitter sent, in order, and the time it is told it is.
     private final class Sent {
         var requests: [String] = []
+        var now: TimeInterval = 100
     }
 
     /// A process ID no running app has, so the look at launchd's files finds nothing that restarts it.
     private let processID: pid_t = 999_999
 
     private func quitter(_ sent: Sent) -> AppQuitter {
-        AppQuitter { processID, kills in
-            sent.requests.append("\(kills ? "kill" : "quit") \(processID)")
-            return true
-        }
+        AppQuitter(
+            send: { processID, kills in
+                sent.requests.append("\(kills ? "kill" : "quit") \(processID)")
+                return true
+            },
+            now: { sent.now })
     }
 
     /// The look at launchd's files is made off the main thread, and its answer comes back on a later turn.
+    /// However busy the Mac is, a second is far more than it takes.
     private func settle() async throws {
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .seconds(1))
     }
 
     @Test func theFirstPressAsksTheAppToQuitAndSaysSoBeforehand() async throws {
@@ -63,7 +67,7 @@ import Testing
         let quitter = quitter(sent)
         quitter.press(processID: processID, isRepeat: false, isStillSelected: { true }, willAct: {})
         try await settle()
-        try await Task.sleep(for: .seconds(QuitPolicy.secondsBeforeAKill))
+        sent.now += QuitPolicy.secondsBeforeAKill
         quitter.reset()
         quitter.press(processID: processID, isRepeat: false, isStillSelected: { true }, willAct: {})
         try await settle()
@@ -75,7 +79,7 @@ import Testing
         let quitter = quitter(sent)
         quitter.press(processID: processID, isRepeat: false, isStillSelected: { true }, willAct: {})
         try await settle()
-        try await Task.sleep(for: .seconds(QuitPolicy.secondsBeforeAKill))
+        sent.now += QuitPolicy.secondsBeforeAKill
         quitter.press(processID: processID, isRepeat: false, isStillSelected: { true }, willAct: {})
         try await settle()
         #expect(sent.requests == ["quit 999999", "kill 999999"])

@@ -31,6 +31,8 @@ public enum TrackingEngine {
         public let tabSiblingIDs: [CGWindowID]
         /// The commands the window's own title bar offers a button for, or would take without one.
         public let offeredCommands: Set<WindowCommand>
+        /// The text of the red badge on the app's Dock icon, as `refreshDockBadges` last read it.
+        public let dockBadge: String?
     }
 
     /// What the three buttons of a window's title bar do.
@@ -142,7 +144,8 @@ public enum TrackingEngine {
             appName: window.application.localizedName, title: window.title, frame: window.frame, spaceIDs: window.spaceIds,
             isMinimized: window.isMinimized, isFullscreen: window.isFullscreen, isOfHiddenApp: window.isHidden,
             isInactiveTab: window.isTabbed, focusRank: window.lastFocusOrder, creationOrder: window.creationOrder,
-            tabSiblingIDs: window.tabbedSiblingWids ?? [], offeredCommands: commands(window.offeredButtons))
+            tabSiblingIDs: window.tabbedSiblingWids ?? [], offeredCommands: commands(window.offeredButtons),
+            dockBadge: window.application.dockLabel)
     }
 
     private static func commands(_ buttons: TitleBarButtons) -> Set<WindowCommand> {
@@ -376,7 +379,19 @@ public enum TrackingEngine {
     /// with `capturePictures` that have not yet been sent are dropped.
     public static var isPictureUiOpen: Bool {
         get { WindowThumbnails.isUiOpen }
-        set { WindowThumbnails.isUiOpen = newValue }
+        set {
+            WindowThumbnails.isUiOpen = newValue
+            // Badges are only read while something shows them, so the quiet second has no next read to hold back.
+            // Left running it would delay the first read of the next showing, which would draw a stale badge.
+            if !newValue { Applications.dockBadgeThrottler.reset() }
+        }
+    }
+
+    /// Reads the red badges off the Dock's icons again, off the main thread and at most once a second. A
+    /// `.windows` change follows when one has changed. Call it while something shows badges.
+    public static func refreshDockBadges() {
+        guard isStarted else { return }
+        Applications.refreshBadgesAsync()
     }
 
     public static func picture(of windowID: CGWindowID) -> Picture? {

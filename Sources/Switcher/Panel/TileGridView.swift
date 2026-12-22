@@ -253,6 +253,11 @@ extension TileGridView {
         }
     }
 
+    /// How VoiceOver reads the Dock's badge: its number when it is one.
+    private static func spoken(badge: String) -> String {
+        Int(badge).map { "Red badge with number \($0.formatted())" } ?? "Red badge"
+    }
+
     /// One accessibility element per tile, read as its window's title, with the app's name as help.
     func describeTiles(_ contents: [TileContent]) {
         while tileElements.count < contents.count { tileElements.append(TileAccessibilityElement(in: document)) }
@@ -260,7 +265,7 @@ extension TileGridView {
             let element = tileElements[index]
             element.frameInParent = grid.frames[index]
             element.setAccessibilityLabel(content.title.isEmpty ? content.appName : content.title)
-            element.setAccessibilityHelp(content.appName)
+            element.setAccessibilityHelp([content.appName, content.badge.map(Self.spoken)].compactMap { $0 }.joined(separator: ", "))
         }
         document.setAccessibilityChildren(Array(tileElements.prefix(contents.count)))
     }

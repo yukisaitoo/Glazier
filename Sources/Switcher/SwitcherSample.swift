@@ -41,15 +41,20 @@ public enum SwitcherSample {
         let windows = (0..<count).map { index in
             let (app, title) = all[index % all.count]
             let processID = processIDs.isEmpty ? pid_t(90_000 + index % all.count) : processIDs[index % processIDs.count]
-            return DesktopWindow(
+            var window = DesktopWindow(
                 id: CGWindowID(9_000 + index), processID: processID, bundleIdentifier: nil, appName: app,
                 title: index < all.count ? title : "\(title) \(index / all.count + 1)",
                 frame: CGRect(origin: CGPoint(x: 80, y: 60), size: sizes[index % sizes.count]), spaceIDs: [1],
                 isMinimized: index % 4 == 3, isFullscreen: false, isOfHiddenApp: false, isInactiveTab: false,
                 focusRank: (index + count - 1) % count, creationOrder: index)
+            window.dockBadge = badges[app]
+            return window
         }
         return SwitcherListResolver.list(of: windows, exceptions: [])
     }
+
+    /// The unread counts of the made-up apps that have one.
+    private static let badges = ["Mail": "3", "Calendar": "12"]
 
     /// Window sizes of several shapes: wide, tall, small.
     private static let sizes = [
@@ -95,7 +100,8 @@ public enum SwitcherSample {
             return TileContent(
                 windowID: window.id, title: window.title, icon: icons[window.appName ?? ""] ?? nil,
                 picture: SwitcherPresenter.picture(capture, windowSize: window.frame?.size, awaitsPictures: pictures != .none),
-                capture: capture, isDimmed: window.isMinimized, appName: window.appName, buttons: DesktopWindow.Command.allCases,
+                capture: capture, isDimmed: window.isMinimized, appName: window.appName, badge: window.dockBadge,
+                buttons: DesktopWindow.Command.allCases,
                 isFullscreen: window.isFullscreen)
         }
         let view = TileGridView()

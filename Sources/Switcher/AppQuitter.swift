@@ -7,11 +7,13 @@ final class AppQuitter {
     /// Sends the request: an ordinary quit, or with `kills` an end the app has no say in. False when it could
     /// not be sent, as for a process that is not ours to signal.
     private let send: (pid_t, _ kills: Bool) -> Bool
+    /// Seconds that only ever count up, for telling how long ago a request was made.
+    private let now: () -> TimeInterval
     /// The app this showing of the switcher last asked to quit, and when, in seconds of uptime.
     private var request: (processID: pid_t, at: TimeInterval)?
 
-    init(send: @escaping (pid_t, _ kills: Bool) -> Bool) {
-        self.send = send
+    init(send: @escaping (pid_t, _ kills: Bool) -> Bool, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        (self.send, self.now) = (send, now)
     }
 
     /// The switcher has opened: an app asked to quit at an earlier showing is not killed by the first press now.
@@ -23,11 +25,11 @@ final class AppQuitter {
     /// launchd's files, which takes a moment and is made off the main thread. `willAct` runs just before a
     /// request is sent.
     func press(processID: pid_t, isRepeat: Bool, isStillSelected: @escaping () -> Bool, willAct: @escaping () -> Void) {
-        let decide = { [request] (isRestartedByMacos: Bool) in
+        let decide = { [request, now] (isRestartedByMacos: Bool) in
             QuitPolicy.action(
                 isARepeat: isRepeat, isOwnProcess: processID == ProcessInfo.processInfo.processIdentifier,
                 isRestartedByMacos: isRestartedByMacos,
-                secondsSinceQuitRequest: request.flatMap { $0.processID == processID ? ProcessInfo.processInfo.systemUptime - $0.at : nil })
+                secondsSinceQuitRequest: request.flatMap { $0.processID == processID ? now() - $0.at : nil })
         }
         let withoutLookup = decide(false)
         // Only a press that would quit or kill needs to know whether macOS restarts the app.
@@ -51,7 +53,7 @@ final class AppQuitter {
         case .quitOwnProcess:
             _ = send(processID, false)
         case .quit:
-            request = (processID, ProcessInfo.processInfo.systemUptime)
+            request = (processID, now())
             willAct()
             if !send(processID, false) { NSSound.beep() }
         case .kill:

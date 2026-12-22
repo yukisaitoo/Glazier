@@ -11,6 +11,8 @@ enum TrackingHooks {
     /// A window that is not ours was created, destroyed, ordered in or ordered out. Mission Control and App
     /// Exposé show as such windows, so this is the moment to look for them again.
     static var surfacesChanged: () -> Void = {}
+    /// The pointer went onto an icon of the Dock, or off one.
+    static var dockHoverChanged: () -> Void = {}
     /// A capture of this window landed and is now its picture.
     static var pictureArrived: (CGWindowID) -> Void = { _ in }
 }

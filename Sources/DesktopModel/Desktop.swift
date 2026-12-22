@@ -27,6 +27,8 @@ public struct DesktopWindow: Sendable, Equatable {
     public let tabSiblingIDs: [CGWindowID]
     /// The commands the window's own title bar offers a button for, or would take without one.
     public var offeredCommands = Set(Command.allCases)
+    /// The text of the red badge on the app's Dock icon, as `Desktop.refreshDockBadges` last read it.
+    public var dockBadge: String?
 
     /// What the three buttons of a window's title bar do, in the order the title bar has them.
     public enum Command: Sendable, CaseIterable {
@@ -64,6 +66,7 @@ public struct DesktopWindow: Sendable, Equatable {
             isFullscreen: record.isFullscreen, isOfHiddenApp: record.isOfHiddenApp, isInactiveTab: record.isInactiveTab,
             focusRank: record.focusRank, creationOrder: record.creationOrder, tabSiblingIDs: record.tabSiblingIDs)
         offeredCommands = Set(Command.allCases.filter { record.offeredCommands.contains($0.engineCommand) })
+        dockBadge = record.dockBadge
     }
 }
 
@@ -242,6 +245,10 @@ public enum Desktop {
     /// seconds, for the ones macOS has not answered.
     /// See docs/research/permissions.md "A capture still out when the process dies makes macOS show a permission dialog".
     public nonisolated static func finishCaptures() { TrackingEngine.finishCaptures() }
+
+    /// Reads the red badges off the Dock's icons again, off the main thread and at most once a second. A
+    /// `.windows` change follows when one has changed. Call it while something shows badges.
+    public static func refreshDockBadges() { TrackingEngine.refreshDockBadges() }
 
     /// Asks a tracked window's app to close it, to put it in the Dock or take it out, or to make it full screen or
     /// not. Nothing on this thread waits for the app. The system beeps for a window that cannot take the

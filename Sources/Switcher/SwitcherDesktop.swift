@@ -20,6 +20,8 @@ public struct SwitcherDesktop {
     /// Calls the closure whenever the app in front or its focused window may have changed, until the closure it
     /// returns is called.
     public var observeFocus: (@escaping @MainActor () -> Void) -> () -> Void = { _ in {} }
+    /// Reads the Dock's red badges again. `observe` hears of a changed one.
+    public var refreshDockBadges: () -> Void = {}
     /// Asks the window's app to close it, to minimise it or bring it back, or to make it full screen or not.
     public var perform: (DesktopWindow.Command, CGWindowID) -> Void = { _, _ in }
     /// Asks the app with this process ID to quit as its own Quit item does, or, with true, ends it without
@@ -74,6 +76,7 @@ public struct SwitcherDesktop {
             let standing = Desktop.observe { if $0 == .focus { changed() } }
             return { Desktop.stopObserving(standing) }
         }
+        desktop.refreshDockBadges = { Desktop.refreshDockBadges() }
         desktop.perform = { Desktop.perform($0, on: $1) }
         desktop.quit = { processID, kills in
             // This app quits the ordinary way: a kill would skip giving Command Tab back to macOS.

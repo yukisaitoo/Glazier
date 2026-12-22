@@ -792,6 +792,9 @@ class Applications {
             let bundleIdentifier = runningApp.bundleIdentifier
             guard let processIdentifier = ApplicationPidResolver.resolve(
                 discoveredPid: nil, reportedPid: runningApp.processIdentifier) else { return }
+            if DockEvents.isDock(runningApp) {
+                DockEvents.observe(processIdentifier)
+            }
             // com.apple.universalcontrol always fails subscribeToNotification. We blacklist it to save resources on everyone's machines
             guard bundleIdentifier != "com.apple.universalcontrol" else { return }
             // classify off-main (process & sysctl IPC), then create on main if it's a real app.
@@ -851,6 +854,37 @@ class Applications {
             Windows.forgetSurfaceRetirements(pid)
         }
         TrackingHooks.windowsChanged([], false)
+    }
+
+    /// Reads each running app's unread count off its Dock icon, at most once a second. `TrackingHooks.windowsChanged`
+    /// is called when one has changed.
+    static func refreshBadgesAsync() {
+        dockBadgeThrottler.throttleOrProceed {
+            let dockPid = DockEvents.dockPid
+            AxCallScheduler.shared.schedule(key: "badges", context: "badges", pid: dockPid) {
+                guard let dockPid, let axListChildren = try DockEvents.currentList(dockPid)?.attributes([kAXChildrenAttribute]).children else { return }
+                // `try?` per item, deliberately: one Dock tile that fails to answer skips itself rather than
+                // aborting the whole badge refresh.
+                let axAppDockItemUrlAndLabel: [(URL?, String?)] = axListChildren.compactMap {
+                    guard let a = try? $0.attributes([kAXSubroleAttribute, kAXIsApplicationRunningAttribute, kAXURLAttribute, kAXStatusLabelAttribute]),
+                          a.subrole == kAXApplicationDockItemSubrole, a.appIsRunning ?? false else { return nil }
+                    return (a.url, a.statusLabel)
+                }
+                guard !axAppDockItemUrlAndLabel.isEmpty else { return }
+                DispatchQueue.main.async { refreshBadges(axAppDockItemUrlAndLabel) }
+            }
+        }
+    }
+
+    private static func refreshBadges(_ items: [(URL?, String?)]) {
+        var changed = false
+        for app in list {
+            let label = app.activationPolicy == .regular
+                ? items.first(where: { $0.0 == app.bundleURL }).flatMap { $0.1 } : nil
+            if label != app.dockLabel { changed = true }
+            app.dockLabel = label
+        }
+        if changed { TrackingHooks.windowsChanged([], false) }
     }
 
     static func knownPid(_ runningApp: NSRunningApplication) -> pid_t? {

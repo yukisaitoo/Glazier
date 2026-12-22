@@ -9,7 +9,7 @@ What Glazier reads from the Dock's process through Accessibility: its row of ico
 - **How verified:** VERIFIED (command) `scripts/doctor.sh`, check `dock icon list`: "10 icons, 7 of them apps, 6 running, 6 of those with a URL and a frame, 0 selected now, hover subscription: AXError 0". The Dock was hidden at the time, so the frames are read from a hidden Dock too.
 - **Verified on:** macOS 27.2.1 (26B131), 2026-12-21.
 - **Recheck when:** macOS is updated. The check fails when the list, the subrole or one of the attributes is gone.
-- **Relied on by:** nothing yet. `Switcher`'s Dock previews and unread count will.
+- **Relied on by:** `WindowTracking` (`DockEvents`, `Applications.refreshBadgesAsync`), for the unread count on a switcher tile and for Dock previews.
 
 ## The Dock tells an observer when the icon under the pointer changes
 
@@ -27,7 +27,7 @@ What Glazier reads from the Dock's process through Accessibility: its row of ico
 - **How verified:** UNVERIFIED (read in source). The `dock icon list` check counts the icons that answer it: 0 of 7 on 2026-12-21, when no app showed a badge. A run while an app shows one settles it.
 - **Verified on:** not yet.
 - **Recheck when:** macOS is updated.
-- **Relied on by:** nothing yet.
+- **Relied on by:** `WindowTracking` (`Applications.refreshBadgesAsync`), read while the switcher's panel is up, at most once a second, for the badge on a tile's app icon.
 
 ## The Dock makes a new icon list now and then, and the old one goes silent
 
