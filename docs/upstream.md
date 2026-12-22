@@ -24,6 +24,7 @@ Filled in as each module lands. A module not listed is original to Glazier.
 
 | Glazier module | Came from | Source paths | Ported in commit |
 | --- | --- | --- | --- |
+| `PrivateAPI` (`DirectSpaceSwitchCallsAreAvailable`, `MakeSpaceCurrent`: the direct Space switch. The activation half of upstream's file, with its check of each method's argument types. Moving a window to a Space, the environment switch and everything about carrying a dragged window are not carried) | InstantSpaceSwitcher upstream, branch `window-hold-switch-staging` at `31764b8` | `Sources/ISS/bridged_ops.c` | `b2d8757` |
 | `SpaceSwitchCore`, where it has moved further from upstream: the Dock window scan is gone (`scan_dock_window_list`, the two `ssc_is_*_detected_in_window_list`, `ssc_is_mission_control_active`) with `OverlayDetectionTests`, and `ssc_set_expose_query` is new. The diff against upstream's `ISS.c` is larger than the 80 lines the row below speaks of | InstantSpaceSwitcher | `Sources/ISS/ISS.c`, `Tests/ISSTests/OverlayDetectionTests.swift` | `392cea9` |
 | `Settings` (`Shortcut`, and the rule that a reset removes the stored value) | InstantSpaceSwitcher | `Sources/InstantSpaceSwitcher/Hotkeys/HotkeyConfiguration.swift` (`HotkeyCombination`, `HotkeyStore`) | `89e9c7c` |
 | `Permissions` (`PermissionFlow`, `PermissionCheckRetry` and their tests, carried over nearly as they are. `PermissionFlow` is without the fork's `primaryAction` and `offersGrantAfterSkip`: Glazier's onboarding window has no finished state) | AltTab fork | `src/secondary-windows/permission-window/PermissionFlow.swift`, `PermissionFlowTests.swift`, `PermissionFlowSpecs.md`, `src/macos/PermissionCheckRetry.swift`, `PermissionCheckRetryTests.swift`, `PermissionCheckRetrySpecs.md` | `7fcc08d` |
@@ -60,9 +61,9 @@ Filled in as each module lands. A module not listed is original to Glazier.
 | `Snapping` (`FrameWriter`: the order size, position, size, and the reason for it. Written fresh against `SnapWindow`, with no Accessibility call of its own) | Rectangle | `Rectangle/General/AccessibilityElement.swift` (`setFrame`) | `ade68ec` |
 | `Input` (`HotkeyRegistry`, `HotkeyTable`, `SystemShortcuts`, `ShortcutLabel`) | InstantSpaceSwitcher | `Sources/InstantSpaceSwitcher/Hotkeys/HotkeyManager.swift`, `HotkeyConfiguration.swift`, `Tests/ISSTests/HotkeyCombinationTests.swift` | `b915290` |
 
-Rule: code derived from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`. Code derived from Rectangle stays inside `Snapping`. That keeps it clear which modules are GPL by origin and which are original or MIT by origin. `PrivateAPI` holds declarations of Apple's symbols only: which ones AltTab led to is in the table above.
+Rule: code derived from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`. Code derived from Rectangle stays inside `Snapping`. That keeps it clear which modules are GPL by origin and which are original or MIT by origin. `PrivateAPI` holds declarations of Apple's symbols, and the direct Space switch, which is MIT by origin: which symbols AltTab led to is in the table above.
 
 ## Upstream work worth a look later
 
-- InstantSpaceSwitcher upstream, branch `window-hold-switch-staging`: carries a held or dragged window across an instant switch.
+- InstantSpaceSwitcher upstream, branch `window-hold-switch-staging`: carries a held or dragged window across an instant switch. Its direct switch is carried (see the table). The carrying is not.
 - InstantSpaceSwitcher upstream: jump to Space N and last-used Space, both removed in the fork.

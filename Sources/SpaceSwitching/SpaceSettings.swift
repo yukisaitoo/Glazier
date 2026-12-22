@@ -11,6 +11,10 @@ public struct SpaceSettings: Equatable, Sendable {
     public var detectsOverlays: Bool
     /// Shows the Space's number in a box for a moment after a switch.
     public var showsNumber: Bool
+    /// Picking a window on another Space goes there with no animation before focusing it. It has no row in
+    /// Settings: `defaults write <bundle id> spaces.jumpsToPickedWindow -bool false` turns it off from the next
+    /// launch. So it is read from the store and never written to it.
+    public var jumpsToPickedWindow: Bool
 
     // A dev build starts with the feature off, so it cannot act on the same keys and swipes as a running
     // InstantSpaceSwitcher until the owner turns it on.
@@ -23,13 +27,18 @@ public struct SpaceSettings: Equatable, Sendable {
     public static let overridesSwipeKey = SettingKey(.spaces, "swipeOverride", default: false)
     public static let detectsOverlaysKey = SettingKey(.spaces, "overlayDetection", default: true)
     public static let showsNumberKey = SettingKey(.spaces, "showsNumber", default: false)
+    public static let jumpsToPickedWindowKey = SettingKey(.spaces, "jumpsToPickedWindow", default: true)
 
-    public init(isEnabled: Bool, isSmooth: Bool, overridesSwipe: Bool, detectsOverlays: Bool, showsNumber: Bool = false) {
+    public init(
+        isEnabled: Bool, isSmooth: Bool, overridesSwipe: Bool, detectsOverlays: Bool, showsNumber: Bool = false,
+        jumpsToPickedWindow: Bool = true
+    ) {
         self.isEnabled = isEnabled
         self.isSmooth = isSmooth
         self.overridesSwipe = overridesSwipe
         self.detectsOverlays = detectsOverlays
         self.showsNumber = showsNumber
+        self.jumpsToPickedWindow = jumpsToPickedWindow
     }
 
     public init(from store: SettingsStore) {
@@ -38,6 +47,7 @@ public struct SpaceSettings: Equatable, Sendable {
         overridesSwipe = store.value(Self.overridesSwipeKey)
         detectsOverlays = store.value(Self.detectsOverlaysKey)
         showsNumber = store.value(Self.showsNumberKey)
+        jumpsToPickedWindow = store.value(Self.jumpsToPickedWindowKey)
     }
 
     public func write(to store: SettingsStore) {

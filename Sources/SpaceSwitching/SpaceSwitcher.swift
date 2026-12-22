@@ -29,10 +29,21 @@ public final class SpaceSwitcher {
     private let taps: EventTapService
     private var tap: EventTapService.Tap?
     private var observers: [NSObjectProtocol] = []
+    private var settings: SpaceSettings
+    private var jumps = SpaceJumpPolicy()
+    private var waitingJump: WaitingJump?
+
+    /// A jump that has been asked for and not yet counted as over, with the focus that follows it.
+    private struct WaitingJump {
+        let jump: SpaceJumpResolver.Jump
+        let start = ContinuousClock.now
+        let focus: @MainActor () -> Void
+    }
 
     /// Nil when macOS refuses the gesture tap, which is what happens without Accessibility.
     public init?(taps: EventTapService, settings: SpaceSettings) {
         self.taps = taps
+        self.settings = settings
         // Called here and not on the tap thread: the tap does not exist yet, so nothing else can be in the core.
         ssc_start(SyntheticEvent.tag, Bundle.main.bundleIdentifier ?? "Glazier")
         ssc_set_switch_will_post_callback(coreWillSwitch)
@@ -47,16 +58,72 @@ public final class SpaceSwitcher {
     }
 
     public func switchSpace(_ direction: Direction) {
+        // The user is going somewhere themselves: a window picked a moment ago is not to pull them back.
+        _ = jumps.effect(of: .cancelled)
+        waitingJump = nil
         let direction = direction == .left ? SSCDirectionLeft : SSCDirectionRight
         // A switch the core declines (at the last Space, or while the one before is still landing) stays silent.
         taps.perform { _ = ssc_switch(direction) }
     }
 
     public func update(_ settings: SpaceSettings) {
+        self.settings = settings
         taps.perform { Self.apply(settings) }
     }
 
+    /// Takes the display of a tracked window straight to the window's Space, with no animation, and then runs
+    /// `focus`. Runs `focus` at once when `SpaceJumpResolver` finds nothing to jump to, and when macOS lacks the
+    /// calls: focusing the window then makes macOS slide to it. `focus` never runs for a jump that a newer one, or
+    /// the user's own switch, has overtaken.
+    /// See docs/research/spaces.md "A Space can be made current with three SkyLight operations".
+    public func jump(to windowID: CGWindowID, then focus: @escaping @MainActor () -> Void) {
+        // A pick that needs no jump is focused at once, so an older jump still waiting must not focus after it.
+        _ = jumps.effect(of: .cancelled)
+        waitingJump = nil
+        guard DirectSpaceSwitchCallsAreAvailable(), let window = Desktop.window(windowID),
+            let jump = SpaceJumpResolver.jump(
+                to: window, rows: Desktop.spaceRows(), settings: settings, isGestureUp: MissionControl.gesture() != .none),
+            MakeSpaceCurrent(jump.displayIdentifier as CFString, jump.space, jump.otherSpaces.map { NSNumber(value: $0) } as CFArray)
+        else { return focus() }
+        Desktop.spaceSwitchPosted()
+        onWillSwitch()
+        waitingJump = WaitingJump(jump: jump, focus: focus)
+        run(jumps.effect(of: .switched))
+    }
+
+    private func run(_ effect: SpaceJumpPolicy.Effect?) {
+        switch effect {
+        case .startTimer(let number):
+            DispatchQueue.main.asyncAfter(deadline: .now() + SpaceJumpPolicy.waitTime) { [weak self] in
+                MainActor.assumeIsolated { self?.run(self?.jumps.effect(of: .timerFired(number))) }
+            }
+        case .finish(let ending):
+            finishJump(ending)
+        case nil:
+            break
+        }
+    }
+
+    private func finishJump(_ ending: SpaceJumpPolicy.Ending) {
+        guard let waiting = waitingJump else { return }
+        waitingJump = nil
+        let jump = waiting.jump
+        let isThere = Desktop.spaceRows().contains { $0.current == jump.space }
+        let waited = (ContinuousClock.now - waiting.start).formatted(.units(allowed: [.milliseconds], width: .narrow))
+        switchLog.info("""
+            jump to Space \(jump.index + 1) (id \(jump.space)), \(jump.distance) away: \
+            \(isThere ? "there" : "not there", privacy: .public) \(waited, privacy: .public) after the call, \
+            \(String(describing: ending), privacy: .public)
+            """)
+        // The focus compares the window's Space with the current one, to tell whether it is leaving a Space. The
+        // tracking hears of the change by its own route, which may not have come round yet.
+        Desktop.rereadSpaces()
+        if isThere { onDidSwitch(jump.index, false) }
+        waiting.focus()
+    }
+
     public func stop() {
+        waitingJump = nil
         tap.map(taps.remove)
         tap = nil
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
@@ -77,8 +144,11 @@ public final class SpaceSwitcher {
         // See docs/research/spaces.md "A switch is only finished when the active-space notification arrives".
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
-        ) { _ in
-            MainActor.assumeIsolated { taps.perform { ssc_space_did_change() } }
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                taps.perform { ssc_space_did_change() }
+                self?.run(self?.jumps.effect(of: .spaceChanged))
+            }
         })
         // System Settings posts this when the natural scrolling switch is changed.
         // See docs/research/spaces.md "Swipe direction follows the natural scrolling setting".

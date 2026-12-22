@@ -28,13 +28,25 @@ extension AppDelegate {
         guard switcherSettings.isEnabled, windowSwitcher == nil, let eventTaps else { return }
         guard !siblingIsRunning else { return switcherLog.error("the other Glazier is running, so the window switcher is off") }
         guard SystemCommandTab.isAvailable else { return switcherLog.error("macOS lacks the call that frees Command Tab") }
-        guard let switcher = WindowSwitcher(taps: eventTaps, settings: switcherSettings) else {
+        guard let switcher = WindowSwitcher(taps: eventTaps, settings: switcherSettings, desktop: jumpingDesktop) else {
             return switcherLog.error("macOS refused the modifier key tap, so the window switcher is off")
         }
         windowSwitcher = switcher
         switcher.onShortcutOffChanged = { [weak self] in self?.shortcutsChanged() }
         dispatcher.setHandler(for: .showSwitcher) { switcher.triggerPressed() }
         switcherLog.info("window switcher started")
+    }
+
+    /// The live desktop, with a pick going to the window's Space first while Space switching is on. The switcher
+    /// and its Dock previews both bring a window forward through this.
+    private var jumpingDesktop: SwitcherDesktop {
+        var desktop = SwitcherDesktop.live
+        let focus = desktop.focus
+        desktop.focus = { [weak self] windowID, fronted in
+            guard let spaceSwitcher = self?.spaceSwitcher else { return focus(windowID, fronted) }
+            spaceSwitcher.jump(to: windowID) { focus(windowID, fronted) }
+        }
+        return desktop
     }
 
     /// Saves the settings and makes the running app match them: the switcher itself, its hotkey, and whose

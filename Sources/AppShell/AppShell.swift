@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var permissions: PermissionTracker?
     var hotkeys: HotkeyRegistry?
     var eventTaps: EventTapService?
-    private var spaceSwitcher: SpaceSwitcher?
+    var spaceSwitcher: SpaceSwitcher?
     let snapper = Snapper()
     var dragSnapper: DragSnapper?
     var windowSwitcher: WindowSwitcher?
