@@ -75,8 +75,8 @@ Windows the app floats over everything else and that never take focus: the Space
 
 - **Rule:** An `NSPanel` with the `.nonactivatingPanel` style whose `canBecomeKey` is true becomes the key window on `makeKeyAndOrderFront` without its app becoming the active one. The app the user was in stays the front app, with its menu bar, and the panel gets the keys, which reach the app as ordinary key events that a local `NSEvent` monitor sees. Made key while its alpha is 0, it takes keys before anything is drawn. When another window takes the keyboard from it, asking for it back in the same turn of the run loop is ignored: it has to be asked for on the next turn.
 - **Evidence:** `AltTab: src/switcher/main-window/TilesPanel.swift` (`show`, `windowDidResignKey`), `src/events/KeyboardEvents.swift`.
-- **How verified:** `UNVERIFIED (read in source)`. `scripts/probe-switcher-keys.sh` and the preview's "Window switcher" scenarios show it: the panel takes Tab, the arrows, Return and Escape while the app behind stays in front. Not yet run by the owner.
-- **Verified on:** not yet.
+- **How verified:** `VERIFIED (command)` that the panel gets keys through a local monitor: the release build's log on 2026-12-21 has a `key(code: ...)` line for each arrow key and each Return the owner pressed with the panel up, and each Return picked. `UNVERIFIED (read in source)` for the rest: that the app behind stays the front app, and that the keyboard is taken back when lost. The owner used it and reported no fault, which is not the same as having looked for one.
+- **Verified on:** macOS 27.2.1, 2026-12-21, for the keys.
 - **Recheck when:** macOS is updated.
 - **Relied on by:** `Switcher` (`SwitcherPanel`, `WindowSwitcher`).
 

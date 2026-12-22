@@ -54,8 +54,8 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** `CGSSetSymbolicHotKeyEnabled` switches a system shortcut off for the whole login session. It stays off after the app quits or crashes unless something turns it back on. `CGSIsSymbolicHotKeyEnabled` reads the switch. Command Tab is number 1 and Command Shift Tab is number 2.
 - **Evidence:** `AltTab: SkyLight.framework.swift:82-92`, `src/macos/api-wrappers/CGSSymbolicHotKey.swift`. The fork restores it on exit, including from signal handlers (`src/main.swift`).
-- **How verified:** `VERIFIED (command)` for the two calls being there and for the read: `scripts/doctor.sh`, check `system command tab calls exist`, reports "macOS answers Command Tab: yes". `UNVERIFIED (read in source)` for the switch itself and for its outliving the process: `scripts/probe-command-tab.sh` takes Command Tab in a short-lived copy, ends the copy three ways and reads the switch after each. Not yet run: it needs the owner's go-ahead.
-- **Verified on:** macOS 27.2.1, 2026-12-21, for the read.
+- **How verified:** `VERIFIED (command)` for the two calls being there, for the read and for the switch: `scripts/doctor.sh`, check `system command tab calls exist`, reports "macOS answers Command Tab: yes" with no switcher running, and `CGSIsSymbolicHotKeyEnabled(1)` read false while the release build ran with the window switcher on (2026-12-21), and true two seconds after that build was asked to quit, which is `SystemCommandTab.giveBack` in `applicationWillTerminate`. `UNVERIFIED (read in source)` for its outliving a process that dies without giving it back: `scripts/probe-command-tab.sh` ends a copy by SIGTERM and by a crash and reads the switch after each. Not yet run: it needs the owner's go-ahead.
+- **Verified on:** macOS 27.2.1, 2026-12-21, for the read, the switch and the give-back on quit.
 - **Recheck when:** macOS is updated.
 - **Relied on by:** `Switcher` (`SystemCommandTab`, the one owner of the switch: it gives it back on quit, on relaunch and through `ExitSignals`, and `AppShell` repairs it at every launch).
 
@@ -63,8 +63,8 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** While macOS's own Command Tab is on, the Dock takes the keys inside the window server, ahead of any Carbon hotkey. An app's hotkey on Command Tab registers and is never called. So an app that wants Command Tab must switch macOS's off. Command with the key above Tab is different: macOS delivers that to the front app, after hotkeys, so nothing has to be switched off for it.
 - **Evidence:** `AltTab: src/switcher/NativeHotkeyResolverSpecs.md`, `src/macos/api-wrappers/CGSSymbolicHotKey.swift`.
-- **How verified:** `UNVERIFIED (read in source)`. `scripts/probe-switcher-keys.sh` registers the hotkey with macOS's Command Tab off and writes out each press it hears. Not yet run by the owner.
-- **Verified on:** not yet.
+- **How verified:** `VERIFIED (command)` for the half that matters here: with macOS's Command Tab off, a Carbon hotkey on Command Tab is called. The release build's log on 2026-12-21 has a `triggerPressed` line for each of ten Command Tabs the owner pressed (`/usr/bin/log show --last 2h --info --predicate 'subsystem == "com.yukisaitoo.Glazier" AND category == "switcher"'`). `UNVERIFIED (read in source)` that the hotkey is never called while macOS's is on: nobody tried.
+- **Verified on:** macOS 27.2.1, 2026-12-21.
 - **Recheck when:** macOS is updated.
 - **Relied on by:** `Switcher`, `AppShell` (`takeSystemCommandTab`).
 
