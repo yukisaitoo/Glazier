@@ -142,6 +142,23 @@ extern OSErr ProcessInformationForSerialNumber(const ProcessSerialNumber *psn, P
 /// Whether every call window tracking makes exists on this macOS: the window query calls and the ones above.
 bool WindowTrackingCallsAreAvailable(void);
 
+// The two calls for macOS's own shortcuts. Weak imports: `SystemShortcutCallsAreAvailable` says whether both exist.
+// See docs/research/input.md "Turning off a system shortcut outlives the app".
+
+/// Switches one of macOS's own shortcuts on or off for the whole login session. It stays as set after this
+/// process has gone. `hotKey` is one of the numbers below.
+extern CGError CGSSetSymbolicHotKeyEnabled(int hotKey, bool isEnabled) __attribute__((weak_import));
+extern bool CGSIsSymbolicHotKeyEnabled(int hotKey) __attribute__((weak_import));
+
+enum {
+    /// Command Tab, the Dock's app switcher.
+    kCGSHotKeyCommandTab = 1,
+    /// Command Shift Tab, the same switcher going backwards.
+    kCGSHotKeyCommandShiftTab = 2,
+};
+
+bool SystemShortcutCallsAreAvailable(void);
+
 // Undocumented CGEvent fields and values, used to read and to post Dock swipes.
 // See docs/research/spaces.md "An instant switch is a faked trackpad swipe sent to the Dock".
 

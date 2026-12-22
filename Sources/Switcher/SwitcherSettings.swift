@@ -4,29 +4,33 @@ import Settings
 /// The window switcher's settings, as plain values.
 public struct SwitcherSettings: Equatable, Sendable {
     public var isEnabled: Bool
+    /// True: the switcher stays open when Command comes up, and a window is picked with Return or a click.
+    /// False: letting go of Command picks the selected window.
+    public var staysOpenOnRelease: Bool
     public var exceptions: [AppException]
 
-    // A dev build starts with the feature off, so that it and a running release build never both act on one key press.
-    #if DEBUG
+    // Off until the user turns it on: with it on, Command Tab is taken from macOS, and the switcher has no panel
+    // to show for it.
     public static let isEnabledKey = SettingKey(.switcher, "enabled", default: false)
-    #else
-    public static let isEnabledKey = SettingKey(.switcher, "enabled", default: true)
-    #endif
+    public static let staysOpenOnReleaseKey = SettingKey(.switcher, "staysOpenOnRelease", default: true)
     /// The exceptions as JSON text, readable with `defaults read`. Empty until the user changes the list.
     public static let exceptionsKey = SettingKey(.switcher, "exceptions", default: "")
 
-    public init(isEnabled: Bool, exceptions: [AppException] = AppException.builtIn) {
+    public init(isEnabled: Bool, staysOpenOnRelease: Bool = true, exceptions: [AppException] = AppException.builtIn) {
         self.isEnabled = isEnabled
+        self.staysOpenOnRelease = staysOpenOnRelease
         self.exceptions = exceptions
     }
 
     public init(from store: SettingsStore) {
         isEnabled = store.value(Self.isEnabledKey)
+        staysOpenOnRelease = store.value(Self.staysOpenOnReleaseKey)
         exceptions = Self.exceptions(fromJSON: store.value(Self.exceptionsKey))
     }
 
     public func write(to store: SettingsStore) {
         store.set(isEnabled, for: Self.isEnabledKey)
+        store.set(staysOpenOnRelease, for: Self.staysOpenOnReleaseKey)
         store.set(Self.json(for: exceptions), for: Self.exceptionsKey)
     }
 

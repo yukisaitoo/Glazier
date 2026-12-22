@@ -4,10 +4,12 @@ import Input
 public enum ShortcutAdvice {
     /// The rows, each with the sentence for what is wrong with its shortcut, if anything is. `problems` and
     /// `failures` are keyed by row ID. A row that shares a shortcut is named in the other row's sentence by its title.
+    /// `fixedTitles` names the hotkeys that have no row because their shortcut cannot be changed.
     public static func adding(
-        to rows: [SettingsModel.ShortcutRow], problems: [String: [HotkeyTable.Problem]], failures: [String: HotkeyRegistry.Failure]
+        to rows: [SettingsModel.ShortcutRow], problems: [String: [HotkeyTable.Problem]], failures: [String: HotkeyRegistry.Failure],
+        fixedTitles: [String: String] = [:]
     ) -> [SettingsModel.ShortcutRow] {
-        let titles = Dictionary(rows.map { ($0.id, $0.title) }) { first, _ in first }
+        let titles = Dictionary(rows.map { ($0.id, $0.title) }) { first, _ in first }.merging(fixedTitles) { row, _ in row }
         return rows.map { row in
             var advised = row
             advised.advice = text(problems: problems[row.id] ?? [], failure: failures[row.id], titles: titles)
@@ -22,6 +24,8 @@ public enum ShortcutAdvice {
             case .sharedWith(let others):
                 let names = others.map { "“\(titles[$0] ?? $0)”" }.joined(separator: " and ")
                 return "\(names) \(others.count == 1 ? "uses" : "use") this shortcut too. Change one of them."
+            case .reservedFor(let holder):
+                return "“\(titles[holder] ?? holder)” always uses this shortcut. Choose another."
             case .needsCommandOrControl:
                 return "Include Command or Control in the shortcut."
             case .usedBySystem:

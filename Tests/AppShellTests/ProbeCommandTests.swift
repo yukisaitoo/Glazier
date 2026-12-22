@@ -36,6 +36,18 @@ import Testing
             == .switcherList(output: "/tmp/a.json"))
     }
 
+    @Test func parsesCommandTab() throws {
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "command-tab", "--out", "/tmp/a.json"])
+            == .commandTab(step: "state", output: "/tmp/a.json"))
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "command-tab", "--step", "take-quit", "--out", "/tmp/a.json"])
+            == .commandTab(step: "take-quit", output: "/tmp/a.json"))
+    }
+
+    @Test func parsesSwitcherKeys() throws {
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "switcher-keys", "--seconds", "12", "--out", "/tmp/a.json"])
+            == .switcherKeys(seconds: 12, output: "/tmp/a.json"))
+    }
+
     @Test func parsesDockHover() throws {
         #expect(try ProbeCommand.parse(["Glazier", "--probe", "dock-hover", "--out", "/tmp/a.json"])
             == .dockHover(seconds: 25, output: "/tmp/a.json"))

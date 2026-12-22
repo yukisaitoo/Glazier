@@ -11,6 +11,8 @@ public struct HotkeyTable: Equatable, Sendable {
         case needsCommandOrControl
         /// An enabled macOS shortcut uses the same keys.
         case usedBySystem
+        /// A hotkey the app holds itself, which the user cannot change, has this shortcut. Holds its ID.
+        case reservedFor(String)
 
         /// A system shortcut does not stop a registration: macOS keeps its own shortcuts registered even when
         /// they are turned off. See docs/research/input.md "A Carbon hotkey can be registered exclusively".
@@ -22,10 +24,15 @@ public struct HotkeyTable: Equatable, Sendable {
         public var added: [String: Shortcut] = [:]
     }
 
+    /// The hotkeys the user can change.
     public var shortcuts: [String: Shortcut]
+    /// The hotkeys the app holds itself. They are registered whatever `shortcuts` holds, and nothing is ever
+    /// reported against them: one of `shortcuts` on the same keys is the one with the problem.
+    public var fixed: [String: Shortcut]
 
-    public init(_ shortcuts: [String: Shortcut] = [:]) {
+    public init(_ shortcuts: [String: Shortcut] = [:], fixed: [String: Shortcut] = [:]) {
         self.shortcuts = shortcuts
+        self.fixed = fixed
     }
 
     /// Every hotkey that has a problem, with its problems. A hotkey with none is left out.
@@ -35,6 +42,7 @@ public struct HotkeyTable: Equatable, Sendable {
             var found: [Problem] = []
             let others = (holders[entry.value] ?? []).filter { $0 != entry.key }.sorted()
             if !others.isEmpty { found.append(.sharedWith(others)) }
+            if let holder = fixed.filter({ $0.value == entry.value }).keys.min() { found.append(.reservedFor(holder)) }
             if !Self.hasRequiredModifier(entry.value) { found.append(.needsCommandOrControl) }
             if systemShortcuts.contains(entry.value) { found.append(.usedBySystem) }
             if !found.isEmpty { result[entry.key] = found }
@@ -44,7 +52,7 @@ public struct HotkeyTable: Equatable, Sendable {
     /// The hotkeys that may be registered with macOS.
     public var registrable: [String: Shortcut] {
         let blocked = problems().filter { $0.value.contains(where: \.blocksRegistration) }
-        return shortcuts.filter { blocked[$0.key] == nil }
+        return shortcuts.filter { blocked[$0.key] == nil }.merging(fixed) { _, fixed in fixed }
     }
 
     /// What to unregister and then register to get from `old` to this table. A hotkey whose shortcut changed is in both.

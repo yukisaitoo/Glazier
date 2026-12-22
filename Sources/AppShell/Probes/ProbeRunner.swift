@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import SettingsUI
+import Switcher
 
 @MainActor
 enum ProbeRunner {
@@ -16,16 +17,30 @@ enum ProbeRunner {
             write(AccessibilityOutlineProbe.run(pid: pid, depth: depth), to: output)
         case .desktopModel(let output):
             write(await DesktopModelProbe.run(), to: output)
-        case .switcherList(let output):
-            write(await SwitcherListProbe.run(), to: output)
         case .doctor(let keyTap, let output):
             write(await DoctorProbe.run(keyTap: keyTap), to: output)
         case .dragWatch(let seconds, let output):
             write(await DragWatchProbe.run(seconds: seconds), to: output)
-        case .dockHover(let seconds, let output):
-            write(await DockHoverProbe.run(seconds: seconds), to: output)
+        case .dockHover, .switcherList, .commandTab, .switcherKeys:
+            await runSwitcherProbe(command)
         case .settingsWindow, .windowCaptures, .windowWatch, .spaceNumber, .windowMove, .snap:
             await runWindowProbe(command)
+        }
+    }
+
+    /// The probes for the window switcher and the Dock.
+    private static func runSwitcherProbe(_ command: ProbeCommand) async {
+        switch command {
+        case .dockHover(let seconds, let output):
+            write(await DockHoverProbe.run(seconds: seconds), to: output)
+        case .switcherList(let output):
+            write(await SwitcherListProbe.run(), to: output)
+        case .commandTab(let step, let output):
+            await CommandTabProbe.run(step: step) { write($0, to: output) }
+        case .switcherKeys(let seconds, let output):
+            write(await SwitcherKeysProbe.run(seconds: seconds), to: output)
+        default:
+            break
         }
     }
 

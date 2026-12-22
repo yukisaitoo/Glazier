@@ -4,6 +4,7 @@ import DesktopModel
 import Input
 import PrivateAPI
 import SpaceSwitchCore
+import Switcher
 
 /// Reads everything the app depends on that a macOS update could take away, and changes nothing: the
 /// permissions, each private call, an event tap, the system's shortcut list. Run through `scripts/doctor.sh`.
@@ -28,7 +29,7 @@ enum DoctorProbe {
     static func run(keyTap: Bool) async -> Result {
         var checks = spaceChecks() + [
             eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), dockWindows(), windowManagerGesture(),
-            windowListTimes(), DockTree.doctorCheck()
+            windowListTimes(), DockTree.doctorCheck(), systemCommandTab()
         ] + WindowTrackingDoctorChecks.all()
         if keyTap { checks.append(listenOnlyKeyTap()) }
         checks.append(await trackedDesktop())
@@ -163,6 +164,14 @@ enum DoctorProbe {
             return "\(name): median \(milliseconds(times[25])) ms, worst of 50 \(milliseconds(times[49])) ms, \(count) windows"
         }
         return Check(name: "window list call time", passed: true, detail: details.joined(separator: ". "))
+    }
+
+    /// Passes when the two calls for macOS's own shortcuts exist. Says whether macOS answers Command Tab now: it
+    /// does not while a Glazier with the window switcher on runs, and must again once that one has quit.
+    private static func systemCommandTab() -> Check {
+        let exist = SystemCommandTab.isAvailable
+        let detail = exist ? "macOS answers Command Tab: \(SystemCommandTab.isOn ? "yes" : "no")" : "a call is missing"
+        return Check(name: "system command tab calls exist", passed: exist, detail: detail)
     }
 
     private static func milliseconds(_ duration: Duration) -> String {

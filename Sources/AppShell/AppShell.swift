@@ -9,10 +9,12 @@ import Settings
 import SettingsUI
 import Snapping
 import SpaceSwitching
+import Switcher
 
 /// Starts the app and never returns.
 @MainActor
 public func runApp() -> Never {
+    ExitSignals.install()
     let app = NSApplication.shared
     let delegate = AppDelegate()
     // NSApplication holds its delegate weakly, so this frame keeps it alive for the life of the process.
@@ -26,20 +28,21 @@ public func runApp() -> Never {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let settings = SettingsStore(defaults: .standard)
-    private let dispatcher = Dispatcher()
+    let settings = SettingsStore(defaults: .standard)
+    let dispatcher = Dispatcher()
     private let onboarding = OnboardingWindow()
     private let settingsWindow = SettingsWindow()
     private var permissions: PermissionTracker?
-    private var hotkeys: HotkeyRegistry?
-    private var eventTaps: EventTapService?
+    var hotkeys: HotkeyRegistry?
+    var eventTaps: EventTapService?
     private var spaceSwitcher: SpaceSwitcher?
-    private let snapper = Snapper()
-    private var dragSnapper: DragSnapper?
+    let snapper = Snapper()
+    var dragSnapper: DragSnapper?
+    var windowSwitcher: WindowSwitcher?
     private lazy var spaceNumber = SpaceNumberPanel(settings: SpaceSettings(from: settings))
     private var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
-    private var hasStarted = false
+    var hasStarted = false
     #if DEBUG
     private var controlChannel: ControlChannel?
     private var preview: PreviewSession?
@@ -57,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dispatcher.setHandler(for: .test) { [weak self] in self?.testRuns += 1 }
         controlChannel = ControlChannel(dispatcher: dispatcher) { [weak self] in self?.testRuns ?? 0 }
         #endif
+        repairSystemCommandTab()
         menuBarItem = MenuBarItem(
             dispatcher: dispatcher,
             showSetup: { [weak self] in self?.showOnboarding() },
@@ -68,6 +72,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarItem?.isShown = settings.value(MenuBarItem.isShownKey)
         connectSettings()
         trackPermissions()
+    }
+
+    /// A quit through the menu, `terminate` or a logout. The other ways out are `ExitSignals`'.
+    func applicationWillTerminate(_ notification: Notification) {
+        SystemCommandTab.giveBack()
     }
 
     /// Opening the app while it runs is the way back to Settings when the menu bar item is hidden.
@@ -104,7 +113,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startWindowTracking()
             startSpaceSwitching()
             startSnapping()
+            startSwitcher()
             hotkeys = registerHotkeys()
+            takeSystemCommandTab()
         case .showOnboarding:
             menuBarItem?.offersSetup = true
             if !onboarding.isVisible { showOnboarding() }
@@ -136,8 +147,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissions.request(step)
     }
 
-    /// Starts a new copy of the app, then quits this one.
+    /// Starts a new copy of the app, then quits this one. Command Tab goes back to macOS first: the new copy
+    /// takes it again when it starts, and given back later it would be taken from under the new copy.
     private func relaunch() {
+        SystemCommandTab.giveBack()
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
         // @Sendable: the completion runs off the main thread, and without it Swift takes the block for main-actor
@@ -183,15 +196,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.spaces = SpaceSettings(from: settings)
         model.snapping = SnapSettings(from: settings)
         // Read from the settings, not from the table: the table leaves out a feature that is off.
-        let rows = Action.allCases.map { action in
-            SettingsModel.ShortcutRow(
-                id: action.rawValue, title: action.title, group: action.feature?.title, shortcut: settings.value(action.shortcutKey))
-        }
         let problems = hotkeyTable.problems(systemShortcuts: SystemShortcuts.enabled())
-        model.shortcutRows = ShortcutAdvice.adding(to: rows, problems: problems, failures: hotkeys?.failures ?? [:])
+        model.shortcutRows = ShortcutAdvice.adding(
+            to: HotkeyPlan.rows(settings), problems: problems, failures: hotkeys?.failures ?? [:], fixedTitles: HotkeyPlan.fixedTitles)
     }
 
-    private func shortcutsChanged() {
+    func shortcutsChanged() {
         hotkeys?.table = hotkeyTable
         refreshSettings()
     }
@@ -268,15 +278,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shortcutsChanged()
     }
 
-    /// The shortcuts to register: every action that has one, leaving out those of a feature that is off.
+    /// The shortcuts to register: those of the features that are on. The switcher counts as on once it has started.
     private var hotkeyTable: HotkeyTable {
         var features = Set<Action.Feature>()
         if SpaceSettings(from: settings).isEnabled { features.insert(.spaces) }
         if SnapSettings(from: settings).isEnabled { features.insert(.snapping) }
-        let shortcuts = Action.available(with: features).compactMap { action in
-            settings.value(action.shortcutKey).map { (action.rawValue, $0) }
-        }
-        return HotkeyTable(Dictionary(uniqueKeysWithValues: shortcuts))
+        if windowSwitcher != nil { features.insert(.switcher) }
+        return HotkeyPlan.table(settings, features: features)
     }
 
     private func registerHotkeys() -> HotkeyRegistry {
@@ -285,18 +293,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let action = Action(rawValue: id) else { return }
             dispatcher.dispatch(action, from: .hotkey)
         }
+        registry.onRelease = { [weak self] id in
+            if id == Action.showSwitcher.rawValue { self?.windowSwitcher?.triggerReleased() }
+        }
         registry.table = hotkeyTable
         let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "hotkeys")
         for (id, failure) in registry.failures {
             log.error("\(id, privacy: .public) was not registered: \(String(describing: failure), privacy: .public)")
         }
-        log.info("registered \(registry.table.registrable.count - registry.failures.count) of \(registry.table.shortcuts.count) hotkeys")
+        let wanted = registry.table.shortcuts.count + registry.table.fixed.count
+        log.info("registered \(registry.table.registrable.count - registry.failures.count) of \(wanted) hotkeys")
         return registry
     }
+}
 
-    #if DEBUG
+#if DEBUG
+extension AppDelegate {
     /// A dev build started with `--probe` or `--action` does that one job and quits, with no menu bar item.
-    private func runProbeIfRequested() -> Bool {
+    fileprivate func runProbeIfRequested() -> Bool {
         do {
             guard let command = try ProbeCommand.parse(CommandLine.arguments) else { return false }
             Task {
@@ -309,41 +323,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         return true
     }
-    #endif
 }
-
-/// Window snapping.
-extension AppDelegate {
-    /// Gives each snapping action its handler, and starts drag to snap if it is on. With snapping off the actions
-    /// have no handler, as the Space actions have none with Space switching off.
-    fileprivate func startSnapping() {
-        let snapSettings = SnapSettings(from: settings)
-        guard snapSettings.isEnabled else { return }
-        for action in Action.allCases {
-            guard let layout = action.snapLayout else { continue }
-            dispatcher.setHandler(for: action) { [weak self] in
-                guard let self else { return }
-                snapper.press(layout, cyclesSizes: SnapSettings(from: settings).cyclesSizes)
-            }
-        }
-        dragSnapper?.restoresSize = snapSettings.restoresSizeOnDrag
-        guard snapSettings.snapsOnDrag, dragSnapper == nil, let eventTaps else { return }
-        dragSnapper = DragSnapper(taps: eventTaps, snapper: snapper, restoresSize: snapSettings.restoresSizeOnDrag)
-        if dragSnapper == nil {
-            Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "snapping")
-                .error("macOS refused the mouse tap, so drag to snap is off")
-        }
-    }
-
-    /// Saves the settings and makes the running app match them: the handlers, the mouse tap and the hotkeys.
-    fileprivate func applySnapSettings(_ snapSettings: SnapSettings) {
-        snapSettings.write(to: settings)
-        if !snapSettings.isEnabled { Action.allCases.filter { $0.snapLayout != nil }.forEach(dispatcher.removeHandler) }
-        if !snapSettings.isEnabled || !snapSettings.snapsOnDrag {
-            dragSnapper?.stop()
-            dragSnapper = nil
-        }
-        if hasStarted { startSnapping() }
-        shortcutsChanged()
-    }
-}
+#endif

@@ -37,12 +37,21 @@ import Testing
         #expect(!none.contains(.nextSpace) && !none.contains(.leftHalf))
         let snappingOnly = Action.available(with: [.snapping])
         #expect(snappingOnly.contains(.fillScreen) && !snappingOnly.contains(.previousSpace))
-        #expect(Action.available(with: [.spaces, .snapping]) == Action.allCases)
+        #expect(!Action.available(with: [.spaces, .snapping]).contains(.showSwitcher))
+        #expect(Action.available(with: [.spaces, .snapping, .switcher]) == Action.allCases)
     }
 
     @Test func aFeaturesShortcutsGoUnderTheNameOfItsPage() {
         #expect(Action.Feature.spaces.title == "Spaces")
         #expect(Action.Feature.snapping.title == "Window Snapping")
+        #expect(Action.Feature.switcher.title == "Window Switcher")
+    }
+
+    @Test func theSwitcherIsOnCommandTabAndThatCannotBeChanged() {
+        #expect(Action.showSwitcher.fixedShortcut == Shortcut(keyCode: 48, modifiers: [.command]))
+        #expect(Action.showSwitcher.shortcutKey.defaultValue == nil)
+        #expect(Action.showSwitcher.feature == .switcher)
+        #expect(Action.allCases.filter { $0.fixedShortcut != nil } == [.showSwitcher])
     }
 
     @Test func theTestActionIsOnControlOptionCommandG() {

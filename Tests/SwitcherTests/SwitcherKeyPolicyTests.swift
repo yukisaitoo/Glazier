@@ -1,0 +1,147 @@
+import Settings
+@testable import Switcher
+import Testing
+
+@Suite struct SwitcherKeyPolicyTests {
+    private typealias Effect = SwitcherKeyPolicy.Effect
+
+    private let tab: UInt32 = 48, escape: UInt32 = 53, enter: UInt32 = 36, left: UInt32 = 123, keyW: UInt32 = 13, keyQ: UInt32 = 12
+
+    /// Runs the events through one policy, with Command read as down unless said otherwise.
+    private func run(staysOpen: Bool, _ events: [(SwitcherKeyPolicy.Event, commandIsDown: Bool)]) -> [Effect] {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: staysOpen)
+        return events.flatMap { policy.handle($0.0, commandIsDown: $0.commandIsDown) }
+    }
+
+    @Test func commandTabOpensAndEachFurtherTabMovesOn() {
+        let effects = run(staysOpen: true, [(.triggerPressed, true), (.triggerReleased, true), (.triggerPressed, true)])
+        #expect(effects == [.open, .move(.next, isRepeat: false)])
+    }
+
+    @Test func lettingGoOfCommandPicksWhenThePanelDoesNotStay() {
+        let effects = run(staysOpen: false, [(.triggerPressed, true), (.triggerReleased, true), (.commandChanged(isDown: false), false)])
+        #expect(effects == [.open, .pick(.commandReleased)])
+    }
+
+    @Test func lettingGoOfCommandLeavesAPanelThatStays() {
+        let events: [(SwitcherKeyPolicy.Event, commandIsDown: Bool)] = [
+            (.triggerPressed, true), (.triggerReleased, true), (.commandChanged(isDown: false), false), (.key(code: tab), false),
+            (.key(code: enter), false)
+        ]
+        #expect(run(staysOpen: true, events) == [.open, .move(.next, isRepeat: false), .pick(.key)])
+    }
+
+    @Test func aPanelThatStaysTakesCommandTabAgainAsAMove() {
+        let events: [(SwitcherKeyPolicy.Event, commandIsDown: Bool)] = [
+            (.triggerPressed, true), (.commandChanged(isDown: false), false), (.commandChanged(isDown: true), true), (.triggerPressed, true)
+        ]
+        #expect(run(staysOpen: true, events) == [.open, .move(.next, isRepeat: false)])
+    }
+
+    @Test func aCommandReleaseThatNeverCameIsMadeUpForWhenTabComesUp() {
+        #expect(run(staysOpen: false, [(.triggerPressed, true), (.triggerReleased, false)]) == [.open, .pick(.lostRelease)])
+    }
+
+    @Test func whileCommandReadsAsHeldNothingIsMadeUp() {
+        #expect(run(staysOpen: false, [(.triggerPressed, true), (.triggerReleased, true)]) == [.open])
+    }
+
+    @Test func aPanelLeftOpenByALostReleaseIsSettledBeforeTheNextKeyMovesIt() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: false)
+        #expect(policy.handle(.triggerPressed, commandIsDown: true) == [.open])
+        // Command came up unreported, and the next thing to arrive is a Tab with nothing held.
+        #expect(policy.handle(.key(code: tab), commandIsDown: false) == [.pick(.lostRelease)])
+        #expect(!policy.isOpen)
+    }
+
+    @Test func aHotkeyThatArrivesAfterCommandCameUpOpensAndPicksAtOnce() {
+        #expect(run(staysOpen: false, [(.triggerPressed, false)]) == [.open, .pick(.lostRelease)])
+    }
+
+    @Test func aReleaseReportedIsNotPickedASecondTime() {
+        let events: [(SwitcherKeyPolicy.Event, commandIsDown: Bool)] = [
+            (.triggerPressed, true), (.commandChanged(isDown: false), false), (.triggerReleased, false)
+        ]
+        #expect(run(staysOpen: false, events) == [.open, .pick(.commandReleased)])
+    }
+
+    @Test func escapeClosesWithoutPicking() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
+        _ = policy.handle(.triggerPressed, commandIsDown: true)
+        #expect(policy.handle(.key(code: escape, modifiers: [.command]), commandIsDown: true) == [.close])
+        #expect(!policy.isOpen)
+        #expect(policy.handle(.key(code: escape), commandIsDown: false).isEmpty)
+    }
+
+    @Test func theKeysWorkWithCommandHeldAndWithNothingHeld() {
+        for modifiers: Shortcut.Modifiers in [[], [.command]] {
+            var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
+            _ = policy.handle(.triggerPressed, commandIsDown: true)
+            #expect(policy.handle(.key(code: keyW, modifiers: modifiers), commandIsDown: true) == [.closeWindow])
+            #expect(policy.handle(.key(code: 46, modifiers: modifiers), commandIsDown: true) == [.toggleMinimized])
+            #expect(policy.handle(.key(code: 3, modifiers: modifiers), commandIsDown: true) == [.toggleFullScreen])
+            #expect(policy.handle(.key(code: left, modifiers: modifiers), commandIsDown: true) == [.move(.previous, isRepeat: false)])
+            #expect(policy.handle(.key(code: 124, modifiers: modifiers), commandIsDown: true) == [.move(.next, isRepeat: false)])
+            #expect(policy.handle(.key(code: 125, modifiers: modifiers), commandIsDown: true) == [.move(.rowBelow, isRepeat: false)])
+            #expect(policy.handle(.key(code: 126, modifiers: modifiers), commandIsDown: true) == [.move(.rowAbove, isRepeat: false)])
+            #expect(policy.isOpen)
+        }
+    }
+
+    @Test func aKeyWithAnotherModifierIsNotOneOfTheSwitchersKeys() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
+        _ = policy.handle(.triggerPressed, commandIsDown: true)
+        for modifiers: Shortcut.Modifiers in [[.shift], [.option], [.control], [.command, .shift]] {
+            #expect(policy.handle(.key(code: tab, modifiers: modifiers), commandIsDown: true).isEmpty)
+            #expect(policy.handle(.key(code: keyW, modifiers: modifiers), commandIsDown: true).isEmpty)
+        }
+    }
+
+    @Test func aKeyTheSwitcherHasNoUseForDoesNothing() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
+        _ = policy.handle(.triggerPressed, commandIsDown: true)
+        // H, which the fork hides an app with, and Space.
+        #expect(policy.handle(.key(code: 4), commandIsDown: true).isEmpty)
+        #expect(policy.handle(.key(code: 49), commandIsDown: true).isEmpty)
+    }
+
+    @Test func noKeyDoesAnythingWhileThePanelIsDown() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
+        for code in [tab, escape, enter, left, keyW, keyQ] { #expect(policy.handle(.key(code: code), commandIsDown: false).isEmpty) }
+    }
+
+    @Test func aHeldKeyRepeatsOnlyWhereItMoves() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
+        _ = policy.handle(.triggerPressed, commandIsDown: true)
+        #expect(policy.handle(.key(code: tab, isRepeat: true), commandIsDown: false) == [.move(.next, isRepeat: true)])
+        #expect(policy.handle(.key(code: left, isRepeat: true), commandIsDown: false) == [.move(.previous, isRepeat: true)])
+        for code in [keyW, 46, 3, escape, enter] { #expect(policy.handle(.key(code: code, isRepeat: true), commandIsDown: false).isEmpty) }
+        #expect(policy.isOpen)
+    }
+
+    @Test func aHeldQIsPassedOnAsARepeat() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
+        _ = policy.handle(.triggerPressed, commandIsDown: true)
+        #expect(policy.handle(.key(code: keyQ), commandIsDown: false) == [.quitApp(isRepeat: false)])
+        #expect(policy.handle(.key(code: keyQ, isRepeat: true), commandIsDown: false) == [.quitApp(isRepeat: true)])
+    }
+
+    @Test func enterOnTheNumberPadPicksToo() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
+        _ = policy.handle(.triggerPressed, commandIsDown: true)
+        #expect(policy.handle(.key(code: 76), commandIsDown: false) == [.pick(.key)])
+    }
+
+    @Test func aPanelClosedByAClickOpensAgainOnTheNextCommandTab() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
+        _ = policy.handle(.triggerPressed, commandIsDown: true)
+        policy.closed()
+        #expect(policy.handle(.triggerPressed, commandIsDown: true) == [.open])
+    }
+
+    @Test func commandGoingDownDoesNothing() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: false)
+        #expect(policy.handle(.commandChanged(isDown: true), commandIsDown: true).isEmpty)
+        #expect(policy.handle(.commandChanged(isDown: false), commandIsDown: false).isEmpty)
+    }
+}

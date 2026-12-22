@@ -12,13 +12,20 @@ import TestSupport
     @Test func everySettingIsReadBackAsWritten() throws {
         let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.everySettingIsReadBackAsWritten")
         let both = [
-            SwitcherSettings(isEnabled: true, exceptions: [AppException(bundleIdentifier: "com.foo", shortcutOff: .always)]),
-            SwitcherSettings(isEnabled: false, exceptions: AppException.builtIn)
+            SwitcherSettings(
+                isEnabled: true, staysOpenOnRelease: false, exceptions: [AppException(bundleIdentifier: "com.foo", shortcutOff: .always)]),
+            SwitcherSettings(isEnabled: false, staysOpenOnRelease: true, exceptions: AppException.builtIn)
         ]
         for written in both {
             written.write(to: SettingsStore(defaults: defaults))
             #expect(SwitcherSettings(from: SettingsStore(defaults: defaults)) == written)
         }
+    }
+
+    @Test func aNewUsersSwitcherIsOffAndStaysOpenWhenCommandComesUp() throws {
+        let store = SettingsStore(defaults: try TemporaryDefaults.empty("SwitcherSettingsTests.aNewUsersSwitcherIsOff"))
+        #expect(!SwitcherSettings(from: store).isEnabled)
+        #expect(SwitcherSettings(from: store).staysOpenOnRelease)
     }
 
     @Test func aListTheUserEmptiedStaysEmpty() throws {

@@ -16,6 +16,8 @@ public final class HotkeyRegistry {
 
     /// Called with a hotkey's ID each time its shortcut is pressed.
     public var onFire: (String) -> Void = { _ in }
+    /// Called with a hotkey's ID when the key of its shortcut comes up again, whatever the modifiers are doing.
+    public var onRelease: (String) -> Void = { _ in }
 
     /// The hotkeys the app wants. Setting it registers and unregisters only what changed.
     public var table = HotkeyTable() {
@@ -40,7 +42,9 @@ public final class HotkeyRegistry {
     private var handler: EventHandlerRef?
 
     public init() {
-        var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let kinds = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+        }
         InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
             var pressedID = EventHotKeyID()
             let status = GetEventParameter(
@@ -49,11 +53,14 @@ public final class HotkeyRegistry {
             )
             guard status == noErr, pressedID.signature == HotkeyRegistry.signature, let context else { return OSStatus(eventNotHandledErr) }
             let number = pressedID.id
+            let isRelease = GetEventKind(event) == UInt32(kEventHotKeyReleased)
             // The application event target delivers on the main thread.
             // See docs/research/input.md "Carbon hotkey handlers run on the main thread".
-            MainActor.assumeIsolated { Unmanaged<HotkeyRegistry>.fromOpaque(context).takeUnretainedValue().fire(number) }
+            MainActor.assumeIsolated {
+                Unmanaged<HotkeyRegistry>.fromOpaque(context).takeUnretainedValue().fire(number, isRelease: isRelease)
+            }
             return noErr
-        }, 1, &pressed, Unmanaged.passUnretained(self).toOpaque(), &handler)
+        }, kinds.count, kinds, Unmanaged.passUnretained(self).toOpaque(), &handler)
     }
 
     // The handler holds an unretained pointer to this object, so it must be gone before the object is.
@@ -101,8 +108,8 @@ public final class HotkeyRegistry {
         ids[entry.number] = nil
     }
 
-    private func fire(_ number: UInt32) {
+    private func fire(_ number: UInt32, isRelease: Bool) {
         guard let id = ids[number] else { return }
-        onFire(id)
+        if isRelease { onRelease(id) } else { onFire(id) }
     }
 }

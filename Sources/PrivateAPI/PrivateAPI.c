@@ -22,6 +22,10 @@ bool WindowTrackingCallsAreAvailable(void) {
         && &SLSWindowIteratorGetSpaceTypeMask != NULL && &SLSWindowIteratorCopyTitle != NULL;
 }
 
+bool SystemShortcutCallsAreAvailable(void) {
+    return &CGSSetSymbolicHotKeyEnabled != NULL && &CGSIsSymbolicHotKeyEnabled != NULL;
+}
+
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 

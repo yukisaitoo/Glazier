@@ -10,6 +10,7 @@ public enum Action: String, CaseIterable, Sendable {
     case topHalf
     case bottomHalf
     case fillScreen
+    case showSwitcher
     #if DEBUG
     /// Does nothing but count its runs. It shows that a hotkey, the menu and the control channel reach the dispatcher.
     case test
@@ -20,12 +21,14 @@ public enum Action: String, CaseIterable, Sendable {
     public enum Feature: Hashable, Sendable {
         case spaces
         case snapping
+        case switcher
 
         /// The name of the feature's settings page, and the heading its shortcuts go under.
         public var title: String {
             switch self {
             case .spaces: "Spaces"
             case .snapping: "Window Snapping"
+            case .switcher: "Window Switcher"
             }
         }
     }
@@ -34,6 +37,7 @@ public enum Action: String, CaseIterable, Sendable {
         switch self {
         case .previousSpace, .nextSpace: .spaces
         case .leftHalf, .rightHalf, .topHalf, .bottomHalf, .fillScreen: .snapping
+        case .showSwitcher: .switcher
         default: nil
         }
     }
@@ -61,10 +65,18 @@ public enum Action: String, CaseIterable, Sendable {
         case .topHalf: "Move window to the top half"
         case .bottomHalf: "Move window to the bottom half"
         case .fillScreen: "Fill the screen"
+        case .showSwitcher: "Show the window switcher"
         #if DEBUG
         case .test: "Run Test Action"
         #endif
         }
+    }
+
+    /// The shortcut of an action whose shortcut cannot be changed. Such an action has no row on the Shortcuts
+    /// page, and what `shortcutKey` stores for it is never read.
+    public var fixedShortcut: Shortcut? {
+        // Key code 48 is Tab.
+        self == .showSwitcher ? Shortcut(keyCode: 48, modifiers: [.command]) : nil
     }
 
     /// Where the user's shortcut for this action is stored, and the shortcut it has until they choose one.
@@ -74,7 +86,7 @@ public enum Action: String, CaseIterable, Sendable {
 
     private var defaultShortcut: Shortcut? {
         switch self {
-        case .openSettings: nil
+        case .openSettings, .showSwitcher: nil
         // Key codes 123 to 126 are the left, right, down and up arrow keys, and 36 is Return.
         case .previousSpace: Shortcut(keyCode: 123, modifiers: [.control, .command])
         case .nextSpace: Shortcut(keyCode: 124, modifiers: [.control, .command])

@@ -50,6 +50,27 @@ import Testing
         #expect(problems["a"] == [.sharedWith(["b"]), .needsCommandOrControl, .usedBySystem])
     }
 
+    @Test func aFixedHotkeyIsRegisteredAndNothingIsReportedAgainstIt() {
+        let tab = shortcut([.command], key: kVK_Tab)
+        let table = HotkeyTable(["a": shortcut([.control])], fixed: ["switcher": tab])
+        #expect(table.problems(systemShortcuts: [tab]).isEmpty)
+        #expect(table.registrable == ["a": shortcut([.control]), "switcher": tab])
+    }
+
+    @Test func aShortcutTheUserGivesAnotherHotkeyMustNotBeAFixedOne() {
+        let tab = shortcut([.command], key: kVK_Tab)
+        let table = HotkeyTable(["a": tab, "b": shortcut([.control])], fixed: ["switcher": tab])
+        #expect(table.problems() == ["a": [.reservedFor("switcher")]])
+        #expect(table.registrable == ["b": shortcut([.control]), "switcher": tab])
+    }
+
+    @Test func aFixedHotkeyThatComesOrGoesIsAChange() {
+        let tab = shortcut([.command], key: kVK_Tab)
+        let without = HotkeyTable(["a": shortcut([.control])]), with = HotkeyTable(["a": shortcut([.control])], fixed: ["switcher": tab])
+        #expect(with.changes(from: without) == HotkeyTable.Changes(removed: [], added: ["switcher": tab]))
+        #expect(without.changes(from: with) == HotkeyTable.Changes(removed: ["switcher"], added: [:]))
+    }
+
     @Test func changesListOnlyWhatDiffers() {
         let old = HotkeyTable(["kept": shortcut([.command]), "moved": shortcut([.control]), "gone": shortcut([.control, .shift])])
         let new = HotkeyTable(["kept": shortcut([.command]), "moved": shortcut([.control, .option]), "new": shortcut([.command, .shift])])

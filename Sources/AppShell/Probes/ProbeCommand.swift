@@ -20,6 +20,8 @@ enum ProbeCommand: Equatable {
     case doctor(keyTap: Bool, output: String)
     case desktopModel(output: String)
     case switcherList(output: String)
+    case commandTab(step: String, output: String)
+    case switcherKeys(seconds: Int, output: String)
     case accessibilityOutline(pid: Int32, depth: Int, output: String)
 
     struct ArgumentError: Error, Equatable {
@@ -52,14 +54,26 @@ enum ProbeCommand: Equatable {
             return .accessibilityOutline(pid: try processID(for: name, in: arguments), depth: depth, output: output)
         case "desktop-model":
             return .desktopModel(output: output)
-        case "switcher-list":
-            return .switcherList(output: output)
         case "doctor":
             return .doctor(keyTap: arguments.contains("--key-tap"), output: output)
         case "drag-watch":
             return .dragWatch(seconds: value(after: "--seconds", in: arguments).flatMap(Int.init) ?? 20, output: output)
+        default:
+            return try switcherProbe(named: name, arguments, output: output)
+        }
+    }
+
+    /// The probes for the window switcher and the Dock.
+    private static func switcherProbe(named name: String, _ arguments: [String], output: String) throws(ArgumentError) -> ProbeCommand {
+        switch name {
         case "dock-hover":
             return .dockHover(seconds: value(after: "--seconds", in: arguments).flatMap(Int.init) ?? 25, output: output)
+        case "switcher-list":
+            return .switcherList(output: output)
+        case "command-tab":
+            return .commandTab(step: value(after: "--step", in: arguments) ?? "state", output: output)
+        case "switcher-keys":
+            return .switcherKeys(seconds: value(after: "--seconds", in: arguments).flatMap(Int.init) ?? 30, output: output)
         default:
             return try windowProbe(named: name, arguments, output: output)
         }
