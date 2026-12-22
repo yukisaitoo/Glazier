@@ -11,6 +11,7 @@ included:
 excluded:
   - Sources/WindowTracking
   - Tests/WindowTrackingTests
+  - Tests/SwitcherTests/Carried
 
 identifier_name:
   excluded:
