@@ -31,6 +31,13 @@ import Testing
             == .dragWatch(seconds: 8, output: "/tmp/a.json"))
     }
 
+    @Test func parsesDockHover() throws {
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "dock-hover", "--out", "/tmp/a.json"])
+            == .dockHover(seconds: 25, output: "/tmp/a.json"))
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "dock-hover", "--seconds", "8", "--out", "/tmp/a.json"])
+            == .dockHover(seconds: 8, output: "/tmp/a.json"))
+    }
+
     @Test func parsesDesktopSnapshot() throws {
         #expect(try ProbeCommand.parse(["Glazier", "--probe", "desktop-snapshot", "--out", "/tmp/a.json"])
             == .desktopSnapshot(compareTo: nil, ignoringProcess: nil, output: "/tmp/a.json"))

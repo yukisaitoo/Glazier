@@ -28,7 +28,7 @@ enum DoctorProbe {
     static func run(keyTap: Bool) async -> Result {
         var checks = spaceChecks() + [
             eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), dockWindows(), windowManagerGesture(),
-            windowListTimes()
+            windowListTimes(), DockTree.doctorCheck()
         ] + WindowTrackingDoctorChecks.all()
         if keyTap { checks.append(listenOnlyKeyTap()) }
         checks.append(await trackedDesktop())

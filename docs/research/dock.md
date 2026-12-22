@@ -1,0 +1,39 @@
+# The Dock
+
+What Glazier reads from the Dock's process through Accessibility: its row of icons, for Dock previews and for the unread count on a switcher tile. None of it is documented by Apple. `scripts/doctor.sh` has a check named `dock icon list` that reads all of it, and `scripts/probe-dock-hover.sh` watches a hover.
+
+## The Dock lists its icons through Accessibility
+
+- **Rule:** The Dock's application element has one child with the role `AXList`: its row of icons. Each icon of an app is a child of that list with the subrole `AXApplicationDockItem`, and answers `AXIsApplicationRunning` (a boolean), `AXURL` (the app's bundle), `AXTitle`, `AXPosition` and `AXSize`. The frame's origin is the top left of the main display. The list answers `AXSelectedChildren`, which is empty while the pointer is not on an icon. The real Dock is the process with the bundle ID `com.apple.dock` that runs from `/System/Library/CoreServices/Dock.app`: any app can claim the bundle ID.
+- **Evidence:** `AltTab: src/events/DockEvents.swift` (`isDock`, `currentList`), `src/dock-previews/DockPreviews.swift` (`readItem`). Read here by `DockTree` in `Sources/AppShell/Probes/DockTree.swift`.
+- **How verified:** VERIFIED (command) `scripts/doctor.sh`, check `dock icon list`: "10 icons, 7 of them apps, 6 running, 6 of those with a URL and a frame, 0 selected now, hover subscription: AXError 0". The Dock was hidden at the time, so the frames are read from a hidden Dock too.
+- **Verified on:** macOS 27.2.1 (26B131), 2026-12-21.
+- **Recheck when:** macOS is updated. The check fails when the list, the subrole or one of the attributes is gone.
+- **Relied on by:** nothing yet. `Switcher`'s Dock previews and unread count will.
+
+## The Dock tells an observer when the icon under the pointer changes
+
+- **Rule:** An `AXObserver` on the Dock's process, asked for `kAXSelectedChildrenChangedNotification` on the icon list, is called each time the pointer comes onto or leaves an icon. The icon is then the first of the list's `AXSelectedChildren`.
+- **Evidence:** `AltTab: src/events/DockEvents.swift` (`subscribeHover`, `handleEvent`). The fork's Dock previews were written between 2026-11-30 and 2026-12-06, on a Mac that had macOS 27.2.1 since 2026-11-11, which suggests it worked there. Against that: `AltTab: src/macos/MissionControl.swift` records that the Dock on macOS 27 accepts the `AXExpose*` subscriptions on the same observer and never posts them, so an accepted subscription proves nothing.
+- **How verified:** UNVERIFIED (read in source). The subscription is accepted (`dock icon list` above, AXError 0). Whether the notification comes needs the pointer over the Dock: `scripts/probe-dock-hover.sh`, not yet run by the owner. The same run samples two other ways to read a hover, the list's selected child and `AXUIElementCopyElementAtPosition` on the Dock at the pointer, in case the notification is silent.
+- **Verified on:** not yet.
+- **Recheck when:** macOS is updated.
+- **Relied on by:** nothing yet. The design of Dock previews in `project/tasks/05-window-switcher.md` waits on it.
+
+## An icon's unread count is its `AXStatusLabel`
+
+- **Rule:** A Dock icon with a red badge answers the attribute `AXStatusLabel` with the badge's text. An icon without one has no such attribute.
+- **Evidence:** `AltTab: src/macos/api-wrappers/ApplicationServices.HIServices.framework.swift:17`, `src/window-model/Applications.swift` (`refreshBadges`).
+- **How verified:** UNVERIFIED (read in source). The `dock icon list` check counts the icons that answer it: 0 of 7 on 2026-12-21, when no app showed a badge. A run while an app shows one settles it.
+- **Verified on:** not yet.
+- **Recheck when:** macOS is updated.
+- **Relied on by:** nothing yet.
+
+## The Dock makes a new icon list now and then, and the old one goes silent
+
+- **Rule:** After a wake, a change of displays, a change of a Dock setting or a Dock relaunch, the Dock's icon list is a new element. An observer still subscribed to the old one gets no error and no more notifications. A relaunched Dock is also a new process.
+- **Evidence:** `AltTab: src/events/DockEvents.swift` (`checkHoverSubscription`, which compares the current list with the subscribed one by `CFEqual` on each app activation, on wake, on a screen change and on a Dock launch, each time at once and again 3 seconds later).
+- **How verified:** UNVERIFIED (read in source). `scripts/probe-dock-hover.sh` writes, with each notification, whether the list is still the one it subscribed to.
+- **Verified on:** not yet.
+- **Recheck when:** macOS is updated.
+- **Relied on by:** nothing yet.

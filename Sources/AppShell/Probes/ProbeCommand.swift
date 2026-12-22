@@ -11,6 +11,7 @@ enum ProbeCommand: Equatable {
     case windowMove(pid: Int32, output: String)
     case snap(windowID: UInt32, output: String)
     case dragWatch(seconds: Int, output: String)
+    case dockHover(seconds: Int, output: String)
     case desktopSnapshot(compareTo: String?, ignoringProcess: Int32?, output: String)
     case settingsWindow(page: String, output: String)
     case windowCaptures(folder: String, output: String)
@@ -54,6 +55,8 @@ enum ProbeCommand: Equatable {
             return .doctor(keyTap: arguments.contains("--key-tap"), output: output)
         case "drag-watch":
             return .dragWatch(seconds: value(after: "--seconds", in: arguments).flatMap(Int.init) ?? 20, output: output)
+        case "dock-hover":
+            return .dockHover(seconds: value(after: "--seconds", in: arguments).flatMap(Int.init) ?? 25, output: output)
         default:
             return try windowProbe(named: name, arguments, output: output)
         }

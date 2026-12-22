@@ -20,6 +20,8 @@ enum ProbeRunner {
             write(await DoctorProbe.run(keyTap: keyTap), to: output)
         case .dragWatch(let seconds, let output):
             write(await DragWatchProbe.run(seconds: seconds), to: output)
+        case .dockHover(let seconds, let output):
+            write(await DockHoverProbe.run(seconds: seconds), to: output)
         case .settingsWindow, .windowCaptures, .windowWatch, .spaceNumber, .windowMove, .snap:
             await runWindowProbe(command)
         }
