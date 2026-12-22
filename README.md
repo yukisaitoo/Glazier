@@ -22,7 +22,7 @@ Each feature has a page in Settings with its own switch. The shortcuts for snapp
 ## Build and install
 
 ```
-scripts/build.sh --release
+scripts/build.sh
 ditto build/Glazier.app /Applications/Glazier.app
 open /Applications/Glazier.app
 ```
@@ -44,10 +44,8 @@ To make the certificate once: open Keychain Access, choose Keychain Access > Cer
 
 ```
 scripts/check.sh     # build, lint and test
-scripts/build.sh     # a dev build at "build/Glazier Dev.app"
+scripts/build.sh     # the app, at build/Glazier.app
 ```
-
-A dev build has its own bundle ID, so its settings and permissions are separate from the installed app's. Its Space switching and window switcher start switched off, so that it never acts on the same key press as the installed app.
 
 `CLAUDE.md` holds the conventions. `docs/architecture.md` describes the modules, `docs/testing.md` the test tiers, and `docs/research/` the facts about macOS the code depends on.
 
