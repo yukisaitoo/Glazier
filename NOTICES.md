@@ -2,7 +2,7 @@
 
 Glazier is licensed under the GNU General Public License, version 3. The full text is in `LICENSE`.
 
-Glazier is a modified, merged work built on the three projects below. `docs/upstream.md` records the exact commits and which parts of Glazier came from which project.
+Glazier is a modified, merged work built on the three projects below. `docs/upstream.md` records the exact commits and which parts of Glazier came from which project. Glazier's changes to that code date from December 2026 on. The parts that came from Rectangle and InstantSpaceSwitcher are under the MIT licences below, and the combined work is distributed under GPL-3.0.
 
 ## AltTab
 
@@ -69,6 +69,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## To add when the code arrives
+## Third-party code
 
-- ShortcutRecorder (CC BY 4.0), if AltTab's shortcut recorder control is carried over. AltTab's vendored copy has no licence file of its own. The attribution is in AltTab's `docs/acknowledgments.md`.
+None. AltTab's ShortcutRecorder, Sparkle and AppCenter and Rectangle's MASShortcut were not carried over. The shortcut recorder in Glazier comes from InstantSpaceSwitcher, which has no third-party code.

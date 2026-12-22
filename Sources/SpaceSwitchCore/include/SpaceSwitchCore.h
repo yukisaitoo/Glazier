@@ -5,8 +5,8 @@
 #include <stdbool.h>
 
 // The core keeps its state in file-level variables with no locking. Every function below that touches that
-// state must be called on one thread, the one the gesture tap runs on. The two "detected in window list"
-// functions and ssc_space_position_in_display touch no state and may be called anywhere.
+// state must be called on one thread, the one the gesture tap runs on. ssc_space_position_in_display touches no
+// state and may be called anywhere.
 
 // Call once, before anything else. `syntheticEventTag` is written into every event the core posts, so taps
 // can tell them from real input. `logSubsystem` names the log the core writes to.

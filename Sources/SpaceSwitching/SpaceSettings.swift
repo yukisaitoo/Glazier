@@ -7,7 +7,7 @@ public struct SpaceSettings: Equatable, Sendable {
     public var isSmooth: Bool
     /// A trackpad swipe between Spaces becomes an instant switch.
     public var overridesSwipe: Bool
-    /// Leaves swipes alone while App Exposé is open, by looking at the Dock's windows.
+    /// Leaves swipes alone while App Exposé is open.
     public var detectsOverlays: Bool
     /// Shows the Space's number in a box for a moment after a switch.
     public var showsNumber: Bool

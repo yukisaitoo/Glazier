@@ -4,21 +4,60 @@ One menu bar app for macOS that snaps windows into place, switches between windo
 
 Glazier is a modified, merged work built on three projects: [AltTab](https://github.com/lwouis/alt-tab-macos), [Rectangle](https://github.com/rxhanson/Rectangle) and [InstantSpaceSwitcher](https://github.com/jurplel/InstantSpaceSwitcher). See `NOTICES.md`.
 
-**Status: early. The app launches and shows a menu bar item. None of the three features is in yet.**
+It is a personal app with public source. There is no download, no notarized build and no auto-update: you build it yourself.
+
+## What it does
+
+- **Window snapping.** Control Option with an arrow key moves the window to that half of the screen, and Control Option Return fills the screen. Pressing a half again cycles it through a half, two thirds and one third. Dragging a window to a screen edge snaps it too, with a preview of where it will land.
+- **Window switcher.** Command Tab shows a panel of windows, not apps, each with a picture. It takes the place of the macOS app switcher while Glazier runs. In the panel, W closes the selected window, M minimizes it, F makes it full screen and Q quits its app. Resting the pointer on a Dock icon shows that app's windows.
+- **Spaces.** Control Command with the Left or Right arrow goes to the next Space with no slide, and so can a trackpad swipe. Picking a window on another Space goes there instantly too.
+
+Each feature has a page in Settings with its own switch. The shortcuts for snapping and Spaces can be changed on the Shortcuts page.
 
 ## Requirements
 
-- macOS 27 on Apple Silicon
-- Xcode 27 (Swift 6.2 or later). The command line tools alone are not enough: the app icon is compiled with Xcode's `actool`.
+- macOS 27 on Apple Silicon. No other version is supported or tested.
+- Xcode 27 (Swift 6.2 or later), installed and selected with `xcode-select`. The command line tools alone are not enough: the app icon is compiled with Xcode's `actool`.
 
-## Build
+## Build and install
 
 ```
-scripts/build.sh
-open "build/Glazier Dev.app"
+scripts/build.sh --release
+ditto build/Glazier.app /Applications/Glazier.app
+open /Applications/Glazier.app
 ```
 
-There is no notarized download. The app relies on Accessibility and on private macOS interfaces, so it cannot be sandboxed or sold on the Mac App Store, and a macOS update can break it.
+On first launch Glazier asks for two permissions in System Settings > Privacy & Security:
+
+- **Device Control and Data Access** (called Accessibility before macOS 27). Required: without it Glazier cannot move or switch windows.
+- **Screen & System Audio Recording.** Optional: it is what lets the switcher show a picture of each window. Without it the switcher shows app icons.
+
+After that Glazier lives in the menu bar. Its menu opens Settings.
+
+### Sign with a certificate, or the permissions are lost at every rebuild
+
+macOS remembers a permission by the app's code signature. `scripts/build.sh` signs with a certificate named `Local Self-Signed` when the keychain has one, and ad hoc when it does not. An ad hoc signature changes with every build, so each rebuild would have to be allowed again.
+
+To make the certificate once: open Keychain Access, choose Keychain Access > Certificate Assistant > Create a Certificate, name it `Local Self-Signed`, and set Identity Type to Self-Signed Root and Certificate Type to Code Signing. To sign with another identity, set `CODESIGN_IDENTITY`.
+
+## Working on it
+
+```
+scripts/check.sh     # build, lint and test
+scripts/build.sh     # a dev build at "build/Glazier Dev.app"
+```
+
+A dev build has its own bundle ID, so its settings and permissions are separate from the installed app's. Its Space switching and window switcher start switched off, so that it never acts on the same key press as the installed app.
+
+`CLAUDE.md` holds the conventions. `docs/architecture.md` describes the modules, `docs/testing.md` the test tiers, and `docs/research/` the facts about macOS the code depends on.
+
+## What a macOS update can break
+
+Glazier relies on Accessibility and on private macOS interfaces, so it cannot be sandboxed or sold on the Mac App Store, and any macOS update can break a part of it: the instant Space switch, the tracking of windows, taking Command Tab from macOS, or the Dock previews, which read the Dock through Accessibility.
+
+After an update, run `scripts/doctor.sh`. It changes nothing and shows no windows: it reads the permissions, calls each private interface Glazier depends on and compares the windows Glazier tracks with the ones macOS lists.
+
+If Glazier is ever ended by a crash or a force quit, Command Tab can stay switched off in macOS. Starting Glazier again repairs it.
 
 ## Licence
 
