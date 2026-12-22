@@ -162,6 +162,31 @@ import TestSupport
         }
     }
 
+    @Test func aTitleCutShortAndEveryWindowButtonHaveATooltip() {
+        let view = TileGridView()
+        view.show(contents(5), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        let texts = view.toolTips.map { $0.text as String }
+        // Of the five titles only the long ones are cut short. The buttons: three, three, one, three, none.
+        #expect(texts.contains("A very long window title that cannot fit the tile it is shown in"))
+        #expect(!texts.contains("Terminal") && !texts.contains("Inbox (3)"))
+        #expect(texts.filter { $0 == "Close Window" }.count == 4)
+        #expect(texts.filter { $0 == "Enter Full Screen" }.count == 3)
+        #expect(view.toolTips.allSatisfy { tip in view.grid.frames.contains { $0.contains(tip.rect) } })
+    }
+
+    @Test func voiceOverIsGivenOneElementPerTileWithItsTitle() {
+        let view = TileGridView()
+        view.show(contents(3), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        view.select(1, scrollsIntoView: false)
+        let elements = view.tileElements
+        #expect(elements.prefix(3).map { $0.accessibilityLabel() } == ["Budget 2027.numbers", "Inbox (3)", "Glazier: project/HANDOFF.md"])
+        #expect(elements.prefix(3).map { $0.isAccessibilitySelected() } == [false, true, false])
+        #expect(elements[1].frameInParent == view.grid.frames[1])
+        view.show(contents(1), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        // Elements are reused, and only as many as there are tiles are handed to VoiceOver.
+        #expect(view.tileElements.count == 3)
+    }
+
     @Test func theViewportIsTheGridInsideThePadding() {
         let view = TileGridView()
         let size = view.show(contents(40), TileStyle(metrics: metrics, isDark: false, scale: 2))

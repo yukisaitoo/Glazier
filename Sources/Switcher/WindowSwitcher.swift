@@ -11,6 +11,11 @@ import Synchronization
 public final class WindowSwitcher {
     /// Called after each thing heard, with whether Command read as down and what was decided. For probes.
     public var onHeard: (SwitcherKeyPolicy.Event, _ commandIsDown: Bool, [SwitcherKeyPolicy.Effect]) -> Void = { _, _, _ in }
+    /// True while the app in front is one the exceptions leave Command Tab to. Whoever registers the hotkey for
+    /// Command Tab leaves it out meanwhile, and the keys then reach that app: macOS's own Command Tab stays off.
+    public private(set) var isShortcutOff = false
+    /// Called after `isShortcutOff` has changed.
+    public var onShortcutOffChanged: () -> Void = {}
 
     private let taps: EventTapService?
     private var tap: EventTapService.Tap?
@@ -25,6 +30,7 @@ public final class WindowSwitcher {
     private let watch = CommandWatch()
     private var refreshIsPending = false
     private var screenObservation: (any NSObjectProtocol)?
+    private var endFocusObservation: () -> Void = {}
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "switcher")
 
     /// How long changes to the windows are gathered before the open panel is laid out again. Windows change many
@@ -67,6 +73,20 @@ public final class WindowSwitcher {
             MainActor.assumeIsolated { self.map { $0.desktop.setPictureMaxPixelSize($0.presenter.maxPicturePixelSize) } }
         }
         keys.start { [weak self] press in self?.takes(press) ?? false }
+        endFocusObservation = desktop.observeFocus { [weak self] in self?.frontAppChanged() }
+        // The app in front when the switcher starts has not announced itself.
+        frontAppChanged()
+    }
+
+    private func frontAppChanged() {
+        let front = desktop.frontApp()
+        let isOff = AppExceptionPolicy.switchesShortcutOff(
+            bundleID: front?.bundleIdentifier, isFullScreen: front?.isFullScreen ?? false, exceptions: settings.exceptions)
+        guard isOff != isShortcutOff else { return }
+        isShortcutOff = isOff
+        log.info("Command Tab is \(isOff ? "left to the app in front" : "the switcher's again", privacy: .public)")
+        if isOff, policy.isOpen { close() }
+        onShortcutOffChanged()
     }
 
     private static let buttonEvents = [
@@ -78,6 +98,7 @@ public final class WindowSwitcher {
         policy.staysOpenOnRelease = settings.staysOpenOnRelease
         presenter.settings = settings
         desktop.setPictureMaxPixelSize(presenter.maxPicturePixelSize)
+        frontAppChanged()
     }
 
     public func stop() {
@@ -85,6 +106,8 @@ public final class WindowSwitcher {
         (tap, clickTap) = (nil, nil)
         screenObservation.map(NotificationCenter.default.removeObserver)
         screenObservation = nil
+        endFocusObservation()
+        endFocusObservation = {}
         keys.stop()
         close()
     }

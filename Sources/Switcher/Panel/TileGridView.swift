@@ -25,6 +25,8 @@ final class TileGridView: NSView {
     private var selected: Int?
     private var hovered: Int?
     private var hoveredButton: DesktopWindow.Command?
+    private(set) var toolTips: [ToolTip] = []
+    private(set) var tileElements: [TileAccessibilityElement] = []
 
     init() {
         super.init(frame: .zero)
@@ -91,6 +93,8 @@ final class TileGridView: NSView {
                 PointerMap.Button(command: $0, frame: $1.offsetBy(dx: origin.x, dy: origin.y))
             }
         }
+        showToolTips(contents, layouts, style)
+        describeTiles(contents)
         // The tiles have moved: what the pointer is on is worked out afresh below.
         (hovered, hoveredButton, hover.isHidden) = (nil, nil, true)
         withoutAnimation {
@@ -114,7 +118,10 @@ final class TileGridView: NSView {
     /// Highlights the tile at `index`, or none. `scrollsIntoView` is for a move by key: the tile is brought into
     /// the part of a long list that shows.
     func select(_ index: Int?, scrollsIntoView: Bool) {
+        let before = selected
         selected = index.flatMap { grid.frames.indices.contains($0) ? $0 : nil }
+        for (index, element) in tileElements.enumerated() { element.setAccessibilitySelected(index == selected) }
+        if selected != before { NSAccessibility.post(element: document, notification: .selectedChildrenChanged) }
         withoutAnimation {
             showButtons()
             guard let index = selected else { return selection.isHidden = true }
@@ -151,6 +158,8 @@ final class TileGridView: NSView {
     /// Lets go of every tile's images, the largest thing a hidden panel would hold on to.
     func clear() {
         withoutAnimation { tiles.forEach { $0.clear() } }
+        document.removeAllToolTips()
+        toolTips = []
     }
 
     /// Lights up the tile at `index`, or none. It is drawn under the selection and is not the selection: a pick
@@ -206,5 +215,77 @@ final class TileGridView: NSView {
         document.setFrameSize(documentSize)
         emptyLabel.sizeToFit()
         emptyLabel.setFrameOrigin(CGPoint(x: bounds.midX - emptyLabel.frame.width / 2, y: bounds.midY - emptyLabel.frame.height / 2))
+    }
+}
+
+/// Tooltips and VoiceOver. A tile is layers, so the view its layers are in speaks for it.
+extension TileGridView {
+    /// A rectangle of the document view and the words shown when the pointer rests in it.
+    struct ToolTip: Equatable {
+        let rect: CGRect
+        let text: NSString
+    }
+
+    /// A title that is cut short gets a tooltip with the whole of it, and each window button one that names it.
+    /// AppKit keeps a tracking area for each, so they are only set again when one has changed.
+    func showToolTips(_ contents: [TileContent], _ layouts: [TileLayout], _ style: TileStyle) {
+        let font = NSFont.systemFont(ofSize: style.metrics.fontSize, weight: .medium)
+        var tips: [ToolTip] = []
+        for (index, content) in contents.enumerated() {
+            let origin = grid.frames[index].origin
+            if (content.title as NSString).size(withAttributes: [.font: font]).width > layouts[index].title.width {
+                tips.append(ToolTip(rect: layouts[index].title.offsetBy(dx: origin.x, dy: origin.y), text: content.title as NSString))
+            }
+            tips += buttons[index].map { ToolTip(rect: $0.frame, text: Self.name(of: $0.command, isFullscreen: content.isFullscreen)) }
+        }
+        guard tips != toolTips else { return }
+        toolTips = tips
+        document.removeAllToolTips()
+        // A tooltip's owner is asked for its description, and is not kept alive by the view: `toolTips` keeps it.
+        for tip in tips { document.addToolTip(tip.rect, owner: tip.text, userData: nil) }
+    }
+
+    private static func name(of command: DesktopWindow.Command, isFullscreen: Bool) -> NSString {
+        switch command {
+        case .close: "Close Window"
+        case .toggleMinimized: "Minimize or Restore Window"
+        case .toggleFullScreen: isFullscreen ? "Exit Full Screen" : "Enter Full Screen"
+        }
+    }
+
+    /// One accessibility element per tile, read as its window's title, with the app's name as help.
+    func describeTiles(_ contents: [TileContent]) {
+        while tileElements.count < contents.count { tileElements.append(TileAccessibilityElement(in: document)) }
+        for (index, content) in contents.enumerated() {
+            let element = tileElements[index]
+            element.frameInParent = grid.frames[index]
+            element.setAccessibilityLabel(content.title.isEmpty ? content.appName : content.title)
+            element.setAccessibilityHelp(content.appName)
+        }
+        document.setAccessibilityChildren(Array(tileElements.prefix(contents.count)))
+    }
+}
+
+/// What VoiceOver is given for one tile. Its place on screen is worked out when asked for, so it holds through
+/// scrolling and through the panel moving.
+final class TileAccessibilityElement: NSAccessibilityElement {
+    /// In the coordinates of the view the tiles are drawn in.
+    var frameInParent = CGRect.zero
+    private weak var parent: NSView?
+
+    init(in parent: NSView) {
+        self.parent = parent
+        super.init()
+        setAccessibilityRole(.button)
+        setAccessibilityParent(parent)
+    }
+
+    override func accessibilityFrame() -> NSRect {
+        let (parent, frame) = (parent, frameInParent)
+        // Accessibility asks on the main thread.
+        return MainActor.assumeIsolated {
+            guard let parent, let window = parent.window else { return .zero }
+            return window.convertToScreen(parent.convert(frame, to: nil))
+        }
     }
 }

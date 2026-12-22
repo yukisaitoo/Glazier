@@ -178,7 +178,7 @@ final class SwitcherPresenter {
             return TileContent(
                 windowID: window.id, title: window.title, icon: icons.icon(of: window.processID, side: side),
                 picture: Self.picture(capture, windowSize: window.frame?.size, awaitsPictures: awaitsPictures),
-                capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp,
+                capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName,
                 buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isFullscreen: window.isFullscreen)
         }
         icons.keep(only: Set(list.map(\.processID)))

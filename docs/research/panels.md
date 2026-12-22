@@ -106,3 +106,12 @@ Windows the app floats over everything else and that never take focus: the Space
 - **Verified on:** not yet.
 - **Recheck when:** the highlight under the pointer is seen not to follow it.
 - **Relied on by:** `Switcher` (`TileGridView`'s highlight under the pointer).
+
+## A view can give tooltips and VoiceOver elements for things it draws as layers
+
+- **Rule:** `NSView.addToolTip(_:owner:userData:)` gives a rectangle of a view a tooltip with no subview there. The owner is asked for the text: an object that does not answer `view:stringForToolTip:point:userData:` is asked for its `description`, so an `NSString` serves as its own owner. The view does not keep the owner alive. For VoiceOver, a view's `setAccessibilityChildren` takes `NSAccessibilityElement` objects, each with a role, a label and a frame in screen coordinates, which a subclass can work out when asked by overriding `accessibilityFrame`.
+- **Evidence:** Apple's reference for `addToolTip(_:owner:userData:)` and for `NSAccessibilityElement`. The fork has neither: its tiles are views with a text field, and each is its own accessibility element (`AltTab: src/switcher/main-window/TileView.swift:34, 37, 206-211`).
+- **How verified:** `UNVERIFIED (inferred)`. `TileGridViewTests` shows that the rectangles and the elements are made, not that a tooltip appears or that VoiceOver reads a tile. Not known either: whether a tooltip shows in a panel of an app that is not active, and whether one stays on screen after the panel hides. The fork clears a leftover with the private `abortAllToolTips`, which is not carried.
+- **Verified on:** not yet.
+- **Recheck when:** a tooltip is seen to stay behind, or VoiceOver is tried on the switcher.
+- **Relied on by:** `Switcher` (`TileGridView.showToolTips`, `describeTiles`, `TileAccessibilityElement`).

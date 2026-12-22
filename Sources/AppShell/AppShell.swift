@@ -283,7 +283,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var features = Set<Action.Feature>()
         if SpaceSettings(from: settings).isEnabled { features.insert(.spaces) }
         if SnapSettings(from: settings).isEnabled { features.insert(.snapping) }
-        if windowSwitcher != nil { features.insert(.switcher) }
+        // Command Tab is not registered while an app the exceptions leave it to is in front.
+        if let windowSwitcher, !windowSwitcher.isShortcutOff { features.insert(.switcher) }
         return HotkeyPlan.table(settings, features: features)
     }
 

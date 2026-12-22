@@ -162,6 +162,12 @@ public enum Desktop {
     /// Whether some app is in front. Just after login, and when the front app has quit, none is.
     public static var hasFrontmostApp: Bool { TrackingEngine.hasFrontmostApp }
 
+    /// The bundle ID of the app in front, and whether that app is in full screen where the user is. Nil when no
+    /// app is in front. Read it after a `.focus` change.
+    public static var frontApp: (bundleIdentifier: String?, isFullScreen: Bool)? {
+        TrackingEngine.frontApp().map { ($0.bundleIdentifier, $0.isFullScreen) }
+    }
+
     /// Whether the first inventory of windows after `start` is still under way.
     public static var isDiscovering: Bool { TrackingEngine.isDiscovering }
 

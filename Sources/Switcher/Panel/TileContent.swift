@@ -21,6 +21,8 @@ struct TileContent {
     var capture: DesktopPicture?
     /// A minimised window, or a window of a hidden app.
     let isDimmed: Bool
+    /// Read out after the title by VoiceOver.
+    var appName: String?
     /// The window buttons the tile shows, in the order a title bar has them.
     var buttons: [DesktopWindow.Command] = []
     /// Turns the full screen button's symbol around.

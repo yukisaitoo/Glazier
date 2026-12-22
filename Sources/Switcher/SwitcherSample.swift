@@ -95,7 +95,7 @@ public enum SwitcherSample {
             return TileContent(
                 windowID: window.id, title: window.title, icon: icons[window.appName ?? ""] ?? nil,
                 picture: SwitcherPresenter.picture(capture, windowSize: window.frame?.size, awaitsPictures: pictures != .none),
-                capture: capture, isDimmed: window.isMinimized, buttons: DesktopWindow.Command.allCases,
+                capture: capture, isDimmed: window.isMinimized, appName: window.appName, buttons: DesktopWindow.Command.allCases,
                 isFullscreen: window.isFullscreen)
         }
         let view = TileGridView()

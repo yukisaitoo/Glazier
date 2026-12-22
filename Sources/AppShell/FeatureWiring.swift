@@ -32,6 +32,7 @@ extension AppDelegate {
             return switcherLog.error("macOS refused the modifier key tap, so the window switcher is off")
         }
         windowSwitcher = switcher
+        switcher.onShortcutOffChanged = { [weak self] in self?.shortcutsChanged() }
         dispatcher.setHandler(for: .showSwitcher) { switcher.triggerPressed() }
         switcherLog.info("window switcher started")
     }
