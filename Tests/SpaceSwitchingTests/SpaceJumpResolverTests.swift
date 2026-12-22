@@ -3,7 +3,7 @@ import SpaceSwitching
 import Testing
 
 @Suite struct SpaceJumpResolverTests {
-    private let settings = SpaceSettings(isEnabled: true, isSmooth: false, overridesSwipe: false, detectsOverlays: true)
+    private let settings = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true)
 
     private func window(on spaces: [UInt64], isMinimized: Bool = false, isOfHiddenApp: Bool = false) -> DesktopWindow {
         DesktopWindow(
@@ -47,12 +47,6 @@ import Testing
     @Test func aWindowOnAnotherDisplaysShowingSpaceNeedsNoJump() {
         let rows = oneDisplay(current: 4) + [DesktopSpaceRow(displayIdentifier: "C3D4", spaces: [.init(id: 80)], current: 80)]
         #expect(jump(to: window(on: [80]), rows: rows) == nil)
-    }
-
-    @Test func theQuickSlideLeavesThePickToMacOS() {
-        var settings = settings
-        settings.isSmooth = true
-        #expect(jump(to: window(on: [44]), rows: oneDisplay(current: 4), settings: settings) == nil)
     }
 
     @Test func theJumpCanBeTurnedOff() {

@@ -35,9 +35,6 @@ bool ssc_switch(SSCDirection direction);
 // Replaces native horizontal Dock swipes with instant switches.
 void ssc_set_swipe_override(bool enabled);
 
-// When enabled, switches play a fast Dock slide instead of jumping instantly.
-void ssc_set_smooth_switching(bool enabled);
-
 // Called once each switch is confirmed, on the thread that calls ssc_space_did_change;
 // newSpaceIndex is zero-based. Pass NULL to clear.
 typedef void (*SSCSwitchCallback)(unsigned int newSpaceIndex);

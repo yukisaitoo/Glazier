@@ -27,14 +27,14 @@ Windows the app floats over everything else and that never take focus: the Space
 - **How verified:** `VERIFIED (command)`, by hand, for the window on every Space: the owner switched fast with no transition on 2026-12-20 (task doc, slice 6 step 4) and the box stayed up while its number changed. The same run showed it over a full-screen app (step 7). `UNVERIFIED (read in source)` for the window on one Space: the owner used the quick slide and did not say what the old number did.
 - **Verified on:** macOS 27.2.1, 2026-12-20.
 - **Recheck when:** the box rides along with a slide, or blinks between fast switches.
-- **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`, `SpaceNumberPolicy.staysOnAllSpaces`).
+- **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`, whose box is always on every Space).
 
 ## A window on one Space moves to the active Space only by being ordered out and in
 
 - **Rule:** `orderFrontRegardless()` on a window that is still ordered in on another Space does not bring it to the active one. `isOnActiveSpace` tells the case, and `orderOut` followed by `orderFrontRegardless()` puts the window on the active Space. The same is needed after changing `collectionBehavior`: the new value takes effect when the window is ordered in again.
 - **Evidence:** `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:79-83, 100-104`.
 - **How verified:** `UNVERIFIED (read in source)`.
-- **Recheck when:** with Quick slide on, the number does not show after a switch.
+- **Recheck when:** the number does not show after a switch.
 - **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`).
 
 ## A view change shows a frame later than an alpha change

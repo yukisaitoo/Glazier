@@ -13,10 +13,6 @@ struct SpacesPage: View {
                 }
             }
             Section {
-                Picker("Transition", selection: binding(\.isSmooth)) {
-                    Text("None").tag(false)
-                    Text("Quick slide").tag(true)
-                }
                 Toggle(isOn: binding(\.overridesSwipe)) {
                     Text("Also apply to trackpad swipes")
                     Text("Swipes switch right away and no longer track your fingers.")

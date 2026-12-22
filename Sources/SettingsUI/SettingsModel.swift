@@ -78,7 +78,7 @@ public final class SettingsModel {
     public var loginItem = LoginItem.off
     public var showsMenuBarItem = true
     public var shortcutRows: [ShortcutRow] = []
-    public var spaces = SpaceSettings(isEnabled: false, isSmooth: false, overridesSwipe: false, detectsOverlays: true)
+    public var spaces = SpaceSettings(isEnabled: false, overridesSwipe: false, detectsOverlays: true)
     public var snapping = SnapSettings(isEnabled: false)
     public var switcher = SwitcherSettings(isEnabled: false)
     public var accessibility = PermissionStatus.notGranted

@@ -60,7 +60,10 @@ public final class SpaceNumberPanel {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = .statusBar
-        panel.collectionBehavior = collectionBehavior
+        // On every Space, so it stays on screen through a switch. `.fullScreenAuxiliary` lets it show over a
+        // full-screen app.
+        // See docs/research/panels.md "A window on every Space stays on screen through a Space switch".
+        panel.collectionBehavior = [.ignoresCycle, .fullScreenAuxiliary, .canJoinAllSpaces]
         panel.ignoresMouseEvents = true
         // A panel's default is true, and this app is never the active one.
         panel.hidesOnDeactivate = false
@@ -71,22 +74,9 @@ public final class SpaceNumberPanel {
         drawNow()
     }
 
-    // A window on every Space stays on screen through a switch. One that is not stays on the Space it was shown on.
-    // `.fullScreenAuxiliary` lets it show over a full-screen app.
-    // See docs/research/panels.md "A window on every Space stays on screen through a Space switch".
-    private var collectionBehavior: NSWindow.CollectionBehavior {
-        let onOneSpace: NSWindow.CollectionBehavior = [.ignoresCycle, .fullScreenAuxiliary]
-        return SpaceNumberPolicy.staysOnAllSpaces(settings) ? onOneSpace.union(.canJoinAllSpaces) : onOneSpace
-    }
-
     private func show(_ number: String) {
         guard let panel else { return }
         timer?.invalidate()
-        // A changed collection behaviour only takes effect when the window is ordered in again.
-        if panel.collectionBehavior != collectionBehavior {
-            panel.orderOut(nil)
-            panel.collectionBehavior = collectionBehavior
-        }
         view.number = number
         let screens = NSScreen.screens.map(Self.plain)
         if let frame = SpaceNumberLayout.frame(pointer: NSEvent.mouseLocation, screens: screens, fallback: NSScreen.main.map(Self.plain)) {

@@ -4,9 +4,8 @@ import Testing
 @Suite struct SpaceNumberPolicyTests {
     private typealias Event = SpaceNumberPolicy.Event
 
-    private let jump = SpaceSettings(isEnabled: true, isSmooth: false, overridesSwipe: false, detectsOverlays: true, showsNumber: true)
-    private let slide = SpaceSettings(isEnabled: true, isSmooth: true, overridesSwipe: false, detectsOverlays: true, showsNumber: true)
-    private let off = SpaceSettings(isEnabled: true, isSmooth: false, overridesSwipe: false, detectsOverlays: true, showsNumber: false)
+    private let jump = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true, showsNumber: true)
+    private let off = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true, showsNumber: false)
 
     private func landed(_ index: Int, missionControl: Bool = false) -> Event {
         .didSwitch(index: index, isMissionControlOpen: missionControl)
@@ -20,7 +19,7 @@ import Testing
 
     @Test func theNumberCountsSpacesFromOne() {
         #expect(effects(of: [landed(0)], settings: jump) == [.show("1")])
-        #expect(effects(of: [landed(11)], settings: slide) == [.show("12")])
+        #expect(effects(of: [landed(11)], settings: jump) == [.show("12")])
     }
 
     @Test func nothingShowsWhileTheSettingIsOff() {
@@ -55,10 +54,6 @@ import Testing
         #expect(effects(of: [landed(1), .timerFired, .willSwitch], settings: jump) == [.show("2"), .fadeOut, .hideNow])
     }
 
-    @Test func aSlideLeavesTheOldNumberOnItsSpace() {
-        #expect(effects(of: [landed(1), .willSwitch, landed(2)], settings: slide) == [.show("2"), nil, .show("3")])
-    }
-
     @Test func turningTheSettingOffHidesABoxThatIsUp() {
         var policy = SpaceNumberPolicy()
         #expect(policy.effect(of: landed(1), settings: jump) == .show("2"))
@@ -69,10 +64,5 @@ import Testing
 
     @Test func aSettingsChangeThatKeepsTheNumberOnDoesNothing() {
         #expect(effects(of: [landed(1), .settingsChanged], settings: jump) == [.show("2"), nil])
-    }
-
-    @Test func theBoxIsOnEverySpaceOnlyWithoutTheSlide() {
-        #expect(SpaceNumberPolicy.staysOnAllSpaces(jump))
-        #expect(!SpaceNumberPolicy.staysOnAllSpaces(slide))
     }
 }

@@ -22,14 +22,14 @@ public enum SpaceJumpResolver {
         }
     }
 
-    /// Nil when the window is to be focused with no jump first: its Space is showing, the user has the quick
-    /// slide on or the jump off, Mission Control or another of its gestures is up, or macOS decides where the
+    /// Nil when the window is to be focused with no jump first: its Space is showing, the user has
+    /// the jump off, Mission Control or another of its gestures is up, or macOS decides where the
     /// window comes back to (minimised, or of a hidden app). Nil too for a window that is not on exactly one
     /// Space, and when the Space or the one being left belongs to a full screen window.
     public static func jump(
         to window: DesktopWindow, rows: [DesktopSpaceRow], settings: SpaceSettings, isGestureUp: Bool
     ) -> Jump? {
-        guard settings.jumpsToPickedWindow, !settings.isSmooth, !isGestureUp, !window.isMinimized, !window.isOfHiddenApp,
+        guard settings.jumpsToPickedWindow, !isGestureUp, !window.isMinimized, !window.isOfHiddenApp,
             window.spaceIDs.count == 1, let space = window.spaceIDs.first,
             let row = rows.first(where: { $0.spaces.contains { $0.id == space } }), row.current != space,
             let index = row.spaces.firstIndex(where: { $0.id == space }),

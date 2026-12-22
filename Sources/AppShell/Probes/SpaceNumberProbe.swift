@@ -30,7 +30,7 @@ enum SpaceNumberProbe {
     static func run(capturePath: String) async -> Result {
         var result = Result(frontmostBefore: frontmostApp)
         let box = SpaceNumberPanel(
-            settings: SpaceSettings(isEnabled: true, isSmooth: false, overridesSwipe: false, detectsOverlays: true, showsNumber: true)
+            settings: SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true, showsNumber: true)
         )
         box.switchDidLand(index: 1, isMissionControlOpen: false)
         guard let window = NSApp.windows.first(where: { $0.contentView is SpaceNumberView }) else {

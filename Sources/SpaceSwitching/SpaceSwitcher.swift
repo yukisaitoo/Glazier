@@ -132,7 +132,6 @@ public final class SpaceSwitcher {
     }
 
     private nonisolated static func apply(_ settings: SpaceSettings) {
-        ssc_set_smooth_switching(settings.isSmooth)
         ssc_set_swipe_override(settings.overridesSwipe)
         ssc_set_overlay_detection_enabled(settings.detectsOverlays)
         checksMissionControl = settings.showsNumber

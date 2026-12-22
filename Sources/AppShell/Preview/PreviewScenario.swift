@@ -85,8 +85,7 @@ struct PreviewScenario: Identifiable, Equatable {
 
     private static let spaces = [
         scenario("spaces-off", "Spaces", "Off", .settings(.spaces)) { $0.spaces.isEnabled = false },
-        scenario("spaces-on", "Spaces", "On, no transition", .settings(.spaces)),
-        scenario("spaces-quick-slide", "Spaces", "On, quick slide", .settings(.spaces)) { $0.spaces.isSmooth = true },
+        scenario("spaces-on", "Spaces", "On", .settings(.spaces)),
         scenario("spaces-swipes", "Spaces", "On, trackpad swipes too", .settings(.spaces)) { $0.spaces.overridesSwipe = true },
         scenario("spaces-number", "Spaces", "On, Space number shown", .settings(.spaces)) { $0.spaces.showsNumber = true }
     ]

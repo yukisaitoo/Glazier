@@ -3,8 +3,6 @@ import Settings
 /// The Space switching settings, as plain values.
 public struct SpaceSettings: Equatable, Sendable {
     public var isEnabled: Bool
-    /// Plays a fast slide instead of jumping.
-    public var isSmooth: Bool
     /// A trackpad swipe between Spaces becomes an instant switch.
     public var overridesSwipe: Bool
     /// Leaves swipes alone while App Exposé is open.
@@ -17,18 +15,16 @@ public struct SpaceSettings: Equatable, Sendable {
     public var jumpsToPickedWindow: Bool
 
     public static let isEnabledKey = SettingKey(.spaces, "enabled", default: true)
-    public static let isSmoothKey = SettingKey(.spaces, "smoothSwitching", default: false)
     public static let overridesSwipeKey = SettingKey(.spaces, "swipeOverride", default: false)
     public static let detectsOverlaysKey = SettingKey(.spaces, "overlayDetection", default: true)
     public static let showsNumberKey = SettingKey(.spaces, "showsNumber", default: false)
     public static let jumpsToPickedWindowKey = SettingKey(.spaces, "jumpsToPickedWindow", default: true)
 
     public init(
-        isEnabled: Bool, isSmooth: Bool, overridesSwipe: Bool, detectsOverlays: Bool, showsNumber: Bool = false,
+        isEnabled: Bool, overridesSwipe: Bool, detectsOverlays: Bool, showsNumber: Bool = false,
         jumpsToPickedWindow: Bool = true
     ) {
         self.isEnabled = isEnabled
-        self.isSmooth = isSmooth
         self.overridesSwipe = overridesSwipe
         self.detectsOverlays = detectsOverlays
         self.showsNumber = showsNumber
@@ -37,7 +33,6 @@ public struct SpaceSettings: Equatable, Sendable {
 
     public init(from store: SettingsStore) {
         isEnabled = store.value(Self.isEnabledKey)
-        isSmooth = store.value(Self.isSmoothKey)
         overridesSwipe = store.value(Self.overridesSwipeKey)
         detectsOverlays = store.value(Self.detectsOverlaysKey)
         showsNumber = store.value(Self.showsNumberKey)
@@ -46,7 +41,6 @@ public struct SpaceSettings: Equatable, Sendable {
 
     public func write(to store: SettingsStore) {
         store.set(isEnabled, for: Self.isEnabledKey)
-        store.set(isSmooth, for: Self.isSmoothKey)
         store.set(overridesSwipe, for: Self.overridesSwipeKey)
         store.set(detectsOverlays, for: Self.detectsOverlaysKey)
         store.set(showsNumber, for: Self.showsNumberKey)

@@ -114,7 +114,7 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **How verified:** `VERIFIED (command)` on that build only: `/usr/bin/log show --info --predicate 'subsystem == "com.yukisaitoo.Glazier.dev"'` after the switches, lines `slide over ... animation seen: false`. No script repeats it.
 - **Verified on:** macOS 27.2.1, 2026-12-20.
 - **Limits of the evidence:** It does not say why. Either the call does not cover a slide the Dock plays, or the notification only arrives once the slide is over. Measured since: with the slide on, the notification arrives 393 to 415 ms after the swipe is posted (about forty switches, log lines `landed on Space N, ... after the swipe`). How long the slide itself is on screen has not been measured, and neither has the same time with no transition, so it is still not known which comes first. One more hint: at rest the window manager has a screen-sized window at the desktop icon level (-2147483603), and at every landing that window is not listed.
-- **Relied on by:** nothing. The Space number's time on screen starts when the switch lands, as in InstantSpaceSwitcher (`ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:108`). **Open:** the owner would have it start when the Space has come to rest.
+- **Relied on by:** nothing. Glazier has no quick slide: every switch is instant. The slide was the core's smooth mode, a swipe posted with a fling velocity of 15 where the instant switch posts 9999 (`ISS: Sources/ISS/ISS.c`).
 
 ## A Space can be made current with three SkyLight operations
 

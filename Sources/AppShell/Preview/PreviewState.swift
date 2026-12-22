@@ -41,7 +41,7 @@ struct PreviewState: Equatable {
     var hasStarted = true
     var loginItem = SettingsModel.LoginItem.off
     var showsMenuBarItem = true
-    var spaces = SpaceSettings(isEnabled: true, isSmooth: false, overridesSwipe: false, detectsOverlays: true)
+    var spaces = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true)
     var snapping = SnapSettings(isEnabled: true)
     var switcher = SwitcherSettings(isEnabled: true)
     /// The actions a release build has, in the order the Shortcuts page lists them.

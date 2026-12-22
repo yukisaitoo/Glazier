@@ -11,7 +11,7 @@ import TestSupport
 
     @Test func everySettingIsReadBackAsWritten() throws {
         let defaults = try TemporaryDefaults.empty("SpaceSettingsTests.everySettingIsReadBackAsWritten")
-        let written = SpaceSettings(isEnabled: true, isSmooth: true, overridesSwipe: true, detectsOverlays: false, showsNumber: true)
+        let written = SpaceSettings(isEnabled: true, overridesSwipe: true, detectsOverlays: false, showsNumber: true)
         written.write(to: SettingsStore(defaults: defaults))
         #expect(SpaceSettings(from: SettingsStore(defaults: defaults)) == written)
         #expect(defaults.bool(forKey: "spaces.showsNumber"))
@@ -27,7 +27,7 @@ import TestSupport
     @Test func savingTheSettingsLeavesTheJumpAsItWasSetByHand() throws {
         let defaults = try TemporaryDefaults.empty("SpaceSettingsTests.savingTheSettingsLeavesTheJumpAsItWasSetByHand")
         defaults.set(false, forKey: "spaces.jumpsToPickedWindow")
-        let saved = SpaceSettings(isEnabled: true, isSmooth: false, overridesSwipe: false, detectsOverlays: true)
+        let saved = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true)
         saved.write(to: SettingsStore(defaults: defaults))
         #expect(!SpaceSettings(from: SettingsStore(defaults: defaults)).jumpsToPickedWindow)
     }

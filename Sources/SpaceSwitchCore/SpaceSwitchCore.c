@@ -42,7 +42,6 @@ static SSCExposeQuery exposeQuery = NULL;
 // which on macOS 27 shows a black space until the Dock bounces back. So only
 // one switch is in flight; one still unconfirmed after kPendingSwitchTimeout is
 // assumed dropped by the Dock.
-// Smooth mode at velocity 15 confirms ~410ms after posting, so leave room above that.
 static const CFTimeInterval kPendingSwitchTimeout = 1.0;
 static CFAbsoluteTime pendingSwitchTime = 0; // 0 when no switch is in flight
 
@@ -203,15 +202,6 @@ static const double kMinimalSwipeProgress = 0.000016;
 // The fling on the ended phase is what commits the switch on macOS 27. The payload
 // field is 16.16 fixed point, so it must stay under 32767.
 static const double kFlingVelocity = 9999.0;
-static const double kMaxFlingVelocity = 32767.0;
-
-// Smooth mode lets the Dock play its slide, sped up by a lower fling. A real
-// animation never loses FaceTime's call window, so it needs no home-space
-// handling. On macOS 27, 15 is the first value that reads as a slide; the
-// original app's 40-80 presets look nearly instant. Overridable with
-// `defaults write <bundle id> spaces.smoothFlingVelocity N`; lower is a slower slide.
-static const double kSmoothFlingVelocity = 15.0;
-static bool smoothSwitching = false;
 
 // A window that shows on every space (FaceTime's call window) still belongs to
 // the space it was created on. Landing on that home space with minimal progress
@@ -440,26 +430,17 @@ bool ssc_switch(SSCDirection direction) {
     unsigned int target = direction == SSCDirectionLeft ? info.currentIndex - 1 : info.currentIndex + 1;
     CGSSpaceID targetSpace = direction == SSCDirectionLeft ? info.leftSpace : info.rightSpace;
     double progress = kMinimalSwipeProgress;
-    double velocity = kFlingVelocity;
-    CGWindowID floatingWindow = 0;
-    if (smoothSwitching) {
+    CGWindowID floatingWindow = floating_window_with_home(targetSpace, info.currentSpace);
+    if (floatingWindow) {
         CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
-        velocity = positive_pref(CFSTR("spaces.smoothFlingVelocity"), kSmoothFlingVelocity, kMaxFlingVelocity);
-    } else {
-        floatingWindow = floating_window_with_home(targetSpace, info.currentSpace);
-        if (floatingWindow) {
-            CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
-            progress = positive_pref(CFSTR("spaces.floatingWindowProgress"), kFloatingWindowProgress, 1.0);
-        }
+        progress = positive_pref(CFSTR("spaces.floatingWindowProgress"), kFloatingWindowProgress, 1.0);
     }
-    os_log_debug(swipeLog, "switch %{public}s: mode=%{public}s cgs=%u target=%u count=%u velocity=%.0f "
-                 "progress=%f floatingWindow=%u",
-                 name, smoothSwitching ? "smooth" : "instant", info.currentIndex, target, info.spaceCount,
-                 velocity, progress, floatingWindow);
+    os_log_debug(swipeLog, "switch %{public}s: cgs=%u target=%u count=%u velocity=%.0f progress=%f floatingWindow=%u",
+                 name, info.currentIndex, target, info.spaceCount, kFlingVelocity, progress, floatingWindow);
     if (switchWillPostCallback) {
         switchWillPostCallback();
     }
-    if (!perform_switch_gesture(direction, progress, velocity)) {
+    if (!perform_switch_gesture(direction, progress, kFlingVelocity)) {
         os_log_error(swipeLog, "switch %{public}s: posting the swipe failed", name);
         return false;
     }
@@ -586,10 +567,6 @@ void ssc_set_swipe_override(bool enabled) {
     if (!enabled) {
         reset_swipe_state();
     }
-}
-
-void ssc_set_smooth_switching(bool enabled) {
-    smoothSwitching = enabled;
 }
 
 void ssc_set_overlay_detection_enabled(bool enabled) {

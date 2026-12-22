@@ -1,7 +1,7 @@
 /// When the Space number box shows a number, loses it and goes away.
 ///
-/// With no transition the box is on every Space, so it can stay up through switches made one after another and
-/// only its number changes. With the quick slide it is on one Space, so each number slides away with its Space.
+/// The box is on every Space, so it can stay up through switches made one after another and only its number
+/// changes.
 public struct SpaceNumberPolicy: Equatable, Sendable {
     public enum Event: Equatable, Sendable {
         /// A switch is about to be posted. It may still fail to post, and then no `didSwitch` follows.
@@ -36,11 +36,6 @@ public struct SpaceNumberPolicy: Equatable, Sendable {
 
     public init() {}
 
-    /// Whether the box is a window on every Space, as against one that stays on the Space it was shown on.
-    public static func staysOnAllSpaces(_ settings: SpaceSettings) -> Bool {
-        !settings.isSmooth
-    }
-
     public mutating func effect(of event: Event, settings: SpaceSettings) -> Effect? {
         guard settings.showsNumber else {
             defer { isShowing = false }
@@ -48,8 +43,6 @@ public struct SpaceNumberPolicy: Equatable, Sendable {
         }
         switch event {
         case .willSwitch:
-            // A box on one Space is left behind by the switch, number and all.
-            guard Self.staysOnAllSpaces(settings) else { return nil }
             // The old number must be gone before the new Space is on screen. A box that is fading goes at once.
             return isShowing ? .blank : .hideNow
         case .didSwitch(let index, let isMissionControlOpen):
