@@ -66,7 +66,7 @@ public final class DockPreviews {
         guard settings.showsDockPreviews else { return stop() }
         guard endObservation == nil else { return }
         desktop.watchDockHover(true)
-        endObservation = desktop.observeAll { [weak self] in self?.desktopChanged($0) }
+        endObservation = desktop.observe { [weak self] in self?.desktopChanged($0) }
         tellPictureSize()
         // A display added, taken away or set to another resolution changes how large a picture is drawn.
         screenObservation = NotificationCenter.default.addObserver(

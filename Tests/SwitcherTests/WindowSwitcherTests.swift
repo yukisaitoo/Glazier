@@ -1,4 +1,5 @@
 import CoreGraphics
+import DesktopModel
 @testable import Switcher
 import Testing
 
@@ -58,6 +59,23 @@ import Testing
         switcher.update(SwitcherSettings(isEnabled: true, exceptions: []))
         #expect(!switcher.isShortcutOff)
         switcher.stop()
+    }
+
+    @Test func picturesAreAskedForAtTheLargestSizeAnyDisplayDrawsThemAt() throws {
+        let frame = CGRect(x: 0, y: 0, width: 1680, height: 1050)
+        func largest(_ displays: [DesktopDisplay]) throws -> CGSize {
+            var (desktop, asked) = (SwitcherDesktop(windows: { [] }), CGSize.zero)
+            desktop.displays = { displays }
+            desktop.setPictureMaxPixelSize = { asked = $1 }
+            let switcher = try #require(WindowSwitcher(taps: nil, settings: settings, desktop: desktop))
+            defer { switcher.stop() }
+            return asked
+        }
+        let one = DesktopDisplay(id: 1, frame: frame, visibleFrame: frame, scale: 1)
+        let two = DesktopDisplay(id: 2, frame: frame, visibleFrame: frame, scale: 2)
+        let single = try largest([one])
+        #expect(single.height > 0)
+        #expect(try largest([one, two]) == CGSize(width: single.width * 2, height: single.height * 2))
     }
 
     @Test func stoppingEndsTheWatchOnTheAppInFront() throws {

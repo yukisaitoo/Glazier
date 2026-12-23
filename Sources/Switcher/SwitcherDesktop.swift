@@ -13,18 +13,19 @@ public struct SwitcherDesktop {
     public var rescan: () -> Void = {}
     /// Brings a window forward. The closure it is given runs once the window's app has been asked to the front.
     public var focus: (CGWindowID, @escaping @MainActor () -> Void) -> Void
-    /// Calls the closure after every change to the windows, the focus or a window's picture, until
-    /// `stopObserving` is called.
-    public var observe: (@escaping @MainActor (DesktopChange) -> Void) -> Void
-    public var stopObserving: () -> Void
-    /// The bundle ID of the app in front, and whether it is in full screen where the user is.
+    /// Calls the closure after every change of any kind, until the closure it returns is called. Any number of these
+    /// stand at once.
+    public var observe: (@escaping @MainActor (DesktopChange) -> Void) -> () -> Void = { _ in {} }
+    /// The bundle ID of the app in front. Nil when no app is in front or it has none.
     public var frontAppBundleID: () -> String? = { nil }
     /// Calls the closure whenever the app in front or its focused window may have changed, until the closure it
     /// returns is called.
     public var observeFocus: (@escaping @MainActor () -> Void) -> () -> Void = { _ in {} }
-    /// Calls the closure after every change of any kind, until the closure it returns is called. Unlike
-    /// `observe`, any number of these stand at once.
-    public var observeAll: (@escaping @MainActor (DesktopChange) -> Void) -> () -> Void = { _ in {} }
+    /// The displays, the main one first. A made-up desktop has the real ones too: its panel shows on a real screen.
+    public var displays: () -> [DesktopDisplay] = { Desktop.displays }
+    /// The window the user was in last, and the display whose menu bar is lit: what tells the display they work on.
+    public var lastFocusedWindow: () -> DesktopWindow? = { nil }
+    public var displayWithActiveMenuBar: () -> CGDirectDisplayID? = { nil }
     /// The Space each display is showing.
     public var visibleSpaces: () -> [UInt64] = { [] }
     /// Asks the Dock to tell of the pointer coming onto and leaving its icons, or to stop.
@@ -53,34 +54,21 @@ public struct SwitcherDesktop {
     public init(
         prepareToShow: @escaping () -> Bool = { true }, windows: @escaping () -> [DesktopWindow],
         hasFrontmostApp: @escaping () -> Bool = { true },
-        focus: @escaping (CGWindowID, @escaping @MainActor () -> Void) -> Void = { _, fronted in fronted() },
-        observe: @escaping (@escaping @MainActor (DesktopChange) -> Void) -> Void = { _ in },
-        stopObserving: @escaping () -> Void = {}
+        focus: @escaping (CGWindowID, @escaping @MainActor () -> Void) -> Void = { _, fronted in fronted() }
     ) {
         self.prepareToShow = prepareToShow
         self.windows = windows
         self.hasFrontmostApp = hasFrontmostApp
         self.focus = focus
-        self.observe = observe
-        self.stopObserving = stopObserving
     }
 
     public static var live: SwitcherDesktop {
-        var observation: Desktop.Observation?
         var desktop = SwitcherDesktop(
             prepareToShow: { Desktop.prepareToShow() }, windows: { Desktop.windows }, hasFrontmostApp: { Desktop.hasFrontmostApp },
             focus: { id, fronted in
                 // A window cannot be brought forward under Mission Control, which has the screen. Show Desktop can.
                 let gesture = MissionControl.gesture()
                 guard gesture == .none || gesture == .showDesktop, Desktop.focus(id, onFronted: fronted) else { return fronted() }
-            },
-            observe: { changed in
-                observation.map(Desktop.stopObserving)
-                observation = Desktop.observe(changed)
-            },
-            stopObserving: {
-                observation.map(Desktop.stopObserving)
-                observation = nil
             })
         desktop.rescan = { Desktop.rescanOnceIdle() }
         desktop.frontAppBundleID = { Desktop.frontAppBundleID }
@@ -88,17 +76,19 @@ public struct SwitcherDesktop {
             let standing = Desktop.observe { if $0 == .focus { changed() } }
             return { Desktop.stopObserving(standing) }
         }
-        desktop.observeAll = { changed in
+        desktop.observe = { changed in
             let standing = Desktop.observe(changed)
             return { Desktop.stopObserving(standing) }
         }
+        desktop.lastFocusedWindow = { Desktop.lastFocusedWindow() }
+        desktop.displayWithActiveMenuBar = { Desktop.displayWithActiveMenuBar }
         desktop.visibleSpaces = { Desktop.spaces.visible }
         desktop.watchDockHover = { Desktop.watchesDockHover = $0 }
         desktop.readDockHover = { Desktop.readDockHover($0) }
         desktop.refreshDockBadges = { Desktop.refreshDockBadges() }
         desktop.perform = { Desktop.perform($0, on: $1) }
         desktop.quit = { processID, kills in
-            // This app quits the ordinary way: a kill would skip giving Command Tab back to macOS.
+            // This app is never killed, whatever is asked: see `QuitPolicy.action`.
             guard processID != ProcessInfo.processInfo.processIdentifier else {
                 NSApp.terminate(nil)
                 return true

@@ -1,6 +1,5 @@
 import AppKit
 import DesktopModel
-import PrivateAPI
 
 /// Shows the switcher's panel for a list of windows and keeps the selection: which display, what size, which tile
 /// is highlighted. It decides nothing about keys and focuses nothing.
@@ -96,8 +95,8 @@ final class SwitcherPresenter {
 
     /// The largest size, in pixels, a tile draws a picture at on any display with the size setting as it is.
     var maxPicturePixelSize: CGSize {
-        Desktop.displays.reduce(.zero) { largest, display in
-            let (box, scale) = (metrics(on: display).pictureBox, Self.scale(of: display))
+        desktop.displays().reduce(.zero) { largest, display in
+            let (box, scale) = (metrics(on: display).pictureBox, display.scale)
             return CGSize(width: max(largest.width, box.width * scale), height: max(largest.height, box.height * scale))
         }
     }
@@ -106,12 +105,6 @@ final class SwitcherPresenter {
         SwitcherMetrics(
             size: settings.size, displaySize: display.frame.size, physicalWidth: Self.physicalWidth(of: display),
             titleHeight: NativeLook.titleHeight(of: TileLook.font(ofSize: settings.size.fontSize)))
-    }
-
-    /// How many pixels the display has to a point.
-    private static func scale(of display: DesktopDisplay) -> CGFloat {
-        NSScreen.screens.first { $0.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID == display.id }?
-            .backingScaleFactor ?? 2
     }
 
     /// Shows another list in the panel that is up, the selection following its window.
@@ -176,9 +169,8 @@ final class SwitcherPresenter {
         desktop.refreshDockBadges()
         self.hasFrontmostApp = hasFrontmostApp
         selection.reconcile(with: list, hasFrontmostApp: hasFrontmostApp)
-        let scale = Self.scale(of: display)
         // One image per app serves the small icon and the large one, so it is drawn for the large one.
-        let side = Int((TileLayout.pictureSize(.icon, metrics).height * scale).rounded())
+        let side = Int((TileLayout.pictureSize(.icon, metrics).height * display.scale).rounded())
         let awaitsPictures = desktop.capturesPictures()
         let contents = list.map { window in
             let capture = desktop.picture(window.id)
@@ -189,7 +181,7 @@ final class SwitcherPresenter {
             return content
         }
         icons.keep(only: Set(list.map(\.processID)))
-        let size = grid.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: scale))
+        let size = grid.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: display.scale))
         grid.select(selection.index, scrollsIntoView: !selection.isUsersPick)
         panelOrigin = Self.origin(ofPanel: size, on: display)
         publishPointerMap()
@@ -221,23 +213,13 @@ final class SwitcherPresenter {
     private var isDark: Bool { NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
     private func chosenDisplay() -> DesktopDisplay? {
-        let displays = Desktop.displays
+        let displays = desktop.displays()
         // AppKit measures the pointer from the bottom left of the main display, a window's frame from its top left.
         let mainHeight = displays.first?.frame.height ?? 0
         let pointer = CGPoint(x: NSEvent.mouseLocation.x, y: mainHeight - NSEvent.mouseLocation.y)
         return SwitcherScreenResolver.display(
-            settings.showOn, displays: displays, focusedWindowFrame: Desktop.lastFocusedWindow()?.frame, pointer: pointer,
-            displayWithActiveMenuBar: Self.displayWithActiveMenuBar(among: displays))
-    }
-
-    /// One round trip to the window server. Nil when macOS lacks the call, or names no display that is listed.
-    private static func displayWithActiveMenuBar(among displays: [DesktopDisplay]) -> CGDirectDisplayID? {
-        guard displays.count > 1, MenuBarDisplayCallIsAvailable(),
-            let active = CGSCopyActiveMenuBarDisplayIdentifier(CGSMainConnectionID()) as String? else { return nil }
-        return displays.first { display in
-            guard let uuid = CGDisplayCreateUUIDFromDisplayID(display.id)?.takeRetainedValue() else { return false }
-            return CFUUIDCreateString(nil, uuid) as String? == active
-        }?.id
+            settings.showOn, displays: displays, focusedWindowFrame: desktop.lastFocusedWindow()?.frame, pointer: pointer,
+            displayWithActiveMenuBar: desktop.displayWithActiveMenuBar())
     }
 
     /// The display's width in millimetres as it reports it. Nil when it reports none, or one that does not have

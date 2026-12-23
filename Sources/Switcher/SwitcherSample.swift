@@ -115,6 +115,7 @@ public enum SwitcherSample {
         let made = windows(count, processIDs: running)
         var desktop = SwitcherDesktop(windows: { made })
         desktop.capturesPictures = { pictures != .none }
+        desktop.displayWithActiveMenuBar = { Desktop.displayWithActiveMenuBar }
         if pictures == .captured { desktop.picture = { id in made.first { $0.id == id }.flatMap(picture) } }
         return WindowSwitcher(taps: nil, settings: settings, desktop: desktop)
     }

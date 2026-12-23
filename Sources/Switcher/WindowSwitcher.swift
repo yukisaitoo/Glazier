@@ -34,6 +34,8 @@ public final class WindowSwitcher {
     private var refreshIsPending = false
     private var screenObservation: (any NSObjectProtocol)?
     private var endFocusObservation: () -> Void = {}
+    /// Ends the watch on the desktop that stands while the panel is up.
+    private var endObservation: () -> Void = {}
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "switcher")
 
     /// With `taps`, a tap is added that listens for modifier keys going down and coming up and swallows nothing:
@@ -124,8 +126,13 @@ public final class WindowSwitcher {
     public func close() {
         policy.closed()
         openChanged()
-        desktop.stopObserving()
+        stopObserving()
         presenter.hide()
+    }
+
+    private func stopObserving() {
+        endObservation()
+        endObservation = {}
     }
 
     /// Every key that goes to the panel is the switcher's, whether it has a use for it or not: a key that went on
@@ -155,7 +162,8 @@ public final class WindowSwitcher {
             guard desktop.prepareToShow() else { return close() }
             onWillOpen()
             presenter.show(list(), hasFrontmostApp: desktop.hasFrontmostApp())
-            desktop.observe { [weak self] in self?.desktopChanged($0) }
+            stopObserving()
+            endObservation = desktop.observe { [weak self] in self?.desktopChanged($0) }
             // The events the list is kept from can miss a window, a title or a closing. Asked for here and not in
             // `prepareToShow`, which every refresh of the open panel calls.
             desktop.rescan()
@@ -174,8 +182,8 @@ public final class WindowSwitcher {
     }
 
     /// A command on the selected window. The panel stays up, and the list follows when macOS says the window has
-    /// changed. Each command reorders the list, so from here the selection follows this window and not the
-    /// window the user is on.
+    /// changed. A command can move the focus to another window, and an untouched selection follows the focus, so from
+    /// here the selection is held to this window.
     private func act(_ command: DesktopWindow.Command) {
         guard let window = presenter.commitToAction(closesOneTab: command == .close) else { return }
         desktop.perform(command, window.id)
@@ -198,7 +206,7 @@ public final class WindowSwitcher {
     }
 
     private func pick() {
-        desktop.stopObserving()
+        stopObserving()
         guard let picked = presenter.selectedWindow else { return presenter.hide() }
         desktop.focus(picked.id, presenter.hideOnceFronted())
     }

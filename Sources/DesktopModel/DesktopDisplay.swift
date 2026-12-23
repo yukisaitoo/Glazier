@@ -1,4 +1,5 @@
 import AppKit
+import PrivateAPI
 
 /// One display, as plain values, in the coordinates of a window's frame: origin at the top left of the main display.
 public struct DesktopDisplay: Sendable, Equatable {
@@ -6,11 +7,14 @@ public struct DesktopDisplay: Sendable, Equatable {
     public let frame: CGRect
     /// The frame without the menu bar and the Dock.
     public let visibleFrame: CGRect
+    /// How many pixels the display has to a point.
+    public let scale: CGFloat
 
-    public init(id: CGDirectDisplayID, frame: CGRect, visibleFrame: CGRect) {
+    public init(id: CGDirectDisplayID, frame: CGRect, visibleFrame: CGRect, scale: CGFloat = 2) {
         self.id = id
         self.frame = frame
         self.visibleFrame = visibleFrame
+        self.scale = scale
     }
 
     /// The displays as AppKit lists them, the main display first.
@@ -22,8 +26,18 @@ public struct DesktopDisplay: Sendable, Equatable {
             guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
             return DesktopDisplay(
                 id: id.uint32Value, frame: flipped(screen.frame, mainHeight: mainHeight),
-                visibleFrame: flipped(screen.visibleFrame, mainHeight: mainHeight))
+                visibleFrame: flipped(screen.visibleFrame, mainHeight: mainHeight), scale: screen.backingScaleFactor)
         }
+    }
+
+    @MainActor static var withActiveMenuBar: CGDirectDisplayID? {
+        let displays = all
+        guard displays.count > 1, MenuBarDisplayCallIsAvailable(),
+            let active = CGSCopyActiveMenuBarDisplayIdentifier(CGSMainConnectionID()) as String? else { return nil }
+        return displays.first { display in
+            guard let uuid = CGDisplayCreateUUIDFromDisplayID(display.id)?.takeRetainedValue() else { return false }
+            return CFUUIDCreateString(nil, uuid) as String? == active
+        }?.id
     }
 
     /// `rect` measured from the other corner of the main display: from its top left when AppKit measured it from the

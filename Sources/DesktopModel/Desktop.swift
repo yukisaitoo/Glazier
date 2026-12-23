@@ -218,6 +218,10 @@ public enum Desktop {
     /// The displays, the main one first.
     public static var displays: [DesktopDisplay] { DesktopDisplay.all }
 
+    /// The display whose menu bar is the lit one. One round trip to the window server when there is more than one
+    /// display. Nil with a single display, when macOS lacks the call, or when it names no display that is listed.
+    public static var displayWithActiveMenuBar: CGDirectDisplayID? { DesktopDisplay.withActiveMenuBar }
+
     /// Runs `body` off the main thread, with the reads and writes it may make on one tracked window. One block
     /// runs at a time per window, and a newer block replaces one that is still waiting, so of several requests
     /// made at once the first and the last run. A block runs once, whatever its calls come back with.
