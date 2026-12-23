@@ -242,15 +242,14 @@ class Applications {
                 // WindowServer no longer lists can never be swept again, so its record is dead weight.
                 failedAcquisitions = failedAcquisitions.filter { allWids.contains($0.key) }
                 acquisitionRetries = acquisitionRetries.filter { allWids.contains($0.key) }
-                // regular apps with no windows show as an icon placeholder. It's dropped when a real window
-                // arrives (Window.init) or when an existing window un-phantoms (`.removeWindowlessPlaceholder`), so a
-                // window that recovers its Space after a fullscreen transition clears the stale placeholder
-                // instead of leaving both the window tile and the icon tile shown.
+                // Regular apps with no windows get a placeholder row (`addWindowlessWindowIfNeeded`). It's dropped
+                // when a real window arrives (Window.init) or when an existing window un-phantoms
+                // (`.removeWindowlessPlaceholder`), so a window that recovers its Space after a fullscreen
+                // transition does not leave its app with both.
                 //
                 // An app whose surfaces are still being acquired is not windowless: this very enumeration
-                // just proved it owns a window, and only the AX element is missing. Measured 2026-09-02 on a
-                // cold start: this sweep landed 34ms before the acquisition, and a summon in that gap drew
-                // Finder, Chrome, ChatGPT and TextEdit as four icon placeholders (measured live).
+                // just proved it owns a window, and only the AX element is missing. On a cold start this sweep
+                // can land 34ms before the acquisition.
                 //
                 // The first summon also waits for these pending acquisitions, even when another app's
                 // window has already arrived. A partial inventory must not bypass the launch grace.
@@ -302,14 +301,12 @@ class Applications {
                         }
                         failedAcquisitions[request.raw.wid] = nil
                     }
-                    // The sweep skipped this app's icon placeholder while the batch was in flight, on the
-                    // grounds that a surface being acquired is not a windowless app. When the batch resolves
-                    // NOTHING that has to end here rather than at the next sweep: sweeps are event-driven,
-                    // not periodic, so an app that answers nothing (SIGSTOP'd, hung) can wait indefinitely
-                    // for one — and until then it is absent from the switcher entirely while its windows sit
-                    // on screen, leaving the user no way back to them (measured live). Only on an empty batch: a
-                    // resolved element becomes a `Window` a few main-thread turns later, so testing the app
-                    // for windows here instead would put a placeholder up in that gap.
+                    // The sweep skipped this app's placeholder while the batch was in flight, on the grounds
+                    // that a surface being acquired is not a windowless app. When the batch resolves NOTHING
+                    // that has to end here rather than at the next sweep: sweeps are event-driven, not
+                    // periodic, so an app that answers nothing (SIGSTOP'd, hung) can wait indefinitely for one.
+                    // Only on an empty batch: a resolved element becomes a `Window` a few main-thread turns
+                    // later, so testing the app for windows here instead would add a placeholder in that gap.
                     // Not in the dark: an empty batch there is the locked screen answering, not the app.
                     if elements.isEmpty && !ScreenLockEvents.isScreenLocked {
                         _ = app.addWindowlessWindowIfNeeded()

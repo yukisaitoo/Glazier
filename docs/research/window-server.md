@@ -21,7 +21,7 @@ How the app learns what windows exist and where they are. All entries, unless on
 - **How verified:** `VERIFIED (command)`: `scripts/probe-snap.sh`, fields `single` and `burst`, and the two lines it prints from `build/probe/snap.log`.
 - **Verified on:** macOS 27.2.1, 2026-12-21.
 - **Recheck when:** the engine's handling of 806 and 807 changes, or a snap is seen to stall the app.
-- **Limits of the evidence:** One small window of a process with no Dock icon and nothing in it to redraw. A heavy app may send more notifications as it lays itself out. No thumbnail is refreshed, because the engine holds none until the switcher exists.
+- **Limits of the evidence:** One small window of a process with no Dock icon and nothing in it to redraw. A heavy app may send more notifications as it lays itself out. No picture is refreshed: with no panel up that shows pictures, a move or resize asks for no capture.
 - **Relied on by:** `Snapping`: a snap needs no throttle of its own.
 
 ## One query reads every field of many windows

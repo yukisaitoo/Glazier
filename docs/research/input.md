@@ -12,7 +12,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** ISS first tries an exclusive registration and falls back to a normal one. With exclusive registration, whichever app registers a combination first wins, and an app that registered the same keys normally no longer gets them. macOS holds its own shortcuts (such as Control Left Arrow) exclusively even when they are turned off in System Settings. An exclusive registration of one of those fails with `eventHotKeyExistsErr`, and a normal one still works.
 - **Evidence:** `ISS: HotkeyManager.swift:93-99`, code and comment.
-- **Relied on by:** `Input` (`HotkeyRegistry`, and `HotkeyTable` treating a system shortcut as a warning, not a refusal). While the three old apps still run, a dev build must not register a combination an old app holds.
+- **Relied on by:** `Input` (`HotkeyRegistry`, and `HotkeyTable` treating a system shortcut as a warning, not a refusal).
 
 ## Carbon hotkey handlers run on the main thread
 
@@ -36,7 +36,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 - **Evidence:** `AltTab: KeyboardEvents.swift:203-210`. ISS has no keyboard tap.
 - **How verified:** `VERIFIED (command)` for a listen-only session tap for key presses: `scripts/doctor.sh --key-tap` created one on 2026-12-17 in a build that holds Accessibility, and the owner then looked at System Settings, Privacy & Security, Input Monitoring and found Glazier Dev not listed. In the same run `CGPreflightListenEventAccess` answered true and `TCCAccessPreflight` for `kTCCServiceListenEvent` answered 0, so macOS counts listen access as held without an Input Monitoring entry when Accessibility is granted. Not checked: a build without Accessibility.
 - **Verified on:** macOS 27.2.1, 2026-12-17.
-- **Relied on by:** `Permissions` onboarding asks for Accessibility and, optionally, Screen Recording only.
+- **Relied on by:** `Permissions` onboarding asks for Accessibility and Screen Recording only.
 
 ## The default shortcuts of ISS and Rectangle collide
 

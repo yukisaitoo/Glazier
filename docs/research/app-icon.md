@@ -1,6 +1,6 @@
 # App icon
 
-How the app icon is made and compiled without an Xcode project.
+How the app icon is made and compiled without an Xcode project, and the margin in any app's icon.
 
 ## An Icon Composer document is a folder of SVG layers and one settings file
 
@@ -28,3 +28,13 @@ How the app icon is made and compiled without an Xcode project.
 - **Verified on:** macOS 27.2.1, Xcode 27.2, 2026-12-17.
 - **Recheck when:** an Xcode update.
 - **Relied on by:** `scripts/build.sh`, and the two icon keys in `Resources/Info.plist`.
+
+## An app icon has a margin of 100 points in 1024
+
+- **Rule:** In the picture macOS gives for an app, the rounded square starts 100 points in on each side of a 1024 point icon. A soft shadow reaches further out at the sides, to 67 points from the edge. The small representations round this: 12 pixels of 128, which is 96 points of 1024, with the shadow to 6 pixels.
+- **Evidence:** `NSWorkspace.shared.icon(forFile:)` for Calculator, Mail, Notes, Finder, Safari, Terminal and Glazier, drawn with `cgImage(forProposedRect:)` at 1024, 256, 64, 53, 48 and 38. The alpha was read along the middle row and column: the first value of 250 or more is the square, the first above 0 the shadow. All seven gave the same numbers. Asked for 64 or less, macOS gave the 128 pixel picture.
+- **How verified:** `VERIFIED (command)`: a Swift program that does the above, compiled with `swiftc` and run.
+- **Verified on:** macOS 27.2.1, 2026-12-23.
+- **Recheck when:** a macOS update.
+- **Limits of the evidence:** Every icon looked at has the standard shape. An app that ships an old icon of its own shape can have another margin.
+- **Relied on by:** `Switcher` (`AppIconCache`), which cuts 84 of the 100 points off.

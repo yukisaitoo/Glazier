@@ -182,7 +182,8 @@ public enum Desktop {
         return true
     }
 
-    /// Whether some app is in front. Just after login, and when the front app has quit, none is.
+    /// False only until the first app has been in front, just after login. It stays true when the front app quits
+    /// and nothing takes its place, so that a list then starts on the window used last.
     public static var hasFrontmostApp: Bool { TrackingEngine.hasFrontmostApp }
 
     /// The bundle ID of the app in front. Nil when no app is in front or it has none. Read it after a `.focus`

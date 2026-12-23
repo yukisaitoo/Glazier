@@ -210,24 +210,7 @@ static const double kFlingVelocity = 9999.0;
 // it at full velocity but flickers slightly, so it's only used for those
 // landings. Tested working from 0.1 to 1.0; less progress flickers less. A
 // slower fling also worked, but its safe cutoff drifted (166, later 120).
-// Overridable with `defaults write <bundle id> spaces.floatingWindowProgress N` (0 < N <= 1),
-// read on every such switch so changes apply without a relaunch.
 static const double kFloatingWindowProgress = 0.25;
-
-// Returns the app preference if it's a positive number, clamped to max, else fallback
-static double positive_pref(CFStringRef key, double fallback, double max) {
-    CFPropertyListRef value = CFPreferencesCopyAppValue(key, kCFPreferencesCurrentApplication);
-    double result = fallback;
-    if (value) {
-        double configured = 0;
-        if (CFGetTypeID(value) == CFNumberGetTypeID() &&
-            CFNumberGetValue(value, kCFNumberDoubleType, &configured) && configured > 0) {
-            result = configured < max ? configured : max;
-        }
-        CFRelease(value);
-    }
-    return result;
-}
 
 static bool window_spaces_contain(CFArrayRef spaces, CGSSpaceID space) {
     for (CFIndex i = 0; i < CFArrayGetCount(spaces); i++) {
@@ -429,12 +412,8 @@ bool ssc_switch(SSCDirection direction) {
 
     unsigned int target = direction == SSCDirectionLeft ? info.currentIndex - 1 : info.currentIndex + 1;
     CGSSpaceID targetSpace = direction == SSCDirectionLeft ? info.leftSpace : info.rightSpace;
-    double progress = kMinimalSwipeProgress;
     CGWindowID floatingWindow = floating_window_with_home(targetSpace, info.currentSpace);
-    if (floatingWindow) {
-        CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
-        progress = positive_pref(CFSTR("spaces.floatingWindowProgress"), kFloatingWindowProgress, 1.0);
-    }
+    double progress = floatingWindow ? kFloatingWindowProgress : kMinimalSwipeProgress;
     os_log_debug(swipeLog, "switch %{public}s: cgs=%u target=%u count=%u velocity=%.0f progress=%f floatingWindow=%u",
                  name, info.currentIndex, target, info.spaceCount, kFlingVelocity, progress, floatingWindow);
     if (switchWillPostCallback) {

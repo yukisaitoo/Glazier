@@ -49,12 +49,12 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 
 ## The Space list is an array of per-display dictionaries
 
-- **Rule:** `CGSCopyManagedDisplaySpaces` returns one dictionary per display. `"Display Identifier"` is a UUID string. `"Spaces"` is an array of Space dictionaries. `"Current Space"` is one Space dictionary. In a Space dictionary, `"ManagedSpaceID"` is its number and `"type"` is 0 for an ordinary desktop and 4 for a full-screen Space. A full-screen Space appears in the list of the display its window is on, after the ordinary ones.
+- **Rule:** `CGSCopyManagedDisplaySpaces` returns one dictionary per display. `"Display Identifier"` is a UUID string. `"Spaces"` is an array of Space dictionaries. `"Current Space"` is one Space dictionary. In a Space dictionary, `"id64"` and `"ManagedSpaceID"` both hold its number and `"type"` is 0 for an ordinary desktop and 4 for a full-screen Space. A full-screen Space appears in the list of the display its window is on, after the ordinary ones.
 - **Evidence:** Read through `DesktopSnapshotProbe`. This Mac reported three type 0 Spaces for the built-in display, and a fourth of type 4 while a window was in full screen.
-- **How verified:** `VERIFIED (command)`: `open -n -g -W "build/test/Glazier.app" --args --probe desktop-snapshot --out <file>`, field `displaySpaces`. Compare with the number of desktops shown in Mission Control.
+- **How verified:** `VERIFIED (command)`: `open -n -g -W "build/test/Glazier.app" --args --probe desktop-snapshot --out <file>`, field `displaySpaces`. Compare with the number of desktops shown in Mission Control. That the two keys hold the same number: a program that prints both for every Space and for the current one, run on macOS 27.2.1 on 2026-12-23 with two ordinary Spaces.
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Recheck when:** any macOS update.
-- **Relied on by:** `DesktopSnapshotProbe` now. `DesktopModel` and `SpaceSwitching` later. Other keys in these dictionaries have not been looked at.
+- **Relied on by:** `DesktopModel` (`DesktopSpaceRow`, and through it the jump in `SpaceSwitching`) `WindowTracking` (`Spaces`) and `SpaceSwitchCore`, which read `"id64"`. The probes, which read `"ManagedSpaceID"`. The other keys of a Space dictionary, `"uuid"` and `"Display Identifier"`, are not used.
 
 ## Fronting a window on another Space makes macOS run its own animated switch
 

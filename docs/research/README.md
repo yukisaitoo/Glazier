@@ -53,7 +53,7 @@ Evidence lines name files in the three source apps. Paths are relative to each a
 | [input.md](input.md) | Hotkeys, event taps, the system's own shortcuts. |
 | [permissions.md](permissions.md) | Accessibility and Screen Recording grants, signing, how a grant is judged. |
 | [swiftui.md](swiftui.md) | SwiftUI views that had to be worked around. |
-| [app-icon.md](app-icon.md) | The layered icon format, and rendering and compiling it from the command line. |
+| [app-icon.md](app-icon.md) | The layered icon format, rendering and compiling it from the command line, and the margin in any app's icon. |
 | [preferences.md](preferences.md) | Where settings are stored, and what a test must do to leave none behind. |
 | [main-thread.md](main-thread.md) | What blocks the main thread and why it matters to event taps. |
 | [offscreen-rendering.md](offscreen-rendering.md) | Drawing views to an image with no window on screen. |
@@ -61,4 +61,4 @@ Evidence lines name files in the three source apps. Paths are relative to each a
 | [dock.md](dock.md) | The Dock's row of icons as Accessibility shows it: which icon the pointer is on, and the unread count. |
 | [live-testing.md](live-testing.md) | What a test can do to a real window without disturbing the person using the Mac. |
 | [virtual-display.md](virtual-display.md) | A display with no hardware behind it, as a place for tests. Not yet usable. |
-| [window-tracking/](window-tracking/) | The `*Specs.md` files carried over from the AltTab fork with the code they describe. `WindowTracking`'s comments name them by file name. With them `WindowServerReadme.md`, the engine's own overview, and `main-thread-ipc.md`. They keep AltTab's wording, its names for its own switcher, and its own way of stating evidence, not the template above. Three specs that the carried code names are not here yet, because their code belongs to the switcher: `WindowCaptureSpecs.md`, `WindowFilterResolverSpecs.md` and `WindowOrderResolverSpecs.md`. |
+| [window-tracking/](window-tracking/) | The `*Specs.md` files carried over from the AltTab fork with the code they describe. `WindowTracking`'s comments name them by file name. With them `WindowServerReadme.md`, the engine's own overview, and `main-thread-ipc.md`. They keep AltTab's wording, its names for its own switcher, and its own way of stating evidence, not the template above. Two specs that the carried code names are not here, because their code was not carried over: `WindowFilterResolverSpecs.md` and `WindowOrderResolverSpecs.md`. |

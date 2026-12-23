@@ -269,7 +269,7 @@ class AxObserverRegistry {
                 // The rescan is owed a fresh surface budget or it cannot act on what this moment just
                 // taught it: the inventory sweep's give-up is keyed to the app's window set, so the
                 // verdicts it reached while this process was silent would refuse this very pass, and the
-                // app would keep its icon placeholder for as long as it keeps its window set still.
+                // app's windows would stay untracked for as long as it keeps its window set still.
                 Applications.forgetAcquisitionFailures(pid: process.pid)
                 Applications.manuallyRefreshAllWindows()
             }

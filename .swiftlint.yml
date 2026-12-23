@@ -7,7 +7,7 @@ included:
   - Tests
   - Package.swift
 
-# Carried over from AltTab and kept close to it, so that a later fix there can be compared line by line.
+# Carried over from AltTab in another style.
 excluded:
   - Sources/WindowTracking
   - Tests/WindowTrackingTests

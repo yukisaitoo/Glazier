@@ -12,7 +12,8 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | macOS 27 on Apple Silicon only. | One version of macOS means one set of facts about its private interfaces. |
 | A personal app with public source: no notarized download, no auto-update, no localisation. | It keeps the app small and the build a single script. |
 | SwiftPM and a bundling script. No Xcode project. Xcode must still be installed. | With no notarization or localisation the script covers signing. The app icon is compiled by `actool`, which ships inside Xcode. |
-| Swift 6 mode for every module but `WindowTracking`, which stays in Swift 5 mode and close to the AltTab fork's text. | Its threading is tuned by hand and measured, and a later fix in the fork can be compared line by line. |
+| Swift 6 mode for every module but `WindowTracking`, which stays in Swift 5 mode. | Its threading is tuned by hand and measured. |
+| `WindowTracking` is Glazier's own code and is not kept close to the AltTab fork's text. It is cleaned up file by file as files are changed. | Glazier has taken the fork's place, so few fixes will come from there. Each one is ported by hand, from what it does. A sweep over tuned code would risk more than it gains. |
 | New tests in Swift Testing. Tests carried from AltTab stay XCTest. | Both run under `swift test`, and rewriting carried tests buys nothing. |
 | One app. The live checks run in a test copy of it with the same bundle ID, built by `scripts/build.sh --test`, which only starts with `--probe` or `--preview`. | A second app with its own bundle ID needs its own permissions and settings and can act on the same keys. The test copy keeps the tooling out of the app in use. |
 | Nothing lets another process run an action in the app. | An app that holds Accessibility should not take orders from other processes. |

@@ -110,6 +110,8 @@ class Application: NSObject {
         }
     }
 
+    /// Adds the placeholder row that stands for an app with no window, and holds the app's place in the focus order.
+    /// Nothing is drawn for it: `TrackingEngine.record` leaves it out of every list of windows.
     @discardableResult
     func addWindowlessWindowIfNeeded(replacing removed: [TrackedWindow] = []) -> Window? {
         guard canShowWindowlessPlaceholder() else { return nil }
@@ -120,7 +122,7 @@ class Application: NSObject {
         TrackedWindowStateBridge.apply(state)
         focusedWindow = nil
         // Logged because the placeholder is added while an app's only window looks phantom, and a missed
-        // removal shows the app twice.
+        // removal leaves the app two places in the focus order.
         Logger.debug { "windowless + \(self.localizedName ?? "?") pid=\(self.pid) (no non-phantom window)" }
         TrackingHooks.windowsChanged([], false)
         return window

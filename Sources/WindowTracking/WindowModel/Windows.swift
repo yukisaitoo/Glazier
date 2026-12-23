@@ -222,8 +222,7 @@ class Windows {
     /// the life of the wid with nothing able to contradict it.
     ///
     /// **Only an admission with no element is dropped.** A window described even once is not held on
-    /// attention, so an app that wedges LATER keeps every window it had, and the app itself stays reachable
-    /// because losing its last window restores its icon placeholder.
+    /// attention, so an app that wedges LATER keeps every window it had.
     ///
     /// Not permanent either. The failure record is keyed to the app's window set, so any window or tab change
     /// asks again, and the app's own focus notification re-admits the surface the moment it can speak.
