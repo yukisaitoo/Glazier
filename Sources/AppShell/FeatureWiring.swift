@@ -2,6 +2,7 @@ import Actions
 import AppKit
 import os
 import Settings
+import SettingsUI
 import Snapping
 import Switcher
 
@@ -20,10 +21,19 @@ extension AppDelegate {
 
     func startSwitcher() {
         let switcherSettings = SwitcherSettings(from: settings)
-        guard switcherSettings.isEnabled, windowSwitcher == nil, let eventTaps else { return }
-        guard !OtherCopies.includeTheApp else { return switcherLog.error("the other Glazier is running, so the window switcher is off") }
-        guard SystemCommandTab.isAvailable else { return switcherLog.error("macOS lacks the call that frees Command Tab") }
+        guard windowSwitcher == nil else { return }
+        startFailures[.switcher] = nil
+        guard switcherSettings.isEnabled, let eventTaps else { return }
+        guard !OtherCopies.includeTheApp else {
+            startFailures[.switcher] = .otherCopyRunning
+            return switcherLog.error("the other Glazier is running, so the window switcher is off")
+        }
+        guard SystemCommandTab.isAvailable else {
+            startFailures[.switcher] = .missingInMacOS
+            return switcherLog.error("macOS lacks the call that frees Command Tab")
+        }
         guard let switcher = WindowSwitcher(taps: eventTaps, settings: switcherSettings, desktop: jumpingDesktop) else {
+            startFailures[.switcher] = .refusedByMacOS
             return switcherLog.error("macOS refused the modifier key tap, so the window switcher is off")
         }
         windowSwitcher = switcher
@@ -71,15 +81,18 @@ extension AppDelegate {
         // The hotkey follows the switcher: registered when it has just started, gone when it has just stopped.
         shortcutsChanged()
         if windowSwitcher == nil { SystemCommandTab.giveBack() } else if !wasRunning { takeSystemCommandTab() }
+        refreshSettings()
     }
 
     /// Takes Command Tab from macOS once the hotkey for it is registered. Without the hotkey the keys stay macOS's.
     func takeSystemCommandTab() {
         guard windowSwitcher != nil else { return }
         if let failure = hotkeys?.failures[Action.showSwitcher.rawValue] {
+            startFailures[.switcher] = .commandTabTaken
             let reason = String(describing: failure)
             return switcherLog.error("Command Tab was not registered (\(reason, privacy: .public)), so it stays macOS's")
         }
+        startFailures[.switcher] = nil
         let taken = SystemCommandTab.take()
         switcherLog.info("took Command Tab from macOS: \(taken ? "it is off there" : "macOS still answers it", privacy: .public)")
     }
@@ -91,6 +104,7 @@ extension AppDelegate {
     /// have no handler, as the Space actions have none with Space switching off.
     func startSnapping() {
         let snapSettings = SnapSettings(from: settings)
+        startFailures[.dragToSnap] = nil
         guard snapSettings.isEnabled else { return }
         for action in Action.allCases {
             guard let layout = action.snapLayout else { continue }
@@ -102,6 +116,7 @@ extension AppDelegate {
         guard snapSettings.snapsOnDrag, dragSnapper == nil, let eventTaps else { return }
         dragSnapper = DragSnapper(taps: eventTaps, snapper: snapper)
         if dragSnapper == nil {
+            startFailures[.dragToSnap] = .refusedByMacOS
             Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "snapping")
                 .error("macOS refused the mouse tap, so drag to snap is off")
         }

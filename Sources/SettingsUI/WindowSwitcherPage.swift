@@ -11,7 +11,7 @@ struct WindowSwitcherPage: View {
             Section {
                 Toggle(isOn: binding(\.isEnabled)) {
                     Text("Show the window switcher")
-                    Text("Takes the place of the macOS app switcher.")
+                    Text(model.startFailures[.switcher]?.text ?? "Takes the place of the macOS app switcher.")
                 }
             }
             Group {

@@ -97,6 +97,10 @@ public final class SettingsModel {
     public var switcher = SwitcherSettings(isEnabled: false)
     public var accessibility = PermissionStatus.notGranted
     public var screenRecording = PermissionStatus.notGranted
+    /// The parts that are switched on and do not run.
+    public var startFailures: [StartFailure.Part: StartFailure] = [:]
+    /// Whether macOS too tiles a window dragged to a screen edge.
+    public var macOSTilesOnDrag = false
     public var version = ""
 
     public var setLoginItem: (Bool) -> Void = { _ in }

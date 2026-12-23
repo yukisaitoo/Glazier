@@ -19,15 +19,19 @@ public struct OnboardingView: View {
     private let accessibility: PermissionStatus
     private let screenRecording: PermissionStatus
     private let menuBarGlyph: NSImage?
+    private let showsMenuBarItem: Bool
     private let actions: Actions
 
     /// `menuBarGlyph` is the app's menu bar icon, drawn beside the line that says where the app lives.
+    /// `showsMenuBarItem` is whether the user has it in the menu bar.
     public init(
-        accessibility: PermissionStatus, screenRecording: PermissionStatus, menuBarGlyph: NSImage? = nil, actions: Actions = Actions()
+        accessibility: PermissionStatus, screenRecording: PermissionStatus, menuBarGlyph: NSImage? = nil, showsMenuBarItem: Bool = true,
+        actions: Actions = Actions()
     ) {
         self.accessibility = accessibility
         self.screenRecording = screenRecording
         self.menuBarGlyph = menuBarGlyph
+        self.showsMenuBarItem = showsMenuBarItem
         self.actions = actions
     }
 
@@ -104,11 +108,13 @@ public struct OnboardingView: View {
     /// went.
     private var footer: some View {
         HStack(spacing: 10) {
-            if let menuBarGlyph {
+            if let menuBarGlyph, showsMenuBarItem {
                 Image(nsImage: menuBarGlyph)
                     .accessibilityHidden(true)
             }
-            Text("Glazier lives in the menu bar, under this icon.")
+            Text(showsMenuBarItem
+                ? "Glazier lives in the menu bar, under this icon."
+                : "Glazier is hidden from the menu bar. After setup, open the app again to see its settings.")
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

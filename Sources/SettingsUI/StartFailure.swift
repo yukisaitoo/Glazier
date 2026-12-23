@@ -1,0 +1,27 @@
+/// Why a part of the app that is switched on does not run.
+public enum StartFailure: Equatable, Sendable {
+    /// Something with a switch of its own that can fail to start.
+    public enum Part: Hashable, Sendable {
+        case switcher
+        case dragToSnap
+        case spaces
+    }
+
+    case otherCopyRunning
+    /// macOS no longer has a private call the part depends on.
+    case missingInMacOS
+    /// macOS turned down an event tap.
+    case refusedByMacOS
+    /// Command Tab could not be registered.
+    case commandTabTaken
+
+    /// Shown under the part's switch, in place of what is said there otherwise.
+    public var text: String {
+        switch self {
+        case .otherCopyRunning: "Not running: another copy of Glazier is open. Quit it, then open Glazier again."
+        case .missingInMacOS: "Not running: this version of macOS no longer allows it."
+        case .refusedByMacOS: "Not running: macOS turned it down. Quit Glazier and open it again."
+        case .commandTabTaken: "Not running: another app uses Command Tab. Quit that app, then open Glazier again."
+        }
+    }
+}

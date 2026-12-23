@@ -69,6 +69,12 @@ public final class HotkeyRegistry {
         RemoveEventHandler(handler)
     }
 
+    /// Asks macOS again for the hotkeys it did not accept: the app that held one may have let go of it.
+    public func retryFailures() {
+        guard !isPaused else { return }
+        for id in failures.keys { table.registrable[id].map { register(id, $0) } }
+    }
+
     private func apply(_ changes: HotkeyTable.Changes) {
         changes.removed.forEach(unregister)
         changes.removed.forEach { failures[$0] = nil }

@@ -5,11 +5,13 @@ import SwiftUI
 /// The settings window: a sidebar of pages that runs the full height of the window, as System Settings has, and
 /// the chosen page beside it. Made on first use and reused.
 @MainActor
-public final class SettingsWindow: NSObject, NSToolbarDelegate {
+public final class SettingsWindow: NSObject, NSToolbarDelegate, NSWindowDelegate {
     private static let sidebarWidth: CGFloat = 200
     private static let size = NSSize(width: 700, height: 440)
 
     public let model = SettingsModel()
+    /// Called each time the window gets the keyboard, as it does when the user comes back to it from another app.
+    public var onBecomeKey: () -> Void = {}
 
     /// Nil until the window is first shown.
     public private(set) var window: NSWindow?
@@ -52,10 +54,15 @@ public final class SettingsWindow: NSObject, NSToolbarDelegate {
         window.setContentSize(Self.size)
         // The default is true, which would free the window when it closes, and it is shown again later.
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.center()
         self.window = window
         titleFollowsPage()
         return window
+    }
+
+    public func windowDidBecomeKey(_ notification: Notification) {
+        onBecomeKey()
     }
 
     /// Names the window after the chosen page, now and each time the page changes.

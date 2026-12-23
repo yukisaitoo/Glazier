@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 public final class OnboardingWindow {
     public var actions = OnboardingView.Actions()
+    /// Whether the app's menu bar item is shown. Taken up when the window is next shown or updated.
+    public var showsMenuBarItem = true
 
     private var window: NSWindow?
     private var content: NSHostingController<OnboardingView>?
@@ -47,7 +49,9 @@ public final class OnboardingWindow {
     }
 
     private func view(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> OnboardingView {
-        OnboardingView(accessibility: accessibility, screenRecording: screenRecording, menuBarGlyph: menuBarGlyph, actions: actions)
+        OnboardingView(
+            accessibility: accessibility, screenRecording: screenRecording, menuBarGlyph: menuBarGlyph, showsMenuBarItem: showsMenuBarItem,
+            actions: actions)
     }
 
     public func close() {

@@ -16,7 +16,7 @@ final class MenuBarItem: NSObject {
         var title: String {
             switch self {
             case .finishSetup: "Finish Setting Up Glazier…"
-            case .allowScreenRecording: "Allow Screen Recording for Window Previews…"
+            case .allowScreenRecording: "Allow Window Previews…"
             case .about: "About Glazier"
             case .settings: "Settings…"
             case .quit: "Quit Glazier"

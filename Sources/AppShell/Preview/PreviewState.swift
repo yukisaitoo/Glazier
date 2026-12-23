@@ -52,6 +52,9 @@ struct PreviewState: Equatable {
     /// The shortcuts macOS is taken to turn down, and how.
     var failures: [Shortcut: HotkeyRegistry.Failure] = [:]
 
+    var startFailures: [StartFailure.Part: StartFailure] = [:]
+    var macOSTilesOnDrag = false
+
     /// Whether the menu offers "Finish Setting Up Glazier…".
     var offersSetup: Bool { !hasStarted }
     var offersScreenRecording: Bool { hasStarted && screenRecording != .granted }
@@ -109,6 +112,7 @@ struct PreviewState: Equatable {
         (model.loginItem, model.showsMenuBarItem, model.spaces, model.snapping) = (loginItem, showsMenuBarItem, spaces, snapping)
         model.switcher = switcher
         (model.accessibility, model.screenRecording) = (accessibility, screenRecording)
+        (model.startFailures, model.macOSTilesOnDrag) = (startFailures, macOSTilesOnDrag)
         model.shortcutRows = shortcutRows
         model.version = "Version 1.0"
     }

@@ -4,7 +4,6 @@ import DesktopModel
 import Input
 import os
 import Permissions
-import ServiceManagement
 import Settings
 import SettingsUI
 import Snapping
@@ -30,9 +29,9 @@ public func runApp() -> Never {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = SettingsStore(defaults: .standard)
     let dispatcher = Dispatcher()
-    private let onboarding = OnboardingWindow(menuBarGlyph: MenuBarGlyph.image)
-    private let settingsWindow = SettingsWindow()
-    private var permissions: PermissionTracker?
+    let onboarding = OnboardingWindow(menuBarGlyph: MenuBarGlyph.image)
+    let settingsWindow = SettingsWindow()
+    var permissions: PermissionTracker?
     var hotkeys: HotkeyRegistry?
     var eventTaps: EventTapService?
     var spaceSwitcher: SpaceSwitcher?
@@ -40,12 +39,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var dragSnapper: DragSnapper?
     var windowSwitcher: WindowSwitcher?
     var dockPreviews: DockPreviews?
+    /// The parts that are switched on and could not be started, for the settings window to say so.
+    var startFailures: [StartFailure.Part: StartFailure] = [:]
     private lazy var spaceNumber = SpaceNumberPanel(settings: SpaceSettings(from: settings))
-    private var menuBarItem: MenuBarItem?
+    var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
     var hasStarted = false
     /// The step the onboarding window last came up for. See `PermissionChangePolicy`.
     private var offeredStep: PermissionFlow.Step?
+    /// The settings page that was open when the menu's About item replaced it.
+    var pageBeforeAbout: SettingsPage?
     #if DEBUG
     private var preview: PreviewSession?
     #endif
@@ -53,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         if runProbeIfRequested() { return }
+        NSApp.mainMenu = MainMenu.make(target: self, openSettings: #selector(openSettings))
         if CommandLine.arguments.contains("--preview") {
             preview = PreviewSession(dispatcher: dispatcher, onboarding: onboarding, settingsWindow: settingsWindow)
             return
@@ -62,16 +66,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         FileHandle.standardError.write(Data("The test copy only runs with --probe or --preview.\n".utf8))
         exit(2)
         #else
+        NSApp.mainMenu = MainMenu.make(target: self, openSettings: #selector(openSettings))
         repairSystemCommandTab()
         menuBarItem = MenuBarItem(
             dispatcher: dispatcher,
             showSetup: { [weak self] in self?.showOnboarding() },
-            showAbout: { [weak self] in
-                self?.settingsWindow.model.page = .about
-                self?.dispatcher.dispatch(.openSettings, from: .menu)
-            }
+            showAbout: { [weak self] in self?.showAbout() }
         )
-        menuBarItem?.isShown = settings.value(MenuBarItem.isShownKey)
+        let showsMenuBarItem = settings.value(MenuBarItem.isShownKey)
+        (menuBarItem?.isShown, onboarding.showsMenuBarItem) = (showsMenuBarItem, showsMenuBarItem)
         menuBarItem?.allowScreenRecording = { [weak self] in self?.permissions?.request(.screenRecording) }
         connectSettings()
         trackPermissions()
@@ -161,88 +164,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func connectSettings() {
-        let model = settingsWindow.model
-        let info = Bundle.main.infoDictionary ?? [:]
-        model.version = "Version \(info["CFBundleShortVersionString"] ?? "?")"
-        #if DEBUG
-        if let commit = info["GitCommitHash"] { model.version += " (\(commit))" }
-        #endif
-        model.setLoginItem = { [weak self] in self?.setLoginItem($0) }
-        model.setShowsMenuBarItem = { [weak self] in self?.setShowsMenuBarItem($0) }
-        model.setShortcut = { [weak self] id, shortcut in
-            guard let self, let action = Action(rawValue: id) else { return }
-            settings.set(shortcut, for: action.shortcutKey)
-            shortcutsChanged()
-        }
-        model.restoreDefaultShortcuts = { [weak self] in
-            guard let self else { return }
-            Action.allCases.forEach { self.settings.reset($0.shortcutKey) }
-            shortcutsChanged()
-        }
-        model.setSpaces = { [weak self] in self?.applySpaceSettings($0) }
-        model.setSnapping = { [weak self] in self?.applySnapSettings($0) }
-        model.setSwitcher = { [weak self] in self?.applySwitcherSettings($0) }
-        model.setRecording = { [weak self] in self?.hotkeys?.isPaused = $0 }
-        model.grant = { [weak self] in self?.permissions?.request($0) }
-        dispatcher.setHandler(for: .openSettings) { [weak self] in
-            self?.refreshSettings()
-            self?.settingsWindow.show()
-        }
-    }
-
-    private func refreshSettings() {
-        let model = settingsWindow.model
-        model.loginItem = loginItem
-        model.showsMenuBarItem = settings.value(MenuBarItem.isShownKey)
-        model.spaces = SpaceSettings(from: settings)
-        model.snapping = SnapSettings(from: settings)
-        model.switcher = SwitcherSettings(from: settings)
-        // Read from the settings, not from the table: the table leaves out a feature that is off.
-        let problems = hotkeyTable.problems(systemShortcuts: SystemShortcuts.enabled())
-        model.shortcutRows = ShortcutAdvice.adding(
-            to: HotkeyPlan.rows(settings, features: enabledFeatures), problems: problems, failures: hotkeys?.failures ?? [:],
-            fixedTitles: HotkeyPlan.fixedTitles
-        ) + HotkeyPlan.fixedRows(features: enabledFeatures)
-    }
-
-    func shortcutsChanged() {
-        hotkeys?.table = hotkeyTable
-        refreshSettings()
-    }
-
-    private func setShowsMenuBarItem(_ isShown: Bool) {
-        settings.set(isShown, for: MenuBarItem.isShownKey)
-        menuBarItem?.isShown = isShown
-        settingsWindow.model.showsMenuBarItem = isShown
-    }
-
-    private var loginItem: SettingsModel.LoginItem {
-        #if DEBUG
-        // The test copy must never become the login item: it has the app's bundle ID.
-        .unavailable
-        #else
-        switch SMAppService.mainApp.status {
-        case .enabled: .enabled
-        case .requiresApproval: .needsApproval
-        default: .off
-        }
-        #endif
-    }
-
-    private func setLoginItem(_ isOn: Bool) {
-        #if !DEBUG
-        do {
-            if isOn { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-        } catch {
-            Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "settings")
-                .error("login item change failed: \(String(describing: error), privacy: .public)")
-        }
-        if isOn, SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-        #endif
-        settingsWindow.model.loginItem = loginItem
-    }
-
     private func startWindowTracking() {
         guard Desktop.start() else { return }
         // The click tap names the window a click is about to activate. It listens and swallows nothing.
@@ -254,9 +175,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startSpaceSwitching() {
         let spaceSettings = SpaceSettings(from: settings)
+        startFailures[.spaces] = nil
         guard spaceSettings.isEnabled, let eventTaps else { return }
         let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "spaces")
         guard let switcher = SpaceSwitcher(taps: eventTaps, settings: spaceSettings) else {
+            startFailures[.spaces] = .refusedByMacOS
             return log.error("macOS refused the gesture tap, so Space switching is off")
         }
         spaceSwitcher = switcher
@@ -270,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Saves the settings and makes the running app match them: the gesture tap, the two handlers, the Space number
     /// box and the hotkeys.
-    private func applySpaceSettings(_ spaceSettings: SpaceSettings) {
+    func applySpaceSettings(_ spaceSettings: SpaceSettings) {
         spaceSettings.write(to: settings)
         spaceNumber.update(spaceSettings)
         if !spaceSettings.isEnabled, let spaceSwitcher {
@@ -284,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The features whose switch is on.
-    private var enabledFeatures: Set<Action.Feature> {
+    var enabledFeatures: Set<Action.Feature> {
         var features = Set<Action.Feature>()
         if SpaceSettings(from: settings).isEnabled { features.insert(.spaces) }
         if SnapSettings(from: settings).isEnabled { features.insert(.snapping) }
@@ -292,10 +215,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return features
     }
 
-    /// The shortcuts to register: those of the features that are on. The switcher only counts once it has started,
-    /// and not while an app the exceptions leave Command Tab to is in front.
-    private var hotkeyTable: HotkeyTable {
+    /// The shortcuts to register: those of the features that are on. Space switching and the switcher only count once
+    /// they have started, and the switcher not while an app the exceptions leave Command Tab to is in front.
+    var hotkeyTable: HotkeyTable {
         var features = enabledFeatures
+        if spaceSwitcher == nil { features.remove(.spaces) }
         if windowSwitcher?.isShortcutOff ?? true { features.remove(.switcher) }
         return HotkeyPlan.table(settings, features: features)
     }

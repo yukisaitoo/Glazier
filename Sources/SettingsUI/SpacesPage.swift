@@ -7,7 +7,10 @@ struct SpacesPage: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Switch Spaces instantly", isOn: binding(\.isEnabled))
+                Toggle(isOn: binding(\.isEnabled)) {
+                    Text("Switch Spaces instantly")
+                    if let failure = model.startFailures[.spaces] { Text(failure.text) }
+                }
             }
             Section {
                 Toggle("Also apply to trackpad swipes", isOn: binding(\.overridesSwipe))

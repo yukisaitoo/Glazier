@@ -59,7 +59,8 @@ import TestSupport
             return "text"
         case .onboarding:
             let view = OnboardingView(
-                accessibility: state.accessibility, screenRecording: state.screenRecording, menuBarGlyph: MenuBarGlyph.image)
+                accessibility: state.accessibility, screenRecording: state.screenRecording, menuBarGlyph: MenuBarGlyph.image,
+                showsMenuBarItem: state.showsMenuBarItem)
             try write(view, size: NSHostingView(rootView: view).fittingSize, scenario, to: folder)
             return "image"
         case .spaceNumber(let isBlank):

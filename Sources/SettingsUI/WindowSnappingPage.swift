@@ -13,7 +13,10 @@ struct WindowSnappingPage: View {
                 }
             }
             Section {
-                Toggle("Snap windows dragged to a screen edge", isOn: binding(\.snapsOnDrag))
+                Toggle(isOn: binding(\.snapsOnDrag)) {
+                    Text("Snap windows dragged to a screen edge")
+                    if let dragNote { Text(dragNote) }
+                }
             }
             .disabled(!model.snapping.isEnabled)
             Section {
@@ -27,6 +30,12 @@ struct WindowSnappingPage: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var dragNote: String? {
+        if let failure = model.startFailures[.dragToSnap] { return failure.text }
+        guard model.snapping.isEnabled, model.snapping.snapsOnDrag, model.macOSTilesOnDrag else { return nil }
+        return "macOS tiles windows dragged to an edge too. You can turn that off in System Settings > Desktop & Dock."
     }
 
     private func binding(_ field: WritableKeyPath<SnapSettings, Bool>) -> Binding<Bool> {

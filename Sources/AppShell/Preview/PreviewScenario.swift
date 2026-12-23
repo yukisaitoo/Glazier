@@ -51,6 +51,9 @@ struct PreviewScenario: Identifiable, Equatable {
         },
         scenario("onboarding-screen-recording-missing", "Onboarding", "Screen recording still to allow", .onboarding, hint: grantHint) {
             ($0.screenRecording, $0.hasStarted) = (.notGranted, false)
+        },
+        scenario("onboarding-menu-bar-hidden", "Onboarding", "Hidden from the menu bar", .onboarding, hint: grantHint) {
+            ($0.accessibility, $0.showsMenuBarItem, $0.hasStarted) = (.notGranted, false, false)
         }
     ]
 
@@ -80,12 +83,21 @@ struct PreviewScenario: Identifiable, Equatable {
         },
         scenario("snapping-no-drag", "Window Snapping", "On, dragging to an edge does nothing", .settings(.windowSnapping)) {
             $0.snapping.snapsOnDrag = false
+        },
+        scenario("snapping-macos-tiles-too", "Window Snapping", "On, macOS tiles windows too", .settings(.windowSnapping)) {
+            $0.macOSTilesOnDrag = true
+        },
+        scenario("snapping-drag-failed", "Window Snapping", "On, drag to snap could not start", .settings(.windowSnapping)) {
+            $0.startFailures[.dragToSnap] = .refusedByMacOS
         }
     ]
 
     private static let spaces = [
         scenario("spaces-off", "Spaces", "Off", .settings(.spaces)) { $0.spaces.isEnabled = false },
         scenario("spaces-on", "Spaces", "On", .settings(.spaces)),
+        scenario("spaces-failed", "Spaces", "On, could not start", .settings(.spaces)) {
+            $0.startFailures[.spaces] = .refusedByMacOS
+        },
         scenario("spaces-swipes", "Spaces", "On, trackpad swipes too", .settings(.spaces)) { $0.spaces.overridesSwipe = true },
         scenario("spaces-number", "Spaces", "On, Space number shown", .settings(.spaces)) { $0.spaces.showsNumber = true }
     ]
@@ -119,6 +131,9 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("switcher-page-on", "Window Switcher", "On", .settings(.windowSwitcher)),
         scenario("switcher-page-exceptions-removed", "Window Switcher", "On, built-in exceptions removed", .settings(.windowSwitcher)) {
             $0.switcher.exceptions.removeLast(8)
+        },
+        scenario("switcher-page-failed", "Window Switcher", "On, could not start", .settings(.windowSwitcher)) {
+            $0.startFailures[.switcher] = .commandTabTaken
         },
         scenario("switcher-page-picks-on-release", "Window Switcher", "On, releasing Command chooses", .settings(.windowSwitcher)) {
             $0.switcher.staysOpenOnRelease = false
