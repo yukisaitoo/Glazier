@@ -4,25 +4,26 @@ import Settings
 import SettingsUI
 import Switcher
 
-/// Which hotkeys the app asks macOS for and which rows the Shortcuts page shows, worked out from the settings.
+/// Which hotkeys the app asks macOS for and which rows the Shortcuts page shows, worked out from the features that are
+/// on and the user's shortcuts. `shortcut` looks up the user's shortcut for an action.
 enum HotkeyPlan {
     /// Every action that has a shortcut, leaving out those of a feature that is not among `features`. An action
     /// whose shortcut cannot be changed goes in as a fixed hotkey.
-    static func table(_ settings: SettingsStore, features: Set<Action.Feature>) -> HotkeyTable {
+    static func table(features: Set<Action.Feature>, shortcut: (Action) -> Shortcut?) -> HotkeyTable {
         let available = Action.available(with: features)
         let chosen = available.filter { $0.fixedShortcut == nil }.compactMap { action in
-            settings.value(action.shortcutKey).map { (action.rawValue, $0) }
+            shortcut(action).map { (action.rawValue, $0) }
         }
         let fixed = available.compactMap { action in action.fixedShortcut.map { (action.rawValue, $0) } }
         return HotkeyTable(Dictionary(uniqueKeysWithValues: chosen), fixed: Dictionary(uniqueKeysWithValues: fixed))
     }
 
-    /// One row for each action whose shortcut the user can change. Read from the settings, not from a table: a
-    /// table leaves out a feature that is off. The row of one that is not among `features` cannot be used.
-    static func rows(_ settings: SettingsStore, features: Set<Action.Feature>) -> [SettingsModel.ShortcutRow] {
-        Action.allCases.filter { $0.hasShortcut && $0.fixedShortcut == nil }.map { action in
+    /// One row for each action whose shortcut the user can change, whether its feature is on or not: a table would
+    /// leave out one that is off. The row of a feature that is not among `features` cannot be used.
+    static func rows(features: Set<Action.Feature>, shortcut: (Action) -> Shortcut?) -> [SettingsModel.ShortcutRow] {
+        Action.changeable.map { action in
             SettingsModel.ShortcutRow(
-                id: action.rawValue, title: action.title, group: action.feature?.title, shortcut: settings.value(action.shortcutKey),
+                id: action.rawValue, title: action.title, group: action.feature?.title, shortcut: shortcut(action),
                 isEnabled: action.feature.map(features.contains) ?? true)
         }
     }

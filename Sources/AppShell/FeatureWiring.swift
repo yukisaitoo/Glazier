@@ -4,6 +4,7 @@ import os
 import Settings
 import SettingsUI
 import Snapping
+import SpaceSwitching
 import Switcher
 
 /// The window switcher and the Dock previews.
@@ -161,6 +162,45 @@ extension AppDelegate {
             dragSnapper = nil
         }
         if hasStarted { startSnapping() }
+        shortcutsChanged()
+    }
+}
+
+/// Space switching.
+extension AppDelegate {
+    private var spacesLog: Logger { Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "spaces") }
+
+    func startSpaceSwitching() {
+        let spaceSettings = SpaceSettings(from: settings)
+        guard spaceSwitcher == nil else { return }
+        startFailures[.spaces] = nil
+        guard spaceSettings.isEnabled, let eventTaps else { return }
+        guard let switcher = SpaceSwitcher(taps: eventTaps, settings: spaceSettings) else {
+            startFailures[.spaces] = .refusedByMacOS
+            return spacesLog.error("macOS refused the gesture tap, so Space switching is off")
+        }
+        spaceSwitcher = switcher
+        let spaceNumber = spaceNumber
+        switcher.onWillSwitch = { spaceNumber.switchWillStart() }
+        switcher.onDidSwitch = { spaceNumber.switchDidLand(index: $0, isMissionControlOpen: $1) }
+        dispatcher.setHandler(for: .previousSpace) { switcher.switchSpace(.left) }
+        dispatcher.setHandler(for: .nextSpace) { switcher.switchSpace(.right) }
+        spacesLog.info("space switching started")
+    }
+
+    /// Saves the settings and makes the running app match them: the gesture tap, the two handlers, the Space number
+    /// box and the hotkeys.
+    func applySpaceSettings(_ spaceSettings: SpaceSettings) {
+        spaceSettings.write(to: settings)
+        spaceNumber.update(spaceSettings)
+        if !spaceSettings.isEnabled, let spaceSwitcher {
+            spaceSwitcher.stop()
+            self.spaceSwitcher = nil
+            dispatcher.removeHandler(for: .previousSpace)
+            dispatcher.removeHandler(for: .nextSpace)
+        }
+        spaceSwitcher?.update(spaceSettings)
+        if hasStarted { startSpaceSwitching() }
         shortcutsChanged()
     }
 }

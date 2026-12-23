@@ -1,4 +1,5 @@
 @testable import AppShell
+import Carbon.HIToolbox
 import Settings
 import SettingsUI
 import Switcher
@@ -32,15 +33,12 @@ import Testing
         #expect(state.screenRecording == .granted)
     }
 
-    @Test func anUnavailableLoginItemStaysUnavailable() {
+    @Test func theLoginItemGoesOnAndOff() {
         var state = PreviewState()
         state.setLoginItem(true)
         #expect(state.loginItem == .enabled)
         state.setLoginItem(false)
         #expect(state.loginItem == .off)
-        state.loginItem = .unavailable
-        state.setLoginItem(true)
-        #expect(state.loginItem == .unavailable)
     }
 
     @Test func theDefaultShortcutsGetNoAdvice() {
@@ -63,6 +61,14 @@ import Testing
         #expect(advice(for: "previousSpace", in: state) == "“Move right a Space” uses this shortcut too. Change one of them.")
         state.restoreDefaultShortcuts()
         #expect(state == PreviewState())
+    }
+
+    @Test func commandTabIsKeptForTheSwitcherWhileThatIsOn() {
+        var state = PreviewState()
+        state.setShortcut("nextSpace", Shortcut(keyCode: UInt32(kVK_Tab), modifiers: [.command]))
+        #expect(advice(for: "nextSpace", in: state) == "“Show the window switcher” always uses this shortcut. Choose another.")
+        state.switcher.isEnabled = false
+        #expect(advice(for: "nextSpace", in: state) == nil)
     }
 
     @Test func aShortcutMacOSUsesOrTurnsDownGetsItsSentence() throws {

@@ -17,9 +17,7 @@ extension AppDelegate {
 
     /// About is a page of the settings window. Opening Settings after it goes back to the page it took the place of.
     func showAbout() {
-        let model = settingsWindow.model
-        if model.page != .about { pageBeforeAbout = model.page }
-        model.page = .about
+        settingsWindow.model.showAbout()
         refreshSettings()
         settingsWindow.show()
     }
@@ -28,9 +26,6 @@ extension AppDelegate {
         let model = settingsWindow.model
         let info = Bundle.main.infoDictionary ?? [:]
         model.version = "Version \(info["CFBundleShortVersionString"] ?? "?")"
-        #if DEBUG
-        if let commit = info["GitCommitHash"] { model.version += " (\(commit))" }
-        #endif
         model.setLoginItem = { [weak self] in self?.setLoginItem($0) }
         model.setShowsMenuBarItem = { [weak self] in self?.setShowsMenuBarItem($0) }
         model.setShortcut = { [weak self] id, shortcut in
@@ -56,8 +51,7 @@ extension AppDelegate {
         model.grant = { [weak self] in self?.permissions?.request($0) }
         dispatcher.setHandler(for: .openSettings) { [weak self] in
             guard let self else { return }
-            if model.page == .about, let pageBeforeAbout { model.page = pageBeforeAbout }
-            pageBeforeAbout = nil
+            model.leaveAbout()
             refreshSettings()
             settingsWindow.show()
         }
@@ -78,11 +72,10 @@ extension AppDelegate {
         model.switcher = SwitcherSettings(from: settings)
         model.startFailures = startFailures
         model.macOSTilesOnDrag = SystemTiling.isOn
-        // Read from the settings, not from the table: the table leaves out a feature that is off.
         let problems = hotkeyTable.problems(systemShortcuts: SystemShortcuts.enabled())
         let rows = ShortcutAdvice.adding(
-            to: HotkeyPlan.rows(settings, features: enabledFeatures), problems: problems, failures: hotkeys?.failures ?? [:],
-            fixedTitles: HotkeyPlan.fixedTitles)
+            to: HotkeyPlan.rows(features: enabledFeatures) { settings.value($0.shortcutKey) }, problems: problems,
+            failures: hotkeys?.failures ?? [:], fixedTitles: HotkeyPlan.fixedTitles)
         model.shortcutRows = HotkeyPlan.page(rows, features: enabledFeatures)
     }
 
@@ -101,20 +94,14 @@ extension AppDelegate {
     }
 
     private var loginItem: SettingsModel.LoginItem {
-        #if DEBUG
-        // The test copy must never become the login item: it has the app's bundle ID.
-        .unavailable
-        #else
         switch SMAppService.mainApp.status {
         case .enabled: .enabled
         case .requiresApproval: .needsApproval
         default: .off
         }
-        #endif
     }
 
     private func setLoginItem(_ isOn: Bool) {
-        #if !DEBUG
         do {
             if isOn { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
@@ -122,7 +109,6 @@ extension AppDelegate {
                 .error("login item change failed: \(String(describing: error), privacy: .public)")
         }
         if isOn, SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-        #endif
         settingsWindow.model.loginItem = loginItem
     }
 }

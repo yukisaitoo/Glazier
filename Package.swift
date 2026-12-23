@@ -60,12 +60,16 @@ let package = Package(
         .testTarget(name: "DesktopModelTests", dependencies: ["DesktopModel", "WindowTracking"], swiftSettings: strict),
         .testTarget(name: "SnappingTests", dependencies: ["Snapping", "DesktopModel", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SwitcherTests", dependencies: ["Switcher", "DesktopModel", "Settings", "TestSupport"], swiftSettings: strict),
-        .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: strict),
+        .testTarget(name: "InputTests", dependencies: ["Input", "Settings"], swiftSettings: strict),
         .testTarget(name: "PermissionsTests", dependencies: ["Permissions", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsUITests", dependencies: ["SettingsUI", "Switcher", "Input"], swiftSettings: strict),
         .testTarget(name: "SpaceSwitchCoreTests", dependencies: ["SpaceSwitchCore"], swiftSettings: strict),
-        .testTarget(name: "SpaceSwitchingTests", dependencies: ["SpaceSwitching", "Settings", "TestSupport"], swiftSettings: strict),
+        .testTarget(
+            name: "SpaceSwitchingTests",
+            dependencies: ["SpaceSwitching", "DesktopModel", "Settings", "TestSupport"],
+            swiftSettings: strict
+        ),
         .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict),
         .testTarget(name: "ExceptionCatcherTests", dependencies: ["ExceptionCatcher"], swiftSettings: strict),
         .testTarget(name: "WindowTrackingTests", dependencies: ["WindowTracking"], swiftSettings: carriedOver)

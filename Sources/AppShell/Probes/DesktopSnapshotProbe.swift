@@ -12,7 +12,8 @@ enum DesktopSnapshotProbe {
     }
 
     static func run(compareTo earlierPath: String?, ignoringProcesses: Set<Int32>) -> Result {
-        let snapshot = DesktopSnapshot(displays: displays(), displaySpaces: displaySpaces(), windows: windows(), frontmost: frontmost())
+        let snapshot = DesktopSnapshot(
+            displays: displays(), displaySpaces: displaySpaces(), windows: windows(), frontmost: SystemReading.frontmostApp())
         guard let earlierPath else { return Result(snapshot: snapshot) }
         guard let data = FileManager.default.contents(atPath: earlierPath),
               let earlier = try? JSONDecoder().decode(EarlierResult.self, from: data) else {
@@ -23,11 +24,6 @@ enum DesktopSnapshotProbe {
 
     private struct EarlierResult: Decodable {
         var snapshot: DesktopSnapshot
-    }
-
-    private static func frontmost() -> String {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return "none" }
-        return "\(app.localizedName ?? "?") (\(app.processIdentifier))"
     }
 
     private static func displays() -> [DesktopSnapshot.Display] {

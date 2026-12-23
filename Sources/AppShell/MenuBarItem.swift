@@ -1,5 +1,6 @@
 import Actions
 import AppKit
+import Permissions
 import Settings
 
 @MainActor
@@ -39,7 +40,7 @@ final class MenuBarItem: NSObject {
         set { statusItem.isVisible = newValue }
     }
 
-    /// Whether the menu offers to open onboarding. True while a permission the app needs is missing.
+    /// Whether the menu offers to open onboarding. True while setup is unfinished: no feature has started in this run.
     var offersSetup = false {
         didSet { fillMenu() }
     }
@@ -62,6 +63,11 @@ final class MenuBarItem: NSObject {
         statusItem.button?.image = MenuBarGlyph.image
         statusItem.menu = NSMenu()
         fillMenu()
+    }
+
+    /// Which of its two offers the menu makes.
+    nonisolated static func offers(hasStarted: Bool, screenRecording: PermissionStatus) -> (setup: Bool, screenRecording: Bool) {
+        (setup: !hasStarted, screenRecording: hasStarted && screenRecording != .granted)
     }
 
     /// The menu from top to bottom.

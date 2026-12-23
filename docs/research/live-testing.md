@@ -113,6 +113,15 @@ The tools: `GlazierFixture` opens one plain window in a separate process. The te
 - **Recheck when:** a macOS update.
 - **Relied on by:** `SpaceNumberProbe`. The picture holds whatever the owner has on screen around the box, so it stays in `build/`.
 
+## The window server needs a moment to list a new window
+
+- **Rule:** A window that has just been ordered in is not yet in ScreenCaptureKit's list of windows. It takes longer than the 0.6 seconds the Space number box stays up, so a probe that captures its own new window waits first, and keeps a window that goes by itself on screen meanwhile.
+- **Evidence:** `SpaceNumberProbe` and `SettingsWindowProbe` wait 700 ms before the first capture and find their window. The time itself has not been measured.
+- **How verified:** `UNVERIFIED (inferred)` that the list is what is late. To settle it, ask for `SCShareableContent` every 50 ms from the moment a window is ordered in.
+- **Verified on:** not yet.
+- **Recheck when:** a macOS update, or a probe that says ScreenCaptureKit does not list its window.
+- **Relied on by:** `SpaceNumberProbe`, `SettingsWindowProbe`.
+
 ## Not yet known
 
 - What a capture costs in time, and whether it works for a window on another Space.

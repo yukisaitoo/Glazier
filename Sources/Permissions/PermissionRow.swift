@@ -28,7 +28,7 @@ public struct PermissionRow: View {
     }
 
     /// macOS grants nothing from inside an app: the button leads to the list where the user switches Glazier on.
-    public static let grantTitle = "Open System Settings"
+    private static let grantTitle = "Open System Settings"
 }
 
 extension PermissionFlow.Step {

@@ -98,10 +98,11 @@ public final class HotkeyRegistry {
         var status = attempt(kEventHotKeyExclusive)
         if status == eventHotKeyExistsErr { status = attempt(kEventHotKeyNoOptions) }
         guard status == noErr, let ref else {
-            failures[id] = status == eventHotKeyExistsErr ? .claimedByAnotherApp : .refused(status)
-            // The settings window does not show the status, so this is the only place it can be read.
+            let failure = status == eventHotKeyExistsErr ? Failure.claimedByAnotherApp : .refused(status)
+            failures[id] = failure
+            // The settings window does not show the status, so it is logged.
             return Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "hotkeys")
-                .error("macOS refused the hotkey \(id, privacy: .public): status \(status)")
+                .error("macOS refused the hotkey \(id, privacy: .public): \(String(describing: failure), privacy: .public)")
         }
         registered[id] = (number, ref)
         ids[number] = id

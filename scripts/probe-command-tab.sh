@@ -2,7 +2,8 @@
 # Live check (tier T4) that macOS gets its Command Tab back however a Glazier that took it goes away.
 # It changes a system setting, so ask the owner before running it: each step switches macOS's Command Tab and
 # Command Shift Tab off for about a second, three times in all. Quit any Glazier that has the window switcher on
-# first: the check refuses to start while Command Tab is already off. It shows nothing and presses nothing.
+# first: the check refuses to start while Command Tab is already off. Do not start Glazier while it runs: it would
+# give Command Tab back to macOS under the check. It shows nothing and presses nothing.
 # Steps, each in a short-lived test copy of the app:
 #   1. take Command Tab, then quit the ordinary way
 #   2. take it, then be ended by `kill -TERM`, as Activity Monitor's Quit and a logout do

@@ -26,12 +26,15 @@ final class PreviewSession {
     init(dispatcher: Dispatcher, onboarding: OnboardingWindow, settingsWindow: SettingsWindow) {
         self.onboarding = onboarding
         self.settingsWindow = settingsWindow
-        dispatcher.setHandler(for: .openSettings) { settingsWindow.show() }
+        dispatcher.setHandler(for: .openSettings) {
+            settingsWindow.model.leaveAbout()
+            settingsWindow.show()
+        }
         menuBarItem = MenuBarItem(
             dispatcher: dispatcher,
             showSetup: { [weak self] in self?.showOnboarding() },
             showAbout: {
-                settingsWindow.model.page = .about
+                settingsWindow.model.showAbout()
                 settingsWindow.show()
             },
             allowScreenRecording: { [weak self] in self?.changePermissions { $0.grant(.screenRecording) } }

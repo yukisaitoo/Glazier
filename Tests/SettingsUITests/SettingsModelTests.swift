@@ -1,0 +1,41 @@
+import SettingsUI
+import Testing
+
+@MainActor
+@Suite struct SettingsModelTests {
+    @Test func leavingAboutGoesBackToThePageItReplaced() {
+        let model = SettingsModel()
+        model.page = .shortcuts
+        model.showAbout()
+        #expect(model.page == .about)
+        model.leaveAbout()
+        #expect(model.page == .shortcuts)
+    }
+
+    @Test func aboutChosenTwiceStillGoesBackToTheEarlierPage() {
+        let model = SettingsModel()
+        model.page = .spaces
+        model.showAbout()
+        model.showAbout()
+        model.leaveAbout()
+        #expect(model.page == .spaces)
+    }
+
+    @Test func aPageThatDidNotComeFromTheMenuStays() {
+        let model = SettingsModel()
+        model.page = .about
+        model.leaveAbout()
+        #expect(model.page == .about)
+        model.page = .permissions
+        model.leaveAbout()
+        #expect(model.page == .permissions)
+    }
+
+    @Test func aPageChosenAfterAboutStays() {
+        let model = SettingsModel()
+        model.showAbout()
+        model.page = .windowSnapping
+        model.leaveAbout()
+        #expect(model.page == .windowSnapping)
+    }
+}

@@ -36,9 +36,7 @@ enum SwitcherListProbe {
     static func run() async -> Result {
         var result = Result(started: Desktop.start())
         guard result.started else { return result }
-        await DesktopModelProbe.settle()
-        Desktop.rescan()
-        try? await Task.sleep(for: .milliseconds(1500))
+        await DesktopModelProbe.settleWithTabs()
         result.mayShow = Desktop.prepareToShow()
         result.hasFrontmostApp = Desktop.hasFrontmostApp
         let exceptions = SwitcherSettings(from: SettingsStore(defaults: .standard)).exceptions

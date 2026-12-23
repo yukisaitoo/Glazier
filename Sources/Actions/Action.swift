@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Settings
 
 /// Everything a user can ask Glazier to do. A hotkey and a menu item each name one of these.
@@ -69,13 +70,15 @@ public enum Action: String, CaseIterable, Sendable {
         }
     }
 
-    /// The shortcut of an action whose shortcut cannot be changed. Its row on the Shortcuts page only shows it,
-    /// and what `shortcutKey` stores for it is never read.
+    /// The actions whose shortcut the user can change.
+    public static var changeable: [Action] { allCases.filter { $0.hasShortcut && $0.fixedShortcut == nil } }
+
+    /// The shortcut of an action whose shortcut cannot be changed. What `shortcutKey` stores for it is never read.
+    /// `HotkeyPlan.page` says which of these the Shortcuts page shows.
     public var fixedShortcut: Shortcut? {
-        // Key code 48 is Tab.
         switch self {
-        case .showSwitcher: Shortcut(keyCode: 48, modifiers: [.command])
-        case .showSwitcherBackward: Shortcut(keyCode: 48, modifiers: [.command, .shift])
+        case .showSwitcher: Shortcut(keyCode: UInt32(kVK_Tab), modifiers: [.command])
+        case .showSwitcherBackward: Shortcut(keyCode: UInt32(kVK_Tab), modifiers: [.command, .shift])
         default: nil
         }
     }
@@ -88,14 +91,13 @@ public enum Action: String, CaseIterable, Sendable {
     private var defaultShortcut: Shortcut? {
         switch self {
         case .openSettings, .showSwitcher, .showSwitcherBackward: nil
-        // Key codes 123 to 126 are the left, right, down and up arrow keys, and 36 is Return.
-        case .previousSpace: Shortcut(keyCode: 123, modifiers: [.control, .command])
-        case .nextSpace: Shortcut(keyCode: 124, modifiers: [.control, .command])
-        case .leftHalf: Shortcut(keyCode: 123, modifiers: [.control, .option])
-        case .rightHalf: Shortcut(keyCode: 124, modifiers: [.control, .option])
-        case .topHalf: Shortcut(keyCode: 126, modifiers: [.control, .option])
-        case .bottomHalf: Shortcut(keyCode: 125, modifiers: [.control, .option])
-        case .fillScreen: Shortcut(keyCode: 36, modifiers: [.control, .option])
+        case .previousSpace: Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control, .command])
+        case .nextSpace: Shortcut(keyCode: UInt32(kVK_RightArrow), modifiers: [.control, .command])
+        case .leftHalf: Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control, .option])
+        case .rightHalf: Shortcut(keyCode: UInt32(kVK_RightArrow), modifiers: [.control, .option])
+        case .topHalf: Shortcut(keyCode: UInt32(kVK_UpArrow), modifiers: [.control, .option])
+        case .bottomHalf: Shortcut(keyCode: UInt32(kVK_DownArrow), modifiers: [.control, .option])
+        case .fillScreen: Shortcut(keyCode: UInt32(kVK_Return), modifiers: [.control, .option])
         }
     }
 }

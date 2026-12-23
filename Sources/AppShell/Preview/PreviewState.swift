@@ -15,23 +15,13 @@ struct PreviewState: Equatable {
     struct ShortcutSlot: Equatable {
         let id: String
         let title: String
-        var group: String?
-        /// Set when the shortcut only works while that feature is on.
-        var feature: Action.Feature?
         var shortcut: Shortcut?
         let defaultShortcut: Shortcut?
 
-        init(
-            id: String, title: String, group: String? = nil, feature: Action.Feature? = nil, shortcut: Shortcut?
-        ) {
-            (self.id, self.title, self.group, self.feature) = (id, title, group, feature)
-            (self.shortcut, defaultShortcut) = (shortcut, shortcut)
-        }
-
         init(_ action: Action) {
-            self.init(
-                id: action.rawValue, title: action.title, group: action.feature?.title, feature: action.feature,
-                shortcut: action.shortcutKey.defaultValue)
+            (id, title) = (action.rawValue, action.title)
+            defaultShortcut = action.shortcutKey.defaultValue
+            shortcut = defaultShortcut
         }
     }
 
@@ -44,9 +34,8 @@ struct PreviewState: Equatable {
     var spaces = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true)
     var snapping = SnapSettings(isEnabled: true)
     var switcher = SwitcherSettings(isEnabled: true)
-    /// The actions a release build has, in the order the Shortcuts page lists them.
-    var shortcuts = [Action.previousSpace, .nextSpace, .leftHalf, .rightHalf, .topHalf, .bottomHalf, .fillScreen]
-        .map(ShortcutSlot.init)
+    /// The shortcut of each action the user can change. The page puts the rows in its own order.
+    var shortcuts = Action.changeable.map(ShortcutSlot.init)
     /// The shortcuts macOS is taken to use itself.
     var systemShortcuts: Set<Shortcut> = []
     /// The shortcuts macOS is taken to turn down, and how.
@@ -56,8 +45,8 @@ struct PreviewState: Equatable {
     var macOSTilesOnDrag = false
 
     /// Whether the menu offers "Finish Setting Up Glazier…".
-    var offersSetup: Bool { !hasStarted }
-    var offersScreenRecording: Bool { hasStarted && screenRecording != .granted }
+    var offersSetup: Bool { MenuBarItem.offers(hasStarted: hasStarted, screenRecording: screenRecording).setup }
+    var offersScreenRecording: Bool { MenuBarItem.offers(hasStarted: hasStarted, screenRecording: screenRecording).screenRecording }
 
     /// Stands in for the whole trip to System Settings: the permission is granted at once.
     mutating func grant(_ step: PermissionFlow.Step) -> PermissionChangePolicy.Effect {
@@ -74,7 +63,6 @@ struct PreviewState: Equatable {
     }
 
     mutating func setLoginItem(_ isOn: Bool) {
-        guard loginItem != .unavailable else { return }
         loginItem = isOn ? .enabled : .off
     }
 
@@ -94,20 +82,15 @@ struct PreviewState: Equatable {
         if spaces.isEnabled { features.insert(.spaces) }
         if snapping.isEnabled { features.insert(.snapping) }
         if switcher.isEnabled { features.insert(.switcher) }
-        let active = shortcuts.filter { slot in slot.feature.map(features.contains) ?? true }
-        let held = Dictionary(uniqueKeysWithValues: active.compactMap { slot in slot.shortcut.map { (slot.id, $0) } })
-        let table = HotkeyTable(held)
-        let rows = shortcuts.map { slot in
-            SettingsModel.ShortcutRow(
-                id: slot.id, title: slot.title, group: slot.group, shortcut: slot.shortcut,
-                isEnabled: slot.feature.map(features.contains) ?? true)
-        }
-        let problems = table.problems(systemShortcuts: systemShortcuts)
-        let advised = ShortcutAdvice.adding(to: rows, problems: problems, failures: table.registrable.compactMapValues { failures[$0] })
+        let typed = { (action: Action) in shortcuts.first { $0.id == action.rawValue }?.shortcut }
+        let table = HotkeyPlan.table(features: features, shortcut: typed)
+        let advised = ShortcutAdvice.adding(
+            to: HotkeyPlan.rows(features: features, shortcut: typed), problems: table.problems(systemShortcuts: systemShortcuts),
+            failures: table.registrable.compactMapValues { failures[$0] }, fixedTitles: HotkeyPlan.fixedTitles)
         return HotkeyPlan.page(advised, features: features)
     }
 
-    /// Puts the values on the settings window's model. The version reads as a release build's does.
+    /// Puts the values on the settings window's model.
     @MainActor
     func show(in model: SettingsModel) {
         (model.loginItem, model.showsMenuBarItem, model.spaces, model.snapping) = (loginItem, showsMenuBarItem, spaces, snapping)

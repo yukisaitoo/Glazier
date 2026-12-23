@@ -29,7 +29,7 @@ enum SettingsWindowProbe {
 
     /// One page as the app lists it, on the preview's made-up data. Run through `scripts/probe-settings-window.sh`.
     static func run(page: SettingsPage, capturePath: String) async -> Result {
-        var result = Result(page: page.rawValue, frontmostBefore: frontmostApp)
+        var result = Result(page: page.rawValue, frontmostBefore: SystemReading.frontmostApp())
         let window = SettingsWindow()
         PreviewState().show(in: window.model)
         window.model.page = page
@@ -47,14 +47,14 @@ enum SettingsWindowProbe {
                 result.errors.append("\(error)")
             }
         }
-        result.frontmostAfter = frontmostApp
+        result.frontmostAfter = SystemReading.frontmostApp()
         return result
     }
 
     /// Every page, light and dark, as `window-<page>-<appearance>.png`, with `windows.tsv`
     /// listing them for the gallery. Run through `scripts/gallery.sh --captures`.
     static func captureEveryPage(into folder: URL) async -> CapturesResult {
-        var result = CapturesResult(frontmostBefore: frontmostApp)
+        var result = CapturesResult(frontmostBefore: SystemReading.frontmostApp())
         let window = SettingsWindow()
         PreviewState().show(in: window.model)
         let number = window.showAtBack()
@@ -62,6 +62,7 @@ enum SettingsWindowProbe {
             window.model.page = page
             // Right after a page change, a capture shows the row chosen before still in bold. A change of appearance
             // makes the whole window draw again, so the page starts in the appearance that is not captured first.
+            // See docs/research/live-testing.md "A capture right after a change of page can show the old sidebar row in bold".
             window.window?.appearance = NSAppearance(named: .darkAqua)
             try? await Task.sleep(for: .milliseconds(300))
             for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
@@ -79,7 +80,7 @@ enum SettingsWindowProbe {
         do { try list.write(to: folder.appendingPathComponent("windows.tsv"), atomically: true, encoding: .utf8) } catch {
             result.errors.append("\(error)")
         }
-        result.frontmostAfter = frontmostApp
+        result.frontmostAfter = SystemReading.frontmostApp()
         return result
     }
 
@@ -90,13 +91,10 @@ enum SettingsWindowProbe {
 
     private static func capture(_ number: Int) async throws -> NSBitmapImageRep {
         // The window server needs a moment to list a new window, and SwiftUI to finish drawing a page or an appearance.
+        // See docs/research/live-testing.md "The window server needs a moment to list a new window".
         try? await Task.sleep(for: .milliseconds(700))
         guard let bitmap = try await WindowCapture.image(where: { Int($0.windowID) == number }) else { throw NotListed(number: number) }
         return bitmap
-    }
-
-    private static var frontmostApp: String {
-        NSWorkspace.shared.frontmostApplication?.localizedName ?? ""
     }
 }
 #endif

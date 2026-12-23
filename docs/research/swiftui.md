@@ -38,6 +38,15 @@ How SwiftUI's own views behave on macOS, where the code had to work around it.
 - **Recheck when:** a macOS update. If Mission Control draws such layers again, the icon can go back to `Label(title, systemImage:)`.
 - **Relied on by:** `SettingsUI` (`SettingsSidebar`). The row highlight of a window at the back is AppKit's and has the compositing filter, so it may be missing in Mission Control. Nothing here can change that.
 
+## A layer's filter can be a name instead of a CAFilter
+
+- **Rule:** The members of `CALayer.filters`, and `CALayer.compositingFilter`, are `CAFilter` objects or plain strings that name a filter. A `CAFilter` answers nil for a key it does not have. A string throws an Objective-C exception for one, which Swift cannot catch. Some filters hold their colour matrix as an `NSValue` and some as plain bytes.
+- **Evidence:** The settings focus probe hung on 2026-12-22 while its layer outline asked every filter for `inputColorMatrix`. Commit `218c30b` made the outline ask only the `CAFilter` ones.
+- **How verified:** `UNVERIFIED (inferred)` from that hang and its fix. A run of `scripts/probe-settings-focus.sh` that writes its `layers-*.txt` files to the end shows that the guard is enough, not what happens without it.
+- **Verified on:** not yet.
+- **Recheck when:** a macOS update.
+- **Relied on by:** `LayerOutline`, and through it the evidence of the entry on the sidebar's icons above.
+
 ## A sidebar list parts sections that have no header with a gap
 
 - **Rule:** In a sidebar-style `List`, rows are about 32 points apart. A `Section` with no header draws no line and no title: its first row sits about 13 points further below the last row of the section before it. The gap is the list's own, as System Settings has between the groups of its sidebar. A `Divider()` put between rows is a row of its own: it is drawn as a line across the sidebar and takes a full 32 points, and neither padding on it nor `defaultMinListRowHeight` on the list makes that row shorter. A `Divider()` as a section's header is drawn upright, as a short stroke at the left edge, not as a line across.
