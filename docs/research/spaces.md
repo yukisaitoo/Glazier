@@ -105,7 +105,7 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **How verified:** `VERIFIED (command)`: turn on the Space number, switch Space inside Mission Control, then `/usr/bin/log show --last 5m --info --predicate 'subsystem == "com.yukisaitoo.Glazier.dev" AND eventMessage CONTAINS "landed"'`.
 - **Verified on:** macOS 27.2.1, 2026-12-20, quick slide on. Not tried with no transition.
 - **Recheck when:** any macOS update.
-- **Relied on by:** `SpaceSwitching` (`SpaceSwitcher`: a switch counts as made in Mission Control if either look says so). **For Phase 3:** anything that asks "is Mission Control open" right after a Space change gets a wrong no. The bar at level 14 without the shield may be the better sign there: not tried.
+- **Relied on by:** `SpaceSwitching` (`SpaceSwitcher`: a switch counts as made in Mission Control if either look says so). Anything that asks "is Mission Control open" right after a Space change gets a wrong no. The bar at level 14 without the shield may be the better sign there: not tried.
 
 ## The end of the Dock's quick slide cannot be read from CGSManagedDisplayIsAnimating
 

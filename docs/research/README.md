@@ -28,7 +28,7 @@ Every entry's "How verified" line starts with one of these, so they can be searc
 | `VERIFIED (test: <name>)` | An automated test in this repo fails if the rule stops holding. Best kind. |
 | `VERIFIED (command)` | Checked by hand with the command given. Goes stale silently, so the date matters. |
 
-An entry moves up this table as the project touches it. Code must not rely on an `UNVERIFIED` entry without the task doc saying so.
+An entry moves up this table as the project touches it. Code that relies on an `UNVERIFIED` entry says so in the entry's "Relied on by" line.
 
 ## The builds an entry names
 

@@ -5,7 +5,7 @@ The main thread is one budget shared by all three features. All entries: **How v
 ## Ordinary AppKit calls can be a round trip to another process
 
 - **Rule:** Any AppKit call that changes first responder, orders a window or resizes one may block on another process. AltTab measured a text field resigning first responder freezing the main thread for 3.0 seconds.
-- **Evidence:** `AltTab: AGENTS.md` "Main-thread IPC", `src/main-thread-ipc.md` (evidence and audited call sites). That file moves here in Phase 3.
+- **Evidence:** `AltTab: AGENTS.md` "Main-thread IPC", `src/main-thread-ipc.md` (evidence and audited call sites). That file is here as `docs/research/window-tracking/main-thread-ipc.md`.
 - **Relied on by:** `Switcher`, `SettingsUI`, anything on a latency-critical path.
 
 ## Visible work first, bookkeeping after
@@ -28,7 +28,7 @@ The main thread is one budget shared by all three features. All entries: **How v
 - **Verified on:** macOS 27.2.1, 2026-12-20.
 - **Recheck when:** a macOS update, or swipes feel late with many windows open.
 - **Limits of the evidence:** Timed on the main thread of a probe that does nothing else, not inside a tap callback. One desktop with few windows: the time for dozens of windows was not measured. The slow call was one of 50 and which one was not recorded.
-- **Relied on by:** `SpaceSwitching` should read that answer from `DesktopModel` instead, once Phase 3 lands. Nothing forces it sooner.
+- **Relied on by:** `SpaceSwitchCore`, which makes the call on the tap thread. It could read the answer from `DesktopModel` instead: nothing forces it.
 
 ## Some AppKit types are main-thread only, some are not
 

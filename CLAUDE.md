@@ -2,8 +2,6 @@
 
 One menu bar app for macOS 27 that snaps windows, switches windows and switches Spaces instantly. Built from AltTab, Rectangle and InstantSpaceSwitcher. GPL-3.0.
 
-**Read `project/HANDOFF.md` first.** It says what phase the project is in and what to do next. Before ending a session, update it and the active task doc in the same commit as the code.
-
 ## Commands
 
 - `scripts/check.sh`: build, lint, test. Run before every commit.
@@ -23,7 +21,9 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - `docs/research/`: facts about macOS the code depends on. Read the relevant file before touching a private API, Accessibility or an event tap.
 - `docs/design.md`: how the UI should look and read.
 - `docs/upstream.md`: where code came from.
-- `project/`: tracking docs for the build-out. Temporary.
+- `docs/parity.md`: which features of the three source apps are in Glazier and which are not.
+- `docs/decisions.md`: the choices that are not obvious from the code, each with its reason.
+- `docs/known-issues.md`: what has not been watched working, the known faults, and the ways out. Keep it current when a change adds or settles one.
 
 ## Code
 

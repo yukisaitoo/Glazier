@@ -24,7 +24,7 @@ Windows the app floats over everything else and that never take focus: the Space
 
 - **Rule:** A window with `.canJoinAllSpaces` is on screen before, during and after a switch, so it can stay up through switches made one after another. A window without it stays on the Space it was ordered in on: an instant switch takes it off screen at once, and the Dock's slide carries it away with its Space. `.fullScreenAuxiliary` lets either kind show over a full-screen app.
 - **Evidence:** `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:50-60`.
-- **How verified:** `VERIFIED (command)`, by hand, for the window on every Space: the owner switched fast with no transition on 2026-12-20 (task doc, slice 6 step 4) and the box stayed up while its number changed. The same run showed it over a full-screen app (step 7). `UNVERIFIED (read in source)` for the window on one Space: the owner used the quick slide and did not say what the old number did.
+- **How verified:** `VERIFIED (command)`, by hand, for the window on every Space: the owner switched fast on 2026-12-20 and the box stayed up while its number changed. The same run showed it over a full-screen app. `UNVERIFIED (read in source)` for the window on one Space: the owner used the quick slide and did not say what the old number did.
 - **Verified on:** macOS 27.2.1, 2026-12-20.
 - **Recheck when:** the box rides along with a slide, or blinks between fast switches.
 - **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`, whose box is always on every Space).

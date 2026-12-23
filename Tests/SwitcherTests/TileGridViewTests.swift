@@ -34,7 +34,7 @@ import TestSupport
 
     private func contents(_ count: Int) -> [TileContent] {
         let apps: [(String, NSColor)] = [
-            ("Budget 2027.numbers", .systemGreen), ("Inbox (3)", .systemBlue), ("Glazier: project/HANDOFF.md", .systemOrange),
+            ("Budget 2027.numbers", .systemGreen), ("Inbox (3)", .systemBlue), ("Glazier: README.md", .systemOrange),
             ("A very long window title that cannot fit the tile it is shown in", .systemPurple), ("Terminal", .darkGray)
         ]
         return (0..<count).map { index in
@@ -187,7 +187,7 @@ import TestSupport
         view.show(contents(3), TileStyle(metrics: metrics, isDark: false, scale: 2))
         view.select(1, scrollsIntoView: false)
         let elements = view.tileElements
-        #expect(elements.prefix(3).map { $0.accessibilityLabel() } == ["Budget 2027.numbers", "Inbox (3)", "Glazier: project/HANDOFF.md"])
+        #expect(elements.prefix(3).map { $0.accessibilityLabel() } == ["Budget 2027.numbers", "Inbox (3)", "Glazier: README.md"])
         #expect(elements.prefix(3).map { $0.isAccessibilitySelected() } == [false, true, false])
         #expect(elements[1].frameInParent == view.grid.frames[1])
         view.show(contents(1), TileStyle(metrics: metrics, isDark: false, scale: 2))

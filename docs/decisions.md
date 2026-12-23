@@ -1,0 +1,69 @@
+# Decisions
+
+The choices that shaped Glazier and are not obvious from the code, each with its reason. `docs/parity.md` says which features of the three source apps are in and which are not.
+
+## The project
+
+| Decision | Why |
+| --- | --- |
+| A fresh repo that carries proven code over, not a rewrite and not a fork grown further. | AltTab's window tracking has years of fixes and more than a thousand tests. The forks carry limits a new app should not have. |
+| GPL-3.0. | The code from AltTab requires it. |
+| macOS 27 on Apple Silicon only. | One version of macOS means one set of facts about its private interfaces. |
+| A personal app with public source: no notarized download, no auto-update, no localisation. | It keeps the app small and the build a single script. |
+| SwiftPM and a bundling script. No Xcode project. Xcode must still be installed. | With no notarization or localisation the script covers signing. The app icon is compiled by `actool`, which ships inside Xcode. |
+| Swift 6 mode for every module but `WindowTracking`, which stays in Swift 5 mode and close to the AltTab fork's text. | Its threading is tuned by hand and measured, and a later fix in the fork can be compared line by line. |
+| New tests in Swift Testing. Tests carried from AltTab stay XCTest. | Both run under `swift test`, and rewriting carried tests buys nothing. |
+| One app. The live checks run in a test copy of it with the same bundle ID, built by `scripts/build.sh --test`, which only starts with `--probe` or `--preview`. | A second app with its own bundle ID needs its own permissions and settings and can act on the same keys. The test copy keeps the tooling out of the app in use. |
+| Nothing lets another process run an action in the app. | An app that holds Accessibility should not take orders from other processes. |
+| A built app carries `LICENSE` and `NOTICES.md`. | The MIT licences ask for their notice in every copy. |
+
+## Start-up and permissions
+
+| Decision | Why |
+| --- | --- |
+| Losing Accessibility while running starts the app again, into onboarding. | One start-up path, and ending the process is the sure way to remove an event tap. |
+| Onboarding asks for both permissions, one step at a time, and closes itself when nothing is left. It has no finished state. | The app could never show one: once nothing is left the window is closed. |
+| Screen Recording can be left for later. The switcher then shows app icons. | It is only needed for pictures of windows. |
+
+## Settings
+
+| Decision | Why |
+| --- | --- |
+| A feature's on and off switch is the first row of its own page. General holds none. | A feature and everything about it are in one place. |
+| Every shortcut is on the Shortcuts page and nowhere else. Each feature page ends in a "Shortcuts…" button. | One place to look, and no sentence has to say where the shortcuts are. |
+| The Shortcuts page lists the switcher's keys as plain text. | They cannot be changed, and a list is how a user learns them. |
+| Opening Settings has no shortcut. | It is in the menu, and opening the app again opens it too. |
+| The sidebar has plain system symbols, and nothing on a page is drawn by hand where a standard control exists. | It should read as part of macOS. |
+| Accessibility is left to the standard controls. | macOS adapts them by itself, and nothing beyond that is checked. |
+
+## Spaces
+
+| Decision | Why |
+| --- | --- |
+| Every Space switch is instant. There is no slide. | One behaviour, and nothing that has to know when a slide has ended. |
+| Mission Control is told from the window manager's overlay windows, in `DesktopModel`. | On macOS 27 the Dock no longer has the windows InstantSpaceSwitcher counted. |
+| The Space number box has one setting. It stays up 0.6 seconds and never shows in Mission Control. | A duration and a second switch were tuning values, not choices. |
+| Picking a window on another Space goes there with three private SkyLight operations, not with faked swipes one Space at a time. | It lands in one step. A pick of a full screen window is left to macOS. |
+| `DesktopModel` reads each display's Spaces straight from the window server for a jump. | A jump needs them fresh, and the tracking engine's copy can be a few milliseconds old. |
+
+## Window snapping
+
+| Decision | Why |
+| --- | --- |
+| `Snapping` works in the desktop model's coordinates, with the origin at the top left. | Rectangle's bottom-left coordinates only helped layouts Glazier does not have. |
+| A feature acts on a window through `Desktop.act(on:)`, which hands a block a small set of reads and writes on the tracking's scheduler. The block never throws. | Rectangle's code stays in `Snapping`, the Accessibility element stays in `WindowTracking`, and a test can stand a made-up window in. |
+| Drag to snap reads the window server for the window under the pointer, on the tap thread, and does not wait for the model. | A mouse event at the session tap does not name its window. |
+| A snapped window that is dragged away always gets its old size back, unless it was moved or resized since. No setting. | It is what a user expects, and a resize after a snap says the new size is wanted. |
+| Escape does not cancel a drag. | It needs a tap that listens to the keyboard, which may bring another permission prompt. |
+
+## Window switcher
+
+| Decision | Why |
+| --- | --- |
+| The switcher is on Command Tab, taken from macOS, and its keys are fixed. | One switcher, on the keys the hand already knows. |
+| `Switcher` owns macOS's switch for Command Tab, and gives it back on every way out. No helper process watches for a crash: the next launch repairs it. | A helper is a second program to sign and keep alive for a rare case. |
+| Windows are listed in alphabetical order, with no tiles for apps without windows. | A fixed order means a window is always in the same place. |
+| An app exception has three yes or no rules: hide from the switcher, ignore Command Tab input, leave out of Dock previews. | A rule that depends on full screen is hard to explain and easy to get wrong. |
+| The built-in exceptions hide FaceTime and leave Command Tab to remote desktop and virtual machine apps. | FaceTime's call window is not a window to switch to, and Command Tab pressed in a remote session is meant for the other computer. |
+| The exceptions list is stored only when it differs from the built-in one. | Otherwise the first change freezes that day's built-in list into the settings. |
+| Dock previews follow the pointer with a global monitor that runs only while a preview is up. | It adds no event tap and polls nothing. |

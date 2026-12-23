@@ -67,7 +67,7 @@ The tools: `GlazierFixture` opens one plain window in a separate process. The te
 
 - **Rule:** None yet. This is an observation. `scripts/probe-permissions.sh --request` asked for both grants and the app then quit. Accessibility was granted within a minute. Screen Recording was still missing nine minutes later and present a few minutes after that. Whether its prompt showed at once and waited, or only showed later, was not observed.
 - **How verified:** `UNVERIFIED (inferred)`. One run.
-- **Relied on by:** `Permissions` in Phase 1 should find out whether an app must stay running for the Screen Recording prompt to show.
+- **Relied on by:** nothing. Open: whether an app must stay running for the Screen Recording prompt to show.
 
 ## Full screen takes over the display and the focus
 

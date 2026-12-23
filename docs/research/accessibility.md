@@ -32,7 +32,7 @@ Reading and changing other apps' windows through the Accessibility API. All entr
 
 - **Rule:** After a write that moves a window to another display, the window can have the right position and the wrong size. Rectangle writes the frame again only when the size read back is not the size asked for: once at once, and once more 25 ms later.
 - **Evidence:** `Rectangle: Managers/WindowManager.swift:303-307, 361-383`.
-- **Relied on by:** nothing. Glazier has no action that moves a window to another display (`project/parity.md`, Later).
+- **Relied on by:** nothing. Glazier has no action that moves a window to another display (`docs/parity.md`).
 
 ## Full screen is detected by the green button's subrole
 
@@ -105,4 +105,4 @@ Reading and changing other apps' windows through the Accessibility API. All entr
 - **Rule:** `NSScreen.visibleFrame` can keep the Dock's old space after the Dock moves, hides or shows. Rectangle reads the Dock's own frame through Accessibility on every action and corrects the visible frame from it.
 - **Evidence:** `Rectangle: General/ScreenDetection.swift:214-436` (`DockUtil.correctedVisibleFrame`, the comment at 215).
 - **Recheck when:** a snap lands under or short of the Dock after the Dock was moved or its hiding changed.
-- **Relied on by:** nothing. Not carried over: `project/tasks/04-window-snapping.md` "Not in this phase". Nobody has looked for it on macOS 27.
+- **Relied on by:** nothing. Not carried over. Nobody has looked for it on macOS 27.

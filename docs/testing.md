@@ -53,8 +53,8 @@ Use the lowest tier that can prove the claim.
 
 ## Rules
 
-1. **Every claim names its tier.** A task doc lists what was verified and at which tier. Nothing is "done" without one.
-2. **T5 needs a written reason.** A behaviour may only be verified at T5 if the task doc says why T1 to T4 cannot cover it.
+1. **Every claim names its tier.** Whoever says a thing works says what was verified and at which tier. What nobody has watched working is listed in `docs/known-issues.md`.
+2. **T5 needs a reason.** A behaviour may only be verified at T5 when T1 to T4 cannot cover it, and the script that does it says why.
 3. **T5 is batched and announced.** One short scripted run at a milestone. The person is told first what it will do and how long it takes, and starts it themselves.
 4. **No fake keystrokes below T5.** "Key press leads to action" is split in two: key to action is a pure function (T1), and action to effect is shown by a probe that makes the same calls (T4). T5 only proves that macOS delivers the key to the tap.
 5. **The test copy shares the app's identity.** `scripts/build.sh --test` builds it with the app's bundle ID, so a probe sees the app's settings and permissions and runs beside the app in use. A probe may read the settings and never writes them. The test copy refuses to start without `--probe` or `--preview`. Automated tests never read or write the app's settings or those of the three source apps.
@@ -78,15 +78,15 @@ Use the lowest tier that can prove the claim.
 | Trackpad swipe override | T5 | A faked swipe is exactly what the tap is built to ignore. |
 | Dock hover previews | T5 | Needs the real pointer over the Dock. |
 
-## What the source apps already give us
+## What came with the source apps
 
-- **AltTab:** about 1,160 pure tests and a scenario simulator (`TestInteractionModel`, `TestScenarioSimulator`, `RealWorldScenariosTests`) that replays event orderings, including traces captured from a real Mac. None touch the session. They come across with the engine in Phase 3. Its snapshot mode is the hands-off tool this project replaces with T3.
-- **Rectangle:** about 817 tests, but they run inside the app and read real settings and real screens. The maths is ported so it takes settings and displays as values, and the tests are rewritten against that.
-- **ISS:** four small pure suites. They come across as they are.
+- **AltTab:** about 1,160 pure tests and a scenario simulator (`TestInteractionModel`, `TestScenarioSimulator`, `RealWorldScenariosTests`) that replays event orderings, including traces captured from a real Mac. None touch the session. The ones for the code Glazier carries are in `Tests/WindowTrackingTests` and `Tests/SwitcherTests/Carried`. Its snapshot mode is the hands-off tool this project replaces with T3.
+- **Rectangle:** about 817 tests, but they run inside the app and read real settings and real screens. The maths Glazier has is ported so it takes settings and displays as values, with tests written against that.
+- **ISS:** four small pure suites. What Glazier carries of them is in `Tests/SpaceSwitchCoreTests`.
 
-## Open spikes
+## Questions about the tiers
 
-Each ends as a research entry with a clear yes or no. Status is tracked in `project/tasks/00-foundations.md` while the project runs.
+Each is answered in a research entry.
 
 | # | Question | Decides |
 | --- | --- | --- |

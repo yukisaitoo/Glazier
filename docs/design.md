@@ -2,8 +2,6 @@
 
 How Glazier should look, read and behave. The bar is Apple's own apps, and where Apple's are confusing, clearer than that.
 
-This file is a starting point written in Phase 0. Phase 1 fills in the settings layout and onboarding once there are renders to look at.
-
 ## Principles
 
 1. **It should feel built in.** Standard controls, system fonts, system colours, SF Symbols, the system's materials. No custom chrome where a standard control exists. A person who knows System Settings already knows Glazier's settings.
