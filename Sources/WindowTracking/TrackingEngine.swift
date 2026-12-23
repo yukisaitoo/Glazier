@@ -111,7 +111,7 @@ public enum TrackingEngine {
         }
         TrackingHooks.pictureArrived = { windowID in MainActor.assumeIsolated { onChange(.picture(windowID)) } }
         TrackingHooks.dockHoverChanged = { MainActor.assumeIsolated { onChange(.dockHover) } }
-        TrackingHooks.focusedWindowChanged = { _, _ in MainActor.assumeIsolated { onChange(.focus) } }
+        TrackingHooks.focusedWindowChanged = { MainActor.assumeIsolated { onChange(.focus) } }
         BackgroundWork.start()
         AXUIElement.setGlobalTimeout()
         WindowServerEvents.observe()

@@ -41,6 +41,10 @@ a modifier release can arrive before a trailing repaint, and must not commit the
 decision naming a window nobody tracks is dropped, never fabricated into one. Structural repairs are not
 claims about the user, so they are never gated, and they keep the coalesced repaint path.
 
+In Glazier the immediate repaint is not painted on the spot. The `applyFocus` that comes with every committed
+decision announces a focus change, and the open switcher is laid out again on the next turn of the main queue
+(`SwitcherRefreshPolicy`), where every other change is gathered for 50 ms.
+
 ## The removal repair
 
 **macOS never moves focus to another app because a window closed.** When the removed window held slot 0, the
