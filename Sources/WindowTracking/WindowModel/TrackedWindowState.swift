@@ -7,8 +7,8 @@ import Foundation
 /// (`held`), a borrowed Space (`spaceIsBorrowed`), the mirrored fullscreen flag (`isFullscreenMirrored`) —
 /// are first-class fields, so no kernel can read a synthetic fact as OS evidence. `genuineIsFullscreen` masks the
 /// mirrored copy for the projections that must see only OS evidence (`tabWindow` and `Windows.describedSurfaces`);
-/// `storedWindowState` keeps the mirrored value, so the filters treat a fullscreen window's background tabs as
-/// fullscreen. `TrackedWindowState.tabWindow` is the only projection to the tab kernels' `TabWindow`, forwarding
+/// `storedWindowState` keeps the mirrored value, so the phantom checks treat a fullscreen window's background tabs
+/// as fullscreen. `TrackedWindowState.tabWindow` is the only projection to the tab kernels' `TabWindow`, forwarding
 /// the hold and the borrow: the live `TabGroups` re-pick goes through it too, and a second copy would drift.
 struct TrackedWindow: Equatable {
     /// stable identity: "wid-N" for tracked windows, "pid-N" for an app's
@@ -20,8 +20,6 @@ struct TrackedWindow: Equatable {
     var size: CGSize?
     var position: CGPoint?
     var spaceIds = [UInt64]()               // CGSSpaceID === UInt64
-    var spaceIndexes = [Int]()              // SpaceIndex === Int
-    var isOnAllSpaces = false
     /// SYNTHETIC marker: `spaceIds` was COPIED from a tab sibling (the backfill onto background tabs; the
     /// borrow onto a representative that just backgrounded) rather than reported by CGS/WindowServer. A
     /// borrowed Space is OUR annotation, not evidence: rules that read "holds a Space" as "genuinely
@@ -127,14 +125,12 @@ struct TrackedWindow: Equatable {
     }
 
     /// The STORED kernel record: `isPhantom` carries the CGS latch and `isTabbed` is always false,
-    /// because both live facts are derived by whoever holds the tab registry — `TrackedWindowState` for the
-    /// reducer, the live `Window` for the shell. Feed this to `syncVerdict`; the derived record is
-    /// `TrackedWindowState.windowState(_:)` on one side and `Window.state` on the other.
+    /// because both live facts are derived by whoever holds the tab registry. Feed this to `syncVerdict`; the
+    /// record with both derived is `TrackedWindowState.windowState(_:)`.
     var storedWindowState: WindowState {
         WindowState(isPhantom: cgsPhantomLatch, isWindowlessApp: isWindowlessApp,
             isFullscreen: isFullscreen, isMinimized: isMinimized, isTabbed: false,
-            isOnAllSpaces: isOnAllSpaces, spaceIds: spaceIds, spaceIndexes: spaceIndexes,
-            lastFocusOrder: lastFocusOrder, creationOrder: creationOrder, title: title)
+            spaceIds: spaceIds, lastFocusOrder: lastFocusOrder, creationOrder: creationOrder, title: title)
     }
 
     /// DERIVED phantom verdict, computed at read time and never latched, so a window whose Space membership
@@ -160,17 +156,14 @@ struct TrackedWindow: Equatable {
         return PhantomWindowDetector.syncVerdict(storedWindowState, app, isOrderedIn: isOrderedIn, alpha: alpha)
     }
 
-    /// Writes a Space answer and what derives from it. Inactive tabs return no Space from
+    /// Writes a Space answer. Inactive tabs return no Space from
     /// `CGSCopySpacesForWindows`, so an empty answer falls back to `activeTabSpaces` (the active tab sibling's
     /// Spaces, nil when there is none or the answer must not borrow), MARKED borrowed. macOS bug: move a tab
     /// group to another Space and its other tabs stay on the old one, until the Dock focuses one and it
     /// teleports over; it behaves differently if the group was minimized after the move.
-    mutating func setSpaces(_ answer: [UInt64], activeTabSpaces: [UInt64]?, spaceIndexById: [UInt64: Int]) {
+    mutating func setSpaces(_ answer: [UInt64], activeTabSpaces: [UInt64]?) {
         let borrowed = answer.isEmpty ? activeTabSpaces ?? [] : []
-        let ids = answer.isEmpty ? borrowed : answer
-        spaceIds = ids
-        spaceIndexes = ids.compactMap { spaceIndexById[$0] }
-        isOnAllSpaces = ids.count > 1
+        spaceIds = answer.isEmpty ? borrowed : answer
         spaceIsBorrowed = !borrowed.isEmpty
     }
 
@@ -178,8 +171,6 @@ struct TrackedWindow: Equatable {
     /// evidence about this window.
     mutating func borrowSpaces(of source: TrackedWindow) {
         spaceIds = source.spaceIds
-        spaceIndexes = source.spaceIndexes
-        isOnAllSpaces = source.isOnAllSpaces
         spaceIsBorrowed = !source.spaceIds.isEmpty
     }
 }
@@ -401,8 +392,6 @@ struct TrackedWindowState: Equatable {
     var carried = Carried()
 
     var visibleSpaces = [UInt64]()
-    /// Space topology (`Spaces.idsAndIndexes`), for deriving `spaceIndexes` from `spaceIds`
-    var spaceIndexById = [UInt64: Int]()
     var frontmostPid: pid_t?
 
     // MARK: window access
@@ -457,8 +446,7 @@ struct TrackedWindowState: Equatable {
             groupFormedByTabCountOnly: table.groupId(of: wid).map { table.countOnlyGroups.contains($0) } ?? false)
     }
 
-    /// The reducer's derived record: patches `isTabbed` and `isPhantom` only, leaving `isHeldVisibleForTab` at
-    /// its default, so it is not the full `Window.state` record.
+    /// `storedWindowState` with `isTabbed` and `isPhantom` derived.
     func windowState(_ w: TrackedWindow) -> WindowState {
         var s = w.storedWindowState
         s.isTabbed = isTabbed(w)
@@ -638,8 +626,7 @@ struct TrackedWindowState: Equatable {
         let wasEmpty = before.isEmpty
         let wasPhantom = isPhantom(windows[i])
         windows[i].spaceMembershipObservation = .known(queried)
-        windows[i].setSpaces(queried, activeTabSpaces: activeTabSibling(of: windows[i])?.spaceIds,
-            spaceIndexById: spaceIndexById)
+        windows[i].setSpaces(queried, activeTabSpaces: activeTabSibling(of: windows[i])?.spaceIds)
         // A CGS verdict latched while this window's Spaces were briefly empty (mid Space-transition, e.g.
         // going fullscreen) is dropped once the window holds a Space again, a borrowed one included (see
         // WindowEventReducerPhantomSpecs.md); the live strong signal un-latches by
@@ -653,7 +640,7 @@ struct TrackedWindowState: Equatable {
     // MARK: Space-membership deltas
 
     /// Apply one 1325/1326 delta: mutate `spaceIds` directly
-    /// from the payload — no CGS re-query — and re-derive `spaceIndexes`/`isOnAllSpaces`. A 1325 is genuine
+    /// from the payload, with no CGS re-query. A 1325 is genuine
     /// CGS evidence, so it replaces a borrowed membership and clears the marker; a 1326 on a borrowed window is
     /// a no-op, because the lent Space was never in its genuine membership. A latch taken while the window was
     /// briefly Space-less is dropped once membership recovers. Returns whether the membership or its provenance
@@ -676,7 +663,7 @@ struct TrackedWindowState: Equatable {
             ids.remove(at: j)
         }
         windows[i].spaceMembershipObservation = .known(ids)
-        windows[i].setSpaces(ids, activeTabSpaces: nil, spaceIndexById: spaceIndexById)
+        windows[i].setSpaces(ids, activeTabSpaces: nil)
         // **Leaving every Space is leaving the screen, one-directional.** A window on no Space cannot be
         // composited on any display, so the ordered-in bit cannot still be true — and `PhantomWindowDetector`
         // reads that bit, so leaving it set would make a Space-less window claim to be on screen and exempt

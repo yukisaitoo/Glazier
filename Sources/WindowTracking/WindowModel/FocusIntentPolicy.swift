@@ -131,9 +131,8 @@ struct FocusIntentPolicy {
         do { return try read() } catch AxError.appUnresponsive { throw AxError.appUnresponsive } catch { return nil }
     }
 
-    /// A focus that this policy cannot re-assert took over: `Window.focus()` also lands on AltTab's own
-    /// window and on a windowless app, and neither is a wid this can front. Pending operations still have to
-    /// stop, so they are superseded with nothing to repair to.
+    /// A focus that this policy cannot re-assert took over: `Window.focus()` also lands on our own window,
+    /// which AppKit fronts. Pending operations still have to stop, so they are superseded with nothing to repair to.
     mutating func supersede() {
         current = nil
         awaited = nil

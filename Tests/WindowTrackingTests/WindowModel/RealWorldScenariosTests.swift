@@ -40,8 +40,8 @@ final class RealWorldScenariosTests: XCTestCase {
 
         func windowState() -> WindowState {
             WindowState(isPhantom: false, isWindowlessApp: false, isFullscreen: isFullscreen,
-                isMinimized: isMinimized, isTabbed: false, isOnAllSpaces: false, spaceIds: spaceIds,
-                spaceIndexes: [], lastFocusOrder: 0, creationOrder: 0, title: title)
+                isMinimized: isMinimized, isTabbed: false, spaceIds: spaceIds,
+                lastFocusOrder: 0, creationOrder: 0, title: title)
         }
     }
 
@@ -403,14 +403,13 @@ final class RealWorldScenariosTests: XCTestCase {
         let captured = [Self.finderTabLyingAboutItsWindowActiveA, Self.finderTabLyingAboutItsWindowActiveB]
             + Self.finderTabLyingAboutItsWindowTabsA + Self.finderTabLyingAboutItsWindowTabsB
         s.windows = captured.enumerated().map { i, c in
-            trackedWindow(c.wid, c.pid, c.title, order: i, spaceIds: c.spaceIds, spaceIndexes: [], size: c.size,
+            trackedWindow(c.wid, c.pid, c.title, order: i, spaceIds: c.spaceIds, size: c.size,
                 position: c.position)
         }
         s.apps[1357] = TrackedApp(state: ApplicationState(pid: 1357, bundleIdentifier: "com.apple.finder",
             localizedName: "Finder", isHidden: false), isActive: true)
         s.frontmostPid = 1357
         s.visibleSpaces = [3]
-        s.spaceIndexById = [3: 1]
         // what the AX-titles path had already worked out, correctly, before geometry ran (live: g2 and g4)
         _ = s.formGroup([Self.finderTabLyingAboutItsWindowActiveA.wid]
             + Self.finderTabLyingAboutItsWindowTabsA.map { $0.wid },

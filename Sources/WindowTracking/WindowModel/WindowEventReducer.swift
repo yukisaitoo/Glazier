@@ -1865,13 +1865,10 @@ enum WindowEventReducer {
             // Members linked by AX titles or the handover get the representative's Space too, marked borrowed
             // (`testClickingAnotherWindowWhileATabIsHeldKeepsItSeparate`). See TabGroupResolverSpecs.md
             // § "Every member of a group carries its Space".
-            if let repSpaces = state.window(repWid)?.spaceIds, !repSpaces.isEmpty {
+            if let shown = state.window(repWid), !shown.spaceIds.isEmpty {
                 for wid in remaining where wid != repWid {
                     guard let i = state.windowIndex(wid), state.windows[i].spaceIds.isEmpty else { continue }
-                    state.windows[i].spaceIds = repSpaces
-                    state.windows[i].spaceIndexes = repSpaces.compactMap { state.spaceIndexById[$0] }
-                    state.windows[i].isOnAllSpaces = repSpaces.count > 1
-                    state.windows[i].spaceIsBorrowed = true
+                    state.windows[i].borrowSpaces(of: shown)
                     effects.append(.updateScreenId(wid))
                 }
             }

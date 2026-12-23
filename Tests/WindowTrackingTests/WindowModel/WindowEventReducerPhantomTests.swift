@@ -36,7 +36,6 @@ final class WindowEventReducerPhantomTests: XCTestCase {
                                     localizedName: "Google Chrome", isHidden: false),
             isActive: false)
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1]
         s.frontmostPid = appIsActive ? Self.slackPid : nil
         return s
     }

@@ -22,7 +22,6 @@ final class WindowEventReducerFocusTests: XCTestCase {
             isActive: frontmost == Self.finderPid)
         s.frontmostPid = frontmost
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1]
         return s
     }
 
@@ -566,7 +565,7 @@ final class HeldGroupInheritanceTests: XCTestCase {
     private func finder(_ wid: CGWindowID, order: Int, spaceIds: [UInt64] = [1], pos: CGPoint = CGPoint(x: 10, y: 10),
                         orderedIn: Bool = true) -> TrackedWindow {
         var w = trackedWindow(wid, pid, Self.names[wid] ?? "x\(wid)", order: order, spaceIds: spaceIds,
-            spaceIndexes: spaceIds.map { _ in 1 }, position: pos, isOrderedIn: orderedIn)
+            position: pos, isOrderedIn: orderedIn)
         w.spaceMembershipObservation = spaceIds.isEmpty ? .unavailable : .known(spaceIds)
         return w
     }
@@ -578,7 +577,6 @@ final class HeldGroupInheritanceTests: XCTestCase {
             localizedName: "Finder", isHidden: false), isActive: true)
         s.frontmostPid = pid
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1]
         return s
     }
 
@@ -626,7 +624,7 @@ final class HeldGroupInheritanceTests: XCTestCase {
                .input(.spaceMembershipChanged(wid: 10, spaceId: 1, added: false, now: 1.02, inSpaceTransition: true)),
                .input(.attentionCommitted(wid: 20, observed: 20, at: 1.5))])
         XCTAssertNil(r.state.groups.groupId(of: 20))
-        r.run([.setSpaces(visible: [2], index: (2, 2)),
+        r.run([.setSpaces(visible: [2]),
                .input(.spaceMembershipChanged(wid: 10, spaceId: 2, added: true, now: 1.8, inSpaceTransition: true)),
                .input(.windowServerStateRead([WsWindowSnapshot(wid: 10, position: .zero, size: CGSize(width: 1440, height: 900),
                    isFullscreen: true, isVisible: true)])),

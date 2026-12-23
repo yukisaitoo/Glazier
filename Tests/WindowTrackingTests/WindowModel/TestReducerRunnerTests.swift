@@ -14,7 +14,7 @@ final class TestReducerRunnerTests: XCTestCase {
                         spaceIds: [UInt64] = [], spaceIsBorrowed: Bool = false,
                         lastFocusOrder: Int = 0) -> TrackedWindow {
         TrackedWindow(id: "wid-\(wid)", wid: wid, pid: pid, title: title, size: size, position: position,
-            spaceIds: spaceIds, spaceIndexes: [], isOnAllSpaces: false, spaceIsBorrowed: spaceIsBorrowed,
+            spaceIds: spaceIds, spaceIsBorrowed: spaceIsBorrowed,
             isFullscreen: false, isFullscreenMirrored: false, isMinimized: false,
             isWindowlessApp: false, cgsPhantomLatch: false, lastFocusOrder: lastFocusOrder,
             creationOrder: Int(wid), hasThumbnail: true)
@@ -26,7 +26,6 @@ final class TestReducerRunnerTests: XCTestCase {
         s.apps[500] = TrackedApp(state: ApplicationState(pid: 500, bundleIdentifier: "com.apple.Terminal",
             localizedName: "Terminal", isHidden: false), isActive: true)
         s.visibleSpaces = [3]
-        s.spaceIndexById = [3: 1]
         s.frontmostPid = frontmostPid
         return s
     }
@@ -203,7 +202,6 @@ final class TestReducerRunnerTests: XCTestCase {
         s.apps[1] = TrackedApp(state: ApplicationState(pid: 1, bundleIdentifier: "com.apple.finder",
             localizedName: "Finder", isHidden: false), isActive: true)
         s.visibleSpaces = [100]
-        s.spaceIndexById = [1: 1, 100: 2]
         s.frontmostPid = 1
         let harness = TestReducerRunner(initial: s)
         harness.run([
@@ -358,7 +356,6 @@ final class TestReducerRunnerTests: XCTestCase {
             win(75934, size: fs, spaceIds: [4594], fullscreen: true, focus: 1),   // a SEPARATE window, same frame
         ]
         s.visibleSpaces = [5335]
-        s.spaceIndexById = [5335: 3, 4594: 2, 3628: 1]
         let harness = TestReducerRunner(initial: s)
         harness.run([
             // 19:36:51.242 the burst's tabs churn as untracked wids on the fullscreen Space
@@ -391,7 +388,7 @@ final class TestReducerRunnerTests: XCTestCase {
                      borrowed: Bool = false, fullscreen: Bool = false, leftSpace: UInt64? = nil,
                      focus: Int = 0, title: String = "lwouis") -> TrackedWindow {
         TrackedWindow(id: "wid-\(wid)", wid: wid, pid: pid, title: title, size: size, position: position,
-            spaceIds: spaceIds, spaceIndexes: [], isOnAllSpaces: false, spaceIsBorrowed: borrowed,
+            spaceIds: spaceIds, spaceIsBorrowed: borrowed,
             isFullscreen: fullscreen, isFullscreenMirrored: false, isMinimized: false,
             isWindowlessApp: false, cgsPhantomLatch: false, lastLeftSpaceId: leftSpace, lastFocusOrder: focus,
             creationOrder: Int(wid), hasThumbnail: true)
@@ -412,7 +409,6 @@ final class TestReducerRunnerTests: XCTestCase {
             win(2, size: fs, spaceIds: [100], fullscreen: true, focus: 0),     // the rep; its 1326 is next
         ]
         s.visibleSpaces = [100]
-        s.spaceIndexById = [1: 1, 100: 2]
         s.formGroup([2, 1], representative: 2, reason: "fixture")
         let harness = TestReducerRunner(initial: s)
         // the Space switch takes the fullscreen window off its Space for a beat
@@ -432,7 +428,6 @@ final class TestReducerRunnerTests: XCTestCase {
             win(2, size: fs, spaceIds: [100], fullscreen: true, focus: 0),
         ]
         s.visibleSpaces = [100]
-        s.spaceIndexById = [1: 1, 100: 2]
         s.formGroup([2, 1], representative: 2, reason: "fixture")
         let harness = TestReducerRunner(initial: s)
         harness.run([.input(.spaceMembershipChanged(wid: 2, spaceId: 100, added: false, now: 100.0,
@@ -452,7 +447,6 @@ final class TestReducerRunnerTests: XCTestCase {
             win(11, size: CGSize(width: 900, height: 600), spaceIds: [1], borrowed: true, focus: 1),
         ]
         s.visibleSpaces = [1, 100]
-        s.spaceIndexById = [1: 1, 100: 2]
         s.formGroup([10, 11], representative: 10, reason: "fixture")
         let harness = TestReducerRunner(initial: s)
         harness.run([
@@ -491,7 +485,6 @@ final class TestReducerRunnerTests: XCTestCase {
             win(141, size: fs, spaceIds: [], fullscreen: true, focus: 2),
         ]
         s.visibleSpaces = [22]
-        s.spaceIndexById = [22: 1]
         let harness = TestReducerRunner(initial: s)
         // The AX scan discovers the switched-to "Movies" tab: tracked at the BACK of the MRU, on the
         // fullscreen Space, with NO preceding focus / create / Space-join event to have fronted it.
@@ -522,7 +515,6 @@ final class TestReducerRunnerTests: XCTestCase {
             win(21, size: CGSize(width: 1017, height: 565), spaceIds: [], focus: 1, title: "Documents"),
         ]
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1]
         let harness = TestReducerRunner(initial: s)
         // 20 is the selected tab, and its read is what says WHICH element this group is
         harness.run([.input(.titleAndTabsRead(wid: 20, tabTitles: ["1. bash", "2. ssh"], tabGroupToken: 4242,
@@ -716,7 +708,6 @@ final class TestReducerRunnerTests: XCTestCase {
             win(21, size: sz, spaceIds: [], focus: 1, title: "Documents — -zsh — 140×35"),
         ]
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1]
         s.formGroup([20, 21], representative: 20, reason: "fixture")
         let harness = TestReducerRunner(initial: s)
         harness.run([.input(.titleAndTabsRead(wid: 20, tabTitles: ["nothing", "matches"], tabGroupToken: nil, reconcileTabs: true,
@@ -745,7 +736,6 @@ final class TestReducerRunnerTests: XCTestCase {
         s.windows[1].isOrderedIn = true
         s.windows[2].isFullscreenMirrored = true      // its fullscreen flag is MIRRORED from 30, not its own
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1, 100: 2]
         s.formGroup([30, 21], representative: 30, reason: "fixture")
         s.groups.recordToken(7, for: 30)
         s.groups.recordToken(42, for: 20)
@@ -779,7 +769,6 @@ final class TestReducerRunnerTests: XCTestCase {
         s.windows[0].isOrderedIn = true
         s.windows[2].isFullscreenMirrored = true
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1, 100: 2]
         s.formGroup([30, 21], representative: 30, reason: "fixture")
         let harness = TestReducerRunner(initial: s)
         harness.run([
@@ -1071,13 +1060,12 @@ final class TestReducerRunnerTests: XCTestCase {
         var s = state(windows: [rep, tab])
         s.formGroup([100, 101], representative: 100, reason: "test")
         s.visibleSpaces = [2]
-        s.spaceIndexById = [1: 1, 2: 2]
         let harness = TestReducerRunner(initial: s)
         harness.run([
             .input(.spaceMembershipChanged(wid: 200, spaceId: 2, added: true, now: 10.0, inSpaceTransition: false)),
             .input(.windowOrderedOut(wid: 100, inSpaceTransition: false)),
             .input(.spaceMembershipChanged(wid: 100, spaceId: 2, added: false, now: 10.01, inSpaceTransition: false)),
-            .setSpaces(visible: [1], index: (1, 1)),
+            .setSpaces(visible: [1]),
             .input(.windowCreated(wid: 300, now: 10.1, inSpaceTransition: false)),
             .input(.spaceMembershipChanged(wid: 200, spaceId: 2, added: false, now: 10.2, inSpaceTransition: false)),
             .track(window(300, size: CGSize(width: 600, height: 400), position: CGPoint(x: 40, y: 40), spaceIds: [1])),

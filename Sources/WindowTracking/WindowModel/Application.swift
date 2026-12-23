@@ -143,9 +143,4 @@ class Application: NSObject {
         Logger.debug { "windowless - \(self.localizedName ?? "?") pid=\(self.pid)" }
         TrackingHooks.windowsChanged([], false)
     }
-
-    /// `hide` and `unhide` return false when the request could not be sent.
-    func hideOrShow() {
-        if !(runningApplication.isHidden ? runningApplication.unhide() : runningApplication.hide()) { NSSound.beep() }
-    }
 }

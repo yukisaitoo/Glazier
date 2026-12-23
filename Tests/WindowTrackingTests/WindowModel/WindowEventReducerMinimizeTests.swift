@@ -30,7 +30,6 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
             isActive: frontmost == Self.finderPid)
         s.frontmostPid = frontmost
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1]
         return s
     }
 

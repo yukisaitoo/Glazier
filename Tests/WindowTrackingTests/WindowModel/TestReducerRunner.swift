@@ -29,7 +29,7 @@ final class TestReducerRunner {
         /// the shell's frontmost-app pid changing
         case setFrontmost(pid: pid_t?)
         /// ambient Space topology the reducer reads but doesn't own (a fullscreen transition / Space switch)
-        case setSpaces(visible: [UInt64], index: (UInt64, Int))
+        case setSpaces(visible: [UInt64])
         /// A window capture landed: the shell now has pixels for this wid. Modelled because the tile falls
         /// back to the app ICON whenever `thumbnail == nil`, so a tile handed to a window whose capture
         /// hasn't landed visibly flashes — which is a defect the user sees even when the tile itself never
@@ -98,9 +98,8 @@ final class TestReducerRunner {
         case .setFrontmost(let pid):
             state.frontmostPid = pid
             checkInvariants(context: "setFrontmost \(pid.map(String.init) ?? "nil")", checkConvergence: false)
-        case .setSpaces(let visible, let index):
+        case .setSpaces(let visible):
             state.visibleSpaces = visible
-            state.spaceIndexById[index.0] = index.1
         case .thumbnailCaptured(let wid):
             if let i = state.windowIndex(wid) { state.windows[i].hasThumbnail = true }
         case .input(let input):
@@ -401,11 +400,11 @@ extension TrackedWindowState {
 
 /// The shared `TrackedWindow` fixture for the reducer tests: an ordinary visible window with a thumbnail.
 func trackedWindow(_ wid: CGWindowID, _ pid: pid_t, _ title: String? = nil, order: Int, isMinimized: Bool = false,
-                   spaceIds: [UInt64] = [1], spaceIndexes: [Int] = [1],
+                   spaceIds: [UInt64] = [1],
                    size: CGSize? = CGSize(width: 800, height: 600), position: CGPoint? = CGPoint(x: 10, y: 10),
                    cgsPhantomLatch: Bool = false, isOrderedIn: Bool = false, creationOrder: Int? = nil) -> TrackedWindow {
     TrackedWindow(id: "wid-\(wid)", wid: wid, pid: pid, title: title ?? "w\(wid)", size: size, position: position,
-        spaceIds: spaceIds, spaceIndexes: spaceIndexes, isMinimized: isMinimized, cgsPhantomLatch: cgsPhantomLatch,
+        spaceIds: spaceIds, isMinimized: isMinimized, cgsPhantomLatch: cgsPhantomLatch,
         isOrderedIn: isOrderedIn, lastFocusOrder: order, creationOrder: creationOrder ?? Int(wid), hasThumbnail: true)
 }
 

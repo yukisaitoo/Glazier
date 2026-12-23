@@ -127,10 +127,8 @@ final class TestScenarioSimulator {
         model.seed(preexisting)
         var s = TrackedWindowState()
         s.visibleSpaces = [model.windowedSpace]
-        s.spaceIndexById = [model.windowedSpace: 1]
         // A pre-existing fullscreen window's Space is part of the topology AltTab reads at launch, even
         // though no transition of ours ever created it.
-        for w in model.world where w.isFullscreen { s.spaceIndexById[w.space] = 2 }
         runner = TestReducerRunner(initial: s)
     }
 

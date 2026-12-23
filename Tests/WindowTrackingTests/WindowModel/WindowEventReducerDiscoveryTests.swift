@@ -145,14 +145,13 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
             bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false), isActive: true)
         state.frontmostPid = Self.finderPid
         state.visibleSpaces = [1]
-        state.spaceIndexById = [1: 1]
         reduce(&state, 1, .windowCreated(wid: Self.incoming, now: 1, inSpaceTransition: false))
         reduce(&state, 1.01, .spaceMembershipChanged(wid: Self.incoming, spaceId: 1, added: true, now: 1.01,
                                                      inSpaceTransition: false))
         reduce(&state, 1.02, .spaceMembershipChanged(wid: Self.outgoing, spaceId: 1, added: false, now: 1.02,
                                                      inSpaceTransition: false))
         state.windows.append(trackedWindow(Self.incoming, Self.finderPid, order: state.windows.count,
-            spaceIds: spaceIds, spaceIndexes: spaceIds.map { _ in 1 }, isOrderedIn: !spaceIds.isEmpty))
+            spaceIds: spaceIds, isOrderedIn: !spaceIds.isEmpty))
         return state
     }
 

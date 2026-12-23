@@ -15,13 +15,12 @@ final class WindowEventReducerSpaceTests: XCTestCase {
     private func state() -> TrackedWindowState {
         var s = TrackedWindowState()
         s.windows = [trackedWindow(Self.widA, Self.pid, order: 0),
-                     trackedWindow(Self.widB, Self.pid, order: 1, spaceIds: [2], spaceIndexes: [2])]
+                     trackedWindow(Self.widB, Self.pid, order: 1, spaceIds: [2])]
         s.apps[Self.pid] = TrackedApp(
             state: ApplicationState(pid: Self.pid, bundleIdentifier: "com.apple.TextEdit",
                                     localizedName: "TextEdit", isHidden: false),
             isActive: true)
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1, 2: 2]
         s.frontmostPid = Self.pid
         return s
     }
@@ -245,17 +244,16 @@ final class WindowEventReducerSpaceTests: XCTestCase {
     /// waiting for its own capture, must not borrow its pixels.
     func testARepresentativeDoesNotBorrowTheThumbnailOfAMemberThatLeft() {
         let frame = (size: CGSize(width: 1440, height: 900), position: CGPoint.zero)
-        var rep = trackedWindow(1, Self.pid, order: 0, spaceIds: [2], spaceIndexes: [2],
+        var rep = trackedWindow(1, Self.pid, order: 0, spaceIds: [2],
             size: frame.size, position: frame.position, isOrderedIn: true)
         rep.isFullscreen = true
         rep.hasThumbnail = false
-        var departed = trackedWindow(2, Self.pid, order: 1, spaceIds: [3], spaceIndexes: [3],
+        var departed = trackedWindow(2, Self.pid, order: 1, spaceIds: [3],
             size: frame.size, position: frame.position)
         departed.isFullscreen = true
         var s = state()
         s.windows = [rep, departed]
         s.visibleSpaces = [2]
-        s.spaceIndexById = [2: 2, 3: 3]
         s.formGroup([2, 1], representative: 1, reason: "fixture")
         let effects = WindowEventReducer.reconcile(&s)
         XCTAssertNil(s.groups.groupId(of: 2), "precondition: normalize unlinked the departed member")

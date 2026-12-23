@@ -368,7 +368,7 @@ struct TestInteractionModel {
         // Space — a model artefact that produces app-looking failures.
         if currentVisibleSpace != windowedSpace {
             currentVisibleSpace = windowedSpace
-            e.ordered = [.setSpaces(visible: [windowedSpace], index: (windowedSpace, 1))]
+            e.ordered = [.setSpaces(visible: [windowedSpace])]
         }
         e.ordered += appSteps(pid) + [.input(.windowCreated(wid: wid, now: tick(), inSpaceTransition: false))]
         e.readUnits = [[.track(trackedWindow(identity: identity, wid: wid, spaceIds: [windowedSpace])),
@@ -480,7 +480,7 @@ struct TestInteractionModel {
         currentVisibleSpace = space
         let activeWid = world[wi].activeWid
         var e = ActionEvents()
-        e.ordered = [.setSpaces(visible: [space], index: (space, 2))]
+        e.ordered = [.setSpaces(visible: [space])]
             + appSteps(world[wi].pid)
             + [.input(.windowServerStateRead([wsSnapshot(wi, isMinimized: false)])),
                .input(.spaceMembershipChanged(wid: activeWid, spaceId: space, added: true, now: tick(), inSpaceTransition: false)),
@@ -513,14 +513,14 @@ struct TestInteractionModel {
         // the viewport changes. Emitting the transient for them would claim a live window left its Space, and
         // the app would rightly hide it.
         guard world[wi].isFullscreen else {
-            e.ordered = [.setSpaces(visible: [space], index: (space, 1))]
+            e.ordered = [.setSpaces(visible: [space])]
                 + appSteps(world[wi].pid) + [.input(.windowFocused(wid: activeWid, now: tick()))]
             return e
         }
         transitioningIdentities.insert(world[wi].identity)
         e.ordered = [.input(.spaceMembershipChanged(wid: activeWid, spaceId: space, added: false,
                 now: tick(), inSpaceTransition: false)),
-            .setSpaces(visible: [space], index: (space, 2))]
+            .setSpaces(visible: [space])]
             + appSteps(world[wi].pid)
         // moving to a Space focuses the window there: an 808, which moves no MRU rank (see "Holes in
         // coverage" in TestScenarioSimulatorSpecs.md)
@@ -643,7 +643,7 @@ struct TestInteractionModel {
         let title = composedWindowTitles ? tabTitle + Self.windowTitleSuffix : tabTitle
         let frame = w.frame(of: wid)
         return TrackedWindow(id: "wid-\(wid)", wid: wid, pid: w.pid, title: title,
-            size: frame.size, position: frame.position, spaceIds: spaceIds, spaceIndexes: [], isOnAllSpaces: false,
+            size: frame.size, position: frame.position, spaceIds: spaceIds,
             spaceIsBorrowed: false, isFullscreen: isFullscreen ?? w.isFullscreen, isFullscreenMirrored: false,
             isMinimized: w.isMinimized, isWindowlessApp: false, cgsPhantomLatch: false,
             // A brand-new window has NO pixels yet — its capture lands later, as its own read.
