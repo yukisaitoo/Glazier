@@ -58,6 +58,15 @@ The CGEvent types, fields and phase values that Space switching uses (types 29 a
 | Window server notification numbers | 804, 806, 807, 808, 811, 815, 816, 1325, 1326, 1329, 1401 | AltTab `windowserver/WsNotification.swift` |
 | Dock window layers | 18 and 20, used to detect Mission Control | ISS `OverlayDetectionTests.swift:5-7`. Captured on macOS 26.2, not rechecked on 27. With Mission Control closed, `scripts/doctor.sh` on macOS 27.2.1 found no on-screen window owned by "Dock" on one run and two at layer -2147483603 on a later run the same day. ISS's tests expect one "wallpaper" Dock window per display at layer -2147483624, which was not seen. Not looked at with Mission Control open. |
 
+## An Accessibility element holds its ID at offset 0x20
+
+- **Rule:** The private struct behind an `AXUIElement` has a pointer to a CFData at offset 0x20, and the first 8 bytes of that data are the element's ID in its app. Nothing public gives this ID. A moved layout is not detected when it is read: it shows as a wrong ID, or as a crash in `CFGetTypeID` or in a retain.
+- **Evidence:** `AltTab: src/macos/api-wrappers/AXUIElement.swift` (`id`).
+- **How verified:** `VERIFIED (test: AXUIElementTests.theIdReadFromAnElementIsTheOneItWasMadeWith)`. It makes an element from a token with a known ID and reads the ID back. An element that an app answered with is of the same type, but was not part of the test.
+- **Verified on:** macOS 27.2.1, 2026-12-23.
+- **Recheck when:** any macOS update.
+- **Relied on by:** `WindowTracking` (`AXUIElement.id`), to start a search for an app's windows near the ones it knows, and to tell tab groups apart.
+
 ## Undocumented but not private
 
 | What | Used by |

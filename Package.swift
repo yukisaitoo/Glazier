@@ -68,7 +68,7 @@ let package = Package(
         .testTarget(name: "SpaceSwitchingTests", dependencies: ["SpaceSwitching", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict),
         .testTarget(name: "ExceptionCatcherTests", dependencies: ["ExceptionCatcher"], swiftSettings: strict),
-        .testTarget(name: "WindowTrackingTests", dependencies: ["WindowTracking"], swiftSettings: carriedOver)
+        .testTarget(name: "WindowTrackingTests", dependencies: ["WindowTracking", "PrivateAPI"], swiftSettings: carriedOver)
     ],
     swiftLanguageModes: [.v6]
 )
