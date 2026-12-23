@@ -58,9 +58,7 @@ public final class SpaceSwitcher {
     }
 
     public func switchSpace(_ direction: Direction) {
-        // The user is going somewhere themselves: a window picked a moment ago is not to pull them back.
-        _ = jumps.effect(of: .cancelled)
-        waitingJump = nil
+        cancelJump()
         let direction = direction == .left ? SSCDirectionLeft : SSCDirectionRight
         // A switch the core declines (at the last Space, or while the one before is still landing) stays silent.
         taps.perform { _ = ssc_switch(direction) }
@@ -74,12 +72,11 @@ public final class SpaceSwitcher {
     /// Takes the display of a tracked window straight to the window's Space, with no animation, and then runs
     /// `focus`. Runs `focus` at once when `SpaceJumpResolver` finds nothing to jump to, and when macOS lacks the
     /// calls: focusing the window then makes macOS slide to it. `focus` never runs for a jump that a newer one, or
-    /// the user's own switch, has overtaken.
+    /// a switch the user made with this app's shortcuts or its trackpad swipe, has overtaken.
     /// See docs/research/spaces.md "A Space can be made current with three SkyLight operations".
     public func jump(to windowID: CGWindowID, then focus: @escaping @MainActor () -> Void) {
         // A pick that needs no jump is focused at once, so an older jump still waiting must not focus after it.
-        _ = jumps.effect(of: .cancelled)
-        waitingJump = nil
+        cancelJump()
         guard DirectSpaceSwitchCallsAreAvailable(), let window = Desktop.window(windowID),
             let jump = SpaceJumpResolver.jump(
                 to: window, rows: Desktop.spaceRows(), settings: settings, isGestureUp: MissionControl.gesture() != .none),
@@ -89,6 +86,19 @@ public final class SpaceSwitcher {
         onWillSwitch()
         waitingJump = WaitingJump(jump: jump, focus: focus)
         run(jumps.effect(of: .switched))
+    }
+
+    /// The user is going somewhere themselves: a window picked a moment ago is not to pull them back.
+    private func cancelJump() {
+        _ = jumps.effect(of: .cancelled)
+        waitingJump = nil
+    }
+
+    /// The core posted a switch at `time`. This is heard later, on the main thread, and a window picked in between is
+    /// the user's newer wish.
+    fileprivate func switchWasPosted(at time: ContinuousClock.Instant) {
+        if let waitingJump, waitingJump.start < time { cancelJump() }
+        onWillSwitch()
     }
 
     private func run(_ effect: SpaceJumpPolicy.Effect?) {
@@ -163,12 +173,13 @@ public final class SpaceSwitcher {
 // class, so that Swift does not take them for main-actor code.
 
 private func coreWillSwitch() {
-    if checksMissionControl { switchStart = (ContinuousClock.now, MissionControlLook()) }
+    let posted = ContinuousClock.now
+    if checksMissionControl { switchStart = (posted, MissionControlLook()) }
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
             // Queued before the Dock has acted on the swipe, so the model hears of the switch before any of its windows move.
             Desktop.spaceSwitchPosted()
-            SpaceSwitcher.active?.onWillSwitch()
+            SpaceSwitcher.active?.switchWasPosted(at: posted)
         }
     }
 }

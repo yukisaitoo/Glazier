@@ -50,7 +50,8 @@ public final class DockPreviews {
         screenObservation = nil
         desktop.watchDockHover(false)
         showWork?.cancel()
-        (showWork, hoverStart, dismissed) = (nil, nil, nil)
+        // Before the panel goes: `panelDidHide` takes an app that is `shown` for dismissed.
+        (showWork, hoverStart, shown, dismissed) = (nil, nil, nil, nil)
         presenter.hide()
         stopWatchingPointer()
         desktop.setPictureMaxPixelSize(.dockPreviews, .zero)

@@ -10,7 +10,8 @@ public struct SpaceJumpPolicy: Equatable, Sendable {
         case spaceChanged
         /// The timer `startTimer` asked for has fired.
         case timerFired(Int)
-        /// The user switched Space themselves: the picked window is not to pull them back.
+        /// The user switched Space through this app, or picked another window: the picked window is not to pull them back.
+        /// A switch macOS makes by itself is only heard of as `spaceChanged`.
         case cancelled
     }
 
