@@ -41,11 +41,28 @@ struct AppExceptionRow: Identifiable, Equatable {
         }
     }
 
-    /// The app's name as Finder shows it. An entry that stands for several apps, or for one that is not
-    /// installed, is shown by its bundle ID.
+    /// The app's name as Finder shows it, or else the name it is known by. An app the user added and has since
+    /// removed from the Mac is shown by its bundle ID.
     @MainActor var name: String {
-        appURL.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? id
+        guard let appURL else { return Self.knownNames[id] ?? id }
+        return FileManager.default.displayName(atPath: appURL.path).replacingOccurrences(of: ".app", with: "")
     }
+
+    /// The names of the apps on the built-in list that do not come with macOS. They are not kept in `AppException`,
+    /// which is what gets stored and compared with that list.
+    static let knownNames = [
+        // Microsoft Remote Desktop until 2024. The bundle ID is still the old one.
+        "com.microsoft.rdc.macos": "Windows App",
+        "com.teamviewer.TeamViewer": "TeamViewer",
+        "org.virtualbox.app.VirtualBoxVM": "VirtualBox",
+        // The beginning of the bundle IDs of several apps, so it is never found as an installed one.
+        "com.parallels.": "Parallels",
+        "com.citrix.XenAppViewer": "Citrix XenApp Viewer",
+        "com.citrix.receiver.icaviewer.mac": "Citrix Viewer",
+        "com.nicesoftware.dcvviewer": "Amazon DCV",
+        "com.vmware.fusion": "VMware Fusion",
+        "com.utmapp.UTM": "UTM"
+    ]
 
     @MainActor var icon: NSImage {
         appURL.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? NSWorkspace.shared.icon(for: .applicationBundle)

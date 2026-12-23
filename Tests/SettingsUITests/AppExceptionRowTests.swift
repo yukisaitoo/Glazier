@@ -27,6 +27,18 @@ import Testing
         #expect(row?.summary == "Hidden, No Dock preview")
     }
 
+    @Test func everyBuiltInAppThatDoesNotComeWithMacOSHasAName() {
+        let others = AppException.builtIn.map(\.bundleIdentifier).filter { !$0.hasPrefix("com.apple.") }
+        #expect(Set(others) == Set(AppExceptionRow.knownNames.keys))
+        #expect(Set(AppExceptionRow.knownNames.values).count == others.count)
+    }
+
+    @MainActor
+    @Test func anAppThatIsNotInstalledAndNotKnownIsShownByItsBundleID() {
+        #expect(AppExceptionRow(exception: AppException(bundleIdentifier: "com.example.gone")).name == "com.example.gone")
+        #expect(AppExceptionRow(exception: AppException(bundleIdentifier: "com.parallels.")).name == "Parallels")
+    }
+
     @Test func anAppAddedIsListedThoughItHasNoRuleYet() {
         let added = AppExceptionRow.adding("com.example.new", to: AppException.builtIn)
         #expect(AppExceptionRow.rows(for: added).last?.id == "com.example.new")
