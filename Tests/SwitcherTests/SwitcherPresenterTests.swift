@@ -45,6 +45,17 @@ import Testing
         #expect(SwitcherPresenter.picture(nil, windowSize: .zero, awaitsPictures: true) == .icon)
     }
 
+    @Test func thePanelWaitsForTheWindowsThatCanHaveDrawnSomethingNew() {
+        func window(_ id: CGWindowID, isMinimized: Bool = false, isOfHiddenApp: Bool = false) -> DesktopWindow {
+            DesktopWindow(
+                id: id, processID: 1, bundleIdentifier: nil, appName: nil, title: "", frame: nil, spaceIDs: [1],
+                isMinimized: isMinimized, isFullscreen: false, isOfHiddenApp: isOfHiddenApp, isInactiveTab: false,
+                focusRank: 0, creationOrder: 0)
+        }
+        let inView = [window(1), window(2, isMinimized: true), window(3, isOfHiddenApp: true), window(4)]
+        #expect(SwitcherPresenter.awaited(inView) == [1, 4])
+    }
+
     @Test func aPanelLargerThanTheDisplayStartsAtItsCorner() {
         let frame = SwitcherPresenter.frame(ofPanel: CGSize(width: 2000, height: 1200), on: main, mainHeight: 1050)
         #expect(frame.minX == 0)

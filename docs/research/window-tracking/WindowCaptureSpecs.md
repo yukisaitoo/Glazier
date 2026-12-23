@@ -61,12 +61,16 @@ because the screenshot API fails when their Space is inactive.
   the selected window (the one the user is on) first, then the rest in tile order, so that window is captured
   first, unless ScreenCaptureKit doesn't know it yet (a new window waits for discovery behind the known ones) or
   its per-window 200ms throttle defers it.
-- The switcher is ordered front and key at the press but stays invisible until that window's capture lands, at
-  most 100ms, so keys pressed meanwhile reach it. A window that kept changing while
+- The switcher is ordered front and key at the press but stays invisible until a capture of every window in view
+  has landed, at most 300ms, so keys pressed meanwhile reach it. A window that kept changing while
   the switcher was closed (a playing video) would otherwise open on the frame from the last summon and then
-  jump. It shows at once when that window isn't sent for capture (windowless app, no Screen Recording, screen
-  locked, mid-restore). A partial frame that is refused doesn't count; the timeout shows it. A summon right after
-  a switch still waits, though the throttle may hold its capture back: the owner prefers the wait to a frame jump.
+  jump. The fork waits for the selected window only, at most 100ms. Minimised windows and those of hidden apps are
+  captured and not waited for. It shows at once when nothing it would wait for is sent for capture (no Screen
+  Recording, screen locked, mid-restore). A partial frame that is refused doesn't count; the timeout shows it. A
+  summon right after a switch still waits, though the throttle may hold a capture back: the owner prefers the wait
+  to a frame jump.
+- The timings are those under "Dock previews": about 45ms for the first and 40ms for each further one, so 300ms is
+  room for some six windows.
 - Released before then, the switcher never appears; the focus still happens.
 - Captures landing after the switcher is shown replace the tile's image at once, with no transition.
 

@@ -225,7 +225,7 @@ public final class WindowSwitcher {
         SwitcherListResolver.list(of: desktop.windows(), exceptions: settings.exceptions)
     }
 
-    /// The picture the invisible panel waits for is shown at once.
+    /// A picture that lands while the panel is still invisible is the presenter's to show.
     private func desktopChanged(_ change: DesktopChange) {
         if case .picture(let windowID) = change, presenter.pictureArrived(of: windowID) { return }
         guard policy.isOpen else { return }

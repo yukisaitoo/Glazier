@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// What a Dock preview is still waiting for before it shows an app's windows.
+/// What the switcher or a Dock preview is still waiting for before it shows its windows.
 struct PreviewWait: Equatable {
     enum Item: Hashable {
         /// A fresh picture of this window.

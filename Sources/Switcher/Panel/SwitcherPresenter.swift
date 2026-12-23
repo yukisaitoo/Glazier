@@ -11,10 +11,10 @@ final class SwitcherPresenter {
     /// the panel goes.
     var onPointerMap: (PointerMap) -> Void = { _ in }
 
-    /// How long the panel waits, invisible, for a fresh picture of the selected window before it shows with
-    /// the picture it has. One capture takes about 66 ms.
-    /// See docs/research/window-tracking/WindowCaptureSpecs.md "Summon".
-    static let pictureWait = DispatchTimeInterval.milliseconds(100)
+    /// The longest the panel waits, invisible, for fresh pictures of the windows in view before it shows with the
+    /// pictures it has. One picture lands in about 45 ms, and more take about 40 ms each, so this is room for some
+    /// six. See docs/research/window-tracking/WindowCaptureSpecs.md "Summon".
+    static let longestWait = DispatchTimeInterval.milliseconds(300)
 
     private let desktop: SwitcherDesktop
     private let grid = TileGridView()
@@ -29,10 +29,8 @@ final class SwitcherPresenter {
     private var panelOrigin = CGPoint.zero
     /// True from `show` until the panel is let go.
     private var isShowing = false
-    /// Counts the showings, so that a wait begun in one leaves the next alone.
-    private var showing = 0
-    /// The window whose fresh picture the invisible panel is waiting for.
-    private var awaitedPicture: CGWindowID?
+    /// The fresh pictures the invisible panel is waiting for.
+    private var wait = PreviewWait()
 
     init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
         (self.settings, self.desktop) = (settings, desktop)
@@ -53,39 +51,46 @@ final class SwitcherPresenter {
         metrics = metrics(on: display)
         selection = SwitcherSelection()
         isShowing = true
-        showing += 1
         grid.restHover()
         panel.present(at: fill(windows, hasFrontmostApp: hasFrontmostApp), isDark: isDark)
-        revealOnceThePictureIsFresh()
+        revealOnceThePicturesAreFresh()
     }
 
-    /// A window that kept changing while the switcher was closed would open on the picture from last time and
-    /// then jump. The one most likely to have changed is the one the user is on, which is the selected one, so
-    /// it is captured first and the panel stays invisible until its picture lands, or `pictureWait` has passed.
-    /// The panel has the keyboard meanwhile.
-    private func revealOnceThePictureIsFresh() {
+    /// A window that kept changing while the switcher was closed, as one that plays a video does, would open on the
+    /// picture from last time and then jump. So the panel stays invisible until the pictures in view are fresh, or
+    /// `longestWait` has passed. It has the keyboard meanwhile. The window the user is on is captured first: it is
+    /// the likeliest to have changed, should the time run out.
+    private func revealOnceThePicturesAreFresh() {
         let ids = list.map(\.id), selected = selectedWindow?.id
         let order = selected.map { first in [first] + ids.filter { $0 != first } } ?? ids
-        let sent = desktop.capturePictures(order, Set(grid.tilesInView.map { ids[$0] }))
-        guard let selected, sent.contains(selected) else { return panel.reveal() }
-        awaitedPicture = selected
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pictureWait) { [showing] in
-            MainActor.assumeIsolated {
-                guard self.isShowing, self.showing == showing, self.awaitedPicture != nil else { return }
-                self.awaitedPicture = nil
-                self.panel.reveal()
-            }
+        let wanted = Self.awaited(grid.tilesInView.map { list[$0] })
+        let awaited = desktop.capturePictures(order, wanted).intersection(wanted)
+        guard !awaited.isEmpty else { return panel.reveal() }
+        wait.begin(Set(awaited.map(PreviewWait.Item.picture)))
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestWait) { [number = wait.number] in
+            MainActor.assumeIsolated { if self.wait.isOn, self.wait.number == number { self.reveal() } }
         }
     }
 
-    /// A new picture of a window has landed. True when it was the one the invisible panel waited for: the panel
-    /// is then laid out with it and shown at once. False for any other, which whoever heard of it shows by
-    /// calling `update` when it suits.
-    func pictureArrived(of windowID: CGWindowID) -> Bool {
-        guard isShowing, windowID == awaitedPicture else { return false }
-        awaitedPicture = nil
+    /// The windows among those in view that the panel waits for. Not a minimised one or one of a hidden app: it draws
+    /// nothing new that would be missed.
+    static func awaited(_ inView: [DesktopWindow]) -> Set<CGWindowID> {
+        Set(inView.filter { !$0.isMinimized && !$0.isOfHiddenApp }.map(\.id))
+    }
+
+    /// What landed during the wait is taken up now, in the same frame as the panel shows it.
+    private func reveal() {
+        wait.end()
         panel.setFrame(fill(list, hasFrontmostApp: hasFrontmostApp), display: true)
         panel.reveal()
+    }
+
+    /// A new picture of a window has landed. True while the invisible panel waits: it takes the picture up when it
+    /// shows, which is at once when this was the last one. False otherwise, and whoever heard of it then shows it by
+    /// calling `update` when it suits.
+    func pictureArrived(of windowID: CGWindowID) -> Bool {
+        guard wait.isOn else { return false }
+        if wait.landed(.picture(windowID)) { reveal() }
         return true
     }
 
@@ -208,7 +213,7 @@ final class SwitcherPresenter {
         list = []
         selection = SwitcherSelection()
         isShowing = false
-        awaitedPicture = nil
+        wait.end()
         grid.clear()
         onPointerMap(PointerMap())
     }
