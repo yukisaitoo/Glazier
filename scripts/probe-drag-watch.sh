@@ -2,7 +2,8 @@
 # Hands-on check (tier T5: only a real drag makes macOS move a window with the pointer). The test copy of the app
 # starts window tracking and listens to the left mouse button and to drags, swallowing nothing, for 20 seconds or
 # the number given. You drag windows while it listens. It moves nothing and shows nothing. For each drag it writes
-# what the model knew of the window and when, which is what drag to snap is built on.
+# what drag to snap cannot rely on and what it reads instead: whether the event named its window, how far the model
+# lagged behind the drag, and what one listing of the windows cost at mouse down.
 # It beeps when it starts listening and again when it stops. Between the beeps:
 #   1. drag a window slowly by its title bar, for a few seconds
 #   2. flick a window quickly to one side and let go at once

@@ -3,7 +3,8 @@
 # copy of the app runs the window switcher for 30 seconds or the number given, with Command Tab taken from macOS, and
 # writes out what the switcher's keys heard and decided. The switcher is the real one: its panel comes up over
 # everything with your real windows, as app icons and titles, and picking a window brings it forward.
-# macOS's own app switcher must not appear while it runs. Quit Glazier first if its window switcher is on.
+# macOS's own app switcher must not appear while it runs. Quit Glazier first if its window switcher is on, and do not
+# start it before the last beep: it would give Command Tab back to macOS under the check.
 # It beeps about four seconds after it starts, twice at half time, and once at the end, when macOS has Command
 # Tab back.
 # First half, the mode where the panel stays open:
