@@ -83,7 +83,8 @@ Several independent signals locate tabs, used at different times:
     such evidence (`SiblingMatch.namedBySomething`).
   - **A live group is never adopted.** A group whose own active tab is still on-screen is LIVE: geometry is a
     guess and must not overrule the AX read that linked it, or an unrelated same-size window annexes a tab
-    that merely backgrounded inside another window. The test is Space-holding, not `newlyDiscovered` — that
+    that merely backgrounded inside another window (captured live: `geometryGroup visible#74625 sp[3628]
+    background=[74628]`, a real window hidden). The test is Space-holding, not `newlyDiscovered` — that
     flag means newly TRACKED, and at launch everything is. Any Space counts, a held or borrowed one included,
     so a windowed group whose members all carry our annotation is not up for adoption either: a brand-new
     active that AX has neither linked nor given a tab count can stand as a second tile beside the held
@@ -214,7 +215,9 @@ Several independent signals locate tabs, used at different times:
   is position-only: SIZE is what a merge leaves intact, so a differently-sized window is not in the cluster at
   all and no tab count pulls it in. Residual: merging a window that ALREADY had tabs leaves more members than
   the merged window has tabs (the absorbed group's own wids), so exactness refuses it and that shape stays
-  split.
+  split. The count also lands late: in the 2026-07-30 capture the tabs' three 1326s reconciled 11 ms before the
+  read that set `tabCount` to 4, and that read matched nobody (one title, four positions), so nothing was left to
+  ask again. `titleAndTabsRead` therefore reconciles whenever the count moved.
 - **The merged active may initially be 0×0.** In that interval it cannot join the absorbed windows' size
   cluster, so `zeroSizedMergeClaim` applies the same exact-count proof on the title path: the active must be
   degenerate (a zero width or height), its AX count must equal every candidate plus itself, every candidate
@@ -361,6 +364,27 @@ Finder windows — do.
 the visible is a separate window. A lagging outgoing tab wears the visible's own frame; split halves sit side
 by side and cannot share an origin. Both positions must be known — a brand-new tab is frameless for a beat,
 and silence is not a verdict.
+
+## A hold is not tab evidence
+
+A held window is one kept drawable through a discovery gap, and a window ENTERING FULLSCREEN is held by accident:
+it goes Space-less while the transition mints surfaces of its own. When the app then names the other window it
+still has on the windowed Space, that window is the same app's, and the held one names the Space it just left.
+Joining the two on the hold alone makes one group of two windows, and nothing splits an established group.
+Measured 2026-09-09 with two 620×472 windows of one app, the background one sent to fullscreen: the group formed
+519 ms into the transition (`reason=semanticHandover`), and the window read `shown=false tabbed=true` from then
+on. So `heldTabEvidence` asks for a group the held window carries, or for one chain of minted tabs naming both.
+The chain matters during a Cmd+T burst, before any group exists: without it a tab adopted mid-burst stands as a
+second tile until the last one is discovered (250 ms during five quick Cmd+T in Finder, 2026-09-10).
+
+## A torn-out window still wears its group's marks
+
+After a tab is dragged out, every pass that keeps the group coherent goes on lending the escaped window a Space,
+so `spaceIsBorrowed` stays set while CGS places it on that Space in its own right. Measured 2026-09-17 in Finder:
+the torn-out window read ordered in, borrowed, with an observed membership of `[1]`. A tab displaced before it is
+dragged out has also been recorded standalone already. `standaloneSplitSibling` therefore reads
+`spaceMembershipObservation` and the ordered-in bit, never the borrowed mark, and every completed standalone
+answer arms the check, not only the first after a group answer.
 
 ## `lastLeftSpaceId` — history as evidence
 

@@ -28,11 +28,10 @@ enum InactiveTabDiscovery {
     /// title, or by window id when `windowIdTabCount` says titles can't name them. Throttled per app, off-main,
     /// bounded.
     ///
-    /// The situation and the exclusion set are read INSIDE the throttled block, deliberately. The throttler runs
-    /// the leading call now and defers the next one by up to 3s, running the block captured at THAT call — so
-    /// values snapshotted out here are up to 3s stale by the time the scan uses them, which meant excluding a
-    /// set of tracked wids that no longer matched the model and recording a situation the app had already left.
-    /// An attempt should act on, and be recorded against, the facts as they are when it runs.
+    /// The window count and the exclusion set are read INSIDE the throttled block, because a deferred call runs up
+    /// to 3s later and must exclude the windows tracked by then. The titles, the requester and `windowIdTabCount`
+    /// come from the tab read that asked for the scan, so they can be that old: a later read with no untracked tab
+    /// asks for no scan and does not cancel one already waiting.
     static func scan(_ app: Application, _ untrackedTitles: [String], _ requesterWid: CGWindowID,
                      _ windowIdTabCount: Int?) {
         let pid = app.pid

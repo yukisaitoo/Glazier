@@ -999,8 +999,8 @@ final class TabGroupResolverTests: XCTestCase {
             pairingWindowElapsed: false))
     }
 
-    /// A switched-out tab that was lent its group's Space after its leave landed did leave: the borrowed
-    /// Space is our annotation, so the no-leave test must not read it as the parent's tab still standing there.
+    /// A joiner whose Space is only borrowed has left again, as in a quick switch A→B→A: it is a background tab,
+    /// not a torn-out window.
     func testAJoinerThatLeftAgainIsNotADragOut() {
         var joiner = tw(wid: 1, spaceIds: [1], isTabbed: true, tabbedSiblingWids: [1, 2])
         joiner.spaceIsBorrowed = true
@@ -1009,6 +1009,8 @@ final class TabGroupResolverTests: XCTestCase {
                                                        pairingWindowElapsed: true), false)
     }
 
+    /// A switched-out tab that was lent its group's Space after its leave landed did leave: the borrowed
+    /// Space is our annotation, so the no-leave test must not read it as the parent's tab still standing there.
     func testABorrowedSpaceIsNotAPreviousRepresentativeThatNeverLeft() {
         let joiner = tw(wid: 1, spaceIds: [1])
         var prevRep = tw(wid: 2, spaceIds: [1], isTabbed: true, tabbedSiblingWids: [1, 2])
