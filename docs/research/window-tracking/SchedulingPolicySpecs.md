@@ -2,17 +2,13 @@
 
 ## Summary
 
-`SchedulingPolicy` holds pure timing and budget decisions for throttling, repaint coalescing, AX retries and
-brute-force scans, testable without real clocks or queues:
+`SchedulingPolicy` holds pure timing and budget decisions for throttling, AX retries and brute-force scans,
+testable without real clocks or queues:
 
 - **`ThrottleDecision`** — for one `throttleOrProceed` call: run on the leading edge, or (within the
   window) schedule a single trailing run and coalesce the rest. Used by `ThrottleSlot`.
 - **`ThrottleSlot`** — one key's last-run time and the latest pending work. Used by `Throttler` and
   `ThrottlerWithKey`.
-- **`RepaintCoalescingPolicy`** — when an open window list repaints after an external event: a trailing
-  edge one frame out that the whole burst collapses into, then a quiet period derived from what the paint
-  actually cost. Used by `RepaintCoalescer`, held in `App.switcherUiRepaintCoalescer` (driven by
-  `Switcher.refreshOpenUiAfterExternalEvent`) and in `AppWindowsPanel`. The numbers were measured on the switcher.
 - **`RetryPolicy`** — backoff schedule, give-up, and what each AX call outcome does next and to its app.
   Used by `AxCallScheduler`.
 - **`AxCallBook`** — `AxCallScheduler`'s per-key bookkeeping: one call per key, the latest request behind it,
@@ -47,20 +43,6 @@ second value and drop its last, leaving a window with a stale title.
 - A leading-edge run empties the slot and retires the queued tail, so a tail its queue ran late cannot land
   older work over newer, nor run newer work before its own tail is due.
 - A reset makes the next offer a leading edge again and retires the tail queued for the abandoned window.
-
-## RepaintCoalescingPolicy
-
-A fresh request waits 16ms so a burst can merge before drawing. If the previous paint left a later quiet
-period, the request waits for that deadline instead; a nearer deadline never shortens the 16ms merge. Quiet
-time is four times the measured paint cost, floored at 16ms and capped at 200ms (21ms of work buys 84ms; a
-517ms paint buys 200ms). This targets one fifth of main-thread time until paint cost exceeds 50ms; the
-ceiling then prioritizes freshness over the duty-cycle target. Main-queue stalls can delay any scheduled
-repaint beyond its deadline. Committed attention bypasses this delay because painting also reconciles the
-default selection that a modifier release commits.
-
-Measured over 785 requests, trailing coalescing used 361 paints against 392 for leading-edge throttling. An
-app quitting with 34 windows emitted its destruction burst within 14ms. Behaviour under delayed execution
-and reentrant requests is in `CoalescedWorkSpecs.md`.
 
 ## RetryPolicy
 
