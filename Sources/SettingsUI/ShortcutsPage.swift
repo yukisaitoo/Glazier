@@ -9,9 +9,10 @@ struct ShortcutsPage: View {
             ForEach(boxes.indices, id: \.self) { index in
                 Section {
                     ForEach(boxes[index].rows) { row in
-                        if row.fixedKeys.isEmpty { ShortcutRowView(row: row, model: model) } else {
-                            LabeledContent(row.title, value: row.fixedKeys.map(ShortcutLabel.text).joined(separator: " or "))
+                        Group {
+                            if row.fixedKeys.isEmpty { ShortcutRowView(row: row, model: model) } else { fixedRow(row) }
                         }
+                        .disabled(!row.isEnabled)
                     }
                 } header: {
                     if let title = boxes[index].title { Text(title) }
@@ -26,6 +27,14 @@ struct ShortcutsPage: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func fixedRow(_ row: SettingsModel.ShortcutRow) -> some View {
+        LabeledContent(row.title) {
+            // Text does not grey out by itself when it is disabled, as a control does.
+            Text(row.fixedKeys.map(ShortcutLabel.text).joined(separator: " or "))
+                .foregroundStyle(row.isEnabled ? .secondary : .tertiary)
+        }
     }
 
     /// The rows split into boxes: neighbouring rows with the same group share one.
@@ -52,7 +61,7 @@ private struct ShortcutRowView: View {
             HStack {
                 Text(row.title)
                 Spacer()
-                if row.shortcut != nil {
+                if row.shortcut != nil, row.isEnabled {
                     Button("Remove Shortcut", systemImage: "xmark.circle.fill") { model.setShortcut(row.id, nil) }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)

@@ -184,8 +184,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Read from the settings, not from the table: the table leaves out a feature that is off.
         let problems = hotkeyTable.problems(systemShortcuts: SystemShortcuts.enabled())
         model.shortcutRows = ShortcutAdvice.adding(
-            to: HotkeyPlan.rows(settings), problems: problems, failures: hotkeys?.failures ?? [:], fixedTitles: HotkeyPlan.fixedTitles
-        ) + HotkeyPlan.fixedRows
+            to: HotkeyPlan.rows(settings, features: enabledFeatures), problems: problems, failures: hotkeys?.failures ?? [:],
+            fixedTitles: HotkeyPlan.fixedTitles
+        ) + HotkeyPlan.fixedRows(features: enabledFeatures)
     }
 
     func shortcutsChanged() {
@@ -265,13 +266,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shortcutsChanged()
     }
 
-    /// The shortcuts to register: those of the features that are on. The switcher counts as on once it has started.
-    private var hotkeyTable: HotkeyTable {
+    /// The features whose switch is on.
+    private var enabledFeatures: Set<Action.Feature> {
         var features = Set<Action.Feature>()
         if SpaceSettings(from: settings).isEnabled { features.insert(.spaces) }
         if SnapSettings(from: settings).isEnabled { features.insert(.snapping) }
-        // Command Tab is not registered while an app the exceptions leave it to is in front.
-        if let windowSwitcher, !windowSwitcher.isShortcutOff { features.insert(.switcher) }
+        if SwitcherSettings(from: settings).isEnabled { features.insert(.switcher) }
+        return features
+    }
+
+    /// The shortcuts to register: those of the features that are on. The switcher only counts once it has started,
+    /// and not while an app the exceptions leave Command Tab to is in front.
+    private var hotkeyTable: HotkeyTable {
+        var features = enabledFeatures
+        if windowSwitcher?.isShortcutOff ?? true { features.remove(.switcher) }
         return HotkeyPlan.table(settings, features: features)
     }
 

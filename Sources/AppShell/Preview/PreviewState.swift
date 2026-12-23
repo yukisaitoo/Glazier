@@ -87,13 +87,18 @@ struct PreviewState: Equatable {
         var features = Set<Action.Feature>()
         if spaces.isEnabled { features.insert(.spaces) }
         if snapping.isEnabled { features.insert(.snapping) }
+        if switcher.isEnabled { features.insert(.switcher) }
         let active = shortcuts.filter { slot in slot.feature.map(features.contains) ?? true }
         let held = Dictionary(uniqueKeysWithValues: active.compactMap { slot in slot.shortcut.map { (slot.id, $0) } })
         let table = HotkeyTable(held)
-        let rows = shortcuts.map { SettingsModel.ShortcutRow(id: $0.id, title: $0.title, group: $0.group, shortcut: $0.shortcut) }
+        let rows = shortcuts.map { slot in
+            SettingsModel.ShortcutRow(
+                id: slot.id, title: slot.title, group: slot.group, shortcut: slot.shortcut,
+                isEnabled: slot.feature.map(features.contains) ?? true)
+        }
         let problems = table.problems(systemShortcuts: systemShortcuts)
         return ShortcutAdvice.adding(to: rows, problems: problems, failures: table.registrable.compactMapValues { failures[$0] })
-            + HotkeyPlan.fixedRows
+            + HotkeyPlan.fixedRows(features: features)
     }
 
     /// Puts the values on the settings window's model. The version reads as a release build's does.

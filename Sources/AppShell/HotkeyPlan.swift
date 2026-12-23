@@ -18,23 +18,25 @@ enum HotkeyPlan {
     }
 
     /// One row for each action whose shortcut the user can change. Read from the settings, not from a table: a
-    /// table leaves out a feature that is off.
-    static func rows(_ settings: SettingsStore) -> [SettingsModel.ShortcutRow] {
+    /// table leaves out a feature that is off. The row of one that is not among `features` cannot be used.
+    static func rows(_ settings: SettingsStore, features: Set<Action.Feature>) -> [SettingsModel.ShortcutRow] {
         Action.allCases.filter { $0.hasShortcut && $0.fixedShortcut == nil }.map { action in
             SettingsModel.ShortcutRow(
-                id: action.rawValue, title: action.title, group: action.feature?.title, shortcut: settings.value(action.shortcutKey))
+                id: action.rawValue, title: action.title, group: action.feature?.title, shortcut: settings.value(action.shortcutKey),
+                isEnabled: action.feature.map(features.contains) ?? true)
         }
     }
 
     /// The rows that only show their keys: the switcher's trigger, then the keys that work while it is open.
     /// Command Shift Tab has no row of its own: it is the trigger held with Shift, and the list has Shift Tab.
-    static var fixedRows: [SettingsModel.ShortcutRow] {
-        let group = Action.Feature.switcher.title
+    static func fixedRows(features: Set<Action.Feature>) -> [SettingsModel.ShortcutRow] {
+        let (group, isEnabled) = (Action.Feature.switcher.title, features.contains(.switcher))
         let trigger = SettingsModel.ShortcutRow(
             id: Action.showSwitcher.rawValue, title: Action.showSwitcher.title, group: group, shortcut: nil,
-            fixedKeys: Action.showSwitcher.fixedShortcut.map { [$0] } ?? [])
+            fixedKeys: Action.showSwitcher.fixedShortcut.map { [$0] } ?? [], isEnabled: isEnabled)
         let inSwitcher = SwitcherKeyPolicy.listedKeys.map { row in
-            SettingsModel.ShortcutRow(id: "switcher.\(row.title)", title: row.title, group: group, shortcut: nil, fixedKeys: row.keys)
+            SettingsModel.ShortcutRow(
+                id: "switcher.\(row.title)", title: row.title, group: group, shortcut: nil, fixedKeys: row.keys, isEnabled: isEnabled)
         }
         return [trigger] + inSwitcher
     }

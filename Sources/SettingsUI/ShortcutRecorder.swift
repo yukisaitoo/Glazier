@@ -23,6 +23,7 @@ struct ShortcutRecorder: NSViewRepresentable {
         control.onChange = onChange
         control.onRecording = onRecording
         control.onRejection = onRejection
+        control.isEnabled = context.environment.isEnabled
         if control.shortcut != shortcut { control.shortcut = shortcut }
     }
 }

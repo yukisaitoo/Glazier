@@ -62,9 +62,12 @@ public final class SettingsModel {
         /// The keys of a row that only shows them, any one of which does what the row says. Such a row has no
         /// `shortcut` and nothing to record.
         public var fixedKeys: [Shortcut]
+        /// False while the row's feature is off: its shortcut does nothing then, and cannot be changed.
+        public var isEnabled: Bool
 
         public init(
-            id: String, title: String, group: String? = nil, shortcut: Shortcut?, advice: String? = nil, fixedKeys: [Shortcut] = []
+            id: String, title: String, group: String? = nil, shortcut: Shortcut?, advice: String? = nil, fixedKeys: [Shortcut] = [],
+            isEnabled: Bool = true
         ) {
             self.id = id
             self.title = title
@@ -72,6 +75,7 @@ public final class SettingsModel {
             self.shortcut = shortcut
             self.advice = advice
             self.fixedKeys = fixedKeys
+            self.isEnabled = isEnabled
         }
     }
 

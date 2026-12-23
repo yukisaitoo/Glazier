@@ -169,6 +169,9 @@ struct PreviewScenario: Identifiable, Equatable {
             // -50 is paramErr, a stand-in: the page never shows the number.
             $0.failures = [controlCommandRight: .refused(-50)]
         },
+        scenario("shortcuts-features-off", "Shortcuts", "Snapping and the switcher off", .settings(.shortcuts)) {
+            ($0.snapping.isEnabled, $0.switcher.isEnabled) = (false, false)
+        },
         {
             var recording = scenario(
                 "shortcuts-recording", "Shortcuts", "A shortcut being recorded", .settings(.shortcuts), hint: recordHint

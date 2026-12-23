@@ -12,20 +12,19 @@ struct WindowSnappingPage: View {
                     Text("Drag a window to a screen edge or press a shortcut.")
                 }
             }
-            Group {
-                Section {
-                    Toggle("Snap windows dragged to a screen edge", isOn: binding(\.snapsOnDrag))
-                }
-                Section {
-                    Toggle(isOn: binding(\.cyclesSizes)) {
-                        Text("Press a shortcut again to cycle sizes")
-                        Text("Half of the screen, then two thirds, then one third.")
-                    }
-                } footer: {
-                    ShortcutsButton(model: model)
-                }
+            Section {
+                Toggle("Snap windows dragged to a screen edge", isOn: binding(\.snapsOnDrag))
             }
             .disabled(!model.snapping.isEnabled)
+            Section {
+                Toggle(isOn: binding(\.cyclesSizes)) {
+                    Text("Press a shortcut again to cycle sizes")
+                    Text("Half of the screen, then two thirds, then one third.")
+                }
+                .disabled(!model.snapping.isEnabled)
+            } footer: {
+                ShortcutsButton(model: model)
+            }
         }
         .formStyle(.grouped)
     }

@@ -81,6 +81,16 @@ import Testing
         #expect(state.shortcutRows.allSatisfy { $0.advice == nil })
     }
 
+    @Test func onlyTheShortcutsOfAFeatureThatIsOnCanBeUsed() {
+        var state = PreviewState()
+        #expect(state.shortcutRows.allSatisfy { $0.isEnabled })
+        state.snapping.isEnabled = false
+        #expect(Set(state.shortcutRows.filter { !$0.isEnabled }.map(\.group)) == ["Window Snapping"])
+        state.switcher.isEnabled = false
+        #expect(Set(state.shortcutRows.filter { !$0.isEnabled }.map(\.group)) == ["Window Snapping", "Window Switcher"])
+        #expect(Set(state.shortcutRows.filter { $0.isEnabled }.map(\.group)) == ["Spaces"])
+    }
+
     @Test func aSnappingShortcutSharedWithAnotherActionIsOnlyReportedWhileSnappingIsOn() {
         var state = PreviewState()
         state.setShortcut("leftHalf", state.shortcuts[0].shortcut)
