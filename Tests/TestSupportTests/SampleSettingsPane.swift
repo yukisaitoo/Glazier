@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A stand-in with the control types a real settings pane uses, so the renderer is tested against
-/// a grouped form, toggles, a picker, a slider and a button before any real pane exists.
+/// A grouped form with toggles, a picker, a slider and a button, for testing the renderer. It stands in for a
+/// settings page because this target depends on `TestSupport` alone.
 struct SampleSettingsPane: View {
     @State private var isOn = true
     @State private var isOff = false

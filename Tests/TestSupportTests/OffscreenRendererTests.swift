@@ -96,29 +96,20 @@ extension NSBitmapImageRep {
         colorAt(x: Int(CGFloat(pixelsWide) * fractionX), y: Int(CGFloat(pixelsHigh) * fractionY))?.usingColorSpace(.sRGB)
     }
 
+    /// The colours at the centres of a grid laid over the bitmap.
+    private func sampledColors(perAxis count: Int) -> [NSColor] {
+        let fractions = (0..<count).map { (CGFloat($0) + 0.5) / CGFloat(count) }
+        return fractions.flatMap { x in fractions.compactMap { y in srgbColor(atFractionX: x, y: y) } }
+    }
+
     func highestSaturation(samplesPerAxis: Int) -> CGFloat {
-        var highest: CGFloat = 0
-        for column in 0..<samplesPerAxis {
-            for row in 0..<samplesPerAxis {
-                let fractionX = (CGFloat(column) + 0.5) / CGFloat(samplesPerAxis)
-                let fractionY = (CGFloat(row) + 0.5) / CGFloat(samplesPerAxis)
-                highest = max(highest, srgbColor(atFractionX: fractionX, y: fractionY)?.saturationComponent ?? 0)
-            }
-        }
-        return highest
+        sampledColors(perAxis: samplesPerAxis).map(\.saturationComponent).max() ?? 0
     }
 
     /// A blank or single-colour render means the controls did not draw.
     func distinctColorCount(samplesPerAxis: Int) -> Int {
-        var seen = Set<[Int]>()
-        for column in 0..<samplesPerAxis {
-            for row in 0..<samplesPerAxis {
-                let fractionX = (CGFloat(column) + 0.5) / CGFloat(samplesPerAxis)
-                let fractionY = (CGFloat(row) + 0.5) / CGFloat(samplesPerAxis)
-                guard let color = srgbColor(atFractionX: fractionX, y: fractionY) else { continue }
-                seen.insert([color.redComponent, color.greenComponent, color.blueComponent].map { Int($0 * 255) })
-            }
-        }
-        return seen.count
+        Set(sampledColors(perAxis: samplesPerAxis).map { color in
+            [color.redComponent, color.greenComponent, color.blueComponent].map { Int($0 * 255) }
+        }).count
     }
 }

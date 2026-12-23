@@ -142,8 +142,9 @@ final class Fixture: NSObject, NSApplicationDelegate {
         fflush(stdout)
     }
 
-    /// A window created for the virtual display can come up on the main display instead:
-    /// docs/research/virtual-display.md "A window aimed at the new display can land on the main one".
+    /// The fallback for a window that is not on `screen` although the initialiser was given it. One created with global
+    /// coordinates alone comes up on the main display:
+    /// docs/research/virtual-display.md "A window must be created for the screen, not just at coordinates on it".
     /// The "note" lines say which way of placing it worked, for that research entry.
     private func moveOntoScreenIfNeeded(_ window: NSWindow, _ screen: NSScreen) async {
         try? await Task.sleep(for: .milliseconds(200))
