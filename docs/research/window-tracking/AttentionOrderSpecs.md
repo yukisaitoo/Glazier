@@ -33,9 +33,9 @@ Space or by name (`WindowOrderResolverSpecs.md`).
 - **`AttentionEngine`** is the impure shell: process generations, the per-process settle, the commit.
 
 The model also exposes a read-only current user context for downstream UX: unknown, front application only,
-or exact represented window. Active-screen placement (`Screens.active`) and the fullscreen shortcut exception
-(`ShortcutExceptionContextResolver.isFullscreen`) consume this statement. Unknown is never interpreted as
-“no window”.
+or exact represented window. AltTab uses it to place the switcher (`Screens.active`) and for its fullscreen shortcut
+exception (`ShortcutExceptionContextResolver.isFullscreen`). Nothing in Glazier reads it: `SwitcherScreenResolver`
+picks the switcher's display from `Desktop.lastFocusedWindow()`. Unknown is never interpreted as “no window”.
 
 ## Who may write the order
 

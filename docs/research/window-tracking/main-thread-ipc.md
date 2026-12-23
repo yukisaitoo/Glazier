@@ -1,7 +1,8 @@
 # Main-thread IPC
 
-The rule is in `AGENTS.md`; this file is the evidence behind it and the audited call sites. Audit and probes
-from macOS 26.6.2 (2026-09-02).
+This is AltTab's audit of its own switcher, with its own type names, measured on macOS 26.6.2 (2026-09-02).
+Glazier's switcher has not been audited this way. The rule is in `docs/research/main-thread.md`; this file is the
+evidence behind it and the audited call sites.
 
 ## What is thread-safe
 
@@ -45,6 +46,9 @@ none of it.
 
 ## Audited call sites on the critical paths
 
+In Glazier the Mission Control read in the last row is not cached: `Desktop.prepareToShow` makes it on main at each
+open and each gathered refresh (timing in `docs/research/main-thread.md`).
+
 Cycling with the keyboard: no step over 1ms across 25 scripted cycles. The risk is in summon and dismissal.
 
 | Call site | Path | Measured | Treatment |
@@ -72,6 +76,6 @@ process, so it must stay there); thumbnail capture on `screenshotsQueue`; window
 
 ## Measuring
 
-`MainThreadStall.step()` at the top of a main-thread function logs it when it runs past
+`MainThreadStall` is AltTab's helper and is not in this repo. `MainThreadStall.step()` at the top of a main-thread function logs it when it runs past
 `MainThreadStall.thresholdInMs`. Every number above came from lowering the threshold to 1ms and adding marks
 around single statements.

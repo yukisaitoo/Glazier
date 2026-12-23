@@ -12,7 +12,7 @@ shell around it — see `TrackedWindowStateBridge`), so a sequence of inputs run
 
 ## The architecture the harness rides on
 
-- **`TrackedWindowState`** (pure, both targets): the whole orchestration state — the window list, most
+- **`TrackedWindowState`** (pure): the whole orchestration state — the window list, most
   recently focused first (title/geometry matching is order-sensitive), app facts, the `TabGroupsTable` registry, the
   hold/pending sets, the activation entries, Space topology. Synthetic facts (`held`, `spaceIsBorrowed`,
   `isFullscreenMirrored`) are first-class fields. Tab grouping and admission read fullscreen through

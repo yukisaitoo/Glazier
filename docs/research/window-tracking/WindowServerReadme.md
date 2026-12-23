@@ -3,7 +3,7 @@
 This layer tracks the facts the **WindowServer (SkyLight/CGS)** owns. It does not track attention. The split
 is deliberate: the WindowServer remains available when an app is wedged and is authoritative for physical
 window state, while AppKit is the only component that knows which window inside a process is key. The
-attention plane is documented in [`../attention/AttentionOrderSpecs.md`](../attention/AttentionOrderSpecs.md).
+attention plane is documented in [`AttentionOrderSpecs.md`](AttentionOrderSpecs.md).
 
 ## The boundary (what comes from where)
 
@@ -28,7 +28,7 @@ attention plane is documented in [`../attention/AttentionOrderSpecs.md`](../atte
 
 | file | kind | role |
 |---|---|---|
-| `../events/WindowServerEvents.swift` | impure | installs the SLS notify-proc tap; the physical-state source; `route` turns each notification into a reducer input |
+| `Sources/WindowTracking/Events/WindowServerEvents.swift` | impure | installs the SLS notify-proc tap; the physical-state source; `route` turns each notification into a reducer input |
 | `WsNotification` (triad) | pure | the notification ids AltTab acts on; `WsEventIngress` coalesces move/resize bursts per wid between semantic events |
 | `WsWindowState` (triad) | pure | decode raw SLS fields (attrs/tags/spaceMask) → on-screen/minimized/fullscreen |
 | `WindowServerQuery.swift` | impure | the "one big SLS call": batch-query the WindowServer → `[WsRawWindow]` |
@@ -36,8 +36,8 @@ attention plane is documented in [`../attention/AttentionOrderSpecs.md`](../atte
 
 ## Pure vs impure
 
-Pure kernels are co-located triads (`Foo.swift` + `FooSpecs.md` + `FooTests.swift`), compiled into both the
-app and `unit-tests` targets, holding no state and doing no IPC. `WindowSurfaceInventory` shares the layout but
+Pure kernels are triads: `Foo.swift` in `Sources/WindowTracking`, `FooTests.swift` in `Tests/WindowTrackingTests`
+and `FooSpecs.md` in this folder. The test target imports the module. A kernel holds no state and does no IPC. `WindowSurfaceInventory` shares the layout but
 holds the main-thread snapshot state; only its helpers are pure. Impure executors (the tap, the query) do the
-IPC and are verified at runtime. Getting an accessibility element for a wid is `../accessibility/`
+IPC and are verified at runtime. Getting an accessibility element for a wid is `Sources/WindowTracking/Accessibility/`
 (`WindowElementAcquisition`, `PublishedWindowsSpecs.md`).
