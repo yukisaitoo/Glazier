@@ -95,6 +95,16 @@ public struct SwitcherKeyPolicy: Equatable, Sendable {
         return isRepeat ? nil : pressedOnce[code]
     }
 
+    /// What the keys of an open switcher do, in the user's words, for a list of them, with the key codes that do
+    /// it. Enter on the number pad is left out: it does what Return does. `SwitcherKeyPolicyTests` holds the list
+    /// to what the keys do.
+    public static let listedKeys: [(title: String, keyCodes: [UInt32])] = [
+        ("Select the next window", [48, 124]), ("Select the previous window", [123]),
+        ("Select the window above or below", [126, 125]), ("Choose the selected window", [36]), ("Close the switcher", [53]),
+        ("Close the selected window", [13]), ("Minimize or restore the selected window", [46]),
+        ("Enter or exit full screen", [3]), ("Quit the selected window's app", [12])
+    ]
+
     /// Tab and the four arrow keys.
     private static let moves: [UInt32: Direction] = [48: .next, 123: .previous, 124: .next, 125: .rowBelow, 126: .rowAbove]
     /// Return, Enter on the number pad, Escape, W, M and F.

@@ -102,6 +102,7 @@ struct PreviewState: Equatable {
         let rows = shortcuts.map { SettingsModel.ShortcutRow(id: $0.id, title: $0.title, group: $0.group, shortcut: $0.shortcut) }
         let problems = table.problems(systemShortcuts: systemShortcuts)
         return ShortcutAdvice.adding(to: rows, problems: problems, failures: table.registrable.compactMapValues { failures[$0] })
+            + HotkeyPlan.fixedRows
     }
 
     /// Puts the values on the settings window's model. The version reads as a release build's does.

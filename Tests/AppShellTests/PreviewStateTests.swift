@@ -1,6 +1,7 @@
 @testable import AppShell
 import Settings
 import SettingsUI
+import Switcher
 import Testing
 
 @Suite struct PreviewStateTests {
@@ -52,9 +53,12 @@ import Testing
         #expect(PreviewState().shortcutRows.allSatisfy { $0.advice == nil })
         #expect(PreviewState().shortcutRows.map(\.title) == [
             "Open Settings", "Move left a Space", "Move right a Space", "Move window to the left half", "Move window to the right half",
-            "Move window to the top half", "Move window to the bottom half", "Fill the screen"
-        ])
-        #expect(PreviewState().shortcutRows.map(\.group) == [nil, "Spaces", "Spaces"] + Array(repeating: "Window Snapping", count: 5))
+            "Move window to the top half", "Move window to the bottom half", "Fill the screen", "Show the window switcher"
+        ] + SwitcherKeyPolicy.listedKeys.map(\.title))
+        let snapping = Array(repeating: "Window Snapping", count: 5), switcher = Array(repeating: "Window Switcher", count: 10)
+        let groups = [nil, "Spaces", "Spaces"] + snapping + switcher
+        #expect(PreviewState().shortcutRows.map(\.group) == groups)
+        #expect(PreviewState().shortcutRows.filter { !$0.fixedKeys.isEmpty }.count == 10)
     }
 
     @Test func recordingAnotherActionsShortcutNamesThatAction() {

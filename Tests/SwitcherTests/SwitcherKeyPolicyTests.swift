@@ -126,6 +126,22 @@ import Testing
         #expect(policy.handle(.key(code: keyQ, isRepeat: true), commandIsDown: false) == [.quitApp(isRepeat: true)])
     }
 
+    @Test func theListOfKeysNamesEveryKeyTheSwitcherAnswersTo() {
+        let listed = SwitcherKeyPolicy.listedKeys
+        let expected: [[Effect]] = [
+            [.move(.next, isRepeat: false), .move(.next, isRepeat: false)], [.move(.previous, isRepeat: false)],
+            [.move(.rowAbove, isRepeat: false), .move(.rowBelow, isRepeat: false)], [.pick(.key)], [.close], [.closeWindow],
+            [.toggleMinimized], [.toggleFullScreen], [.quitApp(isRepeat: false)]
+        ]
+        func press(_ code: UInt32) -> [Effect] {
+            Array(run(staysOpen: true, [(.triggerPressed, true), (.key(code: code), true)]).dropFirst())
+        }
+        #expect(listed.map { $0.keyCodes.flatMap(press) } == expected)
+        // Enter on the number pad, key code 76, is the one key that works and is not listed.
+        let answered = (UInt32(0)..<128).filter { !press($0).isEmpty }
+        #expect(Set(answered) == Set(listed.flatMap(\.keyCodes) + [76]))
+    }
+
     @Test func enterOnTheNumberPadPicksToo() {
         var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
         _ = policy.handle(.triggerPressed, commandIsDown: true)

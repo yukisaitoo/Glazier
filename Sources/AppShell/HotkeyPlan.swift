@@ -2,6 +2,7 @@ import Actions
 import Input
 import Settings
 import SettingsUI
+import Switcher
 
 /// Which hotkeys the app asks macOS for and which rows the Shortcuts page shows, worked out from the settings.
 enum HotkeyPlan {
@@ -25,7 +26,24 @@ enum HotkeyPlan {
         }
     }
 
-    /// The names of the actions that have no row, for the advice on a row that asks for one of their shortcuts.
+    /// The rows that only show their keys: an action whose shortcut cannot be changed, then the keys that work
+    /// while the switcher is open.
+    static var fixedRows: [SettingsModel.ShortcutRow] {
+        let actions = Action.allCases.compactMap { action in
+            action.fixedShortcut.map { shortcut in
+                SettingsModel.ShortcutRow(
+                    id: action.rawValue, title: action.title, group: action.feature?.title, shortcut: nil, fixedKeys: [shortcut])
+            }
+        }
+        let inSwitcher = SwitcherKeyPolicy.listedKeys.map { row in
+            SettingsModel.ShortcutRow(
+                id: "switcher.\(row.title)", title: row.title, group: Action.Feature.switcher.title, shortcut: nil,
+                fixedKeys: row.keyCodes.map { Shortcut(keyCode: $0, modifiers: []) })
+        }
+        return actions + inSwitcher
+    }
+
+    /// The names of the actions whose shortcut cannot be changed, for the advice on a row that asks for one of them.
     static var fixedTitles: [String: String] {
         Dictionary(uniqueKeysWithValues: Action.allCases.filter { $0.fixedShortcut != nil }.map { ($0.rawValue, $0.title) })
     }

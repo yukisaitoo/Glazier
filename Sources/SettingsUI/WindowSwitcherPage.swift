@@ -11,7 +11,7 @@ struct WindowSwitcherPage: View {
             Section {
                 Toggle(isOn: binding(\.isEnabled)) {
                     Text("Show the window switcher")
-                    Text("Command Tab shows your windows. It takes the place of the macOS app switcher.")
+                    Text("Takes the place of the macOS app switcher.")
                 }
             }
             Group {
@@ -90,6 +90,8 @@ struct WindowSwitcherPage: View {
             Button("Add App…") { isChoosingApp = true }
         } header: {
             Text("App exceptions")
+        } footer: {
+            ShortcutsButton(model: model)
         }
     }
 

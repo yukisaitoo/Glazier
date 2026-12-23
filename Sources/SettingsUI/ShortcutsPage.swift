@@ -1,3 +1,4 @@
+import Input
 import SwiftUI
 
 struct ShortcutsPage: View {
@@ -7,7 +8,11 @@ struct ShortcutsPage: View {
         Form {
             ForEach(boxes.indices, id: \.self) { index in
                 Section {
-                    ForEach(boxes[index].rows) { ShortcutRowView(row: $0, model: model) }
+                    ForEach(boxes[index].rows) { row in
+                        if row.fixedKeys.isEmpty { ShortcutRowView(row: row, model: model) } else {
+                            LabeledContent(row.title, value: row.fixedKeys.map(ShortcutLabel.text).joined(separator: " or "))
+                        }
+                    }
                 } header: {
                     if let title = boxes[index].title { Text(title) }
                 } footer: {

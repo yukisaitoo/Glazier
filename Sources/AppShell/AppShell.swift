@@ -198,7 +198,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Read from the settings, not from the table: the table leaves out a feature that is off.
         let problems = hotkeyTable.problems(systemShortcuts: SystemShortcuts.enabled())
         model.shortcutRows = ShortcutAdvice.adding(
-            to: HotkeyPlan.rows(settings), problems: problems, failures: hotkeys?.failures ?? [:], fixedTitles: HotkeyPlan.fixedTitles)
+            to: HotkeyPlan.rows(settings), problems: problems, failures: hotkeys?.failures ?? [:], fixedTitles: HotkeyPlan.fixedTitles
+        ) + HotkeyPlan.fixedRows
     }
 
     func shortcutsChanged() {

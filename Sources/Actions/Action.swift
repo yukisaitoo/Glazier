@@ -65,8 +65,8 @@ public enum Action: String, CaseIterable, Sendable {
         }
     }
 
-    /// The shortcut of an action whose shortcut cannot be changed. Such an action has no row on the Shortcuts
-    /// page, and what `shortcutKey` stores for it is never read.
+    /// The shortcut of an action whose shortcut cannot be changed. Its row on the Shortcuts page only shows it,
+    /// and what `shortcutKey` stores for it is never read.
     public var fixedShortcut: Shortcut? {
         // Key code 48 is Tab.
         self == .showSwitcher ? Shortcut(keyCode: 48, modifiers: [.command]) : nil

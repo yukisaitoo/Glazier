@@ -14,6 +14,7 @@ import Testing
         let shortcut = Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control, .option, .command])
         #expect(ShortcutLabel.text(for: shortcut) == "⌃⌥⌘←")
         #expect(ShortcutLabel.text(for: Shortcut(keyCode: UInt32(kVK_F13), modifiers: [])) == "F13")
+        #expect(ShortcutLabel.text(for: Shortcut(keyCode: UInt32(kVK_Escape), modifiers: [])) == "⎋")
     }
 
     @Test func aKeypadKeyLooksDifferentFromTheSameKeyInTheMainRows() {

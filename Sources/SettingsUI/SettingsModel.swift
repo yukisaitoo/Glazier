@@ -55,13 +55,19 @@ public final class SettingsModel {
         public var shortcut: Shortcut?
         /// What is wrong with the shortcut and what to do about it, or nil.
         public var advice: String?
+        /// The keys of a row that only shows them, any one of which does what the row says. Such a row has no
+        /// `shortcut` and nothing to record.
+        public var fixedKeys: [Shortcut]
 
-        public init(id: String, title: String, group: String? = nil, shortcut: Shortcut?, advice: String? = nil) {
+        public init(
+            id: String, title: String, group: String? = nil, shortcut: Shortcut?, advice: String? = nil, fixedKeys: [Shortcut] = []
+        ) {
             self.id = id
             self.title = title
             self.group = group
             self.shortcut = shortcut
             self.advice = advice
+            self.fixedKeys = fixedKeys
         }
     }
 

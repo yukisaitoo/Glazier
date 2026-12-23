@@ -37,7 +37,7 @@ Settings is a place people configure once and leave, so it gets nothing whose on
 
 On a page, an explanation is the second line of its control's label, drawn by the form. It is never a row of its own. Settings that belong together share one box. Nothing is drawn by hand where the form has a way to show it: no coloured status marks, no hand-set text sizes.
 
-A feature page whose shortcuts can be changed ends in a "Shortcuts…" button under its last box, at the right, which goes to the Shortcuts page. No sentence on the page says where the shortcuts are. The name and the place are those of the same button in System Settings > Desktop & Dock. The Window Switcher page has none: its keys are fixed and not on the Shortcuts page.
+Each feature page ends in a "Shortcuts…" button under its last box, at the right, which goes to the Shortcuts page. No sentence on a feature page says what its shortcuts are or where to find them. The name and the place are those of the same button in System Settings > Desktop & Dock.
 
 Every state of each page is drawn in `build/gallery/index.html` after `scripts/gallery.sh`. The sidebar and the window frame only show in a capture of the real window: `scripts/gallery.sh --captures` for every page, or `scripts/probe-settings-window.sh` for one. To click through the windows on made-up data, the owner starts the preview: see `docs/testing.md`.
 
@@ -45,9 +45,9 @@ Every state of each page is drawn in `build/gallery/index.html` after `scripts/g
 | --- | --- |
 | General | Open at Login, Show in menu bar. |
 | Window Snapping | The feature's switch, drag to snap, repeat behaviour, and the Shortcuts… button. |
-| Window Switcher | The feature's switch, whether it stays open when Command comes up, size, which screen, and the app exceptions: a row per app with a menu for what the exception does, and Add App. Then Dock previews: their switch, and whether a preview lists an app's windows from all Spaces or the current one. An exception's menu also has "Leave out of Dock previews". Its keys cannot be changed, so none is on the Shortcuts page: the switch's own line names Command Tab. |
+| Window Switcher | The feature's switch, whether it stays open when Command comes up, size, which screen, and the app exceptions: a row per app with a menu for what the exception does, and Add App. Then Dock previews: their switch, and whether a preview lists an app's windows from all Spaces or the current one. An exception's menu also has "Leave out of Dock previews". Its keys cannot be changed: the Shortcuts page lists them. Then the Shortcuts… button. |
 | Spaces | Switch Spaces instantly (the whole feature), Also apply to trackpad swipes, Show the Space number after switching, and the Shortcuts… button. |
-| Shortcuts | Every shortcut in the app on one page, and nowhere else. Related shortcuts share a box under a heading (Spaces, Window Snapping and so on), in one long page that scrolls. Each is a standard button: click it to record a new one, and click the small cross beside it to remove it. A shortcut with a problem gets one sentence under it that says what is wrong and what to do, and so does a shortcut that was just typed and turned down. Restore Defaults. |
+| Shortcuts | Every shortcut in the app on one page, and nowhere else. Related shortcuts share a box under a heading (Spaces, Window Snapping and so on), in one long page that scrolls. Each that can be changed is a standard button: click it to record a new one, and click the small cross beside it to remove it. The last box, Window Switcher, lists the keys that cannot be changed, Command Tab and the keys that work while the switcher is open, as plain text with nothing to click. A shortcut with a problem gets one sentence under it that says what is wrong and what to do, and so does a shortcut that was just typed and turned down. Restore Defaults. |
 | Permissions | What is granted, what each grant enables, and an Open System Settings button for one that is missing. |
 | About | Version, license, the projects Glazier is built on. |
 
