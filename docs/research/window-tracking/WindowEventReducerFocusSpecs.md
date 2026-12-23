@@ -81,11 +81,9 @@ app's own focused-window notification names a new window when it really took key
 An untracked wid keeps the first circumstantial promotion it earns (`pendingFocusPromotion`) until it is
 destroyed, superseded on its Space, replaced by a visible-Space join's `.asserted`, or lands tracked. A later
 order-in does not restamp it, and a rejected discovery does not drain it, so a window rejected while it is still
-being set up is placed at its real order-in time once a later discovery admits it. Known gaps, left as is: a move
-or resize arms one too, stamped at time 0, which then blocks the stamp of a later order-in; such a window of the
-frontmost app gets `.applyFocus` when it lands and wins the tie among windows with no focus history, so it takes
-slot 0 only when no window has any. And a wid rejected for a long time and admitted much later still lands at
-its old stamp.
+being set up is placed at its real order-in time once a later discovery admits it. A move or
+resize earns none: it says nothing about when the window came on screen. Known gap, left as is: a wid rejected
+for a long time and admitted much later still lands at its old stamp.
 
 ## Tabs — the app naming one of its own tabs
 

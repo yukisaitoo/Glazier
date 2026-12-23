@@ -28,11 +28,14 @@ enum WindowThumbnails {
     /// (which configures ScreenCaptureKit with it) and by `acceptCapture` below, so what we ask for and what
     /// we expect back can't drift apart.
     static func capturePixelSize(_ size: CGSize, _ scaleFactor: CGFloat) -> CGSize? {
+        capturePixelSize(size, scaleFactor, within: maxPixelSize.withLock { $0 })
+    }
+
+    static func capturePixelSize(_ size: CGSize, _ scaleFactor: CGFloat, within maxSize: CGSize) -> CGSize? {
         // window.size is the logical size and doesn't change with scaleFactor. We need to correct for this as we need to capture more or less pixels depending on DPI.
         let pixels = CGSize(width: size.width * scaleFactor, height: size.height * scaleFactor)
         guard pixels.width > 0, pixels.height > 0 else { return nil }
         // capture screenshots as small as needed for the thumbnails
-        let maxSize = maxPixelSize.withLock { $0 }
         guard maxSize.width > 0, maxSize.height > 0 else { return nil }
         let scale = min(1.0, maxSize.width / pixels.width, maxSize.height / pixels.height)
         return CGSize(width: (pixels.width * scale).rounded(), height: (pixels.height * scale).rounded())
@@ -85,28 +88,34 @@ enum WindowThumbnails {
     /// The OS can hand us a frame drawn much smaller than the window it is of, because it was still animating
     /// when it drew: un-minimizing is the reported case, where the restore animation is still running when the
     /// capture it triggered is taken, and the tile turns into a mini window floating in transparent pixels.
-    /// Compare what came back against what a capture of this window should measure now — the window's CURRENT
-    /// size, not the one snapshotted when the request was queued, so a request made off a mid-animation frame
-    /// is caught too. Main-thread only (it reads live `Window` state).
-    private static func isPartialFrame(_ window: Window, _ contents: CALayerContents) -> Bool {
-        // The capture is configured with the exact pixel size we expect back, so a smaller frame is the OS's
-        // own admission that it drew a partial one.
-        guard let size = window.size, let actual = contents.size(),
-              let expected = capturePixelSize(size, captureScaleFactor(window))
-        else { return false }
-        let partial = actual.width < expected.width * partialFrameRatio
-            || actual.height < expected.height * partialFrameRatio
-        if partial { Logger.debug { "\(window.debugId) partial frame \(actual) expected \(expected)" } }
+    /// Compare what came back against what a capture of this window should measure now (`isPartial`).
+    /// Main-thread only (it reads live `Window` state).
+    private static func isPartialFrame(_ window: Window, _ contents: CALayerContents, _ area: CGRect?) -> Bool {
+        guard let size = window.size, let actual = contents.size() else { return false }
+        let partial = isPartial(actual, windowSize: size, area: area?.size, captureScaleFactor(window),
+            within: maxPixelSize.withLock { $0 })
+        if partial { Logger.debug { "\(window.debugId) partial frame \(actual) window \(size) area \(String(describing: area))" } }
         return partial
+    }
+
+    /// Whether a frame of `actual` pixels is smaller than a whole picture of the window. `windowSize` is the window's
+    /// CURRENT size, not the one snapshotted when the request was queued, so a request made off a mid-animation frame
+    /// is caught too. `area` is what the capture covered, which is larger than the window when a sheet hangs past it
+    /// (`CaptureArea`), and then has another shape. It is worked out from the queued size, so it counts only where it
+    /// is the larger.
+    static func isPartial(_ actual: CGSize, windowSize: CGSize, area: CGSize?, _ scaleFactor: CGFloat, within maxSize: CGSize) -> Bool {
+        let whole = CGSize(width: max(windowSize.width, area?.width ?? 0), height: max(windowSize.height, area?.height ?? 0))
+        guard let expected = capturePixelSize(whole, scaleFactor, within: maxSize) else { return false }
+        return actual.width < expected.width * partialFrameRatio || actual.height < expected.height * partialFrameRatio
     }
 
     /// Whether a freshly captured thumbnail is worth showing. A stale-but-correct thumbnail beats a partial
     /// frame, so that one is dropped and another capture asked for a beat later. Bounded by
     /// `maxPartialFrameRetries`, then the frame is taken as-is: "smaller than expected" is a heuristic, and a
     /// tile stuck forever on a stale thumbnail would be worse than one that is briefly off.
-    static func acceptCapture(_ window: Window, _ contents: CALayerContents) -> Bool {
+    static func acceptCapture(_ window: Window, _ contents: CALayerContents, _ area: CGRect?) -> Bool {
         guard let wid = window.cgWindowId else { return true }
-        guard isPartialFrame(window, contents) else {
+        guard isPartialFrame(window, contents, area) else {
             partialFrameRetries[wid] = nil
             return true
         }

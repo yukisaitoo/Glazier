@@ -305,7 +305,7 @@ enum WindowEventReducer {
         // with the time it happened so discovery can place it where it belongs. The frontmost pid is carried
         // along because an untracked wid has no pid: we keep whoever was frontmost at this instant and let
         // discovery confirm the window is that app's.
-        if state.carried.pendingFocusPromotion[wid] == nil, let frontmostPid = state.frontmostPid {
+        if orderedIn, state.carried.pendingFocusPromotion[wid] == nil, let frontmostPid = state.frontmostPid {
             state.carried.pendingFocusPromotion[wid] = .circumstantial(at: now, frontmostPid: frontmostPid)
         }
         return [.discoverWindow(wid: wid)]

@@ -33,7 +33,7 @@ private final class ScriptedWindow: WindowCalls, @unchecked Sendable {
     func frameAndRoles() -> TrackingEngine.Answer<TrackingEngine.FrameAndRoles> {
         next(TrackingEngine.FrameAndRoles(frame: .zero, role: "AXWindow", subrole: nil))
     }
-    func isResizable() -> Bool { true }
+    func isResizable() -> TrackingEngine.Answer<Bool> { next(false) }
     func minimumSize() -> TrackingEngine.Answer<CGSize> { next(CGSize(width: 10, height: 10)) }
     func enhancedUserInterface() -> TrackingEngine.Answer<Bool> { next(true) }
     func setEnhancedUserInterface(_ isOn: Bool) -> TrackingEngine.Answer<Void> { next(()) }
@@ -67,6 +67,20 @@ struct WindowAccessTests {
         #expect(access.enhancedUserInterface() == nil)
         #expect(!access.setEnhancedUserInterface(false))
         #expect(access.isResizable())
+        #expect(window.callCount == 1)
+    }
+
+    @Test func aWindowIsTakenForResizableUntilTheAppSaysOtherwise() {
+        #expect(!WindowAccess(ScriptedWindow([])).isResizable())
+        let refusing = WindowAccess(ScriptedWindow([.refused]))
+        #expect(refusing.isResizable() && !refusing.appIsBusy)
+    }
+
+    @Test func anAppBusyWhenAskedWhetherItsWindowResizesIsNotAskedAgain() {
+        let window = ScriptedWindow([.busy])
+        let access = WindowAccess(window)
+        #expect(access.isResizable() && access.appIsBusy)
+        #expect(!access.setSize(.zero))
         #expect(window.callCount == 1)
     }
 

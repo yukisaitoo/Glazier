@@ -5,7 +5,7 @@ import WindowTracking
 protocol WindowCalls: Sendable {
     func frame() -> TrackingEngine.Answer<CGRect>
     func frameAndRoles() -> TrackingEngine.Answer<TrackingEngine.FrameAndRoles>
-    func isResizable() -> Bool
+    func isResizable() -> TrackingEngine.Answer<Bool>
     func minimumSize() -> TrackingEngine.Answer<CGSize>
     func enhancedUserInterface() -> TrackingEngine.Answer<Bool>
     func setEnhancedUserInterface(_ isOn: Bool) -> TrackingEngine.Answer<Void>
@@ -59,7 +59,7 @@ public final class WindowAccess: @unchecked Sendable {
 
     /// Whether the app says the window's size can be set. True when it does not say, and when it is busy.
     public func isResizable() -> Bool {
-        appIsBusy || window.isResizable()
+        ask { window.isResizable() } ?? true
     }
 
     /// The smallest size the window takes. Nil for the many apps that do not say.

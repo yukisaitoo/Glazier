@@ -260,9 +260,16 @@ public enum TrackingEngine {
             }
         }
 
-        /// Whether the app says the size can be set. True when it does not say.
-        public func isResizable() -> Bool {
-            element.isSettable(kAXSizeAttribute, pid: processID)
+        /// Whether the app says the size can be set.
+        public func isResizable() -> Answer<Bool> {
+            AXUIElement.onCorrectThread(pid: processID) {
+                var settable = DarwinBoolean(false)
+                switch AXUIElementIsAttributeSettable(element, kAXSizeAttribute as CFString, &settable) {
+                case .success: return .value(settable.boolValue)
+                case .cannotComplete: return .busy
+                default: return .refused
+                }
+            }
         }
 
         /// The smallest size the window takes, from `AXMinSize` or else `AXMinimumSize`. Neither is in Apple's
