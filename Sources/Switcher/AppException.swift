@@ -21,8 +21,7 @@ public struct AppException: Codable, Equatable, Sendable {
     /// desktop and virtual machine apps show another computer's screen, and Command Tab pressed in one is meant
     /// for that computer.
     public static let builtIn: [AppException] = [
-        AppException(bundleIdentifier: "com.apple.FaceTime", isHiddenFromSwitcher: true, isLeftOutOfDockPreviews: true),
-        AppException(bundleIdentifier: "com.McAfee.McAfeeSafariHost", isHiddenFromSwitcher: true)
+        AppException(bundleIdentifier: "com.apple.FaceTime", isHiddenFromSwitcher: true, isLeftOutOfDockPreviews: true)
     ] + [
         "com.apple.ScreenSharing", "com.microsoft.rdc.macos", "com.teamviewer.TeamViewer", "org.virtualbox.app.VirtualBoxVM",
         "com.parallels.", "com.citrix.XenAppViewer", "com.citrix.receiver.icaviewer.mac", "com.nicesoftware.dcvviewer",

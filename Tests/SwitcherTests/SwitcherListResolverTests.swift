@@ -56,9 +56,10 @@ import Testing
     }
 
     @Test func theWindowsOfAnAppTheExceptionsHideAreLeftOut() {
-        let windows = [window(1, app: "Finder", bundle: "com.apple.finder"), window(2, app: "Host", bundle: "com.McAfee.McAfeeSafariHost")]
+        let windows = [window(1, app: "Finder", bundle: "com.apple.finder"), window(2, app: "FaceTime", bundle: "com.apple.FaceTime")]
         #expect(ids(windows, exceptions: AppException.builtIn) == [1])
-        #expect(ids(windows, exceptions: []) == [1, 2])
+        // In order of app name: FaceTime comes before Finder.
+        #expect(ids(windows, exceptions: []) == [2, 1])
     }
 
     @Test func theSelectionStartsOnTheWindowFocusedLast() {

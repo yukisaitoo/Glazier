@@ -7,16 +7,10 @@ struct SpacesPage: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: binding(\.isEnabled)) {
-                    Text("Switch Spaces instantly")
-                    Text("Replaces the slide animation for Move left a Space and Move right a Space.")
-                }
+                Toggle("Switch Spaces instantly", isOn: binding(\.isEnabled))
             }
             Section {
-                Toggle(isOn: binding(\.overridesSwipe)) {
-                    Text("Also apply to trackpad swipes")
-                    Text("Swipes switch right away and no longer track your fingers.")
-                }
+                Toggle("Also apply to trackpad swipes", isOn: binding(\.overridesSwipe))
             }
             .disabled(!model.spaces.isEnabled)
             Section {

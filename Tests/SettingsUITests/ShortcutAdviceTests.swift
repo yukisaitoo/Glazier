@@ -37,7 +37,7 @@ import Testing
         let rows = [
             SettingsModel.ShortcutRow(id: "left", title: "Move left a Space", shortcut: nil),
             SettingsModel.ShortcutRow(id: "right", title: "Move right a Space", group: "Spaces", shortcut: nil),
-            SettingsModel.ShortcutRow(id: "settings", title: "Open Settings", shortcut: nil)
+            SettingsModel.ShortcutRow(id: "fill", title: "Fill the screen", shortcut: nil)
         ]
         let problems: [String: [HotkeyTable.Problem]] = ["left": [.sharedWith(["right"])]]
         let advised = ShortcutAdvice.adding(to: rows, problems: problems, failures: ["right": .claimedByAnotherApp])

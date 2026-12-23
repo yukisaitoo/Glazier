@@ -112,7 +112,7 @@ struct PreviewState: Equatable {
         model.switcher = switcher
         (model.accessibility, model.screenRecording) = (accessibility, screenRecording)
         model.shortcutRows = shortcutRows
-        model.version = "Version 0.1.0"
+        model.version = "Version 1.0"
     }
 }
 #endif
