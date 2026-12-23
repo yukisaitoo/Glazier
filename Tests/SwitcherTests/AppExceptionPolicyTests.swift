@@ -3,9 +3,10 @@ import Testing
 
 @Suite struct AppExceptionPolicyTests {
     private func entry(
-        _ bundle: String, hidden: Bool = false, shortcutOff: AppException.ShortcutOff = .never, dock: Bool = false
+        _ bundle: String, hidden: Bool = false, ignoresCommandTab: Bool = false, dock: Bool = false
     ) -> AppException {
-        AppException(bundleIdentifier: bundle, isHiddenFromSwitcher: hidden, shortcutOff: shortcutOff, isLeftOutOfDockPreviews: dock)
+        AppException(
+            bundleIdentifier: bundle, isHiddenFromSwitcher: hidden, ignoresCommandTab: ignoresCommandTab, isLeftOutOfDockPreviews: dock)
     }
 
     @Test func anEntryCoversItsOwnIDAndTheIDsUnderItAtADot() {
@@ -37,26 +38,24 @@ import Testing
     }
 
     @Test func anAppWithNoBundleIDIsNeverAnException() {
-        let exceptions = [entry("com.foo", hidden: true, shortcutOff: .always, dock: true)]
+        let exceptions = [entry("com.foo", hidden: true, ignoresCommandTab: true, dock: true)]
         #expect(!AppExceptionPolicy.hidesFromSwitcher(bundleID: nil, exceptions: exceptions))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: nil, isFullScreen: true, exceptions: exceptions))
+        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: nil, exceptions: exceptions))
         #expect(!AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: nil, exceptions: exceptions))
     }
 
     @Test func anIDThatOnlySharesTheEntrysLettersIsNotCovered() {
         #expect(!AppExceptionPolicy.hidesFromSwitcher(
             bundleID: "com.apple.SafariTechnologyPreview", exceptions: [entry("com.apple.Safari", hidden: true)]))
-        let code = [entry("com.microsoft.VSCode", shortcutOff: .always)]
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.microsoft.VSCodeInsiders", isFullScreen: false, exceptions: code))
+        let code = [entry("com.microsoft.VSCode", ignoresCommandTab: true)]
+        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.microsoft.VSCodeInsiders", exceptions: code))
     }
 
-    @Test func theShortcutIsOffAlwaysOrOnlyInFullScreen() {
-        let always = [entry("com.foo", shortcutOff: .always)], inFullScreen = [entry("com.foo", shortcutOff: .inFullScreen)]
-        #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo.bar", isFullScreen: false, exceptions: always))
-        #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo", isFullScreen: true, exceptions: inFullScreen))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo", isFullScreen: false, exceptions: inFullScreen))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo", isFullScreen: true, exceptions: [entry("com.foo")]))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.bar", isFullScreen: true, exceptions: always))
+    @Test func theShortcutIsOffForACoveredAppWhoseEntrySaysSo() {
+        let ignoring = [entry("com.foo", ignoresCommandTab: true)]
+        #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo.bar", exceptions: ignoring))
+        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo", exceptions: [entry("com.foo")]))
+        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.bar", exceptions: ignoring))
     }
 
     @Test func aCoveredAppIsLeftOutOfDockPreviewsWhenItsEntrySaysSo() {
@@ -65,19 +64,20 @@ import Testing
         #expect(AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: "com.foo.bar", exceptions: two))
         #expect(!AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: "com.foobar", exceptions: [entry("com.foo", dock: true)]))
         #expect(!AppExceptionPolicy.leavesOutOfDockPreviews(
-            bundleID: "com.foo", exceptions: [entry("com.foo", hidden: true, shortcutOff: .always)]))
+            bundleID: "com.foo", exceptions: [entry("com.foo", hidden: true, ignoresCommandTab: true)]))
     }
 
     @Test func theThreeRulesAreSeparate() {
         let dockOnly = [entry("com.foo", dock: true)]
         #expect(!AppExceptionPolicy.hidesFromSwitcher(bundleID: "com.foo", exceptions: dockOnly))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo", isFullScreen: true, exceptions: dockOnly))
+        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo", exceptions: dockOnly))
     }
 
-    @Test func theBuiltInListLeavesFullScreenRemoteDesktopsTheirCommandTab() {
+    @Test func theBuiltInListLeavesRemoteDesktopsTheirCommandTab() {
         let builtIn = AppException.builtIn
-        #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.parallels.desktop.console", isFullScreen: true, exceptions: builtIn))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.utmapp.UTM", isFullScreen: false, exceptions: builtIn))
+        #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.parallels.desktop.console", exceptions: builtIn))
+        #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.utmapp.UTM", exceptions: builtIn))
+        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.apple.FaceTime", exceptions: builtIn))
         #expect(AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: "com.apple.FaceTime", exceptions: builtIn))
         #expect(AppExceptionPolicy.hidesFromSwitcher(bundleID: "com.apple.FaceTime", exceptions: builtIn))
         #expect(!AppExceptionPolicy.hidesFromSwitcher(bundleID: "com.apple.finder", exceptions: builtIn))

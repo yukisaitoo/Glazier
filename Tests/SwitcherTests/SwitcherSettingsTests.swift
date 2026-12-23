@@ -14,7 +14,7 @@ import TestSupport
         let both = [
             SwitcherSettings(
                 isEnabled: true, staysOpenOnRelease: false, size: .large, showOn: .screenWithPointer,
-                exceptions: [AppException(bundleIdentifier: "com.foo", shortcutOff: .always)]),
+                exceptions: [AppException(bundleIdentifier: "com.foo", ignoresCommandTab: true)]),
             SwitcherSettings(isEnabled: false, staysOpenOnRelease: true, size: .small, showOn: .screenWithMenuBar)
         ]
         for written in both {
@@ -56,10 +56,10 @@ import TestSupport
 
     @Test func anEntryThatCannotBeReadIsLeftOutAndTheOthersAreKept() {
         let text = """
-            [{"bundleIdentifier":"com.a","isHiddenFromSwitcher":true,"shortcutOff":"never","isLeftOutOfDockPreviews":false},
-             {"bundleIdentifier":"com.b","isHiddenFromSwitcher":false,"shortcutOff":"onTuesdays","isLeftOutOfDockPreviews":false},
+            [{"bundleIdentifier":"com.a","isHiddenFromSwitcher":true,"ignoresCommandTab":false,"isLeftOutOfDockPreviews":false},
+             {"bundleIdentifier":"com.b","isHiddenFromSwitcher":false,"ignoresCommandTab":"onTuesdays","isLeftOutOfDockPreviews":false},
              3,
-             {"bundleIdentifier":"com.c","isHiddenFromSwitcher":false,"shortcutOff":"inFullScreen","isLeftOutOfDockPreviews":true}]
+             {"bundleIdentifier":"com.c","isHiddenFromSwitcher":false,"ignoresCommandTab":true,"isLeftOutOfDockPreviews":true}]
             """
         #expect(SwitcherSettings.exceptions(fromJSON: text).map(\.bundleIdentifier) == ["com.a", "com.c"])
     }

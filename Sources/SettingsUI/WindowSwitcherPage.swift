@@ -72,11 +72,7 @@ struct WindowSwitcherPage: View {
                     Spacer()
                     Menu(row.summary) {
                         Toggle("Hide from the switcher", isOn: flag(row.id, \.isHiddenFromSwitcher))
-                        Picker("Leave Command Tab to this app", selection: choice(row.id)) {
-                            Text("Never").tag(AppException.ShortcutOff.never)
-                            Text("In full screen").tag(AppException.ShortcutOff.inFullScreen)
-                            Text("Always").tag(AppException.ShortcutOff.always)
-                        }
+                        Toggle("Ignore Command Tab input", isOn: flag(row.id, \.ignoresCommandTab))
                         Toggle("Leave out of Dock previews", isOn: flag(row.id, \.isLeftOutOfDockPreviews))
                         Divider()
                         Button("Remove") { set(AppExceptionRow.removing(row.id, from: model.switcher.exceptions)) }
@@ -116,9 +112,4 @@ struct WindowSwitcherPage: View {
         }
     }
 
-    private func choice(_ bundleID: String) -> Binding<AppException.ShortcutOff> {
-        Binding { entry(bundleID).shortcutOff } set: { newValue in
-            set(AppExceptionRow.changing(bundleID, in: model.switcher.exceptions) { $0.shortcutOff = newValue })
-        }
-    }
 }

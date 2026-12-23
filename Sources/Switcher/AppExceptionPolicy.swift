@@ -13,10 +13,9 @@ public enum AppExceptionPolicy {
         applies(to: bundleID, exceptions) { $0.isHiddenFromSwitcher }
     }
 
-    /// Whether the switcher's shortcut is left alone while this app is in front. `isFullScreen` is whether the
-    /// app is in full screen where the user is now.
-    public static func switchesShortcutOff(bundleID: String?, isFullScreen: Bool, exceptions: [AppException]) -> Bool {
-        applies(to: bundleID, exceptions) { $0.shortcutOff == .always || ($0.shortcutOff == .inFullScreen && isFullScreen) }
+    /// Whether the switcher's shortcut is left alone while this app is in front.
+    public static func switchesShortcutOff(bundleID: String?, exceptions: [AppException]) -> Bool {
+        applies(to: bundleID, exceptions) { $0.ignoresCommandTab }
     }
 
     public static func leavesOutOfDockPreviews(bundleID: String?, exceptions: [AppException]) -> Bool {

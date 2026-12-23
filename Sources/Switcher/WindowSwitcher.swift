@@ -83,9 +83,7 @@ public final class WindowSwitcher {
     }
 
     private func frontAppChanged() {
-        let front = desktop.frontApp()
-        let isOff = AppExceptionPolicy.switchesShortcutOff(
-            bundleID: front?.bundleIdentifier, isFullScreen: front?.isFullScreen ?? false, exceptions: settings.exceptions)
+        let isOff = AppExceptionPolicy.switchesShortcutOff(bundleID: desktop.frontAppBundleID(), exceptions: settings.exceptions)
         guard isOff != isShortcutOff else { return }
         isShortcutOff = isOff
         log.info("Command Tab is \(isOff ? "left to the app in front" : "the switcher's again", privacy: .public)")

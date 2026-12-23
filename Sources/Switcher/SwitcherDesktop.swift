@@ -16,7 +16,7 @@ public struct SwitcherDesktop {
     public var observe: (@escaping @MainActor (DesktopChange) -> Void) -> Void
     public var stopObserving: () -> Void
     /// The bundle ID of the app in front, and whether it is in full screen where the user is.
-    public var frontApp: () -> (bundleIdentifier: String?, isFullScreen: Bool)? = { nil }
+    public var frontAppBundleID: () -> String? = { nil }
     /// Calls the closure whenever the app in front or its focused window may have changed, until the closure it
     /// returns is called.
     public var observeFocus: (@escaping @MainActor () -> Void) -> () -> Void = { _ in {} }
@@ -80,7 +80,7 @@ public struct SwitcherDesktop {
                 observation.map(Desktop.stopObserving)
                 observation = nil
             })
-        desktop.frontApp = { Desktop.frontApp }
+        desktop.frontAppBundleID = { Desktop.frontAppBundleID }
         desktop.observeFocus = { changed in
             let standing = Desktop.observe { if $0 == .focus { changed() } }
             return { Desktop.stopObserving(standing) }

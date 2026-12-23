@@ -7,13 +7,12 @@ import Testing
     /// A desktop whose app in front the test sets, and whose focus changes the test announces.
     private final class Front {
         var bundleID: String? = "com.apple.finder"
-        var isFullScreen = false
         var announce: @MainActor () -> Void = {}
         var isObserved = false
 
         @MainActor var desktop: SwitcherDesktop {
             var desktop = SwitcherDesktop(windows: { [] })
-            desktop.frontApp = { (self.bundleID, self.isFullScreen) }
+            desktop.frontAppBundleID = { self.bundleID }
             desktop.observeFocus = { handler in
                 (self.announce, self.isObserved) = (handler, true)
                 return { self.isObserved = false }
@@ -23,8 +22,7 @@ import Testing
     }
 
     private let settings = SwitcherSettings(isEnabled: true, exceptions: [
-        AppException(bundleIdentifier: "com.vmware.fusion", shortcutOff: .inFullScreen),
-        AppException(bundleIdentifier: "com.example.remote", shortcutOff: .always)
+        AppException(bundleIdentifier: "com.example.remote", ignoresCommandTab: true)
     ])
 
     @Test func commandTabIsLeftToAListedAppWhileItIsInFront() throws {
@@ -42,17 +40,6 @@ import Testing
         front.bundleID = "com.apple.finder"
         front.announce()
         #expect(!switcher.isShortcutOff && changes == 2)
-        switcher.stop()
-    }
-
-    @Test func anAppListedForFullScreenOnlyCountsWhileItIsInFullScreen() throws {
-        let front = Front()
-        front.bundleID = "com.vmware.fusion"
-        let switcher = try #require(WindowSwitcher(taps: nil, settings: settings, desktop: front.desktop))
-        #expect(!switcher.isShortcutOff)
-        front.isFullScreen = true
-        front.announce()
-        #expect(switcher.isShortcutOff)
         switcher.stop()
     }
 

@@ -12,11 +12,7 @@ struct AppExceptionRow: Identifiable, Equatable {
     var summary: String {
         var parts: [String] = []
         if exception.isHiddenFromSwitcher { parts.append("Hidden") }
-        switch exception.shortcutOff {
-        case .always: parts.append("Command Tab off")
-        case .inFullScreen: parts.append("Command Tab off in full screen")
-        case .never: break
-        }
+        if exception.ignoresCommandTab { parts.append("Ignores Command Tab") }
         if exception.isLeftOutOfDockPreviews { parts.append("No Dock preview") }
         return parts.isEmpty ? "No exception" : parts.joined(separator: ", ")
     }

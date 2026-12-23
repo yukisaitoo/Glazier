@@ -3,17 +3,16 @@ import Switcher
 import Testing
 
 @Suite struct AppExceptionRowTests {
-    private func summary(hidden: Bool = false, _ shortcutOff: AppException.ShortcutOff = .never) -> String {
-        let exception = AppException(bundleIdentifier: "com.foo", isHiddenFromSwitcher: hidden, shortcutOff: shortcutOff)
+    private func summary(hidden: Bool = false, ignoresCommandTab: Bool = false) -> String {
+        let exception = AppException(bundleIdentifier: "com.foo", isHiddenFromSwitcher: hidden, ignoresCommandTab: ignoresCommandTab)
         return AppExceptionRow(exception: exception).summary
     }
 
     @Test func theSummarySaysWhatTheExceptionDoes() {
         #expect(summary() == "No exception")
         #expect(summary(hidden: true) == "Hidden")
-        #expect(summary(.always) == "Command Tab off")
-        #expect(summary(.inFullScreen) == "Command Tab off in full screen")
-        #expect(summary(hidden: true, .inFullScreen) == "Hidden, Command Tab off in full screen")
+        #expect(summary(ignoresCommandTab: true) == "Ignores Command Tab")
+        #expect(summary(hidden: true, ignoresCommandTab: true) == "Hidden, Ignores Command Tab")
     }
 
     @Test func anEntryThatIsOnlyAboutDockPreviewsIsListedAndSaysSo() {
@@ -42,9 +41,9 @@ import Testing
 
     @Test func changingAndRemovingTouchOnlyTheirOwnEntry() {
         let list = [AppException(bundleIdentifier: "com.a"), AppException(bundleIdentifier: "com.b", isLeftOutOfDockPreviews: true)]
-        let changed = AppExceptionRow.changing("com.b", in: list) { $0.shortcutOff = .always }
+        let changed = AppExceptionRow.changing("com.b", in: list) { $0.ignoresCommandTab = true }
         #expect(changed[0] == list[0])
-        #expect(changed[1] == AppException(bundleIdentifier: "com.b", shortcutOff: .always, isLeftOutOfDockPreviews: true))
+        #expect(changed[1] == AppException(bundleIdentifier: "com.b", ignoresCommandTab: true, isLeftOutOfDockPreviews: true))
         #expect(AppExceptionRow.removing("com.a", from: list).map(\.bundleIdentifier) == ["com.b"])
     }
 }

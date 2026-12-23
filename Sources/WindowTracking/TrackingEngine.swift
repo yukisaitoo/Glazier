@@ -205,32 +205,11 @@ public enum TrackingEngine {
     /// Whether some app is in front. Just after login, and when the front app has quit, none is.
     public static var hasFrontmostApp: Bool { Applications.frontmostPid != nil }
 
-    public struct FrontApp: Sendable, Equatable {
-        public let processID: pid_t
-        public let bundleIdentifier: String?
-        /// Whether the app is in full screen where the user is: the window they are in is, or failing a known
-        /// window, the app's focused window or one of its windows on the current Space is.
-        public let isFullScreen: Bool
-    }
-
-    /// The app in front, read when a `.focus` change has been announced. Nil when none is, or before `start`.
-    public static func frontApp() -> FrontApp? {
-        guard let pid = Applications.frontmostPid, let app = Applications.list.first(where: { $0.pid == pid }) else { return nil }
-        let visibleSpaces = Set(Spaces.visibleSpaces)
-        let isFullScreen = ShortcutExceptionContextResolver.isFullscreen(
-            AttentionEngine.currentUserContext, appPid: pid, activeWindowIsFullscreen: app.focusedWindow?.isFullscreen == true,
-            windows: Windows.list.compactMap {
-                guard let wid = $0.cgWindowId else { return nil }
-                let observed = $0.spaceMembershipObservation.spaceIds ?? []
-                let display = observed.lazy.compactMap { space in
-                    Spaces.screenSpacesMap.first { $0.value.contains(space) }.map { $0.key as String }
-                }.first
-                return FullscreenWindowEvidence(
-                    pid: $0.application.pid, wid: wid, isFullscreen: $0.isFullscreen,
-                    isOnCurrentSpace: $0.spaceIds.contains(Spaces.currentSpaceId), display: display,
-                    isOnVisibleSpace: observed.contains { visibleSpaces.contains($0) })
-            })
-        return FrontApp(processID: pid, bundleIdentifier: app.bundleIdentifier, isFullScreen: isFullScreen)
+    /// The bundle ID of the app in front, read when a `.focus` change has been announced. Nil when no app is in
+    /// front, when it has no bundle ID, or before `start`.
+    public static func frontAppBundleID() -> String? {
+        guard let pid = Applications.frontmostPid else { return nil }
+        return Applications.list.first { $0.pid == pid }?.bundleIdentifier
     }
 
     /// What an Accessibility call on a window came back with.
