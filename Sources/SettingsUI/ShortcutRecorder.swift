@@ -91,6 +91,9 @@ final class ShortcutRecorderControl: NSButton {
         // Registered hotkeys would fire instead of being recorded.
         // See docs/research/input.md "Recording a shortcut must pause every hotkey".
         onRecording(true)
+        // The monitor below only hears this app's own events, so it does not see the user leave for another app.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowLostKeyboard), name: NSWindow.didResignKeyNotification, object: window)
         let watched: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
         monitor = NSEvent.addLocalMonitorForEvents(matching: watched) { [weak self] event in
             guard let self else { return event }
@@ -104,7 +107,12 @@ final class ShortcutRecorderControl: NSButton {
         }
     }
 
+    @objc private func windowLostKeyboard() {
+        isRecording = false
+    }
+
     private func stopRecording() {
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
         monitor.map(NSEvent.removeMonitor)
         monitor = nil
         guard Self.active === self else { return }

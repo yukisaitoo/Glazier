@@ -153,5 +153,5 @@ Glazier is built from three apps: InstantSpaceSwitcher for Space switching, Rect
 | Move a window to another Space | Neither source app does it. |
 | A shortcut to open Settings | |
 | Import of settings from the three source apps | |
-| VoiceOver work beyond the switcher's tiles | Settings and onboarding are standard controls, which macOS reads by itself. |
+| VoiceOver, Increase Contrast and Reduce Motion work beyond what the drawn panels have now | Settings and onboarding are standard controls, which macOS reads by itself. |
 | A notarized download, auto-update | Glazier is built from source. |

@@ -6,6 +6,7 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 
 | Decision | Why |
 | --- | --- |
+| Accessibility in the panels Glazier draws itself (the switcher, Dock previews, the snap preview, the Space number) goes no further than it does now. | The settings and setup windows are standard controls, which macOS handles by itself. More VoiceOver, Increase Contrast or Reduce Motion work in the drawn panels is work nobody here has asked for. |
 | A fresh repo that carries proven code over, not a rewrite and not a fork grown further. | AltTab's window tracking has years of fixes and more than a thousand tests. The forks carry limits a new app should not have. |
 | GPL-3.0. | The code from AltTab requires it. |
 | macOS 27 on Apple Silicon only. | One version of macOS means one set of facts about its private interfaces. |

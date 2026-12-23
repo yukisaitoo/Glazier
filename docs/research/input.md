@@ -46,8 +46,9 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 ## Recording a shortcut must pause every hotkey
 
-- **Rule:** While the user records a new shortcut, existing hotkeys must be unregistered, or pressing a taken combination fires it instead of recording it.
+- **Rule:** While the user records a new shortcut, existing hotkeys must be unregistered, or pressing a taken combination fires it instead of recording it. The pause must end when the recorder's window stops being the key window: a local event monitor hears nothing once the user is in another app, and until the pause ends every hotkey is dead, Command Tab included, since macOS's own is switched off.
 - **Evidence:** `ISS: ShortcutRecorderControl.swift:137-150`. `Rectangle: ShortcutManager.swift` rebinds while recording.
+- **How verified:** `VERIFIED (test: recordingEndsWhenItsWindowLosesTheKeyboard)` that recording ends on `NSWindow.didResignKeyNotification`. `UNVERIFIED (inferred)`: that macOS posts it for the settings window when another app is clicked, which is AppKit's documented behaviour.
 - **Relied on by:** `Input`, `SettingsUI`.
 
 ## Turning off a system shortcut outlives the app
