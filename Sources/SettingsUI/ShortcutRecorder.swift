@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import Input
 import Settings
 import SwiftUI
@@ -121,30 +120,20 @@ final class ShortcutRecorderControl: NSButton {
     }
 
     private func record(_ event: NSEvent) {
-        let modifiers = Self.modifiers(of: event)
-        if modifiers.isEmpty, event.keyCode == UInt16(kVK_Escape) { return isRecording = false }
-        if modifiers.isEmpty, [kVK_Delete, kVK_ForwardDelete].contains(Int(event.keyCode)) {
+        let typed = Shortcut(keyCode: UInt32(event.keyCode), modifiers: KeyMonitor.modifiers(event.modifierFlags))
+        switch ShortcutRecordingPolicy.outcome(of: typed, keyHasName: ShortcutLabel.keyName(typed.keyCode) != nil) {
+        case .cancel:
             isRecording = false
-            return onChange(nil)
+        case .reject(let reason):
+            onRejection(reason)
+            NSSound.beep()
+        case .clear:
+            isRecording = false
+            onChange(nil)
+        case .save:
+            isRecording = false
+            onChange(typed)
         }
-        let candidate = Shortcut(keyCode: UInt32(event.keyCode), modifiers: modifiers)
-        let problems = HotkeyTable(["candidate": candidate]).problems()["candidate"] ?? []
-        if let rejection = ShortcutAdvice.rejection(keyHasName: ShortcutLabel.keyName(candidate.keyCode) != nil, problems: problems) {
-            onRejection(rejection)
-            return NSSound.beep()
-        }
-        isRecording = false
-        onChange(candidate)
-    }
-
-    private static func modifiers(of event: NSEvent) -> Shortcut.Modifiers {
-        let flags = event.modifierFlags
-        var modifiers: Shortcut.Modifiers = []
-        if flags.contains(.command) { modifiers.insert(.command) }
-        if flags.contains(.option) { modifiers.insert(.option) }
-        if flags.contains(.control) { modifiers.insert(.control) }
-        if flags.contains(.shift) { modifiers.insert(.shift) }
-        return modifiers
     }
 
     private func refresh() {

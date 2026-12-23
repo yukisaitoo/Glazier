@@ -41,7 +41,7 @@ public final class KeyMonitor {
         monitor = nil
     }
 
-    static func modifiers(_ flags: NSEvent.ModifierFlags) -> Shortcut.Modifiers {
+    public static func modifiers(_ flags: NSEvent.ModifierFlags) -> Shortcut.Modifiers {
         var modifiers: Shortcut.Modifiers = []
         if flags.contains(.command) { modifiers.insert(.command) }
         if flags.contains(.shift) { modifiers.insert(.shift) }
