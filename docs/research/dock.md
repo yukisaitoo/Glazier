@@ -20,6 +20,15 @@ What Glazier reads from the Dock's process through Accessibility: its row of ico
 - **Recheck when:** macOS is updated.
 - **Relied on by:** `WindowTracking` (`DockEvents.subscribeHover`, `handleEvent`) and through it `Switcher` (`DockPreviews`), built without the probe on the owner's word. The release build writes `the Dock reported a hover` to its log, category `switcher`, the first time the notification comes in a run: that line, after the owner has rested the pointer on a Dock icon, verifies the rule, and its absence then says the Dock is silent.
 
+## The Dock's label starts within 8 points of the icon
+
+- **Rule:** The label with the app's name that the Dock shows beside the icon under the pointer begins less than 8 points from the icon's Accessibility frame. A panel of ours over the Dock covers the label, but one that begins 8 points from the icon leaves the end of it showing.
+- **Evidence:** The owner saw the label stick out behind a Dock preview 8 points from the icon, in the build at `35ab56f`.
+- **How verified:** `UNVERIFIED (inferred)` that a gap of 4 points covers it. The label's frame was not measured: it only shows with the pointer on an icon.
+- **Verified on:** macOS 27.2.1, 2026-12-23, for the 8 points, with the Dock on the left, icons of 35 points and no magnification.
+- **Recheck when:** macOS is updated, or the label shows again.
+- **Relied on by:** `Switcher` (`DockPreviewsPolicy.gap`).
+
 ## An icon's unread count is its `AXStatusLabel`
 
 - **Rule:** A Dock icon with a red badge answers the attribute `AXStatusLabel` with the badge's text. An icon without one has no such attribute.

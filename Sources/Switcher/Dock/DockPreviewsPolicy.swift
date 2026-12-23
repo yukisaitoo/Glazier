@@ -11,7 +11,9 @@ enum DockPreviewsPolicy {
     /// A mouse-down this long before the hover began still counts: the Dock can repeat its notification
     /// after a click, which restarts the wait.
     static let clickMargin = 0.3
-    static let gap = CGFloat(8)
+    /// Between the icon and the preview. The Dock's own label with the app's name comes up there, under the preview,
+    /// and a wider gap lets its end show. See docs/research/dock.md "The Dock's label starts within 8 points of the icon".
+    static let gap = CGFloat(4)
     static let pointerSlop = CGFloat(8)
 
     /// The app under the pointer in the Dock, with its icon in Cocoa coordinates.
