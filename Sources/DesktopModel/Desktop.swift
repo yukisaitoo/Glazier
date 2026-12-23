@@ -195,6 +195,16 @@ public enum Desktop {
     /// Asks for a full inventory now. At most one runs per second.
     public static func rescan() { TrackingEngine.rescan() }
 
+    /// Asks for a full inventory once the main thread has nothing left to do, so that a panel coming up is drawn
+    /// first. Core Animation sends the frame at the same point of the run loop, at order 2000000, so this goes in
+    /// after it. See docs/research/main-thread.md "A frame is sent just before the run loop sleeps".
+    public static func rescanOnceIdle() {
+        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, CFIndex.max) { _, _ in
+            MainActor.assumeIsolated { rescan() }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+    }
+
     public static var windows: [DesktopWindow] {
         TrackingEngine.windows().map(DesktopWindow.init)
     }

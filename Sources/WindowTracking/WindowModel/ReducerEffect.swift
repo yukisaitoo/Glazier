@@ -29,7 +29,8 @@ enum ReducerEffect: Equatable {
     /// capture runs with everything closed as well. The shell passes every change on: see
     /// `TrackedWindowStateBridge`.
     case refreshUi(wids: [CGWindowID], onlyWhileSwitcherOpen: Bool)
-    /// Reconcile attention's default selection before a modifier release can commit it.
+    /// Reconcile attention's default selection before a modifier release can commit it. The switcher takes its
+    /// prompt repaint from the `applyFocus` that comes before this one, and treats this one as `refreshUi`.
     case refreshUiImmediately(wids: [CGWindowID])
     /// remove the window from the live model (`Windows.removeWindows`, view/scheduler/subscription cleanup)
     case removeWindow(CGWindowID)

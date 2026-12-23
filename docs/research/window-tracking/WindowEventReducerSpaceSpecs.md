@@ -123,9 +123,9 @@ on the group's tile would show the wrong window.
 
 ## In Glazier: every Space change reads the topology, and a transition has an end
 
-Two rules here are Glazier's and not the fork's. Both exist because an instant Space switch lands in about 50 ms and the next can follow at once, and because nothing in Glazier rescans every window the way opening the switcher does.
+Two rules here are Glazier's and not the fork's. Both exist because an instant Space switch lands in about 50 ms and the next can follow at once, and because Dock previews and snapping need a window before the switcher is next opened, which is what rescans every window.
 
 - **Every 1329/1401 is a leading edge.** The fork takes "not already in a transition" as the sign of a new switch. With switches 60 ms apart the transition never ends between them, so only the first would re-read the topology and `visibleSpaces` would sit on the first stop until the burst settled. `SpaceTransitionPolicy.spaceChanged` asks for the read every time. The read is the cheap half, and `testOverlappingTransitionsAreIdempotent` already holds the reducer to treating a second one like the first.
-- **`spaceTransitionEnded`.** A create that arrives in a transition is remembered (`Carried.createdInSpaceTransition`) and dropped again by its destroy. When the 0.5 seconds are over, the wids still there and still untracked get the discovery a create outside a transition gets at once, and are entered in `recentlyCreated` so their arrival is not read as attention. Without it a window opened right after a switch is never tracked: it sends no further event.
+- **`spaceTransitionEnded`.** A create that arrives in a transition is remembered (`Carried.createdInSpaceTransition`) and dropped again by its destroy. When the 0.5 seconds are over, the wids still there and still untracked get the discovery a create outside a transition gets at once, and are entered in `recentlyCreated` so their arrival is not read as attention. Without it a window opened right after a switch stays untracked until the next full inventory: it sends no further event.
 
 The times are the pure `SpaceTransitionPolicy`. It also takes "a switch was posted", which starts the marking before the window server announces anything and ends by itself after a second if nothing is announced.

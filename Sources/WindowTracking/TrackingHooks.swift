@@ -4,7 +4,9 @@ import CoreGraphics
 /// closure that does nothing until `DesktopModel` sets it. Every one is called on the main thread.
 enum TrackingHooks {
     /// Windows changed in a way an open UI should repaint for. The windows are the ones whose picture is stale,
-    /// which may be none. `immediately` asks for the repaint without the usual coalescing.
+    /// which may be none. `immediately` asks for the repaint without the usual coalescing. `TrackingEngine` leaves
+    /// it unused: a focus change is also announced through `focusedWindowChanged`, and the switcher repaints
+    /// promptly for that.
     static var windowsChanged: (_ stale: [Window], _ immediately: Bool) -> Void = { _, _ in }
     /// The focused window or the frontmost app may have changed. One of the two is given.
     static var focusedWindowChanged: (_ window: Window?, _ application: Application?) -> Void = { _, _ in }

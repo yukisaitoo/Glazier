@@ -14,6 +14,14 @@ The main thread is one budget shared by all three features. All entries: **How v
 - **Evidence:** `AltTab: AGENTS.md`.
 - **Relied on by:** `Switcher`, `SpaceSwitching` (space number box).
 
+## A frame is sent just before the run loop sleeps
+
+- **Rule:** Core Animation sends the implicit transaction, which is what was drawn in this turn, from a run loop observer for `beforeWaiting` and `exit` at order 2000000. An observer for `beforeWaiting` with a lower order runs before the frame is sent, one with a higher order after it.
+- **Evidence:** An AppKit program that prints `CFCopyDescription(CFRunLoopGetMain())` after changing a layer lists `CA::Transaction::observer_callback` with `activities = 0xa0, order = 2000000`. The fork puts its rescan in an observer of order 0, which is before the frame.
+- **How verified:** `VERIFIED (command)`: that program, compiled with `swiftc` and run. The two orders around it also ran in that sequence.
+- **Verified on:** macOS 27.2.1, 2026-12-23.
+- **Relied on by:** `DesktopModel` (`Desktop.rescanOnceIdle`).
+
 ## A stalled main thread kills every tap that runs on it
 
 - **Rule:** ISS's gesture tap and AltTab's mouse tap both run on the main run loop and can swallow events. While the main thread is busy, matching events stall system-wide, and then macOS disables the tap.

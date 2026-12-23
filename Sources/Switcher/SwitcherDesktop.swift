@@ -9,6 +9,8 @@ public struct SwitcherDesktop {
     public var prepareToShow: () -> Bool
     public var windows: () -> [DesktopWindow]
     public var hasFrontmostApp: () -> Bool
+    /// Asks for a look at every window there is, once the main thread is idle. What it finds comes through `observe`.
+    public var rescan: () -> Void = {}
     /// Brings a window forward. The closure it is given runs once the window's app has been asked to the front.
     public var focus: (CGWindowID, @escaping @MainActor () -> Void) -> Void
     /// Calls the closure after every change to the windows, the focus or a window's picture, until
@@ -80,6 +82,7 @@ public struct SwitcherDesktop {
                 observation.map(Desktop.stopObserving)
                 observation = nil
             })
+        desktop.rescan = { Desktop.rescanOnceIdle() }
         desktop.frontAppBundleID = { Desktop.frontAppBundleID }
         desktop.observeFocus = { changed in
             let standing = Desktop.observe { if $0 == .focus { changed() } }

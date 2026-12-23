@@ -36,10 +36,6 @@ public final class WindowSwitcher {
     private var endFocusObservation: () -> Void = {}
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "switcher")
 
-    /// How long changes to the windows are gathered before the open panel is laid out again. Windows change many
-    /// times a second while one is dragged or an app starts.
-    private static let refreshDelay = DispatchTimeInterval.milliseconds(50)
-
     /// With `taps`, a tap is added that listens for modifier keys going down and coming up and swallows nothing:
     /// it hears no other key. Nil when macOS will not create it. Without `taps` the release of Command is never
     /// heard, which is enough for a switcher that is opened by `triggerPressed` alone and stays open. A second
@@ -160,6 +156,9 @@ public final class WindowSwitcher {
             onWillOpen()
             presenter.show(list(), hasFrontmostApp: desktop.hasFrontmostApp())
             desktop.observe { [weak self] in self?.desktopChanged($0) }
+            // The events the list is kept from can miss a window, a title or a closing. Asked for here and not in
+            // `prepareToShow`, which every refresh of the open panel calls.
+            desktop.rescan()
         case .move(let direction, let isRepeat):
             presenter.move(direction, isRepeat: isRepeat)
         case .pick:
@@ -226,20 +225,26 @@ public final class WindowSwitcher {
         SwitcherListResolver.list(of: desktop.windows(), exceptions: settings.exceptions)
     }
 
-    /// The picture the invisible panel waits for is shown at once. Anything else is gathered up.
+    /// The picture the invisible panel waits for is shown at once.
     private func desktopChanged(_ change: DesktopChange) {
         if case .picture(let windowID) = change, presenter.pictureArrived(of: windowID) { return }
-        windowsChanged()
-    }
-
-    private func windowsChanged() {
-        guard policy.isOpen, !refreshIsPending else { return }
-        refreshIsPending = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.refreshDelay) { MainActor.assumeIsolated { self.refresh() } }
+        guard policy.isOpen else { return }
+        switch SwitcherRefreshPolicy.timing(after: change) {
+        case .nextTurn:
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.refresh() } }
+        case .gathered(let delay):
+            guard !refreshIsPending else { return }
+            refreshIsPending = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                MainActor.assumeIsolated {
+                    self.refreshIsPending = false
+                    self.refresh()
+                }
+            }
+        }
     }
 
     private func refresh() {
-        refreshIsPending = false
         guard policy.isOpen else { return }
         guard desktop.prepareToShow() else { return close() }
         presenter.update(list(), hasFrontmostApp: desktop.hasFrontmostApp())
