@@ -63,10 +63,10 @@ final class SwitcherPanel: NSPanel, NSWindowDelegate {
         orderOut(nil)
     }
 
-    /// Hides the panel at once and keeps the keyboard until the returned closure runs, or `keyboardHold` has
-    /// passed. Giving the keyboard back makes the app being left the key app again for a moment, and some apps
-    /// answer that by coming forward again over the window that was picked. So the panel lets go only when the
-    /// picked window's app is in front.
+    /// Hides the panel at once and keeps the keyboard until the returned closure runs, or `keyboardHold` has passed.
+    /// The panel lets go only once the picked window's app is in front: some apps come forward again when they get the
+    /// keyboard back, over the window that was picked.
+    /// See docs/research/panels.md "A panel that gives the keyboard back too early loses the window that was picked".
     func dismissOnceFronted() -> @MainActor () -> Void {
         holdsKeyboard = false
         alphaValue = 0

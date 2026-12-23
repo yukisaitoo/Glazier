@@ -39,9 +39,10 @@ struct TileContent {
     let title: String
     /// The app's icon, for the title row and for where a picture would be. Nil until it has been loaded.
     let icon: CGImage?
-    /// What goes under the title row.
+    /// What the switcher's grid makes room for under the title row. A Dock preview lays its tiles out from the windows'
+    /// sizes and leaves this at `.icon`.
     let picture: TileLayout.Picture
-    /// The window's picture, when `picture` says there is one.
+    /// The window's picture, which the tile draws. Nil when there is none, and the app icon is drawn.
     var capture: DesktopPicture?
     /// A minimised window, or a window of a hidden app.
     let isDimmed: Bool

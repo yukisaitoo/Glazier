@@ -3,6 +3,7 @@ import AppKit
 /// The window of a Dock preview. It floats above the Dock, never has the keyboard and never makes Glazier the
 /// active app, so the app the user is in keeps both. It has no title bar, which is also what keeps window
 /// tracking from listing it as a window.
+/// See docs/research/panels.md "A panel that never has the keyboard still takes clicks, the first one included".
 @MainActor
 final class AppWindowsPanel: NSPanel {
     static let fadeInDuration = 0.12

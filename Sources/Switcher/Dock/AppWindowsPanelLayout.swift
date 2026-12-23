@@ -2,7 +2,7 @@ import Foundation
 
 /// Where the per-app window panel goes. Frames are Cocoa screen coordinates (origin bottom-left).
 enum AppWindowsPanelAnchor: Equatable {
-    /// Centered in a screen's visible frame. Only snapshot mode (`UiSnapshots`) places the panel this way.
+    /// Centered in a screen's visible frame, for a panel with no Dock icon to go beside.
     case centered(screen: CGRect)
     /// Next to a Dock icon, `gap` away from the Dock's edge, kept inside `screen`.
     case dockItem(item: CGRect, edge: DockEdge, gap: CGFloat, screen: CGRect)
@@ -95,8 +95,8 @@ enum AppWindowsPanelLayout {
     /// As many rows as fit in `heightMax`, and always at least one window. When rows are cut, the last slot of
     /// the last row kept becomes the overflow label. One re-layout is enough: no tile is narrower than the label,
     /// so putting it in a tile's slot never makes the grid taller. The exception is the at-least-one-window case:
-    /// when one row fits and it holds a single tile, the label goes after that window, and on a screen under 518pt
-    /// wide (for a 292pt tile; less for a narrower one) it takes a second row, so the grid outgrows `heightMax`.
+    /// when one row fits and it holds a single tile, the label goes after that window, and when `widthMax` has no room
+    /// for the two side by side it takes a second row, so the grid outgrows `heightMax`.
     static func grid(widths: [CGFloat], widthMax: CGFloat, heightMax: CGFloat) -> Grid {
         let all = layout(widths, widthMax)
         let rows = maxRows(heightMax: heightMax)

@@ -60,7 +60,8 @@ final class TileGridView: NSView {
             highlight.isHidden = true
             document.layer?.addSublayer(highlight)
         }
-        // `.activeAlways`: the panel belongs to an app that is never the active one.
+        // `.activeAlways`: the panel belongs to an app that is never the active one. See docs/research/panels.md
+        // "A tracking area that is always active reports the pointer to a panel of an app that is not active".
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
         scrollView.contentView.postsBoundsChangedNotifications = true

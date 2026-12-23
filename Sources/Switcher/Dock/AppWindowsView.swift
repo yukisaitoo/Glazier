@@ -19,7 +19,7 @@ final class AppWindowsView: NSView {
     /// Where the tiles and their buttons are, in `content`'s coordinates, for placing the pointer.
     private var map = PointerMap()
     private var hovered: PointerMap.Place = .outside
-    private var pressed: PointerMap.Place?
+    private var pointer = PointerPolicy()
     private var isDark = false
 
     init() {
@@ -38,7 +38,8 @@ final class AppWindowsView: NSView {
         overflowLabel.alignment = .center
         overflowLabel.isHidden = true
         content.addSubview(overflowLabel)
-        // `.activeAlways`: the panel belongs to an app that is never the active one.
+        // `.activeAlways`: the panel belongs to an app that is never the active one. See docs/research/panels.md
+        // "A tracking area that is always active reports the pointer to a panel of an app that is not active".
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
@@ -81,7 +82,7 @@ final class AppWindowsView: NSView {
     func clear() {
         withoutAnimation { tiles.forEach { $0.clear() } }
         toolTips.clear()
-        (map, hovered, pressed, hover.isHidden) = (PointerMap(), .outside, nil, true)
+        (map, hovered, pointer, hover.isHidden) = (PointerMap(), .outside, PointerPolicy(), true)
     }
 
     /// Where the tiles go, and after them the count of the rest, with each row in the middle of the panel as in the
@@ -132,19 +133,16 @@ final class AppWindowsView: NSView {
     override func mouseExited(with event: NSEvent) { showHover(under: nil) }
 
     /// Taken here, so that the button coming up is this view's too.
-    override func mouseDown(with event: NSEvent) {
-        pressed = map.place(of: content.convert(event.locationInWindow, from: nil))
-    }
+    override func mouseDown(with event: NSEvent) { take(.down(.left), event) }
 
-    /// A press acts only where it began: on the same tile, or the same button.
-    override func mouseUp(with event: NSEvent) {
-        let place = map.place(of: content.convert(event.locationInWindow, from: nil))
-        defer { pressed = nil }
-        guard place == pressed else { return }
-        switch place {
-        case .tile(let windowID): onPick(windowID)
-        case .button(let command, let windowID): onCommand(command, windowID)
-        case .outside, .panel: break
+    override func mouseUp(with event: NSEvent) { take(.upped(.left), event) }
+
+    private func take(_ press: PointerPolicy.Event, _ event: NSEvent) {
+        switch pointer.handle(press, at: content.convert(event.locationInWindow, from: nil), map: map).effect {
+        case .pick(let windowID): onPick(windowID)
+        case .command(let command, let windowID): onCommand(command, windowID)
+        // A preview goes by the pointer leaving it or a press elsewhere, which `DockPreviews` hears of.
+        case .close, nil: break
         }
     }
 }

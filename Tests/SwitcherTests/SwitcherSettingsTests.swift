@@ -11,12 +11,14 @@ import TestSupport
 
     @Test func everySettingIsReadBackAsWritten() throws {
         let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.everySettingIsReadBackAsWritten")
-        let both = [
+        var both = [
             SwitcherSettings(
                 isEnabled: true, staysOpenOnRelease: false, size: .large, showOn: .screenWithPointer,
                 exceptions: [AppException(bundleIdentifier: "com.foo", ignoresCommandTab: true)]),
             SwitcherSettings(isEnabled: false, staysOpenOnRelease: true, size: .small, showOn: .screenWithMenuBar)
         ]
+        // The second sample keeps the defaults, so each of the two is written both ways.
+        (both[0].showsDockPreviews, both[0].dockPreviewsCurrentSpaceOnly) = (false, true)
         for written in both {
             written.write(to: SettingsStore(defaults: defaults))
             #expect(SwitcherSettings(from: SettingsStore(defaults: defaults)) == written)
