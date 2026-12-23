@@ -1,9 +1,10 @@
 import CoreGraphics
 import DesktopModel
 
-/// What a mouse button does while the switcher's panel is up: whether the press reaches the app under the
-/// pointer, and what the switcher does with it. It runs on the tap thread and decides from the event and the
-/// `PointerMap` alone.
+/// What a mouse button does while a panel of windows is up: whether the press reaches the app under the pointer, and
+/// what the panel does with it. It decides from the event and the `PointerMap` alone. The switcher asks it on the tap
+/// thread, for every button anywhere on screen. A Dock preview asks it on the main thread, for the left button on its
+/// own view, and has no use for what it says of swallowing.
 ///
 /// A button coming up is swallowed exactly when its going down was. An up whose down was never seen ends a drag
 /// that began in another app before the panel showed, and swallowing it would leave what is being dragged stuck

@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Settings
 @testable import Switcher
 import Testing
@@ -5,7 +6,10 @@ import Testing
 @Suite struct SwitcherKeyPolicyTests {
     private typealias Effect = SwitcherKeyPolicy.Effect
 
-    private let tab: UInt32 = 48, escape: UInt32 = 53, enter: UInt32 = 36, left: UInt32 = 123, keyW: UInt32 = 13, keyQ: UInt32 = 12
+    private let tab = UInt32(kVK_Tab), escape = UInt32(kVK_Escape), enter = UInt32(kVK_Return), left = UInt32(kVK_LeftArrow)
+    private let right = UInt32(kVK_RightArrow), down = UInt32(kVK_DownArrow), upArrow = UInt32(kVK_UpArrow)
+    private let keyW = UInt32(kVK_ANSI_W), keyM = UInt32(kVK_ANSI_M), keyF = UInt32(kVK_ANSI_F), keyQ = UInt32(kVK_ANSI_Q)
+    private let numberPadEnter = UInt32(kVK_ANSI_KeypadEnter)
 
     /// Runs the events through one policy, with Command read as down unless said otherwise.
     private func run(staysOpen: Bool, _ events: [(SwitcherKeyPolicy.Event, commandIsDown: Bool)]) -> [Effect] {
@@ -78,12 +82,12 @@ import Testing
             var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
             _ = policy.handle(.triggerPressed, commandIsDown: true)
             #expect(policy.handle(.key(code: keyW, modifiers: modifiers), commandIsDown: true) == [.closeWindow])
-            #expect(policy.handle(.key(code: 46, modifiers: modifiers), commandIsDown: true) == [.toggleMinimized])
-            #expect(policy.handle(.key(code: 3, modifiers: modifiers), commandIsDown: true) == [.toggleFullScreen])
+            #expect(policy.handle(.key(code: keyM, modifiers: modifiers), commandIsDown: true) == [.toggleMinimized])
+            #expect(policy.handle(.key(code: keyF, modifiers: modifiers), commandIsDown: true) == [.toggleFullScreen])
             #expect(policy.handle(.key(code: left, modifiers: modifiers), commandIsDown: true) == [.move(.previous, isRepeat: false)])
-            #expect(policy.handle(.key(code: 124, modifiers: modifiers), commandIsDown: true) == [.move(.next, isRepeat: false)])
-            #expect(policy.handle(.key(code: 125, modifiers: modifiers), commandIsDown: true) == [.move(.rowBelow, isRepeat: false)])
-            #expect(policy.handle(.key(code: 126, modifiers: modifiers), commandIsDown: true) == [.move(.rowAbove, isRepeat: false)])
+            #expect(policy.handle(.key(code: right, modifiers: modifiers), commandIsDown: true) == [.move(.next, isRepeat: false)])
+            #expect(policy.handle(.key(code: down, modifiers: modifiers), commandIsDown: true) == [.move(.rowBelow, isRepeat: false)])
+            #expect(policy.handle(.key(code: upArrow, modifiers: modifiers), commandIsDown: true) == [.move(.rowAbove, isRepeat: false)])
             #expect(policy.isOpen)
         }
     }
@@ -103,9 +107,8 @@ import Testing
     @Test func aKeyTheSwitcherHasNoUseForDoesNothing() {
         var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
         _ = policy.handle(.triggerPressed, commandIsDown: true)
-        // H, which the fork hides an app with, and Space.
-        #expect(policy.handle(.key(code: 4), commandIsDown: true).isEmpty)
-        #expect(policy.handle(.key(code: 49), commandIsDown: true).isEmpty)
+        #expect(policy.handle(.key(code: UInt32(kVK_ANSI_H)), commandIsDown: true).isEmpty)
+        #expect(policy.handle(.key(code: UInt32(kVK_Space)), commandIsDown: true).isEmpty)
     }
 
     @Test func noKeyDoesAnythingWhileThePanelIsDown() {
@@ -118,7 +121,9 @@ import Testing
         _ = policy.handle(.triggerPressed, commandIsDown: true)
         #expect(policy.handle(.key(code: tab, isRepeat: true), commandIsDown: false) == [.move(.next, isRepeat: true)])
         #expect(policy.handle(.key(code: left, isRepeat: true), commandIsDown: false) == [.move(.previous, isRepeat: true)])
-        for code in [keyW, 46, 3, escape, enter] { #expect(policy.handle(.key(code: code, isRepeat: true), commandIsDown: false).isEmpty) }
+        for code in [keyW, keyM, keyF, escape, enter] {
+            #expect(policy.handle(.key(code: code, isRepeat: true), commandIsDown: false).isEmpty)
+        }
         #expect(policy.isOpen)
     }
 
@@ -152,10 +157,10 @@ import Testing
             Array(run(staysOpen: true, [(.triggerPressed, true), (.key(code: key.keyCode, modifiers: key.modifiers), true)]).dropFirst())
         }
         #expect(listed.map { $0.keys.flatMap(press) } == expected)
-        // Enter on the number pad, key code 76, is the one key that works and is not listed.
+        // Enter on the number pad is the one key that works and is not listed.
         let answered = (UInt32(0)..<128).filter { !press(Shortcut(keyCode: $0, modifiers: [])).isEmpty }
         let plainKeys = listed.flatMap(\.keys).filter { $0.modifiers.isEmpty }.map(\.keyCode)
-        #expect(Set(answered) == Set(plainKeys + [76]))
+        #expect(Set(answered) == Set(plainKeys + [numberPadEnter]))
     }
 
     @Test func commandShiftTabOpensAndThenGoesBack() {
@@ -174,7 +179,7 @@ import Testing
     @Test func enterOnTheNumberPadPicksToo() {
         var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
         _ = policy.handle(.triggerPressed, commandIsDown: true)
-        #expect(policy.handle(.key(code: 76), commandIsDown: false) == [.pick(.key)])
+        #expect(policy.handle(.key(code: numberPadEnter), commandIsDown: false) == [.pick(.key)])
     }
 
     @Test func aPanelClosedByAClickOpensAgainOnTheNextCommandTab() {

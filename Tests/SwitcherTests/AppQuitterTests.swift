@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 @Suite struct AppQuitterTests {
-    /// What the quitter sent, in order.
+    /// What the quitter announced and sent, in order.
     private final class Sent {
         var requests: [String] = []
     }
@@ -29,12 +29,10 @@ import Testing
 
     @Test func theFirstPressAsksTheAppToQuitAndSaysSoBeforehand() async throws {
         let sent = Sent()
-        let quitter = quitter(sent)
-        var announced = 0
-        quitter.press(processID: processID, isForced: false, isStillSelected: { true }, willAct: { announced += 1 })
-        try await settle(sent, until: 1)
-        #expect(sent.requests == ["quit 999999"])
-        #expect(announced == 1)
+        quitter(sent).press(
+            processID: processID, isForced: false, isStillSelected: { true }, willAct: { sent.requests.append("announced") })
+        try await settle(sent, until: 2)
+        #expect(sent.requests == ["announced", "quit 999999"])
     }
 
     @Test func nothingIsSentWhenTheSelectionHasMovedOn() async throws {
@@ -54,11 +52,12 @@ import Testing
         #expect(sent.requests == ["quit 999999", "quit 999999", "quit 999999"])
     }
 
-    @Test func aForcedPressKillsAtOnce() async throws {
+    @Test func aForcedPressKillsAtOnceAndSaysSoBeforehand() async throws {
         let sent = Sent()
-        quitter(sent).press(processID: processID, isForced: true, isStillSelected: { true }, willAct: {})
-        try await settle(sent, until: 1)
-        #expect(sent.requests == ["kill 999999"])
+        quitter(sent).press(
+            processID: processID, isForced: true, isStillSelected: { true }, willAct: { sent.requests.append("announced") })
+        try await settle(sent, until: 2)
+        #expect(sent.requests == ["announced", "kill 999999"])
     }
 
     @Test func thisAppIsAskedToQuitTheOrdinaryWayAndNeverKilled() async throws {

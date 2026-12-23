@@ -12,6 +12,8 @@ final class PointerWatch: Sendable {
 
     private let state = Mutex(State())
 
+    /// `map` is in the coordinates of `CGEvent.location`: from the top left of the main display. The click tap places a
+    /// click with it, without asking the main thread anything.
     /// Called on the main thread with every change to where the panel or a tile is, and with a closed map when
     /// the panel goes. A closed map also forgets which buttons are down: the tap is off from then on, so their
     /// coming up is never seen, and a button remembered as down would swallow the end of another app's drag at

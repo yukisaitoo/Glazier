@@ -1,9 +1,10 @@
 import CoreGraphics
 import DesktopModel
 
-/// Where the open panel and its tiles are on screen, as the click tap needs it: a snapshot the main thread
-/// publishes, so that a click is placed without asking the main thread anything. Its rectangles are in the
-/// coordinates of `CGEvent.location`: points, from the top left of the main display, y growing downward.
+/// Where an open panel and its tiles are, for placing the pointer on them. `panel`, `viewport` and the point given to
+/// `place(of:)` share one coordinate space, in points with y growing downward, which whoever makes the map chooses.
+/// The switcher publishes one in screen coordinates for the click tap (`PointerWatch`), and a Dock preview keeps one in
+/// the coordinates of its content view.
 struct PointerMap: Equatable, Sendable {
     struct Tile: Equatable, Sendable {
         let windowID: CGWindowID
@@ -19,7 +20,7 @@ struct PointerMap: Equatable, Sendable {
         let frame: CGRect
     }
 
-    /// What a point on screen is on.
+    /// What a point is on.
     enum Place: Equatable, Sendable {
         case outside
         /// On the panel and on no tile: its padding, the gap between tiles, a row's empty end.

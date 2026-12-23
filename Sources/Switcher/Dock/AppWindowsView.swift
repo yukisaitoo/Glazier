@@ -19,18 +19,13 @@ final class AppWindowsView: NSView {
     /// Where the tiles and their buttons are, in `content`'s coordinates, for placing the pointer.
     private var map = PointerMap()
     private var hovered: PointerMap.Place = .outside
-    private var pressed: PointerMap.Place?
+    private var pointer = PointerPolicy()
     private var isDark = false
 
     init() {
         super.init(frame: .zero)
         glass.contentView = content
-        glass.cornerRadius = AppWindowsPanelLayout.cornerRadius
-        // See docs/research/panels.md "A glass view needs its layer clipped to its corners".
-        glass.wantsLayer = true
-        glass.layer?.masksToBounds = true
-        glass.layer?.cornerCurve = .continuous
-        glass.layer?.cornerRadius = AppWindowsPanelLayout.cornerRadius
+        NativeLook.roundCorners(of: glass, radius: AppWindowsPanelLayout.cornerRadius)
         addSubview(glass)
         content.wantsLayer = true
         hover.delegate = NoAnimationDelegate.shared
@@ -38,12 +33,13 @@ final class AppWindowsView: NSView {
         hover.cornerCurve = NativeLook.cornerCurve
         hover.isHidden = true
         content.layer?.addSublayer(hover)
-        overflowLabel.font = .systemFont(ofSize: 12)
+        overflowLabel.font = .systemFont(ofSize: AppWindowsPanelLayout.fontSize)
         overflowLabel.textColor = .secondaryLabelColor
         overflowLabel.alignment = .center
         overflowLabel.isHidden = true
         content.addSubview(overflowLabel)
-        // `.activeAlways`: the panel belongs to an app that is never the active one.
+        // `.activeAlways`: the panel belongs to an app that is never the active one. See docs/research/panels.md
+        // "A tracking area that is always active reports the pointer to a panel of an app that is not active".
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
@@ -61,23 +57,13 @@ final class AppWindowsView: NSView {
         }
         let grid = AppWindowsPanelLayout.grid(widths: layouts.map(\.size.width), widthMax: room.width, heightMax: room.height)
         let origins = Self.centredOrigins(grid, widths: layouts.map(\.size.width))
-        withoutAnimation {
-            while tiles.count < grid.shownCount {
-                let tile = TileLayer()
-                tiles.append(tile)
-                content.layer?.addSublayer(tile)
-            }
-            for (index, tile) in tiles.enumerated() {
-                tile.isHidden = index >= grid.shownCount
-                guard index < grid.shownCount else { tile.clear(); continue }
-                tile.show(contents[index], layouts[index], at: origins[index], look)
-            }
-        }
-        let placed = (0..<grid.shownCount).map { index in
+        let shown = Array(contents.prefix(grid.shownCount))
+        withoutAnimation { tiles.show(shown, layouts, at: origins, look, in: content.layer) }
+        let placed = shown.indices.map { index in
             let origin = origins[index]
             return PointerMap.Tile(
-                windowID: contents[index].windowID, frame: CGRect(origin: origin, size: layouts[index].size),
-                buttons: zip(contents[index].buttons, layouts[index].buttons).map {
+                windowID: shown[index].windowID, frame: CGRect(origin: origin, size: layouts[index].size),
+                buttons: zip(shown[index].buttons, layouts[index].buttons).map {
                     PointerMap.Button(command: $0, frame: $1.offsetBy(dx: origin.x, dy: origin.y))
                 })
         }
@@ -87,7 +73,7 @@ final class AppWindowsView: NSView {
         content.frame = bounds
         map = PointerMap(isOpen: true, panel: bounds, viewport: bounds, scrollOffset: 0, tiles: placed)
         showOverflow(grid.hiddenCount, at: origins.last)
-        toolTips.show(Array(contents.prefix(grid.shownCount)), layouts, at: origins, look)
+        toolTips.show(shown, layouts, at: origins, look)
         showHover(under: window?.mouseLocationOutsideOfEventStream)
         return (size, grid.shownCount)
     }
@@ -96,7 +82,7 @@ final class AppWindowsView: NSView {
     func clear() {
         withoutAnimation { tiles.forEach { $0.clear() } }
         toolTips.clear()
-        (map, hovered, pressed, hover.isHidden) = (PointerMap(), .outside, nil, true)
+        (map, hovered, pointer, hover.isHidden) = (PointerMap(), .outside, PointerPolicy(), true)
     }
 
     /// Where the tiles go, and after them the count of the rest, with each row in the middle of the panel as in the
@@ -147,19 +133,16 @@ final class AppWindowsView: NSView {
     override func mouseExited(with event: NSEvent) { showHover(under: nil) }
 
     /// Taken here, so that the button coming up is this view's too.
-    override func mouseDown(with event: NSEvent) {
-        pressed = map.place(of: content.convert(event.locationInWindow, from: nil))
-    }
+    override func mouseDown(with event: NSEvent) { take(.down(.left), event) }
 
-    /// A press acts only where it began: on the same tile, or the same button.
-    override func mouseUp(with event: NSEvent) {
-        let place = map.place(of: content.convert(event.locationInWindow, from: nil))
-        defer { pressed = nil }
-        guard place == pressed else { return }
-        switch place {
-        case .tile(let windowID): onPick(windowID)
-        case .button(let command, let windowID): onCommand(command, windowID)
-        case .outside, .panel: break
+    override func mouseUp(with event: NSEvent) { take(.upped(.left), event) }
+
+    private func take(_ press: PointerPolicy.Event, _ event: NSEvent) {
+        switch pointer.handle(press, at: content.convert(event.locationInWindow, from: nil), map: map).effect {
+        case .pick(let windowID): onPick(windowID)
+        case .command(let command, let windowID): onCommand(command, windowID)
+        // A preview goes by the pointer leaving it or a press elsewhere, which `DockPreviews` hears of.
+        case .close, nil: break
         }
     }
 }

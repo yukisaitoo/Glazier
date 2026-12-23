@@ -2,7 +2,7 @@ import Foundation
 
 /// Where the per-app window panel goes. Frames are Cocoa screen coordinates (origin bottom-left).
 enum AppWindowsPanelAnchor: Equatable {
-    /// Centered in a screen's visible frame. Only snapshot mode (`UiSnapshots`) places the panel this way.
+    /// Centered in a screen's visible frame, for a panel with no Dock icon to go beside.
     case centered(screen: CGRect)
     /// Next to a Dock icon, `gap` away from the Dock's edge, kept inside `screen`.
     case dockItem(item: CGRect, edge: DockEdge, gap: CGFloat, screen: CGRect)
@@ -25,7 +25,9 @@ enum AppWindowsPanelLayout {
     static let thumbnailBox = CGSize(width: 280, height: 180)
     /// A narrow window's tile hugs its thumbnail, but always fits the title row's buttons and app icon; the title
     /// truncates.
-    static let minTileWidth = NativeLook.windowButtonsWidth + NativeLook.windowButtonsGap + iconSize + iconTitleSpacing
+    static let minTileWidth = NativeLook.windowButtonsLeading(count: 3) + iconSize + iconTitleSpacing
+    static let fontSize = CGFloat(12)
+    /// The height of a tile's title row. It holds one line of `fontSize`.
     static let titleHeight = CGFloat(18)
     /// A text layer draws from its top, which leaves the capitals this much above the middle of the row.
     static let titleDrop = CGFloat(1)
@@ -62,12 +64,9 @@ enum AppWindowsPanelLayout {
     /// missing picture stays the size of an icon, as in the switcher, in the middle of the thumbnail's place.
     static func tile(thumbnailSize: CGSize, buttons count: Int, hasPicture: Bool = true) -> TileLayout {
         let width = tileWidth(thumbnailWidth: thumbnailSize.width)
-        let (side, step) = (NativeLook.windowButtonSize, NativeLook.windowButtonSize + NativeLook.windowButtonSpacing)
-        let buttonY = tileInset + ((titleHeight - side) / 2).rounded()
-        let buttons = (0..<count).map { CGRect(x: tileInset + CGFloat($0) * step, y: buttonY, width: side, height: side) }
-        let buttonsWidth = count > 0 ? CGFloat(count) * step - NativeLook.windowButtonSpacing + NativeLook.windowButtonsGap : 0
         let icon = CGRect(
-            x: tileInset + buttonsWidth, y: tileInset + ((titleHeight - iconSize) / 2).rounded(), width: iconSize, height: iconSize)
+            x: tileInset + NativeLook.windowButtonsLeading(count: count), y: tileInset + ((titleHeight - iconSize) / 2).rounded(),
+            width: iconSize, height: iconSize)
         let titleX = icon.maxX + iconTitleSpacing
         let title = CGRect(
             x: titleX, y: tileInset + titleDrop, width: max(0, width - titleX - tileInset), height: titleHeight - titleDrop)
@@ -76,7 +75,10 @@ enum AppWindowsPanelLayout {
             size: thumbnailSize)
         let standIn = min(thumbnailSize.width, thumbnailSize.height, (thumbnailBox.height * SwitcherMetrics.standInIconShare).rounded())
         let shown = hasPicture ? picture : picture.insetBy(dx: (picture.width - standIn) / 2, dy: (picture.height - standIn) / 2)
-        return TileLayout(size: CGSize(width: width, height: tileHeight), buttons: buttons, icon: icon, title: title, picture: shown)
+        return TileLayout(
+            size: CGSize(width: width, height: tileHeight),
+            buttons: NativeLook.windowButtonFrames(count: count, inset: tileInset, rowHeight: titleHeight), icon: icon, title: title,
+            picture: shown)
     }
 
     /// The slot that says how many windows didn't fit.
@@ -93,8 +95,8 @@ enum AppWindowsPanelLayout {
     /// As many rows as fit in `heightMax`, and always at least one window. When rows are cut, the last slot of
     /// the last row kept becomes the overflow label. One re-layout is enough: no tile is narrower than the label,
     /// so putting it in a tile's slot never makes the grid taller. The exception is the at-least-one-window case:
-    /// when one row fits and it holds a single tile, the label goes after that window, and on a screen under 518pt
-    /// wide (for a 292pt tile; less for a narrower one) it takes a second row, so the grid outgrows `heightMax`.
+    /// when one row fits and it holds a single tile, the label goes after that window, and when `widthMax` has no room
+    /// for the two side by side it takes a second row, so the grid outgrows `heightMax`.
     static func grid(widths: [CGFloat], widthMax: CGFloat, heightMax: CGFloat) -> Grid {
         let all = layout(widths, widthMax)
         let rows = maxRows(heightMax: heightMax)

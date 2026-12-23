@@ -1,7 +1,6 @@
 import Cocoa
 
-/// The look the switcher and the per-app window panel share, so they read as one family.
-/// Plain constants rather than `Appearance` statics: those are rewritten on every summon and start as placeholders.
+/// The look the switcher and the Dock previews share, so they read as one family.
 enum NativeLook {
     static let cornerCurve = CALayerCornerCurve.continuous
     static let thumbnailCornerRadius = CGFloat(6)
@@ -10,13 +9,23 @@ enum NativeLook {
     /// How far the shadow falls below the thumbnail.
     static let thumbnailShadowDrop = CGFloat(3)
     static let dimmedOpacity = Float(0.45)
-    /// The window buttons (`TrafficLightButton`): their diameter and the gap between them.
+    /// The window buttons, which `WindowButtonImage` draws: their diameter and the gap between them.
     static let windowButtonSize = CGFloat(14)
     static let windowButtonSpacing = CGFloat(7)
-    /// Close, minimize and fullscreen in a row, as they start a tile's title row.
-    static let windowButtonsWidth = 3 * windowButtonSize + 2 * windowButtonSpacing
     /// Between the window buttons and the app icon after them.
     static let windowButtonsGap = CGFloat(8)
+
+    /// How far `count` window buttons at the start of a tile's title row push along what follows them.
+    static func windowButtonsLeading(count: Int) -> CGFloat {
+        count > 0 ? CGFloat(count) * (windowButtonSize + windowButtonSpacing) - windowButtonSpacing + windowButtonsGap : 0
+    }
+
+    /// Where the buttons go in a title row `rowHeight` high that starts `inset` from the tile's left and top edges.
+    static func windowButtonFrames(count: Int, inset: CGFloat, rowHeight: CGFloat) -> [CGRect] {
+        let (side, step) = (windowButtonSize, windowButtonSize + windowButtonSpacing)
+        let y = inset + ((rowHeight - side) / 2).rounded()
+        return (0..<count).map { CGRect(x: inset + CGFloat($0) * step, y: y, width: side, height: side) }
+    }
 
     /// The height of a layer that draws one line of a title. A line's default height is a point too little for some
     /// sizes of the system font, and a text layer cuts what hangs below it.
@@ -44,6 +53,18 @@ enum NativeLook {
         layer.shadowOffset = CGSize(width: 0, height: layer.contentsAreFlipped() ? thumbnailShadowDrop : -thumbnailShadowDrop)
         layer.shadowPath = CGPath(roundedRect: CGRect(origin: .zero, size: size),
             cornerWidth: thumbnailCornerRadius, cornerHeight: thumbnailCornerRadius, transform: nil)
+    }
+
+    /// Gives a panel's glass its rounded corners. It draws a straight outline outside its own rounded shape unless its
+    /// layer is clipped to the same corners.
+    /// See docs/research/panels.md "A glass view needs its layer clipped to its corners".
+    @MainActor
+    static func roundCorners(of glass: NSGlassEffectView, radius: CGFloat) {
+        glass.cornerRadius = radius
+        glass.wantsLayer = true
+        glass.layer?.masksToBounds = true
+        glass.layer?.cornerCurve = cornerCurve
+        glass.layer?.cornerRadius = radius
     }
 
     static func roundThumbnail(_ layer: CALayer) {

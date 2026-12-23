@@ -2,9 +2,9 @@ import CoreGraphics
 
 /// Where everything in one tile goes: a row at the top like a window's title bar, with the app icon and the
 /// title, and the window's picture under it. Coordinates are the tile's own, y growing downward.
-public struct TileLayout: Equatable, Sendable {
+struct TileLayout: Equatable, Sendable {
     /// What a tile shows under its title row.
-    public enum Picture: Equatable, Sendable {
+    enum Picture: Equatable, Sendable {
         /// A captured picture of the window, of this size in points.
         case captured(CGSize)
         /// No picture yet, but one will come and the window's size is known. The app icon is drawn in a box of
@@ -14,13 +14,13 @@ public struct TileLayout: Equatable, Sendable {
         case icon
     }
 
-    public let size: CGSize
+    let size: CGSize
     /// The window buttons, at the start of the title row as in a title bar, before the icon.
-    public let buttons: [CGRect]
-    public let icon: CGRect
-    public let title: CGRect
+    let buttons: [CGRect]
+    let icon: CGRect
+    let title: CGRect
     /// The frame of the picture, or of the app icon that stands in for it.
-    public let picture: CGRect
+    let picture: CGRect
 
     /// A tile laid out by other rules than the switcher's: the Dock preview's.
     init(size: CGSize, buttons: [CGRect], icon: CGRect, title: CGRect, picture: CGRect) {
@@ -28,18 +28,16 @@ public struct TileLayout: Equatable, Sendable {
     }
 
     /// `buttons` is how many window buttons the tile shows. A window that offers fewer leaves no gap.
-    public init(_ picture: Picture, metrics: SwitcherMetrics, buttons count: Int = 0) {
+    init(_ picture: Picture, metrics: SwitcherMetrics, buttons count: Int = 0) {
         let inset = SwitcherMetrics.tileInset
-        let (side, step) = (NativeLook.windowButtonSize, NativeLook.windowButtonSize + NativeLook.windowButtonSpacing)
-        let leading = count > 0 ? CGFloat(count) * step - NativeLook.windowButtonSpacing + NativeLook.windowButtonsGap : 0
         let pictureSize = Self.pictureSize(picture, metrics)
         let width = max(pictureSize.width + inset * 2, metrics.minTileWidth).rounded()
         size = CGSize(width: width, height: metrics.tileHeight)
         let rowHeight = metrics.titleRowHeight
         let iconY = inset + ((rowHeight - metrics.iconSize) / 2).rounded()
-        let buttonY = inset + ((rowHeight - side) / 2).rounded()
-        buttons = (0..<count).map { CGRect(x: inset + CGFloat($0) * step, y: buttonY, width: side, height: side) }
-        icon = CGRect(x: inset + leading, y: iconY, width: metrics.iconSize, height: metrics.iconSize)
+        buttons = NativeLook.windowButtonFrames(count: count, inset: inset, rowHeight: rowHeight)
+        icon = CGRect(
+            x: inset + NativeLook.windowButtonsLeading(count: count), y: iconY, width: metrics.iconSize, height: metrics.iconSize)
         let titleX = icon.maxX + SwitcherMetrics.iconToTitleSpacing
         title = CGRect(
             x: titleX, y: inset + ((rowHeight - metrics.titleHeight) / 2).rounded(), width: max(0, width - inset - titleX),

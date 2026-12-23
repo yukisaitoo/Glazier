@@ -102,3 +102,24 @@ final class TileLayer: CALayer {
         title.string = nil
     }
 }
+
+extension [TileLayer] {
+    /// Shows one tile per content. Layers are made once and reused: a missing one is added to `parent`, and one that is
+    /// left over is hidden and emptied. `layouts` and `origins` may go on past the contents. Call it inside
+    /// `withoutAnimation`.
+    @MainActor
+    mutating func show(
+        _ contents: [TileContent], _ layouts: [TileLayout], at origins: [CGPoint], _ look: TileLook, in parent: CALayer?
+    ) {
+        while count < contents.count {
+            let tile = TileLayer()
+            append(tile)
+            parent?.addSublayer(tile)
+        }
+        for (index, tile) in enumerated() {
+            tile.isHidden = index >= contents.count
+            guard index < contents.count else { tile.clear(); continue }
+            tile.show(contents[index], layouts[index], at: origins[index], look)
+        }
+    }
+}

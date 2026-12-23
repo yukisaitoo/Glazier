@@ -15,7 +15,7 @@ import Testing
         @MainActor var desktop: SwitcherDesktop {
             var desktop = SwitcherDesktop(windows: { [] })
             desktop.watchDockHover = { self.isHoverWatched = $0 }
-            desktop.observeAll = { _ in
+            desktop.observe = { _ in
                 self.isObserved = true
                 return { self.isObserved = false }
             }

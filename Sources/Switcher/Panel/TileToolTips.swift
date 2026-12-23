@@ -33,6 +33,7 @@ final class TileToolTips {
         all = tips
         view.removeAllToolTips()
         // A tooltip's owner is asked for its description, and is not kept alive by the view: `all` keeps it.
+        // See docs/research/panels.md "A view can give tooltips and VoiceOver elements for things it draws as layers".
         for tip in tips { view.addToolTip(tip.rect, owner: tip.text, userData: nil) }
     }
 

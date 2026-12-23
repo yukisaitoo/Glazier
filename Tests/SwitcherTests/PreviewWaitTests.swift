@@ -26,7 +26,14 @@ import Testing
         #expect(wait.number != first)
         let answers = land([.icon(7), .picture(5)], on: &wait)
         #expect(answers == [false, true])
+    }
+
+    @Test func aWaitThatIsOverIgnoresWhatLandsLate() {
+        var wait = PreviewWait()
+        wait.begin([.picture(1)])
         wait.end()
         #expect(!wait.isOn)
+        let answers = land([.picture(1)], on: &wait)
+        #expect(answers == [false])
     }
 }

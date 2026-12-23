@@ -11,7 +11,7 @@ enum DockBadgeImage {
 
     private static var images: [Key: CGImage] = [:]
 
-    /// The badge for this text on an icon of this size, and its size in points. Nil when it cannot be drawn.
+    /// The badge for this text on an icon of this size. Nil when it cannot be drawn.
     static func image(_ text: String, iconSize: CGFloat, scale: CGFloat) -> CGImage? {
         let key = Key(text: DockBadgeLayout.shownText(text), iconSize: iconSize, scale: scale)
         if let image = images[key] { return image }

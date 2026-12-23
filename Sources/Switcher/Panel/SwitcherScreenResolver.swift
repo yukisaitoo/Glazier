@@ -14,7 +14,7 @@ public enum SwitcherScreenResolver {
     /// `displays` has the main display first. Everything is in the coordinates of a window's frame, origin at the
     /// top left of the main display. The active screen is the one most of the focused window is on. With no such
     /// window it is the one whose menu bar is the lit one, and failing that the main display. Nil with no display.
-    public static func display(
+    static func display(
         _ showOn: ShowOn, displays: [DesktopDisplay], focusedWindowFrame: CGRect?, pointer: CGPoint,
         displayWithActiveMenuBar: CGDirectDisplayID?
     ) -> DesktopDisplay? {
