@@ -25,7 +25,7 @@ let package = Package(
             swiftSettings: strict),
         .target(name: "Actions", dependencies: ["Settings"], swiftSettings: strict),
         .target(name: "Input", dependencies: ["Settings"], swiftSettings: strict),
-        .target(name: "Permissions", dependencies: ["Settings", "PrivateAPI"], swiftSettings: strict),
+        .target(name: "Permissions", dependencies: ["PrivateAPI"], swiftSettings: strict),
         .target(name: "Settings", swiftSettings: strict),
         .target(
             name: "SpaceSwitching",
@@ -59,7 +59,7 @@ let package = Package(
         .testTarget(name: "SnappingTests", dependencies: ["Snapping", "DesktopModel", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SwitcherTests", dependencies: ["Switcher", "DesktopModel", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "InputTests", dependencies: ["Input"], swiftSettings: strict),
-        .testTarget(name: "PermissionsTests", dependencies: ["Permissions", "Settings", "TestSupport"], swiftSettings: strict),
+        .testTarget(name: "PermissionsTests", dependencies: ["Permissions", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsUITests", dependencies: ["SettingsUI", "Switcher", "Input"], swiftSettings: strict),
         .testTarget(name: "SpaceSwitchCoreTests", dependencies: ["SpaceSwitchCore"], swiftSettings: strict),

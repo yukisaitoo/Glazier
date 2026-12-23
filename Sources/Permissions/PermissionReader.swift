@@ -17,8 +17,8 @@ enum PermissionReader {
     static let screenRecordingService = "kTCCServiceScreenCapture"
 
     @concurrent
-    static func read(screenRecordingSkipped: Bool) async -> Reading {
-        Reading(accessibility: accessibility(), screenRecording: await screenRecording(skipped: screenRecordingSkipped))
+    static func read() async -> Reading {
+        Reading(accessibility: accessibility(), screenRecording: await screenRecording())
     }
 
     /// Whether the app has no entry at all in a permission's list in System Settings, or nil if macOS cannot say.
@@ -37,13 +37,8 @@ enum PermissionReader {
         return AXIsProcessTrusted() ? .granted : .notGranted
     }
 
-    private static func screenRecording(skipped: Bool) async -> PermissionStatus? {
+    private static func screenRecording() async -> PermissionStatus? {
         if otherAppsWindowTitlesAreVisible() { return .granted }
-        // The user chose to go without, so the check below must not run: it shows the system prompt when the
-        // permission is missing. The skip only turns "not granted" into "skipped". It never hides a grant.
-        // CGPreflightScreenCaptureAccess keeps its launch-time answer, and a later grant shows through the titles above.
-        // See docs/research/permissions.md "Screen Recording changes show in window titles at once".
-        if skipped { return CGPreflightScreenCaptureAccess() ? .granted : .skipped }
         // No entry means not granted. Asking anyway would show the prompt and put the app back in the list the
         // moment the user removed it. Prompting is for the Grant button.
         if await hasNoEntry(screenRecordingService) == true { return .notGranted }
@@ -52,6 +47,7 @@ enum PermissionReader {
 
     /// Without Screen Recording the window server blanks the title of every ordinary window of another process.
     /// Some system windows on other layers keep theirs, which is why only layer 0 counts.
+    /// See docs/research/permissions.md "Screen Recording changes show in window titles at once".
     private static func otherAppsWindowTitlesAreVisible() -> Bool {
         let ownProcess = ProcessInfo.processInfo.processIdentifier
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return false }

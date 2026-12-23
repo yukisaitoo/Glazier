@@ -106,7 +106,7 @@ Glazier is built from three apps: InstantSpaceSwitcher for Space switching, Rect
 | Window titles | A tile shows its window's title. There is no setting for it. |
 | Dock icon hover previews | "Show an app's windows on hover", with window buttons, "+N more", and a choice of windows from all Spaces or the current Space. |
 | Per-app windows panel | It is what a Dock hover shows. Nothing else opens it. |
-| Pictures need Screen Recording, which can be skipped | Without it, tiles show app icons and the menu bar menu offers to allow it. |
+| Pictures need Screen Recording, which cannot be skipped | AltTab can go without it. Here it is required to start. When it is taken away from the running app, tiles show app icons and the menu bar menu offers to allow it. |
 
 ### Not in Glazier
 
@@ -144,7 +144,7 @@ Glazier is built from three apps: InstantSpaceSwitcher for Space switching, Rect
 | Open at Login | One setting for the whole app, through `SMAppService`. |
 | One Settings window | Pages: General, Window Snapping, Window Switcher, Spaces, Shortcuts, Permissions, About. Each feature has its own on and off switch at the top of its page. The pages are SwiftUI. It opens from the menu bar menu and by opening the app again. |
 | One Shortcuts page | Every shortcut in the app. The snapping and Space shortcuts can be changed, and a shortcut that clashes with another, with macOS or with another app gets a sentence that says so. Restore Defaults. The switcher's keys are listed and cannot be changed. |
-| One onboarding window | For the two permissions: Device Control and Data Access (called Accessibility before macOS 27), which is required, and Screen & System Audio Recording, which can be left for later. |
+| One onboarding window | For the two permissions: Device Control and Data Access (called Accessibility before macOS 27), and Screen & System Audio Recording. Both are required. |
 
 ### Not in Glazier
 

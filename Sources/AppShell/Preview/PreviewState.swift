@@ -62,15 +62,6 @@ struct PreviewState: Equatable {
         case .accessibility: accessibility = .granted
         case .screenRecording: screenRecording = .granted
         }
-        return permissionsChanged()
-    }
-
-    mutating func skipScreenRecording() -> PermissionChangePolicy.Effect {
-        screenRecording = .skipped
-        return permissionsChanged()
-    }
-
-    private mutating func permissionsChanged() -> PermissionChangePolicy.Effect {
         let effect = PermissionChangePolicy.effect(accessibility: accessibility, screenRecording: screenRecording, hasStarted: hasStarted)
         if effect == .start { hasStarted = true }
         return effect

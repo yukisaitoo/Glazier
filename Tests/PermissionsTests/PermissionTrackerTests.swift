@@ -1,15 +1,13 @@
 import Foundation
 @testable import Permissions
-import Settings
 import Testing
-import TestSupport
 
 @MainActor
 @Suite struct PermissionTrackerTests {
     /// Stands in for macOS: answers reads from a script and records what was asked of it.
     private actor FakeSystem {
         private var answers: [PermissionReader.Reading]
-        private(set) var skipArguments: [Bool] = []
+        private(set) var reads = 0
         private(set) var sleeps: [TimeInterval] = []
         private var held: CheckedContinuation<Void, Never>?
         private var holdsNextRead = false
@@ -19,10 +17,8 @@ import TestSupport
             self.answers = answers
         }
 
-        var reads: Int { skipArguments.count }
-
-        func read(skipped: Bool) async -> PermissionReader.Reading {
-            skipArguments.append(skipped)
+        func read() async -> PermissionReader.Reading {
+            reads += 1
             if holdsNextRead {
                 holdsNextRead = false
                 await withCheckedContinuation { held = $0 }
@@ -44,32 +40,28 @@ import TestSupport
         }
 
         nonisolated var system: PermissionTracker.System {
-            PermissionTracker.System(read: { await self.read(skipped: $0) }, sleep: { await self.slept($0) })
+            PermissionTracker.System(read: { await self.read() }, sleep: { await self.slept($0) })
         }
     }
 
     private typealias Reading = PermissionReader.Reading
 
-    private func tracker(_ fake: FakeSystem, _ name: String = #function) throws -> PermissionTracker {
-        PermissionTracker(settings: SettingsStore(defaults: try TemporaryDefaults.empty("PermissionTracker.\(name)")), system: fake.system)
-    }
-
-    @Test func aReadingSetsBothStatusesAndIsAnnouncedOnce() async throws {
-        let fake = FakeSystem([Reading(accessibility: .granted, screenRecording: .skipped)])
-        let tracker = try tracker(fake)
+    @Test func aReadingSetsBothStatusesAndIsAnnouncedOnce() async {
+        let fake = FakeSystem([Reading(accessibility: .granted, screenRecording: .notGranted)])
+        let tracker = PermissionTracker(system: fake.system)
         var announced: [[PermissionStatus]] = []
         tracker.onReading = { announced.append([tracker.accessibility, tracker.screenRecording]) }
         #expect(tracker.accessibility == .notGranted)
         tracker.checkSoon()
         await tracker.settled()
-        #expect(announced == [[.granted, .skipped]])
+        #expect(announced == [[.granted, .notGranted]])
         #expect(await fake.sleeps.isEmpty)
     }
 
-    @Test func anUnknownScreenRecordingKeepsTheLastStatusAndRetriesThreeTimes() async throws {
+    @Test func anUnknownScreenRecordingKeepsTheLastStatusAndRetriesThreeTimes() async {
         let unknown = Reading(accessibility: .granted, screenRecording: nil)
         let fake = FakeSystem([Reading(accessibility: .granted, screenRecording: .granted), unknown])
-        let tracker = try tracker(fake)
+        let tracker = PermissionTracker(system: fake.system)
         tracker.checkSoon()
         await tracker.settled()
         tracker.checkSoon()
@@ -79,10 +71,10 @@ import TestSupport
         #expect(await fake.reads == 5)
     }
 
-    @Test func aKnownAnswerStopsTheRetries() async throws {
+    @Test func aKnownAnswerStopsTheRetries() async {
         let unknown = Reading(accessibility: .granted, screenRecording: nil)
         let fake = FakeSystem([unknown, Reading(accessibility: .granted, screenRecording: .notGranted)])
-        let tracker = try tracker(fake)
+        let tracker = PermissionTracker(system: fake.system)
         tracker.checkSoon()
         await tracker.settled()
         #expect(tracker.screenRecording == .notGranted)
@@ -90,9 +82,9 @@ import TestSupport
         #expect(await fake.reads == 2)
     }
 
-    @Test func requestsMadeDuringAReadShareOneMoreRead() async throws {
+    @Test func requestsMadeDuringAReadShareOneMoreRead() async {
         let fake = FakeSystem([Reading(accessibility: .notGranted, screenRecording: .notGranted)])
-        let tracker = try tracker(fake)
+        let tracker = PermissionTracker(system: fake.system)
         await fake.holdNextRead()
         tracker.checkSoon()
         while await fake.reads == 0 { await Task.yield() }
@@ -102,21 +94,5 @@ import TestSupport
         await fake.release()
         await tracker.settled()
         #expect(await fake.reads == 2)
-    }
-
-    @Test func theSkipSettingIsPassedToTheReadAndSurvivesANewTracker() async throws {
-        let fake = FakeSystem([Reading(accessibility: .granted, screenRecording: .skipped)])
-        let defaults = try TemporaryDefaults.empty("PermissionTracker.\(#function)")
-        let tracker = PermissionTracker(settings: SettingsStore(defaults: defaults), system: fake.system)
-        tracker.checkSoon()
-        await tracker.settled()
-        tracker.setScreenRecordingSkipped(true)
-        await tracker.settled()
-        #expect(await fake.skipArguments == [false, true])
-        #expect(PermissionTracker(settings: SettingsStore(defaults: defaults), system: fake.system).screenRecordingSkipSetting)
-        tracker.setScreenRecordingSkipped(false)
-        await tracker.settled()
-        #expect(await fake.skipArguments == [false, true, false])
-        #expect(defaults.object(forKey: PermissionTracker.screenRecordingSkipped.name) == nil)
     }
 }

@@ -53,10 +53,7 @@ final class PreviewSession {
         model.setShortcut = { [weak self] id, shortcut in self?.change { $0.setShortcut(id, shortcut) } }
         model.restoreDefaultShortcuts = { [weak self] in self?.change { $0.restoreDefaultShortcuts() } }
         model.grant = { [weak self] step in self?.changePermissions { $0.grant(step) } }
-        onboarding.actions = OnboardingView.Actions(
-            grant: { [weak self] step in self?.changePermissions { $0.grant(step) } },
-            continueWithoutScreenRecording: { [weak self] in self?.changePermissions { $0.skipScreenRecording() } }
-        )
+        onboarding.actions = OnboardingView.Actions(grant: model.grant)
     }
 
     private func change(_ apply: (inout PreviewState) -> Void) {

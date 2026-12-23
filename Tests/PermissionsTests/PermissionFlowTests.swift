@@ -2,13 +2,12 @@
 import XCTest
 
 final class PermissionFlowTests: XCTestCase {
-    /// Accessibility first; `.skipped` resolves Screen Recording like `.granted`; revoking Accessibility walks
-    /// back to step 1, because the step is derived from status, never from a stored cursor.
+    /// Accessibility first; revoking it walks back to step 1, because the step is derived from status, never from
+    /// a stored cursor.
     func testLiveStepIsAccessibilityThenScreenRecordingThenNone() {
         XCTAssertEqual(PermissionFlow.liveStep(accessibility: .notGranted, screenRecording: .notGranted), .accessibility)
         XCTAssertEqual(PermissionFlow.liveStep(accessibility: .granted, screenRecording: .notGranted), .screenRecording)
         XCTAssertNil(PermissionFlow.liveStep(accessibility: .granted, screenRecording: .granted))
-        XCTAssertNil(PermissionFlow.liveStep(accessibility: .granted, screenRecording: .skipped))
         XCTAssertEqual(PermissionFlow.liveStep(accessibility: .notGranted, screenRecording: .granted), .accessibility)
     }
 
@@ -18,24 +17,7 @@ final class PermissionFlowTests: XCTestCase {
         XCTAssertEqual(PermissionFlow.state(of: .accessibility, accessibility: .notGranted, screenRecording: .notGranted), .live)
         XCTAssertEqual(PermissionFlow.state(of: .screenRecording, accessibility: .notGranted, screenRecording: .notGranted), .upcoming)
         XCTAssertEqual(PermissionFlow.state(of: .accessibility, accessibility: .granted, screenRecording: .notGranted), .done)
-        XCTAssertEqual(PermissionFlow.state(of: .screenRecording, accessibility: .granted, screenRecording: .skipped), .done)
+        XCTAssertEqual(PermissionFlow.state(of: .screenRecording, accessibility: .granted, screenRecording: .granted), .done)
         XCTAssertEqual(PermissionFlow.state(of: .screenRecording, accessibility: .notGranted, screenRecording: .granted), .done)
-    }
-
-    func testWaiveIsOfferedOnlyOnTheScreenRecordingStep() {
-        XCTAssertTrue(PermissionFlow.showsWaiveOption(accessibility: .granted, screenRecording: .notGranted))
-        XCTAssertFalse(PermissionFlow.showsWaiveOption(accessibility: .notGranted, screenRecording: .notGranted))
-        XCTAssertFalse(PermissionFlow.showsWaiveOption(accessibility: .granted, screenRecording: .granted))
-        XCTAssertFalse(PermissionFlow.showsWaiveOption(accessibility: .granted, screenRecording: .skipped))
-    }
-
-    /// Right after a skip is undone the status still reads `.skipped`, and the window must show the step as live.
-    func testAnUndoneSkipShowsTheStepLiveBeforeTheCheckReports() {
-        let shown = PermissionFlow.shownScreenRecording(.skipped, skipSetting: false)
-        XCTAssertEqual(shown, .notGranted)
-        XCTAssertEqual(PermissionFlow.liveStep(accessibility: .granted, screenRecording: shown), .screenRecording)
-        XCTAssertEqual(PermissionFlow.shownScreenRecording(.skipped, skipSetting: true), .skipped)
-        XCTAssertEqual(PermissionFlow.shownScreenRecording(.granted, skipSetting: false), .granted)
-        XCTAssertEqual(PermissionFlow.shownScreenRecording(.notGranted, skipSetting: false), .notGranted)
     }
 }

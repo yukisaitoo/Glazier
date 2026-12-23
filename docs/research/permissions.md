@@ -8,10 +8,10 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 | --- | --- | --- | --- |
 | Space switching | yes (event tap, posting events) | no | no |
 | Window snapping | yes | no | no |
-| Window switcher | yes | only for thumbnails. Can be skipped. | no |
+| Window switcher | yes | only for thumbnails | no |
 
 - **Evidence:** ISS `AppDelegate.swift:62-66`. Rectangle `AccessibilityAuthorization.swift:35`. AltTab `PermissionFlow` and `PermissionFlowSpecs.md`.
-- **Relied on by:** `Permissions`. Onboarding asks for Screen Recording only when thumbnails are wanted.
+- **Relied on by:** `Permissions`. Glazier asks for both and starts no feature without them: see `docs/decisions.md`.
 
 ## macOS remembers a grant by the app's signature, not its path
 
@@ -72,7 +72,7 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 - **Rule:** Calling `SCShareableContent` while Screen Recording is not granted shows the system prompt, and puts the app back in the Screen Recording list the moment the user removed it. The call can also fail to answer for a long time, and it cannot be cancelled. A check that has not answered in 6 seconds is unknown, not a denial.
 - **Evidence:** `AltTab: src/macos/SystemPermissions.swift:214-215, 256, 309-323`, and `PermissionCheckRetrySpecs.md`.
 - **How verified:** `UNVERIFIED (read in source)`.
-- **Relied on by:** `Permissions` (`PermissionReader` skips the call when the user waived the permission or the app has no entry, and reports a timeout as unknown. `PermissionCheckRetry` retries an unknown).
+- **Relied on by:** `Permissions` (`PermissionReader` skips the call when the app has no entry, and reports a timeout as unknown. `PermissionCheckRetry` retries an unknown).
 
 ## An event tap cannot be created before Accessibility is granted
 

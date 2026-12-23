@@ -69,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         menuBarItem?.isShown = settings.value(MenuBarItem.isShownKey)
-        menuBarItem?.allowScreenRecording = { [weak self] in self?.grant(.screenRecording) }
+        menuBarItem?.allowScreenRecording = { [weak self] in self?.permissions?.request(.screenRecording) }
         connectSettings()
         trackPermissions()
         #endif
@@ -82,19 +82,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func trackPermissions() {
-        let tracker = PermissionTracker(settings: settings)
+        let tracker = PermissionTracker()
         permissions = tracker
-        onboarding.actions = OnboardingView.Actions(
-            grant: { [weak self] in self?.grant($0) },
-            continueWithoutScreenRecording: { tracker.setScreenRecordingSkipped(true) }
-        )
+        onboarding.actions = OnboardingView.Actions(grant: { [weak self] in self?.permissions?.request($0) })
         tracker.onReading = { [weak self] in self?.permissionsWereRead() }
         tracker.start()
     }
 
     private func permissionsWereRead() {
         guard let permissions else { return }
-        onboarding.update(accessibility: permissions.accessibility, screenRecording: shownScreenRecording)
+        onboarding.update(accessibility: permissions.accessibility, screenRecording: permissions.screenRecording)
         settingsWindow.model.accessibility = permissions.accessibility
         settingsWindow.model.screenRecording = permissions.screenRecording
         Desktop.capturesPictures = permissions.screenRecording == .granted
@@ -127,22 +124,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarItem?.offersScreenRecording = hasStarted && permissions.screenRecording != .granted
     }
 
-    private var shownScreenRecording: PermissionStatus {
-        guard let permissions else { return .notGranted }
-        return PermissionFlow.shownScreenRecording(permissions.screenRecording, skipSetting: permissions.screenRecordingSkipSetting)
-    }
-
     private func showOnboarding() {
-        onboarding.show(accessibility: permissions?.accessibility ?? .notGranted, screenRecording: shownScreenRecording)
-    }
-
-    private func grant(_ step: PermissionFlow.Step) {
         guard let permissions else { return }
-        if step == .screenRecording, permissions.screenRecordingSkipSetting {
-            permissions.setScreenRecordingSkipped(false)
-            onboarding.update(accessibility: permissions.accessibility, screenRecording: shownScreenRecording)
-        }
-        permissions.request(step)
+        onboarding.show(accessibility: permissions.accessibility, screenRecording: permissions.screenRecording)
     }
 
     /// Starts a new copy of the app, then quits this one. Command Tab goes back to macOS first: the new copy
@@ -181,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.setSnapping = { [weak self] in self?.applySnapSettings($0) }
         model.setSwitcher = { [weak self] in self?.applySwitcherSettings($0) }
         model.setRecording = { [weak self] in self?.hotkeys?.isPaused = $0 }
-        model.grant = { [weak self] in self?.grant($0) }
+        model.grant = { [weak self] in self?.permissions?.request($0) }
         dispatcher.setHandler(for: .openSettings) { [weak self] in
             self?.refreshSettings()
             self?.settingsWindow.show()

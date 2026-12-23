@@ -23,7 +23,8 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | --- | --- |
 | Losing Accessibility while running starts the app again, into onboarding. | One start-up path, and ending the process is the sure way to remove an event tap. |
 | Onboarding asks for both permissions, one step at a time, and closes itself when nothing is left. It has no finished state. | The app could never show one: once nothing is left the window is closed. |
-| Screen Recording can be left for later. The switcher then shows app icons. | It is only needed for pictures of windows. |
+| Screen Recording is required, as Accessibility is. No feature starts without both. | A permission that could be skipped needed a second way through setup, and left the features off without saying so when the window was closed on that step. |
+| Losing Screen Recording while running stops only the pictures of windows. The next launch stops at onboarding. | Snapping and switching still work without it, and starting again in the middle of the user's work would help nobody. |
 
 ## Settings
 

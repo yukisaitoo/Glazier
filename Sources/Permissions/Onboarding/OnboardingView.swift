@@ -8,11 +8,9 @@ import SwiftUI
 public struct OnboardingView: View {
     public struct Actions {
         public var grant: (PermissionFlow.Step) -> Void
-        public var continueWithoutScreenRecording: () -> Void
 
-        public init(grant: @escaping (PermissionFlow.Step) -> Void = { _ in }, continueWithoutScreenRecording: @escaping () -> Void = {}) {
+        public init(grant: @escaping (PermissionFlow.Step) -> Void = { _ in }) {
             self.grant = grant
-            self.continueWithoutScreenRecording = continueWithoutScreenRecording
         }
     }
 
@@ -23,8 +21,7 @@ public struct OnboardingView: View {
     private let menuBarGlyph: NSImage?
     private let actions: Actions
 
-    /// `screenRecording` is the status to show: see `PermissionFlow.shownScreenRecording`. `menuBarGlyph` is the
-    /// app's menu bar icon, drawn beside the line that says where the app lives.
+    /// `menuBarGlyph` is the app's menu bar icon, drawn beside the line that says where the app lives.
     public init(
         accessibility: PermissionStatus, screenRecording: PermissionStatus, menuBarGlyph: NSImage? = nil, actions: Actions = Actions()
     ) {
@@ -101,25 +98,17 @@ public struct OnboardingView: View {
     }
 
     /// The window closes itself when nothing is left, so this is the one place a new user is told where the app
-    /// went, and where a step left for later is taken up again.
+    /// went.
     private var footer: some View {
-        let canWaive = PermissionFlow.showsWaiveOption(accessibility: accessibility, screenRecording: screenRecording)
-        return VStack(alignment: .trailing, spacing: 12) {
-            HStack(spacing: 10) {
-                if let menuBarGlyph {
-                    Image(nsImage: menuBarGlyph)
-                        .accessibilityHidden(true)
-                }
-                Text(canWaive ? "\(Self.whereItLives) To allow this later, open Settings there and choose Permissions." : Self.whereItLives)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 10) {
+            if let menuBarGlyph {
+                Image(nsImage: menuBarGlyph)
+                    .accessibilityHidden(true)
             }
-            .foregroundStyle(.secondary)
-            if canWaive {
-                Button("Set Up Later in Settings", action: actions.continueWithoutScreenRecording)
-            }
+            Text("Glazier lives in the menu bar, under this icon.")
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .foregroundStyle(.secondary)
     }
-
-    private static let whereItLives = "Glazier lives in the menu bar, under this icon."
 }

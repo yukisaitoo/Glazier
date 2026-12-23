@@ -20,8 +20,6 @@ public struct PermissionRow: View {
                 Text("Allowed")
             } else if let grant {
                 Button(Self.grantTitle, action: grant)
-            } else if status == .skipped {
-                Text("Skipped")
             }
         } label: {
             Text(step.title)
@@ -45,8 +43,8 @@ extension PermissionFlow.Step {
 
     var detail: String {
         switch self {
-        case .accessibility: "Required. Lets Glazier move, resize and switch windows."
-        case .screenRecording: "Optional. Shows window previews in the switcher. Without it, the switcher shows app icons."
+        case .accessibility: "Required. Lets Glazier move, resize and switch windows, and switch Spaces."
+        case .screenRecording: "Required. Lets Glazier show pictures of your windows in the switcher and in Dock previews."
         }
     }
 }

@@ -29,10 +29,10 @@ open /Applications/Glazier.app
 
 On first launch Glazier asks for two permissions in System Settings > Privacy & Security:
 
-- **Device Control and Data Access** (called Accessibility before macOS 27). Required: without it Glazier cannot move or switch windows.
-- **Screen & System Audio Recording.** Optional: it is what lets the switcher show a picture of each window. Without it the switcher shows app icons.
+- **Device Control and Data Access** (called Accessibility before macOS 27): lets Glazier move, resize and switch windows, and switch Spaces.
+- **Screen & System Audio Recording:** lets Glazier show pictures of your windows in the switcher and in Dock previews. Glazier makes no recordings.
 
-After that Glazier lives in the menu bar. Its menu opens Settings.
+Both are required: no feature runs until they are allowed. After that Glazier lives in the menu bar. Its menu opens Settings.
 
 ### Sign with a certificate, or the permissions are lost at every rebuild
 

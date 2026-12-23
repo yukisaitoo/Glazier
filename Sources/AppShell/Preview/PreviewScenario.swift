@@ -59,7 +59,7 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("menu-finish-setup", "Menu", "A permission is missing", .menu) {
             ($0.accessibility, $0.screenRecording, $0.hasStarted) = (.notGranted, .notGranted, false)
         },
-        scenario("menu-screen-recording-skipped", "Menu", "Screen recording skipped", .menu) { $0.screenRecording = .skipped }
+        scenario("menu-screen-recording-lost", "Menu", "Screen recording lost while running", .menu) { $0.screenRecording = .notGranted }
     ]
 
     private static let general = [
@@ -175,8 +175,11 @@ struct PreviewScenario: Identifiable, Equatable {
 
     private static let permissions = [
         scenario("permissions-all-allowed", "Permissions", "Both allowed", .settings(.permissions)),
-        scenario("permissions-skipped", "Permissions", "Screen recording skipped", .settings(.permissions), hint: grantHint) {
-            $0.screenRecording = .skipped
+        scenario(
+            "permissions-screen-recording-lost", "Permissions", "Screen recording lost while running", .settings(.permissions),
+            hint: grantHint
+        ) {
+            $0.screenRecording = .notGranted
         },
         scenario("permissions-accessibility-missing", "Permissions", "Nothing allowed yet", .settings(.permissions), hint: grantHint) {
             ($0.accessibility, $0.screenRecording, $0.hasStarted) = (.notGranted, .notGranted, false)

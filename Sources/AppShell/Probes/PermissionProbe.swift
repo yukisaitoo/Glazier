@@ -3,7 +3,6 @@ import ApplicationServices
 import CoreGraphics
 import Permissions
 import PrivateAPI
-import Settings
 
 /// Reports which permissions this build holds, each read every way the app can read it, so the ways can be
 /// compared. With `request`, also asks macOS to show its prompts.
@@ -27,7 +26,7 @@ enum PermissionProbe {
         let prompt = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         let accessibility = request ? AXIsProcessTrustedWithOptions(prompt) : AXIsProcessTrusted()
         let screenRecording = request ? CGRequestScreenCaptureAccess() : CGPreflightScreenCaptureAccess()
-        let tracker = PermissionTracker(settings: SettingsStore(defaults: .standard))
+        let tracker = PermissionTracker()
         await withCheckedContinuation { continuation in
             tracker.onReading = {
                 tracker.onReading = {}

@@ -24,16 +24,10 @@ import Testing
         #expect(!state.offersSetup)
     }
 
-    @Test func skippingScreenRecordingEndsOnboardingToo() {
-        var state = newUser
-        _ = state.grant(.accessibility)
-        #expect(state.skipScreenRecording() == .start)
-        #expect(state.screenRecording == .skipped)
-    }
-
-    @Test func grantingAfterSetupIsFinishedChangesNothingElse() {
+    @Test func grantingScreenRecordingAgainWhileRunningChangesNothingElse() {
         var state = PreviewState()
-        state.screenRecording = .skipped
+        state.screenRecording = .notGranted
+        #expect(state.offersScreenRecording)
         #expect(state.grant(.screenRecording) == .nothing)
         #expect(state.screenRecording == .granted)
     }

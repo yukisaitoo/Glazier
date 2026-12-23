@@ -45,8 +45,8 @@ final class MenuBarItem: NSObject {
         didSet { fillMenu() }
     }
 
-    /// Whether the menu offers to allow Screen Recording. True while the app runs without it: the window switcher
-    /// then shows app icons where pictures of the windows would be.
+    /// Whether the menu offers to allow Screen Recording. True when it was taken away from the running app: app
+    /// icons then stand where pictures of the windows would be.
     var offersScreenRecording = false {
         didSet { fillMenu() }
     }
