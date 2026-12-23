@@ -20,7 +20,7 @@ enum HotkeyPlan {
     /// One row for each action whose shortcut the user can change. Read from the settings, not from a table: a
     /// table leaves out a feature that is off.
     static func rows(_ settings: SettingsStore) -> [SettingsModel.ShortcutRow] {
-        Action.allCases.filter { $0.fixedShortcut == nil }.map { action in
+        Action.allCases.filter { $0.hasShortcut && $0.fixedShortcut == nil }.map { action in
             SettingsModel.ShortcutRow(
                 id: action.rawValue, title: action.title, group: action.feature?.title, shortcut: settings.value(action.shortcutKey))
         }

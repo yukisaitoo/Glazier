@@ -12,7 +12,7 @@ import Testing
         var runs = 0
         dispatcher.setHandler(for: .openSettings) { runs += 1 }
         #expect(dispatcher.dispatch(.openSettings, from: .hotkey) == .ran)
-        #expect(dispatcher.dispatch(.openSettings, from: .controlChannel) == .ran)
+        #expect(dispatcher.dispatch(.openSettings, from: .menu) == .ran)
         #expect(runs == 2)
     }
 

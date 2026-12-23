@@ -45,7 +45,7 @@ struct PreviewState: Equatable {
     var snapping = SnapSettings(isEnabled: true)
     var switcher = SwitcherSettings(isEnabled: true)
     /// The actions a release build has, in the order the Shortcuts page lists them.
-    var shortcuts = [Action.openSettings, .previousSpace, .nextSpace, .leftHalf, .rightHalf, .topHalf, .bottomHalf, .fillScreen]
+    var shortcuts = [Action.previousSpace, .nextSpace, .leftHalf, .rightHalf, .topHalf, .bottomHalf, .fillScreen]
         .map(ShortcutSlot.init)
     /// The shortcuts macOS is taken to use itself.
     var systemShortcuts: Set<Shortcut> = []

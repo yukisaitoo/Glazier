@@ -1,6 +1,6 @@
 import Settings
 
-/// Everything a user can ask Glazier to do. A hotkey, a menu item and the control channel each name one of these.
+/// Everything a user can ask Glazier to do. A hotkey and a menu item each name one of these.
 public enum Action: String, CaseIterable, Sendable {
     case openSettings
     case previousSpace
@@ -38,16 +38,18 @@ public enum Action: String, CaseIterable, Sendable {
         }
     }
 
+    /// Whether the action can have a shortcut at all. Opening Settings cannot: it is in the app's menu.
+    public var hasShortcut: Bool { self != .openSettings }
+
     /// The actions that have a hotkey while only the features in `features` are on.
     public static func available(with features: Set<Feature>) -> [Action] {
-        allCases.filter { action in action.feature.map(features.contains) ?? true }
+        allCases.filter { action in action.hasShortcut && action.feature.map(features.contains) ?? true }
     }
 
     /// What asked for an action.
     public enum Source: String, Sendable {
         case hotkey
         case menu
-        case controlChannel
     }
 
     /// The name shown in menus and on the Shortcuts page.

@@ -33,12 +33,11 @@ import Testing
 
     @Test func anActionOfAFeatureThatIsOffHasNoHotkey() {
         let none = Action.available(with: [])
-        #expect(none.contains(.openSettings))
-        #expect(!none.contains(.nextSpace) && !none.contains(.leftHalf))
+        #expect(none.isEmpty)
         let snappingOnly = Action.available(with: [.snapping])
         #expect(snappingOnly.contains(.fillScreen) && !snappingOnly.contains(.previousSpace))
         #expect(!Action.available(with: [.spaces, .snapping]).contains(.showSwitcher))
-        #expect(Action.available(with: [.spaces, .snapping, .switcher]) == Action.allCases)
+        #expect(Action.available(with: [.spaces, .snapping, .switcher]) == Action.allCases.filter { $0 != .openSettings })
     }
 
     @Test func aFeaturesShortcutsGoUnderTheNameOfItsPage() {

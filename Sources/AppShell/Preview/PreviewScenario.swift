@@ -138,7 +138,7 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("dock-preview-many", "Dock preview", "More windows than fit", .dockPreview(windows: 24), hint: dockPreviewHint)
     ]
 
-    // Key codes: 123 and 124 are the left and right arrow keys, 43 is the comma key.
+    // Key codes: 123 and 124 are the left and right arrow keys.
     private static let controlLeft = Shortcut(keyCode: 123, modifiers: [.control])
     private static let controlCommandLeft = Shortcut(keyCode: 123, modifiers: [.control, .command])
     private static let controlCommandRight = Shortcut(keyCode: 124, modifiers: [.control, .command])
@@ -146,10 +146,10 @@ struct PreviewScenario: Identifiable, Equatable {
         + "fires there and cannot be recorded here."
 
     private static let shortcuts = [
-        scenario("shortcuts-fine", "Shortcuts", "Nothing wrong", .settings(.shortcuts), hint: recordHint) {
-            $0.setShortcut("openSettings", Shortcut(keyCode: 43, modifiers: [.control, .option, .command]))
+        scenario("shortcuts-fine", "Shortcuts", "Nothing wrong", .settings(.shortcuts), hint: recordHint),
+        scenario("shortcuts-none", "Shortcuts", "An action with no shortcut", .settings(.shortcuts), hint: recordHint) {
+            $0.setShortcut("fillScreen", nil)
         },
-        scenario("shortcuts-none", "Shortcuts", "An action with no shortcut", .settings(.shortcuts), hint: recordHint),
         scenario("shortcuts-shared", "Shortcuts", "Two actions on one shortcut", .settings(.shortcuts), hint: recordHint) {
             $0.setShortcut("nextSpace", controlCommandLeft)
         },

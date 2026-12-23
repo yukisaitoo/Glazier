@@ -52,18 +52,18 @@ import Testing
     @Test func theDefaultShortcutsGetNoAdvice() {
         #expect(PreviewState().shortcutRows.allSatisfy { $0.advice == nil })
         #expect(PreviewState().shortcutRows.map(\.title) == [
-            "Open Settings", "Move left a Space", "Move right a Space", "Move window to the left half", "Move window to the right half",
+            "Move left a Space", "Move right a Space", "Move window to the left half", "Move window to the right half",
             "Move window to the top half", "Move window to the bottom half", "Fill the screen", "Show the window switcher"
         ] + SwitcherKeyPolicy.listedKeys.map(\.title))
         let snapping = Array(repeating: "Window Snapping", count: 5), switcher = Array(repeating: "Window Switcher", count: 10)
-        let groups = [nil, "Spaces", "Spaces"] + snapping + switcher
+        let groups = ["Spaces", "Spaces"] + snapping + switcher
         #expect(PreviewState().shortcutRows.map(\.group) == groups)
         #expect(PreviewState().shortcutRows.filter { !$0.fixedKeys.isEmpty }.count == 10)
     }
 
     @Test func recordingAnotherActionsShortcutNamesThatAction() {
         var state = PreviewState()
-        state.setShortcut("nextSpace", state.shortcuts[1].shortcut)
+        state.setShortcut("nextSpace", state.shortcuts[0].shortcut)
         #expect(advice(for: "nextSpace", in: state) == "“Move left a Space” uses this shortcut too. Change one of them.")
         #expect(advice(for: "previousSpace", in: state) == "“Move right a Space” uses this shortcut too. Change one of them.")
         state.restoreDefaultShortcuts()
@@ -72,7 +72,7 @@ import Testing
 
     @Test func aShortcutMacOSUsesOrTurnsDownGetsItsSentence() throws {
         var state = PreviewState()
-        let left = try #require(state.shortcuts[1].shortcut)
+        let left = try #require(state.shortcuts[0].shortcut)
         state.systemShortcuts = [left]
         #expect(advice(for: "previousSpace", in: state)?.hasPrefix("macOS also uses this shortcut.") == true)
         state.failures = [left: .claimedByAnotherApp]
@@ -82,14 +82,14 @@ import Testing
 
     @Test func nothingIsReportedAgainstTheShortcutsOfAFeatureThatIsOff() {
         var state = PreviewState()
-        state.setShortcut("nextSpace", state.shortcuts[1].shortcut)
+        state.setShortcut("nextSpace", state.shortcuts[0].shortcut)
         state.spaces.isEnabled = false
         #expect(state.shortcutRows.allSatisfy { $0.advice == nil })
     }
 
     @Test func aSnappingShortcutSharedWithAnotherActionIsOnlyReportedWhileSnappingIsOn() {
         var state = PreviewState()
-        state.setShortcut("leftHalf", state.shortcuts[1].shortcut)
+        state.setShortcut("leftHalf", state.shortcuts[0].shortcut)
         #expect(state.shortcutRows.contains { $0.advice != nil })
         state.snapping.isEnabled = false
         #expect(state.shortcutRows.allSatisfy { $0.advice == nil })
