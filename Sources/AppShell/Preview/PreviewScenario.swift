@@ -117,6 +117,9 @@ struct PreviewScenario: Identifiable, Equatable {
             ($0.switcher.isEnabled, $0.switcher.showsDockPreviews) = (false, false)
         },
         scenario("switcher-page-on", "Window Switcher", "On", .settings(.windowSwitcher)),
+        scenario("switcher-page-exceptions-removed", "Window Switcher", "On, built-in exceptions removed", .settings(.windowSwitcher)) {
+            $0.switcher.exceptions.removeLast(8)
+        },
         scenario("switcher-page-picks-on-release", "Window Switcher", "On, releasing Command chooses", .settings(.windowSwitcher)) {
             $0.switcher.staysOpenOnRelease = false
         }

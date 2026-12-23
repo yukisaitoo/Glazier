@@ -83,8 +83,13 @@ struct WindowSwitcherPage: View {
                 }
             }
             .disabled(!isUsed)
-            Button("Add App…") { isChoosingApp = true }
-                .disabled(!isUsed)
+            HStack {
+                Button("Add App…") { isChoosingApp = true }
+                Spacer()
+                Button("Restore Built-In Apps") { set(AppExceptionRow.restoringBuiltIn(in: model.switcher.exceptions)) }
+                    .disabled(!AppExceptionRow.lacksBuiltIn(model.switcher.exceptions))
+            }
+            .disabled(!isUsed)
         } header: {
             Text("App exceptions")
         } footer: {

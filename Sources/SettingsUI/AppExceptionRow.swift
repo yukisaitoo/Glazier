@@ -31,6 +31,19 @@ struct AppExceptionRow: Identifiable, Equatable {
         exceptions.filter { $0.bundleIdentifier != bundleID }
     }
 
+    /// The list with the built-in entries that were removed back in it. The built-in ones come first, in their own
+    /// order, so that a list with nothing else in it is the built-in list again and is not stored. An entry the
+    /// user changed or added stays as it is.
+    static func restoringBuiltIn(in exceptions: [AppException]) -> [AppException] {
+        let builtInIDs = Set(AppException.builtIn.map(\.bundleIdentifier))
+        return AppException.builtIn.map { entry in exceptions.first { $0.bundleIdentifier == entry.bundleIdentifier } ?? entry }
+            + exceptions.filter { !builtInIDs.contains($0.bundleIdentifier) }
+    }
+
+    static func lacksBuiltIn(_ exceptions: [AppException]) -> Bool {
+        !Set(AppException.builtIn.map(\.bundleIdentifier)).isSubset(of: exceptions.map(\.bundleIdentifier))
+    }
+
     /// The list with the entry for `bundleID` changed by `change`.
     static func changing(_ bundleID: String, in exceptions: [AppException], _ change: (inout AppException) -> Void) -> [AppException] {
         exceptions.map { entry in

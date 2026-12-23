@@ -51,6 +51,26 @@ import Testing
         #expect(AppExceptionRow.adding("", to: once) == once)
     }
 
+    @Test func restoringPutsBackOnlyWhatWasRemoved() {
+        let own = AppException(bundleIdentifier: "com.example.own", isHiddenFromSwitcher: true)
+        let removed = AppExceptionRow.removing("com.parallels.", from: AppException.builtIn + [own])
+        let changed = AppExceptionRow.changing("com.apple.FaceTime", in: removed) { $0.isHiddenFromSwitcher = false }
+        #expect(AppExceptionRow.lacksBuiltIn(changed))
+        let restored = AppExceptionRow.restoringBuiltIn(in: changed)
+        #expect(!AppExceptionRow.lacksBuiltIn(restored))
+        #expect(restored.map(\.bundleIdentifier) == AppException.builtIn.map(\.bundleIdentifier) + ["com.example.own"])
+        #expect(restored.first?.isHiddenFromSwitcher == false)
+        #expect(restored.last == own)
+    }
+
+    /// The settings store the exceptions only while they differ from the built-in list.
+    @Test func restoringAListWithNothingElseInItGivesTheBuiltInList() {
+        let few = Array(AppException.builtIn.reversed().prefix(3))
+        #expect(AppExceptionRow.restoringBuiltIn(in: few) == AppException.builtIn)
+        #expect(AppExceptionRow.restoringBuiltIn(in: []) == AppException.builtIn)
+        #expect(!AppExceptionRow.lacksBuiltIn(AppException.builtIn))
+    }
+
     @Test func changingAndRemovingTouchOnlyTheirOwnEntry() {
         let list = [AppException(bundleIdentifier: "com.a"), AppException(bundleIdentifier: "com.b", isLeftOutOfDockPreviews: true)]
         let changed = AppExceptionRow.changing("com.b", in: list) { $0.ignoresCommandTab = true }
