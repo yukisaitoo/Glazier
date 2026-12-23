@@ -119,7 +119,7 @@ public final class DockPreviews {
             !AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: item.bundleIdentifier, exceptions: settings.exceptions) else { return }
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
         let hover = DockPreviewsPolicy.Hover(
-            pid: item.processID, icon: DockPreviewsPolicy.cocoaRect(axFrame: item.iconFrame, primaryScreenHeight: primaryHeight))
+            pid: item.processID, icon: DesktopDisplay.flipped(item.iconFrame, mainHeight: primaryHeight))
         let outcome = DockPreviewsPolicy.outcome(
             hoveredPid: hover.pid, pointerOnItem: DockPreviewsPolicy.isPointer(NSEvent.mouseLocation, onItem: hover.icon),
             mouseDownAge: Self.mouseDownAge(), waited: waited, buttonHeld: NSEvent.pressedMouseButtons != 0,
@@ -130,7 +130,7 @@ public final class DockPreviews {
             dismissed = hover
             watchPointer()
         case .show:
-            show(hover, DockPreviewsPolicy.cocoaRect(axFrame: item.listFrame, primaryScreenHeight: primaryHeight))
+            show(hover, DesktopDisplay.flipped(item.listFrame, mainHeight: primaryHeight))
         }
     }
 

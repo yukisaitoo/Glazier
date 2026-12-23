@@ -31,11 +31,6 @@ enum DockPreviewsPolicy {
 
     // MARK: - Geometry
 
-    /// Accessibility frames are top-left based on the primary screen; Cocoa frames are bottom-left.
-    static func cocoaRect(axFrame: CGRect, primaryScreenHeight: CGFloat) -> CGRect {
-        CGRect(x: axFrame.minX, y: primaryScreenHeight - axFrame.maxY, width: axFrame.width, height: axFrame.height)
-    }
-
     /// A Dock taller than wide is on a side, left or right by which half of the screen it is in. Holds while an
     /// auto-hidden Dock is hidden or sliding, when only its position is off.
     static func dockEdge(listFrame: CGRect, screen: CGRect) -> DockEdge {

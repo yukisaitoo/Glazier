@@ -42,7 +42,6 @@ enum WsWindowState {
     /// so it is no app-hidden signal by itself. Not read today — `ApplicationState.isHidden`
     /// comes from AppKit — but recorded here because it is the bit that would otherwise be confused with
     /// `minimizedTag`.
-    // periphery:ignore - deliberately recorded though unread; see the note above
     static let hiddenTag: UInt64 = 1 << 39
     /// `spaceTypeMask` bit set when the window lives on a fullscreen-type Space.
     static let fullscreenSpaceMask: UInt64 = 0x20

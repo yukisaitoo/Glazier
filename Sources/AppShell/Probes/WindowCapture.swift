@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import DesktopModel
 import ScreenCaptureKit
 
 @MainActor
@@ -28,7 +29,7 @@ enum WindowCapture {
     static func image(ofScreenIn rect: CGRect) async throws -> NSBitmapImageRep? {
         // ScreenCaptureKit measures from the top left of the first screen, AppKit from its bottom left.
         guard let firstScreen = NSScreen.screens.first else { return nil }
-        let flipped = CGRect(x: rect.minX, y: firstScreen.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+        let flipped = DesktopDisplay.flipped(rect, mainHeight: firstScreen.frame.height)
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first(where: { $0.frame.contains(CGPoint(x: flipped.midX, y: flipped.midY)) }) else {
             return nil
