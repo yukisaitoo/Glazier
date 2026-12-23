@@ -16,10 +16,7 @@ struct WindowSwitcherPage: View {
             }
             Group {
                 Section {
-                    Toggle(isOn: binding(\.staysOpenOnRelease)) {
-                        Text("Keep the switcher open after releasing Command")
-                        Text("Choose a window with Return or a click. Turn this off to choose by releasing Command.")
-                    }
+                    Toggle("Keep the switcher open after releasing Command", isOn: binding(\.staysOpenOnRelease))
                 }
                 Section {
                     Picker("Size", selection: binding(\.size)) {
