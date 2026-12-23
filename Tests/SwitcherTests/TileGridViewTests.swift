@@ -145,7 +145,7 @@ import TestSupport
         #expect(view.buttons.map(\.count) == [3, 3, 1, 3, 0])
         #expect(view.buttons[1].map(\.command) == [.close, .toggleMinimized, .toggleFullScreen])
         let tile = view.grid.frames[1]
-        #expect(view.buttons[1][0].frame.origin == CGPoint(x: tile.minX + 12, y: tile.minY + 15))
+        #expect(view.buttons[1][0].frame.origin == CGPoint(x: tile.minX + 10, y: tile.minY + 13))
         #expect(view.buttons[1].allSatisfy { tile.contains($0.frame) })
     }
 

@@ -20,8 +20,8 @@ import Testing
 
     @Test func theGridTakesTheDisplayLessThePanelsPadding() {
         // A display that does not say how wide it is gets nine tenths of its width. The height is always eight tenths.
-        #expect(metrics().maxGridWidth == 1472)
-        #expect(metrics().maxGridHeight == 800)
+        #expect(metrics().maxGridWidth == 1480)
+        #expect(metrics().maxGridHeight == 808)
     }
 
     @Test func theRowsShareTheGridsHeight() {
@@ -30,12 +30,12 @@ import Testing
             let used = CGFloat(metrics.rows) * (metrics.tileHeight + SwitcherMetrics.tileSpacing) + SwitcherMetrics.tileSpacing
             #expect(abs(used - metrics.maxGridHeight) <= CGFloat(metrics.rows))
         }
-        #expect(metrics().tileHeight == 265)
+        #expect(metrics().tileHeight == 268)
     }
 
     @Test func aWideDisplayThatSaysItsWidthGetsANarrowerPanel() {
         let wide = SwitcherMetrics(size: .medium, displaySize: CGSize(width: 3440, height: 1440), physicalWidth: 800, titleHeight: 17)
-        #expect(wide.maxGridWidth == (3440 * 0.75 - 40).rounded())
+        #expect(wide.maxGridWidth == (3440 * 0.75 - 32).rounded())
     }
 
     @Test func aTileIsNeverNarrowerThanItsNarrowestNorWiderThanItsWidest() {
@@ -49,9 +49,9 @@ import Testing
     @Test func thePictureBoxIsTheWidestTileLessItsInsetsAndItsTitleRow() {
         let metrics = metrics()
         #expect(metrics.titleRowHeight == 20)
-        // The tile's 265, less two insets of 12, the title row of 20 and the 5 under it.
-        #expect(metrics.pictureBox.height == 216)
-        #expect(metrics.pictureBox.width == metrics.maxTileWidth - 24)
+        // The tile's 268, less two insets of 10, the title row of 20 and the 5 under it.
+        #expect(metrics.pictureBox.height == 223)
+        #expect(metrics.pictureBox.width == metrics.maxTileWidth - 20)
     }
 
     @Test func aTitleTallerThanTheIconSetsTheTitleRowsHeight() {

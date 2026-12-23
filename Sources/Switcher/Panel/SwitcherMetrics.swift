@@ -22,12 +22,12 @@ public struct SwitcherMetrics: Equatable, Sendable {
     }
 
     /// Between the panel's edge and the tiles.
-    static let panelPadding: CGFloat = 20
-    static let panelCornerRadius: CGFloat = 36
+    static let panelPadding: CGFloat = 16
+    static let panelCornerRadius: CGFloat = 32
     /// A tile's corners are concentric with the panel's: the outer radius less the padding between them.
     static let tileCornerRadius = panelCornerRadius - panelPadding
     /// Between a tile's edge and what it holds.
-    static let tileInset: CGFloat = 12
+    static let tileInset: CGFloat = 10
     /// Between two tiles, and around the grid.
     static let tileSpacing: CGFloat = 1
     static let titleToPictureSpacing: CGFloat = 5
