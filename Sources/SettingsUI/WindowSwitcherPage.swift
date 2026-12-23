@@ -33,7 +33,7 @@ struct WindowSwitcherPage: View {
                 }
                 Section {
                     Toggle(isOn: binding(\.showsDockPreviews)) {
-                        Text("Show an app's windows when the pointer rests on its Dock icon")
+                        Text("Show an app's windows on hover")
                     }
                     Picker("Show windows from", selection: binding(\.dockPreviewsCurrentSpaceOnly)) {
                         Text("All Spaces").tag(false)
