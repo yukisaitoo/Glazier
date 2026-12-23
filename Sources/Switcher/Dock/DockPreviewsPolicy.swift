@@ -1,7 +1,7 @@
 import Foundation
 
 /// Dock hover previews' timings, geometry and decisions over plain values, so they are testable without the
-/// Dock. `DockPreviews` feeds them live values.
+/// Dock. `DockHoverPolicy` applies them as things happen.
 enum DockPreviewsPolicy {
     static let hoverDelay = 0.2
     static let leaveGrace = 0.25
@@ -16,7 +16,7 @@ enum DockPreviewsPolicy {
     static let pointerSlop = CGFloat(8)
 
     /// The app under the pointer in the Dock, with its icon in Cocoa coordinates.
-    struct Hover {
+    struct Hover: Equatable {
         let pid: pid_t
         let icon: CGRect
     }
