@@ -48,12 +48,11 @@ struct SnapRequest: Sendable {
         }
         // A system dialog reports a size that can be set and then ignores it.
         let isFixedSize = reading.subrole == "AXSystemDialog" || (target.size != before.size && !window.isResizable())
-        let flagWasOn = window.enhancedUserInterface() == true
-        if flagWasOn { window.setEnhancedUserInterface(false) }
-        let after = FrameWriter.place(window, in: target, from: before, bounds: display.visibleFrame, isFixedSize: isFixedSize)
         let restoresFlag = EnhancedUserInterfacePolicy.restores(
             bundleIdentifier: bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn)
-        if flagWasOn, restoresFlag { window.setEnhancedUserInterface(true) }
+        let after = window.withEnhancedUserInterfaceOff(restoresFlag: restoresFlag) {
+            FrameWriter.place(window, in: target, from: before, bounds: display.visibleFrame, isFixedSize: isFixedSize)
+        }
         guard let after else { return .noAnswer }
         history.record(layout, endingAt: after, from: before, for: windowID)
         return .placed(after)

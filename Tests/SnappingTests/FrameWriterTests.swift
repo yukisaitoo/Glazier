@@ -9,6 +9,14 @@ struct FrameWriterTests {
         FrameWriter.place(window, in: layout, from: window.current, bounds: bounds, isFixedSize: isFixedSize)
     }
 
+    private func giveBackSize(
+        to window: MadeUpWindow, id: CGWindowID = 7, draggedFrom initial: CGRect, mouseDown: CGPoint, history: SnapHistory,
+        restoresFlag: Bool = true
+    ) {
+        let press = DragSnapPolicy.Press(windowID: id, frame: initial, point: mouseDown)
+        FrameWriter.giveBackSize(to: window, draggedFrom: press, history: history, restoresFlag: restoresFlag)
+    }
+
     @Test func aPlainFrameIsWrittenAsSizeThenPositionThenSize() {
         let window = MadeUpWindow(rect(100, 100, 300, 200))
         let target = rect(0, 0, 500, 800)
@@ -115,7 +123,7 @@ struct FrameWriterTests {
         history.record(.leftHalf, endingAt: left, from: rect(200, 150, 700, 500), for: 7)
         // The drag has carried it 60 points right and 40 down by the time this runs.
         let window = MadeUpWindow(left.offsetBy(dx: 60, dy: 40))
-        FrameWriter.giveBackSize(to: window, id: 7, draggedFrom: left, mouseDown: CGPoint(x: 300, y: 12), history: history)
+        giveBackSize(to: window, draggedFrom: left, mouseDown: CGPoint(x: 300, y: 12), history: history)
         #expect(window.current == rect(60, 40, 700, 500))
         #expect(window.writes == [.size(CGSize(width: 700, height: 500))])
         #expect(history.last(of: 7, nowAt: left) == nil)
@@ -127,9 +135,23 @@ struct FrameWriterTests {
         history.record(.leftHalf, endingAt: left, from: rect(200, 150, 700, 500), for: 7)
         let window = MadeUpWindow(left.offsetBy(dx: 60, dy: 40))
         // Held 800 points in, and the window is to be 700 wide: it goes right until the pointer is 32 points inside.
-        FrameWriter.giveBackSize(to: window, id: 7, draggedFrom: left, mouseDown: CGPoint(x: 800, y: 12), history: history)
+        giveBackSize(to: window, draggedFrom: left, mouseDown: CGPoint(x: 800, y: 12), history: history)
         #expect(window.current == rect(192, 40, 700, 500))
         #expect(window.writes == [.position(CGPoint(x: 192, y: 40)), .size(CGSize(width: 700, height: 500))])
+    }
+
+    /// A Chromium browser's flag stays off: `EnhancedUserInterfacePolicyTests` says for which apps.
+    @Test(arguments: [true, false])
+    func aSizeIsGivenBackWithTheEnhancedUserInterfaceFlagOff(restoresFlag: Bool) {
+        let history = SnapHistory()
+        let left = rect(0, 0, 840, 1050)
+        history.record(.leftHalf, endingAt: left, from: rect(200, 150, 700, 500), for: 7)
+        let window = MadeUpWindow(left.offsetBy(dx: 60, dy: 40))
+        window.flag = true
+        giveBackSize(to: window, draggedFrom: left, mouseDown: CGPoint(x: 800, y: 12), history: history, restoresFlag: restoresFlag)
+        #expect(window.writes == [
+            .setEnhancedUserInterface(false), .position(CGPoint(x: 192, y: 40)), .size(CGSize(width: 700, height: 500))
+        ] + (restoresFlag ? [.setEnhancedUserInterface(true)] : []))
     }
 
     @Test func aWindowThatWasNotWhereASnapLeftItKeepsItsSize() {
@@ -137,10 +159,10 @@ struct FrameWriterTests {
         history.record(.leftHalf, endingAt: rect(0, 0, 840, 1050), from: rect(200, 150, 700, 500), for: 7)
         let window = MadeUpWindow(rect(400, 300, 900, 600))
         let pointer = CGPoint(x: 500, y: 300)
-        FrameWriter.giveBackSize(to: window, id: 7, draggedFrom: rect(380, 290, 900, 600), mouseDown: pointer, history: history)
+        giveBackSize(to: window, draggedFrom: rect(380, 290, 900, 600), mouseDown: pointer, history: history)
         #expect(window.calls.isEmpty)
         let never = MadeUpWindow(rect(400, 300, 900, 600))
-        FrameWriter.giveBackSize(to: never, id: 8, draggedFrom: never.current, mouseDown: .zero, history: history)
+        giveBackSize(to: never, id: 8, draggedFrom: never.current, mouseDown: .zero, history: history)
         #expect(never.calls.isEmpty)
     }
 

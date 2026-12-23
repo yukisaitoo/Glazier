@@ -22,3 +22,15 @@ protocol SnapWindow {
 }
 
 extension WindowAccess: SnapWindow {}
+
+extension SnapWindow {
+    /// Runs `write` with the app's `AXEnhancedUserInterface` flag off. A flag that was on is switched back on after
+    /// it when `restoresFlag` says so: see `EnhancedUserInterfacePolicy`.
+    func withEnhancedUserInterfaceOff<Result>(restoresFlag: Bool, _ write: () -> Result) -> Result {
+        guard enhancedUserInterface() == true else { return write() }
+        setEnhancedUserInterface(false)
+        let result = write()
+        if restoresFlag { setEnhancedUserInterface(true) }
+        return result
+    }
+}

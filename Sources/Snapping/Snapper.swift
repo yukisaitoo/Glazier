@@ -31,11 +31,9 @@ public final class Snapper {
     ) -> Bool {
         guard !window.isFullscreen else { return false }
         history.keep(only: Set(Desktop.windows.map(\.id)))
-        let workspace = NSWorkspace.shared
         let request = SnapRequest(
             windowID: window.id, layout: layout, display: display, displays: Desktop.displays, cyclesSizes: cyclesSizes,
-            bundleIdentifier: window.bundleIdentifier,
-            assistiveTechnologyIsOn: workspace.isVoiceOverEnabled || workspace.isSwitchControlEnabled)
+            bundleIdentifier: window.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn)
         return Desktop.act(on: window.id) { [history] access in
             // The app in front stays in front while Mission Control is up, so a snap would move a window that is
             // not where it looks to be.
@@ -46,9 +44,15 @@ public final class Snapper {
 
     /// A drag has begun to move a window: one that was where a snap had left it gets back the size it had before.
     func giveBackSize(to press: DragSnapPolicy.Press) {
+        let restoresFlag = EnhancedUserInterfacePolicy.restores(
+            bundleIdentifier: Desktop.window(press.windowID)?.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn)
         Desktop.act(on: press.windowID) { [history] window in
-            FrameWriter.giveBackSize(to: window, id: press.windowID, draggedFrom: press.frame, mouseDown: press.point, history: history)
+            FrameWriter.giveBackSize(to: window, draggedFrom: press, history: history, restoresFlag: restoresFlag)
         }
+    }
+
+    private var assistiveTechnologyIsOn: Bool {
+        NSWorkspace.shared.isVoiceOverEnabled || NSWorkspace.shared.isSwitchControlEnabled
     }
 
     /// The window is no longer where its last snap left it.
