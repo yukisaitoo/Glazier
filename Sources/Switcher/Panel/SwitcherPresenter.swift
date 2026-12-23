@@ -90,14 +90,11 @@ final class SwitcherPresenter {
         return true
     }
 
-    /// The largest size, in pixels, a picture is drawn at on any display with the size setting as it is: in a
-    /// tile of this panel, or in a Dock preview.
+    /// The largest size, in pixels, a tile draws a picture at on any display with the size setting as it is.
     var maxPicturePixelSize: CGSize {
         Desktop.displays.reduce(.zero) { largest, display in
-            let (box, preview, scale) = (metrics(on: display).pictureBox, AppWindowsPanelLayout.thumbnailBox, Self.scale(of: display))
-            return CGSize(
-                width: max(largest.width, max(box.width, preview.width) * scale),
-                height: max(largest.height, max(box.height, preview.height) * scale))
+            let (box, scale) = (metrics(on: display).pictureBox, Self.scale(of: display))
+            return CGSize(width: max(largest.width, box.width * scale), height: max(largest.height, box.height * scale))
         }
     }
 

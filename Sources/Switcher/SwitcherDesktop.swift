@@ -1,8 +1,8 @@
 import AppKit
 import DesktopModel
 
-/// What the switcher asks of the desktop around it. `live` asks the real one. A preview or a test stands a made-up
-/// one in, so the real panel can be looked at and driven with no real window behind it.
+/// What the switcher and the Dock previews ask of the desktop around them. `live` asks the real one. A preview or
+/// a test stands a made-up one in, so the real panel can be looked at and driven with no real window behind it.
 @MainActor
 public struct SwitcherDesktop {
     /// False when no list may be shown now: Mission Control or App Exposé is up.
@@ -43,10 +43,10 @@ public struct SwitcherDesktop {
     /// Asks for fresh pictures of these windows, in this order, the second argument's first. Returns the windows
     /// a capture was sent for. Each picture is announced through `observe`.
     public var capturePictures: ([CGWindowID], Set<CGWindowID>) -> Set<CGWindowID> = { _, _ in [] }
-    /// Tells the desktop whether the panel is up, which is when windows are captured again as they change.
-    public var setPictureUiOpen: (Bool) -> Void = { _ in }
-    /// Tells the desktop the largest size, in pixels, a picture is shown at.
-    public var setPictureMaxPixelSize: (CGSize) -> Void = { _ in }
+    /// Tells the desktop whether the feature's panel is up, which is when windows are captured again as they change.
+    public var setPictureUiOpen: (PictureDemand.Feature, Bool) -> Void = { _, _ in }
+    /// Tells the desktop the largest size, in pixels, the feature shows a picture at, or zero when it is off.
+    public var setPictureMaxPixelSize: (PictureDemand.Feature, CGSize) -> Void = { _, _ in }
 
     public init(
         prepareToShow: @escaping () -> Bool = { true }, windows: @escaping () -> [DesktopWindow],
@@ -106,8 +106,8 @@ public struct SwitcherDesktop {
         desktop.capturesPictures = { Desktop.capturesPictures }
         desktop.picture = { Desktop.picture(of: $0) }
         desktop.capturePictures = { Desktop.capturePictures($0, prioritized: $1) }
-        desktop.setPictureUiOpen = { Desktop.isPictureUiOpen = $0 }
-        desktop.setPictureMaxPixelSize = { Desktop.pictureMaxPixelSize = $0 }
+        desktop.setPictureUiOpen = { Desktop.pictureDemand.setOpen($1, for: $0) }
+        desktop.setPictureMaxPixelSize = { Desktop.pictureDemand.setMaxPixelSize($1, for: $0) }
         return desktop
     }
 }

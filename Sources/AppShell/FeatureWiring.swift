@@ -5,7 +5,7 @@ import Settings
 import Snapping
 import Switcher
 
-/// The window switcher.
+/// The window switcher and the Dock previews.
 extension AppDelegate {
     private var switcherLog: Logger { Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "switcher") }
 
@@ -30,11 +30,20 @@ extension AppDelegate {
         switcher.onShortcutOffChanged = { [weak self] in self?.shortcutsChanged() }
         dispatcher.setHandler(for: .showSwitcher) { switcher.triggerPressed() }
         dispatcher.setHandler(for: .showSwitcherBackward) { switcher.backTriggerPressed() }
+        switcher.onWillOpen = { [weak self] in self?.dockPreviews?.hide() }
         switcherLog.info("window switcher started")
     }
 
+    /// Dock previews run with the switcher on or off. They start and stop with their own setting.
+    func startDockPreviews() {
+        guard dockPreviews == nil else { return }
+        guard !OtherCopies.includeTheApp else { return switcherLog.error("the other Glazier is running, so Dock previews are off") }
+        dockPreviews = DockPreviews(settings: SwitcherSettings(from: settings), desktop: jumpingDesktop)
+        dockPreviews?.isSwitcherOpen = { [weak self] in self?.windowSwitcher?.isOpen ?? false }
+    }
+
     /// The live desktop, with a pick going to the window's Space first while Space switching is on. The switcher
-    /// and its Dock previews both bring a window forward through this.
+    /// and the Dock previews both bring a window forward through this.
     private var jumpingDesktop: SwitcherDesktop {
         var desktop = SwitcherDesktop.live
         let focus = desktop.focus
@@ -45,8 +54,8 @@ extension AppDelegate {
         return desktop
     }
 
-    /// Saves the settings and makes the running app match them: the switcher itself, its hotkey, and whose
-    /// Command Tab it is.
+    /// Saves the settings and makes the running app match them: the Dock previews, the switcher itself, its hotkey,
+    /// and whose Command Tab it is.
     func applySwitcherSettings(_ switcherSettings: SwitcherSettings) {
         switcherSettings.write(to: settings)
         if !switcherSettings.isEnabled, let windowSwitcher {
@@ -55,6 +64,7 @@ extension AppDelegate {
             dispatcher.removeHandler(for: .showSwitcher)
             dispatcher.removeHandler(for: .showSwitcherBackward)
         }
+        dockPreviews?.update(switcherSettings)
         windowSwitcher?.update(switcherSettings)
         let wasRunning = windowSwitcher != nil
         if hasStarted { startSwitcher() }

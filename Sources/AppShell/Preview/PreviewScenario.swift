@@ -110,7 +110,12 @@ struct PreviewScenario: Identifiable, Equatable {
         + "another scenario is picked. The real one shows beside the Dock icon the pointer rests on."
 
     private static let switcherPage = [
-        scenario("switcher-page-off", "Window Switcher", "Off", .settings(.windowSwitcher)) { $0.switcher.isEnabled = false },
+        scenario("switcher-page-off", "Window Switcher", "Off, Dock previews on", .settings(.windowSwitcher)) {
+            $0.switcher.isEnabled = false
+        },
+        scenario("switcher-page-all-off", "Window Switcher", "Off, Dock previews off", .settings(.windowSwitcher)) {
+            ($0.switcher.isEnabled, $0.switcher.showsDockPreviews) = (false, false)
+        },
         scenario("switcher-page-on", "Window Switcher", "On", .settings(.windowSwitcher)),
         scenario("switcher-page-picks-on-release", "Window Switcher", "On, releasing Command chooses", .settings(.windowSwitcher)) {
             $0.switcher.staysOpenOnRelease = false

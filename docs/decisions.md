@@ -68,4 +68,5 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | An app exception has three yes or no rules: hide from the switcher, ignore Command Tab input, leave out of Dock previews. | A rule that depends on full screen is hard to explain and easy to get wrong. |
 | The built-in exceptions hide FaceTime and leave Command Tab to remote desktop and virtual machine apps. | FaceTime's call window is not a window to switch to, and Command Tab pressed in a remote session is meant for the other computer. |
 | The exceptions list is stored only when it differs from the built-in one. | Otherwise the first change freezes that day's built-in list into the settings. |
+| Dock previews work with the switcher off, and their settings stay on its page. | Someone who wants macOS's Command Tab may still want them. They share the app exceptions with the switcher, and a page of their own would hold two settings. |
 | Dock previews follow the pointer with a global monitor that runs only while a preview is up. | It adds no event tap and polls nothing. |

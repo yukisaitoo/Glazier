@@ -31,21 +31,21 @@ struct WindowSwitcherPage: View {
                         Text("Screen with the menu bar").tag(SwitcherScreenResolver.ShowOn.screenWithMenuBar)
                     }
                 }
-                Section {
-                    Toggle(isOn: binding(\.showsDockPreviews)) {
-                        Text("Show an app's windows on hover")
-                    }
-                    Picker("Show windows from", selection: binding(\.dockPreviewsCurrentSpaceOnly)) {
-                        Text("All Spaces").tag(false)
-                        Text("The current Space").tag(true)
-                    }
-                    .disabled(!model.switcher.showsDockPreviews)
-                } header: {
-                    Text("Dock previews")
-                }
-                exceptions
             }
             .disabled(!model.switcher.isEnabled)
+            Section {
+                Toggle(isOn: binding(\.showsDockPreviews)) {
+                    Text("Show an app's windows on hover")
+                }
+                Picker("Show windows from", selection: binding(\.dockPreviewsCurrentSpaceOnly)) {
+                    Text("All Spaces").tag(false)
+                    Text("The current Space").tag(true)
+                }
+                .disabled(!model.switcher.showsDockPreviews)
+            } header: {
+                Text("Dock previews")
+            }
+            exceptions
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $isChoosingApp, allowedContentTypes: [.application]) { result in
@@ -55,7 +55,9 @@ struct WindowSwitcherPage: View {
     }
 
     private var exceptions: some View {
-        Section {
+        // The switcher and the Dock previews both follow the exceptions.
+        let isUsed = model.switcher.isEnabled || model.switcher.showsDockPreviews
+        return Section {
             ForEach(AppExceptionRow.rows(for: model.switcher.exceptions)) { row in
                 // Not a labelled row: that puts the menu on a line of its own when the name is long, and the rows
                 // then differ in height.
@@ -80,7 +82,9 @@ struct WindowSwitcherPage: View {
                     .fixedSize()
                 }
             }
+            .disabled(!isUsed)
             Button("Add App…") { isChoosingApp = true }
+                .disabled(!isUsed)
         } header: {
             Text("App exceptions")
         } footer: {

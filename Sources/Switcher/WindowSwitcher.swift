@@ -16,6 +16,9 @@ public final class WindowSwitcher {
     public private(set) var isShortcutOff = false
     /// Called after `isShortcutOff` has changed.
     public var onShortcutOffChanged: () -> Void = {}
+    /// Called when the panel is about to come up, for whatever has to make way for it.
+    public var onWillOpen: () -> Void = {}
+    public var isOpen: Bool { policy.isOpen }
 
     private let taps: EventTapService?
     private var tap: EventTapService.Tap?
@@ -27,7 +30,6 @@ public final class WindowSwitcher {
     private let presenter: SwitcherPresenter
     private let keys = KeyMonitor()
     private let quitter: AppQuitter
-    private let dockPreviews: DockPreviews
     private let watch = CommandWatch()
     private var refreshIsPending = false
     private var screenObservation: (any NSObjectProtocol)?
@@ -47,7 +49,6 @@ public final class WindowSwitcher {
         policy = SwitcherKeyPolicy(staysOpenOnRelease: settings.staysOpenOnRelease)
         presenter = SwitcherPresenter(settings: settings, desktop: desktop)
         quitter = AppQuitter(send: desktop.quit)
-        dockPreviews = DockPreviews(settings: settings, desktop: desktop)
         if let taps {
             let events = CGEventMask(1) << CGEventType.flagsChanged.rawValue
             tap = taps.add(at: .cgSessionEventTap, events: events, canSwallow: false) { [watch, weak self] type, event in
@@ -67,14 +68,12 @@ public final class WindowSwitcher {
             if clickTap == nil { log.error("macOS refused the mouse button tap, so clicks in the switcher do nothing") }
         }
         presenter.onPointerMap = { [pointer] in pointer.publish($0) }
-        dockPreviews.isSwitcherOpen = { [weak self] in self?.policy.isOpen ?? false }
-        dockPreviews.onShowingChanged = { [weak self] in self?.openChanged() }
-        desktop.setPictureMaxPixelSize(presenter.maxPicturePixelSize)
+        desktop.setPictureMaxPixelSize(.switcher, presenter.maxPicturePixelSize)
         // A display added, taken away or set to another resolution changes how large a picture can be drawn.
         screenObservation = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self.map { $0.desktop.setPictureMaxPixelSize($0.presenter.maxPicturePixelSize) } }
+            MainActor.assumeIsolated { self.map { $0.desktop.setPictureMaxPixelSize(.switcher, $0.presenter.maxPicturePixelSize) } }
         }
         keys.start { [weak self] press in self?.takes(press) ?? false }
         endFocusObservation = desktop.observeFocus { [weak self] in self?.frontAppChanged() }
@@ -99,8 +98,7 @@ public final class WindowSwitcher {
         self.settings = settings
         policy.staysOpenOnRelease = settings.staysOpenOnRelease
         presenter.settings = settings
-        dockPreviews.update(settings)
-        desktop.setPictureMaxPixelSize(presenter.maxPicturePixelSize)
+        desktop.setPictureMaxPixelSize(.switcher, presenter.maxPicturePixelSize)
         frontAppChanged()
     }
 
@@ -111,9 +109,9 @@ public final class WindowSwitcher {
         screenObservation = nil
         endFocusObservation()
         endFocusObservation = {}
-        dockPreviews.stop()
         keys.stop()
         close()
+        desktop.setPictureMaxPixelSize(.switcher, .zero)
     }
 
     /// Command Tab went down.
@@ -159,7 +157,7 @@ public final class WindowSwitcher {
         switch effect {
         case .open:
             guard desktop.prepareToShow() else { return close() }
-            dockPreviews.hide()
+            onWillOpen()
             presenter.show(list(), hasFrontmostApp: desktop.hasFrontmostApp())
             desktop.observe { [weak self] in self?.desktopChanged($0) }
         case .move(let direction, let isRepeat):
@@ -197,7 +195,7 @@ public final class WindowSwitcher {
     private func openChanged() {
         watch.setOpen(policy.isOpen)
         clickTap.map { taps?.setEnabled($0, policy.isOpen) }
-        desktop.setPictureUiOpen(policy.isOpen || dockPreviews.isShowing)
+        desktop.setPictureUiOpen(.switcher, policy.isOpen)
     }
 
     private func pick() {

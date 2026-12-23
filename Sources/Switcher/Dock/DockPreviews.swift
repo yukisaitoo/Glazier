@@ -5,18 +5,18 @@ import os
 
 /// Dock previews: resting the pointer on a running app's Dock icon shows that app's windows beside it. The Dock
 /// says when the icon under the pointer changes, `DockPreviewsPolicy` decides, and `AppWindowsPresenter` shows.
+/// They run whether the window switcher is on or off. Their settings and the app exceptions are kept with its.
 @MainActor
-final class DockPreviews {
+public final class DockPreviews {
     /// Whether the switcher's own panel is up. No preview shows meanwhile.
-    var isSwitcherOpen: () -> Bool = { false }
-    /// Called when a preview has come on screen or gone.
-    var onShowingChanged: () -> Void = {}
+    public var isSwitcherOpen: () -> Bool = { false }
 
     private let desktop: SwitcherDesktop
     private let presenter: AppWindowsPresenter
     private let pointer = PointerMonitor()
     private var settings: SwitcherSettings
     private var endObservation: (() -> Void)?
+    private var screenObservation: (any NSObjectProtocol)?
     private var showWork: DispatchWorkItem?
     /// Uptime of the latest hover the Dock told of, until its read comes back.
     private var hoverStart: TimeInterval?
@@ -29,34 +29,35 @@ final class DockPreviews {
     private var hasHeardAHover = false
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "switcher")
 
-    init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
+    public init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
         (self.settings, self.desktop) = (settings, desktop)
         presenter = AppWindowsPresenter(settings: settings, desktop: desktop)
         presenter.onHide = { [weak self] in self?.panelDidHide() }
-        presenter.onShow = { [weak self] in self?.onShowingChanged() }
+        presenter.onShow = { [weak self] in self?.showingChanged() }
         apply()
     }
 
-    var isShowing: Bool { presenter.processID != nil }
-
-    func update(_ settings: SwitcherSettings) {
+    public func update(_ settings: SwitcherSettings) {
         (self.settings, presenter.settings) = (settings, settings)
         apply()
         presenter.requestRefresh()
     }
 
-    func stop() {
+    public func stop() {
         endObservation?()
         endObservation = nil
+        screenObservation.map(NotificationCenter.default.removeObserver)
+        screenObservation = nil
         desktop.watchDockHover(false)
         showWork?.cancel()
         (showWork, hoverStart, dismissed) = (nil, nil, nil)
         presenter.hide()
         stopWatchingPointer()
+        desktop.setPictureMaxPixelSize(.dockPreviews, .zero)
     }
 
     /// Takes the preview away: the switcher is opening.
-    func hide() {
+    public func hide() {
         presenter.hide()
     }
 
@@ -65,6 +66,20 @@ final class DockPreviews {
         guard endObservation == nil else { return }
         desktop.watchDockHover(true)
         endObservation = desktop.observeAll { [weak self] in self?.desktopChanged($0) }
+        tellPictureSize()
+        // A display added, taken away or set to another resolution changes how large a picture is drawn.
+        screenObservation = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.tellPictureSize() } }
+    }
+
+    private func tellPictureSize() {
+        let (box, scale) = (AppWindowsPanelLayout.thumbnailBox, NSScreen.screens.map(\.backingScaleFactor).max() ?? 2)
+        desktop.setPictureMaxPixelSize(.dockPreviews, CGSize(width: box.width * scale, height: box.height * scale))
+    }
+
+    private func showingChanged() {
+        desktop.setPictureUiOpen(.dockPreviews, presenter.processID != nil)
     }
 
     private func desktopChanged(_ change: DesktopChange) {
@@ -147,7 +162,7 @@ final class DockPreviews {
         shown = nil
         cancelLeave()
         if dismissed == nil { stopWatchingPointer() }
-        onShowingChanged()
+        showingChanged()
     }
 
     private var isHoverPending: Bool {

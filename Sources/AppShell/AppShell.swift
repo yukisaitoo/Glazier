@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let snapper = Snapper()
     var dragSnapper: DragSnapper?
     var windowSwitcher: WindowSwitcher?
+    var dockPreviews: DockPreviews?
     private lazy var spaceNumber = SpaceNumberPanel(settings: SpaceSettings(from: settings))
     private var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
@@ -108,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startSpaceSwitching()
             startSnapping()
             startSwitcher()
+            startDockPreviews()
             hotkeys = registerHotkeys()
             takeSystemCommandTab()
         case .showOnboarding:

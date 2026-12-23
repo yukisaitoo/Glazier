@@ -232,18 +232,15 @@ public enum Desktop {
         set { TrackingEngine.capturesPictures = newValue }
     }
 
-    /// The largest size, in pixels, at which any feature shows a picture. No capture is taken larger, and none
-    /// at all while this is zero.
-    public static var pictureMaxPixelSize: CGSize {
-        get { TrackingEngine.pictureMaxPixelSize }
-        set { TrackingEngine.pictureMaxPixelSize = newValue }
-    }
-
-    /// Whether something that shows pictures is on screen. While it is, every change to a window captures it
-    /// again. While it is not, only a focus change, a new window and a settled Space switch do.
-    public static var isPictureUiOpen: Bool {
-        get { TrackingEngine.isPictureUiOpen }
-        set { TrackingEngine.isPictureUiOpen = newValue }
+    /// What the features that show pictures need. No capture is taken larger than its size, and none at all while
+    /// that is zero. While a feature's panel is on screen, every change to a window captures it again. While none
+    /// is, only a focus change, a new window and a settled Space switch do.
+    public static var pictureDemand = PictureDemand() {
+        didSet {
+            guard pictureDemand != oldValue else { return }
+            TrackingEngine.pictureMaxPixelSize = pictureDemand.maxPixelSize
+            if pictureDemand.isUiOpen != oldValue.isUiOpen { TrackingEngine.isPictureUiOpen = pictureDemand.isUiOpen }
+        }
     }
 
     /// The window as it looked when it was last captured. Nil until a capture has landed.
