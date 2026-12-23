@@ -55,7 +55,8 @@ _Static_assert(sizeof(IOHIDSystemQueueElementHeader) == 28,
 
 static const uint16_t kIOHIDGestureFlavorDockPrimary = 3;
 
-// Field ID of the appended IOHID payload
+// Field ID of the appended IOHID payload, which the Dock ignores a swipe without.
+// See docs/research/spaces.md "Each faked event needs a raw HID block appended to its bytes".
 static const uint16_t kIOHIDPayloadTag = 4205;
 
 enum {
@@ -112,7 +113,7 @@ static size_t fill_iohid_payload(CGEventRef event, uint8_t *payload) {
     return sizeof(*header) + sizeof(*swipe) + sizeof(*velocity);
 }
 
-// Only format version 2 is known (first 4 bytes: 00 00 00 02)
+// Only format version 2 is known (first 4 bytes: 00 00 00 02). Same entry as the field ID above.
 static bool is_known_format(CFDataRef serialized) {
     static const uint8_t kFormatVersion2[4] = {0, 0, 0, 2};
     return CFDataGetLength(serialized) >= 4 && memcmp(CFDataGetBytePtr(serialized), kFormatVersion2, 4) == 0;

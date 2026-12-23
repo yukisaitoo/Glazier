@@ -18,7 +18,8 @@ public enum SnapOutcome: Equatable, Sendable {
     var isFailure: Bool { self == .notSnappable || self == .noAnswer }
 }
 
-/// One press of a layout's shortcut for one window, with what was read on the main thread when it was pressed.
+/// One snap of one window to a layout, asked for by a shortcut or by letting a dragged window go, with what was read
+/// on the main thread when it was asked for.
 struct SnapRequest: Sendable {
     let windowID: CGWindowID
     let layout: SnapLayout
@@ -30,7 +31,7 @@ struct SnapRequest: Sendable {
     /// Whether VoiceOver or Switch Control is running.
     let assistiveTechnologyIsOn: Bool
 
-    /// Reads the window, works out where the press puts it, writes that, and notes in `history` where the window
+    /// Reads the window, works out where the snap puts it, writes that, and notes in `history` where the window
     /// ended. Every call on `window` waits for the window's app, so this runs off the main thread.
     func run(on window: some SnapWindow, history: SnapHistory) -> SnapOutcome {
         guard let reading = window.reading() else { return .noAnswer }
@@ -46,7 +47,8 @@ struct SnapRequest: Sendable {
             history.record(layout, endingAt: before, from: before, for: windowID)
             return .alreadyThere
         }
-        // A system dialog reports a size that can be set and then ignores it.
+        // A system dialog may report a size that can be set and then ignore it.
+        // See docs/research/accessibility.md "A system dialog may say its size can be set and then ignore the write".
         let isFixedSize = reading.subrole == "AXSystemDialog" || (target.size != before.size && !window.isResizable())
         let restoresFlag = EnhancedUserInterfacePolicy.restores(
             bundleIdentifier: bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn)

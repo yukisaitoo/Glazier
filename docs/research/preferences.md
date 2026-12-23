@@ -28,3 +28,12 @@ How macOS stores settings, as far as tests and the settings store depend on it.
 - **Verified on:** macOS 27.2, 2026-12-19.
 - **Recheck when:** a macOS update, or the preview is ever given its own bundle ID.
 - **Relied on by:** `PreviewSession`, which never sets `isVisible` on its menu bar item. `MenuBarItem`, which sets it from Glazier's own setting at every launch, so the stored key cannot disagree with the setting for long.
+
+## A change to another app's preferences is seen at the next read
+
+- **Rule:** A process that has read a key of another app's domain with `CFPreferencesCopyAppValue` reads the new value once another process has changed it, with no call to `CFPreferencesAppSynchronize` in between. For a domain named by an absolute path neither holds: the process keeps the value it read first, also after the synchronize call.
+- **Evidence:** Experiment here. A small C program read a key of a throwaway domain, ran `defaults write` on that key, and read it again at once and every half second for 2.5 seconds, then once more after `CFPreferencesAppSynchronize`. With an ordinary domain name every read after the change gave the new value, in two runs. With a path under the temporary folder as the domain every read gave the old one, in two runs. The program did not run an event loop.
+- **How verified:** `VERIFIED (command)`: the program as described, compiled with `clang` and run. It is not in the repo. Not tried: `com.apple.WindowManager` itself, changed in System Settings.
+- **Verified on:** macOS 27.2.1, 2026-12-23.
+- **Recheck when:** the Window Snapping page says that macOS tiles windows after that was switched off, or the other way round.
+- **Relied on by:** `Snapping` (`SystemTiling`), which makes the synchronize call all the same.

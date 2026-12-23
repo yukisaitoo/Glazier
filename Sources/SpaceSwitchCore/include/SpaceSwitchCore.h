@@ -5,12 +5,12 @@
 #include <stdbool.h>
 
 // The core keeps its state in file-level variables with no locking. Every function below that touches that
-// state must be called on one thread, the one the gesture tap runs on. ssc_space_position_in_display touches no
-// state and may be called anywhere.
+// state must be called on one thread, the one the gesture tap runs on. ssc_space_position_in_display and
+// ssc_event_format_is_known touch no state and may be called anywhere.
 
-// Call once, before anything else. `syntheticEventTag` is written into every event the core posts, so taps
-// can tell them from real input. `logSubsystem` names the log the core writes to.
-void ssc_start(int64_t syntheticEventTag, const char *logSubsystem);
+// Call once, before anything else. `eventTag` is written into every event the core posts, so taps can tell
+// them from real input. `logSubsystem` names the log the core writes to.
+void ssc_start(int64_t eventTag, const char *logSubsystem);
 
 // Give every event of the gesture tap (types 29 and 30) to this. Returns the event to pass on, or NULL to
 // swallow it. Also give it the "tap was disabled" events, after the tap has been switched back on.

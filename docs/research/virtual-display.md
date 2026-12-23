@@ -71,7 +71,7 @@ All entries: **Verified on:** macOS 27.2, 2026-12-17, a MacBook with only its bu
 
 - **Rule:** Putting the fixture window into full screen on the virtual display added a full-screen Space (type 4) to the virtual display's list and made it current there. The real display's Space list and current Space did not change. But the fixture became the front app, so the keyboard was pointing at a window nobody could see until the fixture exited.
 - **How verified:** `VERIFIED (command)`: `scripts/probe-virtual-display.sh --full-screen`, `full-screen.json`, fields `displaySpaces` and `frontmost`. One run.
-- **Relied on by:** The plan to test Space switching there. Two Spaces on a display nobody looks at is what that needs. Taking focus makes it a hands-off step all the same.
+- **Relied on by:** The plan to test Space switching there. Two Spaces on a display nobody looks at is what that needs. Taking focus makes it a T5 step all the same.
 
 ## Killing a full-screen fixture on a virtual display leaves its Space behind
 

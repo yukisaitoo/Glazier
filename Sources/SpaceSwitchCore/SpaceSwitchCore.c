@@ -26,7 +26,8 @@ static bool swipeTracking = false;
 static bool swipeFired = false;
 
 // Our macOS 27 swipes re-enter the tap with sourcePid == 0, so they carry this tag instead. Set by ssc_start.
-static int64_t kSyntheticEventTag = 0;
+// See docs/research/input.md "Faked events carry a tag so taps can tell them apart".
+static int64_t syntheticEventTag = 0;
 
 // A swipe whose ended event never reached us would otherwise swallow every later trackpad gesture
 static const CFTimeInterval kStaleSwipeTimeout = 1.0;
@@ -36,12 +37,12 @@ static SSCSwitchCallback switchCallback = NULL;
 static SSCSwitchWillPostCallback switchWillPostCallback = NULL;
 static SSCExposeQuery exposeQuery = NULL;
 
-// A switch is confirmed by a space-change notification ~50ms after we post it,
-// and only then does CGS report the new space. Switching again before that
-// computes from the old space and can overshoot past the first or last one,
-// which on macOS 27 shows a black space until the Dock bounces back. So only
-// one switch is in flight; one still unconfirmed after kPendingSwitchTimeout is
-// assumed dropped by the Dock.
+// A switch is confirmed by a space-change notification, and only then does CGS
+// report the new space. Switching again before that computes from the old space
+// and can overshoot past the first or last one, which on macOS 27 shows a black
+// space until the Dock bounces back. So only one switch is in flight; one still
+// unconfirmed after kPendingSwitchTimeout is assumed dropped by the Dock.
+// See docs/research/spaces.md "A switch is only finished when the active-space notification arrives".
 static const CFTimeInterval kPendingSwitchTimeout = 1.0;
 static CFAbsoluteTime pendingSwitchTime = 0; // 0 when no switch is in flight
 
@@ -197,19 +198,18 @@ static bool load_space_info(SSCSpaceInfo *info) {
 // Rounds to the smallest non-zero 16.16 fixed-point value: it keeps the direction but
 // leaves nothing to animate, and the velocity still commits the switch. Full progress
 // switches too, but the previous space flashes before it lands.
+// See docs/research/spaces.md "An instant switch is a faked trackpad swipe sent to the Dock".
 static const double kMinimalSwipeProgress = 0.000016;
 
 // The fling on the ended phase is what commits the switch on macOS 27. The payload
-// field is 16.16 fixed point, so it must stay under 32767.
+// field is 16.16 fixed point, so it must stay under 32767. Same entry as above.
 static const double kFlingVelocity = 9999.0;
 
 // A window that shows on every space (FaceTime's call window) still belongs to
 // the space it was created on. Landing on that home space with minimal progress
-// leaves it hidden until the next transition, likely because the space's
-// surfaces are built as progress advances. Real progress on Changed/Ended fixes
-// it at full velocity but flickers slightly, so it's only used for those
-// landings. Tested working from 0.1 to 1.0; less progress flickers less. A
-// slower fling also worked, but its safe cutoff drifted (166, later 120).
+// leaves the window hidden until the next switch, so those landings use real
+// progress. More progress flickers more.
+// See docs/research/spaces.md "A window that shows on every Space can break the instant switch".
 static const double kFloatingWindowProgress = 0.25;
 
 static bool window_spaces_contain(CFArrayRef spaces, CGSSpaceID space) {
@@ -307,6 +307,7 @@ void ssc_natural_scrolling_changed(void) {
 
 // On macOS 27 right is negative, and the Dock reads the posted sign through the
 // natural scrolling preference, so it flips again with natural scrolling off.
+// See docs/research/spaces.md "Swipe direction follows the natural scrolling setting".
 static double swipe_sign(SSCDirection direction) {
     if (naturalScrolling < 0) {
         Boolean valid = false;
@@ -344,7 +345,7 @@ static bool post_dock_swipe(CGSGesturePhase phase, SSCDirection direction, doubl
     CGEventSetDoubleValueField(event, kCGEventGestureSwipeMachTimestamp, (double)mach_absolute_time());
     CGEventSetDoubleValueField(event, kCGEventGestureSwipePositionX, 0.1);
     // Set before augmenting, which rebuilds the event from its serialized fields
-    CGEventSetIntegerValueField(event, kCGEventSourceUserData, kSyntheticEventTag);
+    CGEventSetIntegerValueField(event, kCGEventSourceUserData, syntheticEventTag);
     // Match FasterSwiper: only the Ended event carries velocity.
     if (phase == kCGSGesturePhaseEnded) {
         CGEventSetDoubleValueField(event, kCGEventGestureSwipeVelocityX, sign * velocity);
@@ -356,14 +357,15 @@ static bool post_dock_swipe(CGSGesturePhase phase, SSCDirection direction, doubl
         return false;
     }
 
-    // The Dock ignores a DockControl event without a companion gesture event
+    // The Dock ignores a DockControl event without a companion gesture event.
+    // See docs/research/spaces.md "An instant switch is a faked trackpad swipe sent to the Dock".
     CGEventRef companion = CGEventCreate(NULL);
     if (!companion) {
         CFRelease(augmented);
         return false;
     }
     CGEventSetIntegerValueField(companion, kCGSEventTypeField, kCGSEventGesture);
-    CGEventSetIntegerValueField(companion, kCGEventSourceUserData, kSyntheticEventTag);
+    CGEventSetIntegerValueField(companion, kCGEventSourceUserData, syntheticEventTag);
     CGEventPost(kCGSessionEventTap, augmented);
     CGEventPost(kCGSessionEventTap, companion);
     CFRelease(augmented);
@@ -372,9 +374,9 @@ static bool post_dock_swipe(CGSGesturePhase phase, SSCDirection direction, doubl
 }
 
 // Began always carries minimal progress so no intermediate frame is drawn;
-// `progress` applies to Changed and Ended. All phases go out back to back:
-// holding Ended back (tried 16-33ms with progress 0.01-0.05) made FaceTime's
-// call window flicker continuously.
+// `progress` applies to Changed and Ended. All phases go out back to back: a
+// delay before Ended makes FaceTime's call window flicker.
+// See docs/research/spaces.md "A window that shows on every Space can break the instant switch".
 static bool perform_switch_gesture(SSCDirection direction, double progress, double velocity) {
     // All three phases are needed; with only two, Mission Control doesn't work.
     return post_dock_swipe(kCGSGesturePhaseBegan,   direction, kMinimalSwipeProgress, velocity)
@@ -479,7 +481,8 @@ static CGEventRef handle_dock_swipe(CGEventRef event) {
         fire_once(CGEventGetDoubleValueField(event, kCGEventGestureSwipeVelocityX));
         reset_swipe_state();
         // On macOS 27 the Dock needs the real ended event to close its gesture
-        // state; zero the motion so it doesn't switch a second time
+        // state; zero the motion so it doesn't switch a second time.
+        // See docs/research/spaces.md "A swallowed swipe still needs its ended event to reach the Dock".
         CGEventSetDoubleValueField(event, kCGEventGestureSwipeProgress, 0.0);
         CGEventSetDoubleValueField(event, kCGEventGestureSwipeVelocityX, 0.0);
         CGEventSetDoubleValueField(event, kCGEventGestureSwipeVelocityY, 0.0);
@@ -509,7 +512,7 @@ CGEventRef ssc_handle_event(CGEventType type, CGEventRef event) {
         return event;
     }
 
-    if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == kSyntheticEventTag) {
+    if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == syntheticEventTag) {
         return event;
     }
 
@@ -533,8 +536,8 @@ CGEventRef ssc_handle_event(CGEventType type, CGEventRef event) {
     return swipeTracking && !stale ? NULL : event;
 }
 
-void ssc_start(int64_t syntheticEventTag, const char *logSubsystem) {
-    kSyntheticEventTag = syntheticEventTag;
+void ssc_start(int64_t eventTag, const char *logSubsystem) {
+    syntheticEventTag = eventTag;
     if (!swipeLog) {
         swipeLog = os_log_create(logSubsystem, "swipe");
     }

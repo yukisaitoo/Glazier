@@ -1,15 +1,23 @@
 # Panels
 
-Windows the app floats over everything else and that never take focus: the Space number box now, the switcher panel and the snap preview later.
+Panels the app shows without becoming the active app: the Space number box, the switcher, the Dock previews and the snap preview.
 
 ## A borderless panel at status-bar level shows over everything without taking focus
 
-- **Rule:** A borderless, non-activating `NSPanel` at `.statusBar` level, ordered in with `orderFrontRegardless()` by an app that is not the active one, shows in front of other apps' windows. It does not become the key window and the front app does not change. `hidesOnDeactivate` must be false: a panel's default is true, and the app is never active.
+- **Rule:** A borderless, non-activating `NSPanel` at `.statusBar` level, ordered in with `orderFrontRegardless()` by an app that is not the active one, shows in front of other apps' windows. It does not become the key window and the front app does not change.
 - **Evidence:** `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:19-29` for the set-up, which there is an `NSWindow`. Run here with the real panel while a browser was the front app: level 25, on the active Space, not key, the front app the same before and after, alpha 1 while shown and 0 after the fade.
-- **How verified:** `VERIFIED (command)`: `scripts/probe-space-number.sh`, fields `level`, `isKey`, `isOnActiveSpace`, `frontmostBefore`, `frontmostAfter`, `alphaWhileShown`, `alphaAfterFade`. `UNVERIFIED (inferred)` that `hidesOnDeactivate` left at true would hide it: not tried.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-space-number.sh`, fields `level`, `isKey`, `isOnActiveSpace`, `frontmostBefore`, `frontmostAfter`, `alphaWhileShown`, `alphaAfterFade`.
 - **Verified on:** macOS 27.2.1, 2026-12-20.
 - **Recheck when:** a macOS update.
 - **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`). The probe does not show that the box is in front of a full-screen app or of the menu bar.
+
+## A panel hides while its app is not active unless hidesOnDeactivate is false
+
+- **Rule:** An `NSPanel` has `hidesOnDeactivate` true by default, where an `NSWindow` has it false. Glazier is hardly ever the active app, so each of its panels sets it to false.
+- **Evidence:** `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:19-29`, which there is an `NSWindow` and does not set it. The two defaults are from Apple's reference, from memory, not re-read for this entry.
+- **How verified:** `UNVERIFIED (inferred)` that a panel left at true would not show: not tried.
+- **Recheck when:** a panel does not show, or goes when another app comes to the front.
+- **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`), `Snapping` (`SnapPreviewPanel`), `Switcher` (`SwitcherPanel`, `AppWindowsPanel`).
 
 ## A material in a clear window is shaped with a mask image
 
@@ -17,8 +25,8 @@ Windows the app floats over everything else and that never take focus: the Space
 - **Evidence:** The box was first shaped by a layer corner radius, as in `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:31-35`. The owner saw, after real Space switches on 2026-12-20, "a slight background overhang on the corners": the box curved, with something square behind it. Captures of the screen around the box made by the probe showed clean corners with the layer radius, while the box appeared, stayed and faded, so the overhang was never reproduced. The mask image and `hasShadow = false` were put in against the two likely causes: a material not clipped by the layer, and a shadow taken from the square window.
 - **How verified:** `VERIFIED (command)` that the masked box is rounded on screen and offscreen: `scripts/probe-space-number.sh`, picture `space-number.json-on-screen.png`, and `scripts/render.sh`. With both changes in, the owner switched Spaces again on 2026-12-20 and reported the overhang gone. Which of the two removed it was not tried.
 - **Verified on:** macOS 27.2.1, 2026-12-20.
-- **Recheck when:** a square shows behind the box's corners.
-- **Relied on by:** `SpaceSwitching` (`SpaceNumberView`, `SpaceNumberPanel`).
+- **Recheck when:** a square shows behind the corners of the box or of the snap preview.
+- **Relied on by:** `SpaceSwitching` (`SpaceNumberView`, `SpaceNumberPanel`), `Snapping` (`SnapPreviewView`, `SnapPreviewPanel`).
 
 ## A window on every Space stays on screen through a Space switch
 
@@ -34,8 +42,8 @@ Windows the app floats over everything else and that never take focus: the Space
 - **Rule:** `orderFrontRegardless()` on a window that is still ordered in on another Space does not bring it to the active one. `isOnActiveSpace` tells the case, and `orderOut` followed by `orderFrontRegardless()` puts the window on the active Space. The same is needed after changing `collectionBehavior`: the new value takes effect when the window is ordered in again.
 - **Evidence:** `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:79-83, 100-104`.
 - **How verified:** `UNVERIFIED (read in source)`.
-- **Recheck when:** the number does not show after a switch.
-- **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`), `Permissions` (`OnboardingWindow.showWithoutFocus`).
+- **Recheck when:** the setup window does not come up on the active Space when a step is done.
+- **Relied on by:** `Permissions` (`OnboardingWindow.showWithoutFocus`).
 
 ## A view change shows a frame later than an alpha change
 
@@ -51,7 +59,7 @@ Windows the app floats over everything else and that never take focus: the Space
 - **Evidence:** `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:11-13, 125-129`.
 - **How verified:** `UNVERIFIED (read in source)`. `scripts/probe-space-number.sh` shows only the ends: alpha 1 while shown, 0 once the fade is over.
 - **Recheck when:** a box that was fading stays half visible after a switch.
-- **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel.setAlpha`, `SpaceNumberPolicy.isShowing`).
+- **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel.setAlpha`, `SpaceNumberPolicy.isShowing`), `Snapping` (`SnapPreviewPanel`).
 
 ## A pointer on the top edge of a screen is outside the screen's frame to CGRect.contains
 

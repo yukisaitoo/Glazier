@@ -4,11 +4,11 @@ import DesktopModel
 import os
 import Snapping
 
-/// Starts window tracking in this short-lived process and moves one window of another process through
-/// `Snapper`, as the snapping feature does: to a plain frame once and then five times at once, and then to each
-/// layout, the left half four times over. It reports where the window
-/// ended according to Accessibility, the window server and the model, and whether the front app or the
-/// window's place in the stack changed. Run through `scripts/probe-snap.sh`, on the fixture's window.
+/// Starts window tracking in this short-lived process and moves one window of another process: to a plain frame
+/// through `Desktop.act(on:)` once and then five times at once, and then through `Snapper` to each layout, as the
+/// snapping feature does, the left half four times over. It reports where the window ended according to
+/// Accessibility, the window server and the model, and whether the front app or the window's place in the stack
+/// changed. Run through `scripts/probe-snap.sh`, on the fixture's window.
 /// It writes `snap probe:` lines to the log, so the engine's lines around each step can be counted.
 @MainActor
 enum SnapProbe {
@@ -112,6 +112,24 @@ enum SnapProbe {
         return nil
     }
 
+    /// Writes `target` as it is, off the main thread. `report` gets the frame the window ended with, or nil when its
+    /// app did not answer. It is not called for a request that a newer one for the same window replaced before it
+    /// began. False, with nothing done, when the window is not tracked.
+    @discardableResult
+    private static func place(
+        _ windowID: CGWindowID, at target: CGRect, then report: @escaping @MainActor @Sendable (CGRect?) -> Void
+    ) -> Bool {
+        Desktop.act(on: windowID) { window in
+            // macOS limits a window's size to the display it is on, so the size is written before the move and again
+            // after it. See docs/research/accessibility.md "Setting a frame takes size, then position, then size again".
+            window.setSize(target.size)
+            window.setPosition(target.origin)
+            window.setSize(target.size)
+            let result = window.frame()
+            Task { @MainActor in report(result) }
+        }
+    }
+
     private static func placeOnce(_ windowID: CGWindowID, in visible: CGRect) async -> Placement {
         let target = CGRect(x: visible.minX + 60, y: visible.minY + 60, width: 520, height: 380)
         var placement = Placement(requested: Frame(target))
@@ -121,7 +139,7 @@ enum SnapProbe {
         log.info("snap probe: single begins")
         let clock = ContinuousClock(), began = clock.now
         let reported: CGRect? = await withCheckedContinuation { continuation in
-            if !snapper.place(windowID, at: target, then: { continuation.resume(returning: $0) }) { continuation.resume(returning: nil) }
+            if !place(windowID, at: target, then: { continuation.resume(returning: $0) }) { continuation.resume(returning: nil) }
         }
         let took = clock.now - began
         placement.millisecondsToReport = Double(took.components.attoseconds) / 1e15 + Double(took.components.seconds) * 1000
@@ -146,7 +164,7 @@ enum SnapProbe {
         let observation = Desktop.observe { if $0 == .windows { changes += 1 } }
         defer { Desktop.stopObserving(observation) }
         log.info("snap probe: burst begins")
-        for target in targets { snapper.place(windowID, at: target) { reported.append($0.map(Frame.init)) } }
+        for target in targets { place(windowID, at: target) { reported.append($0.map(Frame.init)) } }
         try? await Task.sleep(for: .milliseconds(1000))
         log.info("snap probe: burst ends")
         burst.reported = reported

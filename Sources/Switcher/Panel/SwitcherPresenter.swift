@@ -269,6 +269,6 @@ final class SwitcherPresenter {
     static func frame(ofPanel size: CGSize, on display: DesktopDisplay, mainHeight: CGFloat? = nil) -> NSRect {
         let origin = origin(ofPanel: size, on: display)
         let mainHeight = mainHeight ?? NSScreen.screens.first?.frame.height ?? display.frame.height
-        return NSRect(x: origin.x, y: mainHeight - origin.y - size.height, width: size.width, height: size.height)
+        return DesktopDisplay.flipped(CGRect(origin: origin, size: size), mainHeight: mainHeight)
     }
 }

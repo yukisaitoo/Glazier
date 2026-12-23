@@ -1,8 +1,9 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-// Applied to every target, so a warning fails `swift build` and `swift test` alike.
+// Every target takes one of these, so a warning fails `swift build` and `swift test` alike.
 let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
+let strictC: [CSetting] = [.treatAllWarnings(as: .error)]
 
 // The window tracking engine carried over from AltTab keeps Swift 5 mode: its threading is hand-tuned and measured.
 let carriedOver: [SwiftSetting] = strict + [.swiftLanguageMode(.v5)]
@@ -36,14 +37,15 @@ let package = Package(
         .target(name: "Switcher", dependencies: ["DesktopModel", "Input", "Settings", "PrivateAPI"], swiftSettings: strict),
         .target(name: "DesktopModel", dependencies: ["WindowTracking", "PrivateAPI"], swiftSettings: strict),
         .target(name: "WindowTracking", dependencies: ["ExceptionCatcher", "PrivateAPI"], swiftSettings: carriedOver),
-        .target(name: "ExceptionCatcher"),
-        .target(name: "SpaceSwitchCore", dependencies: ["PrivateAPI"]),
+        .target(name: "ExceptionCatcher", cSettings: strictC),
+        .target(name: "SpaceSwitchCore", dependencies: ["PrivateAPI"], cSettings: strictC),
         .target(
             name: "PrivateAPI",
+            cSettings: strictC,
             // SkyLight is a private framework: the SDK lists it outside the folder the linker searches by itself.
             linkerSettings: [.unsafeFlags(["-F/System/Library/PrivateFrameworks"]), .linkedFramework("SkyLight")]
         ),
-        .target(name: "VirtualDisplayAPI"),
+        .target(name: "VirtualDisplayAPI", cSettings: strictC),
         .target(name: "TestSupport", swiftSettings: strict),
         .executableTarget(name: "GlazierFixture", dependencies: ["VirtualDisplayAPI"], swiftSettings: strict),
         .testTarget(name: "ActionsTests", dependencies: ["Actions", "Input", "Settings"], swiftSettings: strict),

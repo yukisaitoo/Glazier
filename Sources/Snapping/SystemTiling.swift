@@ -9,7 +9,8 @@ public enum SystemTiling {
 
     public static var isOn: Bool {
         let domain = "com.apple.WindowManager" as CFString
-        // Without this the process goes on reading the values it read first.
+        // It asks for the latest values. A change was seen without it in a trial on macOS 27.2.1.
+        // See docs/research/preferences.md "A change to another app's preferences is seen at the next read".
         CFPreferencesAppSynchronize(domain)
         return isOn { CFPreferencesCopyAppValue($0 as CFString, domain) as? Bool }
     }

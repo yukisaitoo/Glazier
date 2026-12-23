@@ -5,7 +5,6 @@ cd "$(dirname "$0")/.."
 
 CONFIG="release"
 APP="build/Glazier.app"
-BUNDLE_ID="com.yukisaitoo.Glazier"
 for arg in "$@"; do
   case "$arg" in
     --test)
@@ -16,10 +15,10 @@ for arg in "$@"; do
       echo "Usage: $0 [--test]"
       echo ""
       echo "Default: the app, an optimised build at build/Glazier.app."
-      echo "--test: a copy of the app with the test tooling compiled in (the probes, the preview, the"
-      echo "        control channel), at build/test/Glazier.app. The scripts that need it build it and"
-      echo "        start it with a flag. It is never installed and never started without one: it has"
-      echo "        the app's bundle ID, so it shares the app's settings and permissions."
+      echo "--test: a copy of the app with the test tooling compiled in (the probes and the preview), at"
+      echo "        build/test/Glazier.app. The scripts that need it build it and start it with a flag. It"
+      echo "        is never installed and never started without one: it has the app's bundle ID, so it"
+      echo "        shares the app's settings and permissions."
       echo ""
       echo "Environment:"
       echo "  CODESIGN_IDENTITY  Signing identity. Default: \"Local Self-Signed\" if it is in the"
@@ -67,7 +66,6 @@ rm -rf "${APP:?}"
 mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
 cp "${BIN_PATH}/Glazier" "${APP}/Contents/MacOS/Glazier"
 cp Resources/Info.plist "${APP}/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${BUNDLE_ID}" "${APP}/Contents/Info.plist"
 # Writes AppIcon.icns and Assets.car, the two files Info.plist's icon keys point at.
 # See docs/research/app-icon.md "actool compiles an icon document straight into a bundle's resources".
 xcrun actool Resources/AppIcon.icon --compile "${APP}/Contents/Resources" --app-icon AppIcon \

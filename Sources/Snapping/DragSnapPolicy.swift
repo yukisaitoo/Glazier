@@ -26,7 +26,8 @@ struct DragSnapPolicy {
         case dragBegan(Press)
         /// The window was resized by hand, so it is no longer where a snap left it.
         case forgetSnap(CGWindowID)
-        case showPreview(SnapArea)
+        /// With the window the preview goes under.
+        case showPreview(SnapArea, under: CGWindowID)
         case hidePreview
         case snap(CGWindowID, SnapArea)
     }
@@ -79,6 +80,6 @@ struct DragSnapPolicy {
         let area = SnapAreaResolver.area(at: point, on: displays)
         guard area != shown else { return [] }
         phase = .moving(press, area)
-        return [area.map(Effect.showPreview) ?? .hidePreview]
+        return [area.map { .showPreview($0, under: press.windowID) } ?? .hidePreview]
     }
 }

@@ -17,27 +17,14 @@ struct FrameWriterTests {
         FrameWriter.giveBackSize(to: window, draggedFrom: press, history: history, restoresFlag: restoresFlag)
     }
 
-    @Test func aPlainFrameIsWrittenAsSizeThenPositionThenSize() {
+    @Test func aWindowSentToALargerDisplayGetsTheSizeTheOldDisplayRefused() {
         let window = MadeUpWindow(rect(100, 100, 300, 200))
-        let target = rect(0, 0, 500, 800)
-        #expect(FrameWriter.write(target, to: window) == target)
-        #expect(window.calls == [.size(target.size), .position(target.origin), .size(target.size), .frame])
-    }
-
-    @Test func aPlainWriteToALargerDisplayGetsTheSizeTheOldDisplayRefused() {
-        let window = MadeUpWindow(rect(100, 100, 300, 200))
-        // No larger than the display its top left corner is on: 1000 by 800 left of x 1000, 2000 by 1200 from there.
+        // Left of x 1000 the display limits a window to 1000 by 800. The display from there on has room for the target.
         window.sizeRule = { size, origin in
             origin.x < 1000 ? CGSize(width: min(size.width, 1000), height: min(size.height, 800)) : size
         }
         let target = rect(1000, 0, 1800, 1000)
-        #expect(FrameWriter.write(target, to: window) == target)
-    }
-
-    @Test func aPlainWriteReturnsNothingWhenTheAppDoesNotAnswer() {
-        let window = MadeUpWindow(rect(100, 100, 300, 200))
-        window.answersLeft = 0
-        #expect(FrameWriter.write(rect(0, 0, 500, 800), to: window) == nil)
+        #expect(FrameWriter.place(window, in: target, from: window.current, bounds: target, isFixedSize: false) == target)
     }
 
     @Test func aWindowThatWouldGrowPastItsDisplayIsMovedAndThenResized() {

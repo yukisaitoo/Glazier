@@ -59,18 +59,4 @@ public final class Snapper {
     func forgetSnap(of windowID: CGWindowID) {
         history.forget(windowID)
     }
-
-    /// Puts a tracked window at `target` as it is, off the main thread, with no layout and no memory of it.
-    /// `report` gets the frame the window ended with, or nil when its app did not answer. It is not called for a
-    /// request that a newer one for the same window replaced before it began. False, with nothing done, when
-    /// the window is not tracked.
-    @discardableResult
-    public func place(
-        _ windowID: CGWindowID, at target: CGRect, then report: @escaping @MainActor @Sendable (CGRect?) -> Void
-    ) -> Bool {
-        Desktop.act(on: windowID) { window in
-            let result = FrameWriter.write(target, to: window)
-            Task { @MainActor in report(result) }
-        }
-    }
 }

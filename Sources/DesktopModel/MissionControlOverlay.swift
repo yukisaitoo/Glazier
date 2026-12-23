@@ -7,11 +7,15 @@ import CoreGraphics
 public enum MissionControlOverlay {
     /// One on-screen window, as far as this needs to know it.
     public struct Surface: Equatable, Sendable {
+        /// Nil when the window server gave none.
+        public let windowID: CGWindowID?
         public let ownerName: String?
         public let layer: Int?
+        /// Origin at the top left of the main display.
         public let bounds: CGRect?
 
-        public init(ownerName: String?, layer: Int?, bounds: CGRect?) {
+        public init(windowID: CGWindowID? = nil, ownerName: String?, layer: Int?, bounds: CGRect?) {
+            self.windowID = windowID
             self.ownerName = ownerName
             self.layer = layer
             self.bounds = bounds

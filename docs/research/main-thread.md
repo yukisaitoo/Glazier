@@ -1,6 +1,6 @@
 # Main thread
 
-The main thread is one budget shared by all three features. All entries: **How verified:** `UNVERIFIED (read in source)`. **Verified on:** not yet. **Recheck when:** any macOS update.
+The main thread is one budget shared by all three features. All entries, unless stated: **How verified:** `UNVERIFIED (read in source)`. **Verified on:** not yet. **Recheck when:** any macOS update.
 
 ## Ordinary AppKit calls can be a round trip to another process
 

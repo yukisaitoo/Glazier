@@ -7,7 +7,8 @@ import SpaceSwitchCore
 import Switcher
 
 /// Reads everything the app depends on that a macOS update could take away, and changes nothing: the
-/// permissions, each private call, an event tap, the system's shortcut list. Run through `scripts/doctor.sh`.
+/// permissions, the private calls (one that would change something is only looked for), an event tap, the system's
+/// shortcut list. Run through `scripts/doctor.sh`.
 @MainActor
 enum DoctorProbe {
     struct Check: Encodable {
@@ -29,7 +30,8 @@ enum DoctorProbe {
     static func run(keyTap: Bool) async -> Result {
         var checks = spaceChecks() + [
             eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), dockWindows(), windowManagerGesture(),
-            windowListTimes(), DockTree.doctorCheck(), systemCommandTab(), directSpaceSwitch()
+            windowListTimes(), DockTree.doctorCheck(), systemCommandTab(), directSpaceSwitch(),
+            activeMenuBarDisplay()
         ] + WindowTrackingDoctorChecks.all()
         if keyTap { checks.append(listenOnlyKeyTap()) }
         checks.append(await trackedDesktop())
@@ -181,6 +183,23 @@ enum DoctorProbe {
         let exist = SystemCommandTab.isAvailable
         let detail = exist ? "macOS answers Command Tab: \(SystemCommandTab.isOn ? "yes" : "no")" : "a call is missing"
         return Check(name: "system command tab calls exist", passed: exist, detail: detail)
+    }
+
+    /// Passes on any answer. Whether the answer is the UUID of a connected display is only written down: what the call
+    /// says with one display, or with "Displays have separate Spaces" off, is not known.
+    /// See docs/research/private-api-inventory.md.
+    private static func activeMenuBarDisplay() -> Check {
+        let name = "active menu bar display call answers"
+        guard MenuBarDisplayCallIsAvailable() else { return Check(name: name, passed: false, detail: "the call is missing") }
+        guard let active = CGSCopyActiveMenuBarDisplayIdentifier(CGSMainConnectionID()) as String? else {
+            return Check(name: name, passed: false, detail: "no answer")
+        }
+        let isConnected = Desktop.displays.contains { display in
+            guard let uuid = CGDisplayCreateUUIDFromDisplayID(display.id)?.takeRetainedValue() else { return false }
+            return CFUUIDCreateString(nil, uuid) as String? == active
+        }
+        let meaning = isConnected ? "a connected display" : "no connected display's UUID"
+        return Check(name: name, passed: true, detail: "\(active), \(meaning)")
     }
 
     private static func milliseconds(_ duration: Duration) -> String {

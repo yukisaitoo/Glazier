@@ -35,10 +35,9 @@ final class DragTracker: @unchecked Sendable {
     func sample(_ type: CGEventType, _ event: CGEvent) -> DragSample? {
         switch type {
         case .leftMouseDown:
-            let windows = Self.windowsOnScreen()
+            let windows = MissionControl.surfaces()
             var sample = policy.mouseDown(at: event.location, windows: windows)
-            let surfaces = windows.map { MissionControlOverlay.Surface(ownerName: $0.owner, layer: $0.layer, bounds: $0.bounds) }
-            sample.missionControlIsUp = MissionControl.gesture(in: surfaces) != .none
+            sample.missionControlIsUp = MissionControl.gesture(in: windows) != .none
             return sample
         case .leftMouseDragged:
             return policy.dragged(to: event.location, frame: policy.windowToRead.flatMap(Self.frame))
@@ -49,25 +48,14 @@ final class DragTracker: @unchecked Sendable {
         }
     }
 
-    /// Every window on screen, front to back. One round trip to the window server.
-    private static func windowsOnScreen() -> [ListedWindow] {
-        let listed = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        return listed.compactMap { window in
-            guard let id = window[kCGWindowNumber as String] as? CGWindowID, let layer = window[kCGWindowLayer as String] as? Int,
-                let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })
-            else { return nil }
-            return ListedWindow(id: id, layer: layer, bounds: bounds, owner: window[kCGWindowOwnerName as String] as? String)
-        }
-    }
-
     private static func frame(of windowID: CGWindowID) -> CGRect? {
         let listed = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]] ?? []
         return (listed.first?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
     }
 }
 
-/// Carries samples from the tap thread to the main thread. Drag events come about 45 times a second, and only
-/// the newest one matters, so a drag sample that is still waiting is replaced by the next.
+/// Carries samples from the tap thread to the main thread. Only the newest drag event matters, so a drag sample
+/// that is still waiting is replaced by the next.
 final class DragInbox: Sendable {
     private struct Waiting {
         var samples: [DragSample] = []

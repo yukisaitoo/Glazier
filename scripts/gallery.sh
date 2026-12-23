@@ -3,7 +3,7 @@
 # Shows no windows. Open the page with: open build/gallery/index.html
 #
 # --captures also captures the real settings window on every page (live check, tier T4): the test copy of the app
-# shows the window behind every other window for about 15 seconds and quits. It does not become the front app.
+# shows the window behind every other window for about 20 seconds and quits. It does not become the front app.
 # Needs Screen Recording granted to Glazier. Without the flag the page shows the captures from the last run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -90,7 +90,7 @@ HTML
   done <"$OUT/scenarios.tsv"
   if [[ -f "$OUT/windows.tsv" ]]; then
     echo "<h2 id=\"Whole-window\">Whole window</h2>"
-    echo "<p class=\"note\">Captures of the real window, sketch pages included. It sat behind the other windows, so macOS drew it as"
+    echo "<p class=\"note\">Captures of the real window. It sat behind the other windows, so macOS drew it as"
     echo "a background window: switches that are on are grey and the title is dim.</p>"
     while IFS=$'\t' read -r id title; do
       echo "<figure><figcaption><b>$(escape "$title")</b><code>$id</code></figcaption>"

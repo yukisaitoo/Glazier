@@ -104,6 +104,18 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 ## Taps in use today
 
+The taps of the running app. A probe in the test copy may make its own.
+
+| Tap | Made by | Where | Can swallow events | Active when |
+| --- | --- | --- | --- | --- |
+| Gesture types 29 and 30 | `SpaceSwitcher` | session, the `Input` thread | yes | while Space switching is on. It holds events back only when the trackpad swipe setting is on |
+| Clicks, type 13 | `AppShell`, for `Desktop` | annotated session, the `Input` thread | no | from the start of window tracking |
+| Left mouse down, dragged and up | `DragSnapper` | session, the `Input` thread | no | while drag to snap is on |
+| Modifier keys going down and coming up | `WindowSwitcher` | session, the `Input` thread | no | while the window switcher is on. The main thread is only woken for a change of Command while the switcher is open |
+| Mouse buttons going down and coming up: left, right and other | `WindowSwitcher` | session, the `Input` thread | yes | only while the switcher's panel is up. Made switched off, switched on at each opening and off on every way out |
+
+## Taps the source apps use
+
 | Tap | App | Where | Can swallow events | Active when |
 | --- | --- | --- | --- | --- |
 | Gesture types 29 and 30 | ISS | session, head insert, main run loop | yes | always (`ISS.c:655-663, 680`) |
@@ -111,16 +123,13 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 | Escape | AltTab | HID | yes | during a switcher session |
 | Mouse | AltTab | session, main run loop | yes | while the switcher shows (`CursorEvents.swift:36-45`) |
 | Clicks, type 13 | AltTab | annotated session | no | always |
-| Left mouse down, dragged and up | Glazier (`DragSnapper`) | session, the `Input` thread | no | while drag to snap is on |
-| Modifier keys going down and coming up | Glazier (`WindowSwitcher`) | session, the `Input` thread | no | while the window switcher is on. The main thread is only woken for a change of Command while the switcher is open |
-| Mouse buttons going down and coming up: left, right and other | Glazier (`WindowSwitcher`) | session, the `Input` thread | yes | only while the switcher's panel is up. Made switched off, switched on at each opening and off on every way out |
 | Mouse drag | Rectangle | NSEvent global monitor by default. A session tap on its own thread only when the Mission Control drag clamp is on (`Utilities/EventMonitor.swift:12-47, 76-121`) | only the tap | always |
 
 ## Faked events carry a tag so taps can tell them apart
 
 - **Rule:** ISS marks its own synthetic events with `0x495353` in the event source user data field and lets them pass its tap. Real hardware swipes have source process 0.
 - **Evidence:** `ISS: ISS.c:622`.
-- **Relied on by:** `Input` (`SyntheticEvent.tag`, Glazier's one tag, `0x474C5A52`), `SpaceSwitchCore`, which writes it into the swipes it posts and lets events that carry it through. Every later tap checks the same tag.
+- **Relied on by:** `Input` (`SyntheticEvent.tag`, Glazier's one tag, `0x474C5A52`), `SpaceSwitchCore`, which writes it into the swipes it posts and lets events that carry it through. The core's own swipes come back to its tap with source process 0 on macOS 27, as a trackpad's do (`ISS: ISS.c`, comment, `UNVERIFIED (read in source)`), so the tag is the only thing that tells them apart. Every later tap checks the same tag.
 
 ## Invalidate a tap's port before releasing it
 
