@@ -33,7 +33,8 @@ final class PreviewSession {
             showAbout: {
                 settingsWindow.model.page = .about
                 settingsWindow.show()
-            }
+            },
+            allowScreenRecording: { [weak self] in self?.changePermissions { $0.grant(.screenRecording) } }
         )
         connectWindows()
         refresh()

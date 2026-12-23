@@ -76,12 +76,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarItem = MenuBarItem(
             dispatcher: dispatcher,
             showSetup: { [weak self] in self?.showOnboarding() },
-            showAbout: { [weak self] in self?.showAbout() }
+            showAbout: { [weak self] in self?.showAbout() },
+            allowScreenRecording: { [weak self] in self?.permissions?.request(.screenRecording) }
         )
         let showsMenuBarItem = settings.value(MenuBarItem.isShownKey)
         menuBarItem?.isShown = showsMenuBarItem
         onboarding.showsMenuBarItem = showsMenuBarItem
-        menuBarItem?.allowScreenRecording = { [weak self] in self?.permissions?.request(.screenRecording) }
         connectSettings()
         trackPermissions()
         #endif
@@ -127,7 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startSwitcher()
             startDockPreviews()
             hotkeys = registerHotkeys()
-            takeSystemCommandTab()
+            matchSystemCommandTab()
         case .showOnboarding:
             offerStep()
         case .relaunch:

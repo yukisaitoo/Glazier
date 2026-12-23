@@ -90,28 +90,36 @@ extension AppDelegate {
         }
         dockPreviews?.update(switcherSettings)
         windowSwitcher?.update(switcherSettings)
-        let wasRunning = windowSwitcher != nil
         if hasStarted {
             startSwitcher()
             startDockPreviews()
         }
         // The hotkey follows the switcher: registered when it has just started, gone when it has just stopped.
         shortcutsChanged()
-        if windowSwitcher == nil { SystemCommandTab.giveBack() } else if !wasRunning { takeSystemCommandTab() }
-        refreshSettings()
     }
 
-    /// Takes Command Tab from macOS once the hotkey for it is registered. Without the hotkey the keys stay macOS's.
-    func takeSystemCommandTab() {
-        guard windowSwitcher != nil else { return }
-        if let failure = hotkeys?.failures[Action.showSwitcher.rawValue] {
-            startFailures[.switcher] = .commandTabTaken
-            let reason = String(describing: failure)
-            return switcherLog.error("Command Tab was not registered (\(reason, privacy: .public)), so it stays macOS's")
+    /// Makes macOS's own Command Tab match the switcher's hotkey: see `CommandTabPolicy`. Call it after anything that
+    /// registers hotkeys or lets go of them.
+    func matchSystemCommandTab() {
+        let failure = hotkeys?.failures[Action.showSwitcher.rawValue]
+        switch CommandTabPolicy.effect(CommandTabPolicy.Facts(
+            isSwitcherRunning: windowSwitcher != nil, hotkeysAreOn: hotkeys?.isPaused == false, hotkeyWasRefused: failure != nil,
+            isLeftToTheFrontApp: windowSwitcher?.isShortcutOff ?? false, isGivenUp: startFailures[.switcher] == .commandTabTaken)) {
+        case .nothing:
+            break
+        case .take:
+            startFailures[.switcher] = nil
+            let wasOn = SystemCommandTab.isOn, taken = SystemCommandTab.take()
+            guard wasOn else { return }
+            switcherLog.info("took Command Tab from macOS: \(taken ? "it is off there" : "macOS still answers it", privacy: .public)")
+        case .giveBack:
+            SystemCommandTab.giveBack()
+        case .giveUp:
+            SystemCommandTab.giveBack()
+            guard startFailures.updateValue(.commandTabTaken, forKey: .switcher) != .commandTabTaken else { return }
+            let reason = failure.map { String(describing: $0) } ?? ""
+            switcherLog.error("Command Tab was not registered (\(reason, privacy: .public)), so it is macOS's")
         }
-        startFailures[.switcher] = nil
-        let taken = SystemCommandTab.take()
-        switcherLog.info("took Command Tab from macOS: \(taken ? "it is off there" : "macOS still answers it", privacy: .public)")
     }
 }
 

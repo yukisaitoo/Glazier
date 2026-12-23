@@ -46,7 +46,13 @@ extension AppDelegate {
         model.setSpaces = { [weak self] in self?.applySpaceSettings($0) }
         model.setSnapping = { [weak self] in self?.applySnapSettings($0) }
         model.setSwitcher = { [weak self] in self?.applySwitcherSettings($0) }
-        model.setRecording = { [weak self] in self?.hotkeys?.isPaused = $0 }
+        model.setRecording = { [weak self] isRecording in
+            guard let self else { return }
+            hotkeys?.isPaused = isRecording
+            let before = startFailures
+            matchSystemCommandTab()
+            if startFailures != before { refreshSettings() }
+        }
         model.grant = { [weak self] in self?.permissions?.request($0) }
         dispatcher.setHandler(for: .openSettings) { [weak self] in
             guard let self else { return }
@@ -58,7 +64,7 @@ extension AppDelegate {
         // The user may be back from System Settings, or from another app, where they put right what a page told them of.
         settingsWindow.onBecomeKey = { [weak self] in
             self?.hotkeys?.retryFailures()
-            if self?.startFailures[.switcher] == .commandTabTaken { self?.takeSystemCommandTab() }
+            self?.matchSystemCommandTab()
             self?.refreshSettings()
         }
     }
@@ -82,6 +88,7 @@ extension AppDelegate {
 
     func shortcutsChanged() {
         hotkeys?.table = hotkeyTable
+        matchSystemCommandTab()
         refreshSettings()
     }
 

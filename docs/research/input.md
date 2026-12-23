@@ -67,7 +67,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 - **How verified:** `VERIFIED (command)` for the half that matters here: with macOS's Command Tab off, a Carbon hotkey on Command Tab is called. The release build's log on 2026-12-21 has a `triggerPressed` line for each of ten Command Tabs the owner pressed (`/usr/bin/log show --last 2h --info --predicate 'subsystem == "com.yukisaitoo.Glazier" AND category == "switcher"'`). `UNVERIFIED (read in source)` that the hotkey is never called while macOS's is on: nobody tried.
 - **Verified on:** macOS 27.2.1, 2026-12-21.
 - **Recheck when:** macOS is updated.
-- **Relied on by:** `Switcher`, `AppShell` (`takeSystemCommandTab`).
+- **Relied on by:** `Switcher`, `AppShell` (`matchSystemCommandTab`).
 
 ## Carbon reports a hotkey's key coming up
 

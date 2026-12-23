@@ -29,8 +29,7 @@ final class MenuBarItem: NSObject {
     private let dispatcher: Dispatcher
     private let showSetup: () -> Void
     private let showAbout: () -> Void
-    /// Called for the menu's offer to allow Screen Recording.
-    var allowScreenRecording: () -> Void = {}
+    private let allowScreenRecording: () -> Void
 
     static let isShownKey = SettingKey(.general, "showsMenuBarItem", default: true)
 
@@ -51,10 +50,14 @@ final class MenuBarItem: NSObject {
         didSet { fillMenu() }
     }
 
-    init(dispatcher: Dispatcher, showSetup: @escaping () -> Void, showAbout: @escaping () -> Void) {
+    init(
+        dispatcher: Dispatcher, showSetup: @escaping () -> Void, showAbout: @escaping () -> Void,
+        allowScreenRecording: @escaping () -> Void
+    ) {
         self.dispatcher = dispatcher
         self.showSetup = showSetup
         self.showAbout = showAbout
+        self.allowScreenRecording = allowScreenRecording
         super.init()
         statusItem.button?.image = MenuBarGlyph.image
         statusItem.menu = NSMenu()
