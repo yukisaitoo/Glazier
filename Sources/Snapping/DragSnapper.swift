@@ -15,7 +15,6 @@ public final class DragSnapper {
     private var policy = DragSnapPolicy()
     /// As they were when the button last went down.
     private var displays: [DesktopDisplay] = []
-    private var pressedWindow: CGWindowID = 0
 
     /// Nil when macOS will not create the tap, which listens to the left mouse button and swallows nothing.
     public init?(taps: EventTapService, snapper: Snapper) {
@@ -49,7 +48,6 @@ public final class DragSnapper {
     /// The window the button went down on, if it is one that may be snapped: tracked, and not in full screen.
     private func press(_ sample: DragSample) -> DragSnapPolicy.Press? {
         displays = Desktop.displays
-        pressedWindow = sample.windowID
         guard !sample.missionControlIsUp, let frame = sample.frame, let window = Desktop.window(sample.windowID),
             !window.isFullscreen else { return nil }
         return DragSnapPolicy.Press(windowID: sample.windowID, frame: frame, point: sample.point)
@@ -62,8 +60,9 @@ public final class DragSnapper {
                 snapper.giveBackSize(to: press)
             case .forgetSnap(let windowID):
                 snapper.forgetSnap(of: windowID)
-            case .showPreview(let area):
-                preview.show(SnapFrameResolver.frame(of: area.layout, taking: .half, in: area.display.visibleFrame), under: pressedWindow)
+            case .showPreview(let area, let windowID):
+                let fraction = SnapRepeatPolicy.fraction(for: area.layout, after: nil, cyclesSizes: false)
+                preview.show(SnapFrameResolver.frame(of: area.layout, taking: fraction, in: area.display.visibleFrame), under: windowID)
             case .hidePreview:
                 preview.hide()
             case .snap(let windowID, let area):

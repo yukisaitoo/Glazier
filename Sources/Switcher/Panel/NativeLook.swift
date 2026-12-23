@@ -1,6 +1,6 @@
 import Cocoa
 
-/// The look the switcher and the per-app window panel share, so they read as one family (see `NativeLookSpecs.md`).
+/// The look the switcher and the per-app window panel share, so they read as one family.
 /// Plain constants rather than `Appearance` statics: those are rewritten on every summon and start as placeholders.
 enum NativeLook {
     static let cornerCurve = CALayerCornerCurve.continuous

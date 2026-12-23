@@ -10,16 +10,9 @@ struct DragRestorePlacementTests {
     @Test func theGrabPointIsWhereThePointerTookHoldNotWhereItIsNow() {
         let initial = rect(-1983, -964, 1920, 1016)
         let displayed = initial.offsetBy(dx: 0, dy: 38)
-        let grab = DragRestorePlacement.grabPoint(
-            in: displayed, initial: initial, mouseDown: CGPoint(x: -255, y: -934), fallback: CGPoint(x: -255, y: -858))
+        let grab = DragRestorePlacement.grabPoint(in: displayed, initial: initial, mouseDown: CGPoint(x: -255, y: -934))
         #expect(grab == CGPoint(x: -255, y: -896))
         #expect(grab.y - displayed.minY == 30)
-    }
-
-    @Test func withoutTheStartOfTheDragThePointersPlaceNowIsUsed() {
-        let pointer = CGPoint(x: -561, y: -920)
-        #expect(DragRestorePlacement.grabPoint(in: current, initial: current, mouseDown: nil, fallback: pointer) == pointer)
-        #expect(DragRestorePlacement.grabPoint(in: current, initial: nil, mouseDown: pointer, fallback: .zero) == .zero)
     }
 
     @Test func aWindowHeldNearItsLeftKeepsItsPlace() {
@@ -60,6 +53,5 @@ struct DragRestorePlacementTests {
         let there = DragRestorePlacement.frame(
             from: current.offsetBy(dx: 2000, dy: 1000), size: size, pointer: CGPoint(x: pointer.x + 2000, y: pointer.y + 1000))
         #expect(there == here.offsetBy(dx: 2000, dy: 1000))
-        #expect(DragRestorePlacement.frame(from: current, size: size, pointer: nil).origin == current.origin)
     }
 }

@@ -72,10 +72,6 @@ struct SnapFrameResolverTests {
     private let second = DesktopDisplay(
         id: 2, frame: CGRect(x: 1680, y: 0, width: 1920, height: 1080), visibleFrame: CGRect(x: 1680, y: 0, width: 1920, height: 1080))
 
-    private func target(_ layout: SnapLayout, for window: CGRect) -> CGRect? {
-        SnapFrameResolver.target(of: layout, for: window, after: nil, on: [main, second], cyclesSizes: true)
-    }
-
     private func display(of window: CGRect) -> CGDirectDisplayID? {
         SnapFrameResolver.display(of: window, among: [main, second])?.id
     }
@@ -98,13 +94,7 @@ struct SnapFrameResolverTests {
         #expect(display(of: rect(9000, 9000, 500, 400)) == 1)
     }
 
-    @Test func withNoDisplayThereIsNoTarget() {
+    @Test func withNoDisplayAWindowIsOnNone() {
         #expect(SnapFrameResolver.display(of: rect(0, 0, 10, 10), among: []) == nil)
-        #expect(SnapFrameResolver.target(of: .leftHalf, for: rect(0, 0, 10, 10), after: nil, on: [], cyclesSizes: true) == nil)
-    }
-
-    @Test func theTargetIsOnTheWindowsDisplayInItsVisibleFrame() {
-        #expect(target(.leftHalf, for: rect(100, 100, 500, 400)) == rect(0, 25, 840, 1025))
-        #expect(target(.fill, for: rect(2000, 100, 500, 400)) == second.visibleFrame)
     }
 }

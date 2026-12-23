@@ -27,9 +27,4 @@ struct SnapSettingsTests {
         #expect(defaults.object(forKey: "snapping.enabled") != nil)
         #expect(defaults.bool(forKey: "snapping.cyclesSizes"))
     }
-
-    @Test func onlyASnapThatCouldNotBeDoneIsAFailure() {
-        #expect(SnapOutcome.notSnappable.isFailure && SnapOutcome.noAnswer.isFailure)
-        #expect(!SnapOutcome.placed(.zero).isFailure && !SnapOutcome.alreadyThere.isFailure && !SnapOutcome.missionControlIsUp.isFailure)
-    }
 }

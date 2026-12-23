@@ -23,7 +23,9 @@ struct DragSnapPolicyTests {
             .mouseDown(press), .dragged(middle, .none), .dragged(middle, .move), .dragged(leftEdge, .move),
             .dragged(leftEdge, .move), .mouseUp(leftEdge, .move)
         ])
-        #expect(effects == [[], [], [.dragBegan(press)], [.showPreview(area(.leftHalf))], [], [.hidePreview, .snap(7, area(.leftHalf))]])
+        #expect(effects == [
+            [], [], [.dragBegan(press)], [.showPreview(area(.leftHalf), under: 7)], [], [.hidePreview, .snap(7, area(.leftHalf))]
+        ])
     }
 
     @Test func aWindowDraggedAndLetGoAwayFromAnyEdgeIsNotSnapped() {
@@ -37,8 +39,8 @@ struct DragSnapPolicyTests {
             .dragged(middle, .move), .dragged(topEdge, .move), .mouseUp(middle, .move)
         ])
         #expect(effects == [
-            [], [.dragBegan(press), .showPreview(area(.leftHalf))], [.showPreview(area(.topHalf))], [.hidePreview],
-            [.showPreview(area(.fill))], [.hidePreview]
+            [], [.dragBegan(press), .showPreview(area(.leftHalf), under: 7)], [.showPreview(area(.topHalf), under: 7)], [.hidePreview],
+            [.showPreview(area(.fill), under: 7)], [.hidePreview]
         ])
     }
 
@@ -70,7 +72,7 @@ struct DragSnapPolicyTests {
 
     @Test func aMouseUpThatNeverCameIsClearedByTheNextMouseDown() {
         let effects = run([.mouseDown(press), .dragged(leftEdge, .move), .mouseDown(nil), .mouseUp(leftEdge, .move)])
-        #expect(effects == [[], [.dragBegan(press), .showPreview(area(.leftHalf))], [.hidePreview], []])
+        #expect(effects == [[], [.dragBegan(press), .showPreview(area(.leftHalf), under: 7)], [.hidePreview], []])
     }
 
     @Test func aFlickThatChangedTheWindowsSizeOnTheWayIsLeftAlone() {
@@ -82,7 +84,7 @@ struct DragSnapPolicyTests {
         for _ in 0..<2 {
             #expect(policy.effects(of: .mouseDown(press), displays: [display]).isEmpty)
             let begun = policy.effects(of: .dragged(leftEdge, .move), displays: [display])
-            #expect(begun == [.dragBegan(press), .showPreview(area(.leftHalf))])
+            #expect(begun == [.dragBegan(press), .showPreview(area(.leftHalf), under: 7)])
             #expect(policy.effects(of: .mouseUp(leftEdge, .move), displays: [display]) == [.hidePreview, .snap(7, area(.leftHalf))])
         }
     }

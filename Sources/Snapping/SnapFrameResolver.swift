@@ -15,16 +15,6 @@ enum SnapFrameResolver {
         return displays[index]
     }
 
-    /// Where a press of `layout` puts a window that is now at `window`: on the display the window is on, at the
-    /// size the repeat cycle has reached. `last` is the window's last snap if it has not moved since. Nil with no display.
-    static func target(
-        of layout: SnapLayout, for window: CGRect, after last: SnapHistory.Entry?, on displays: [DesktopDisplay], cyclesSizes: Bool
-    ) -> CGRect? {
-        guard let display = display(of: window, among: displays) else { return nil }
-        let fraction = SnapRepeatPolicy.fraction(for: layout, after: last, cyclesSizes: cyclesSizes)
-        return frame(of: layout, taking: fraction, in: display.visibleFrame)
-    }
-
     /// The frame of `layout` in a display's visible frame. A size that is not a whole number of points is
     /// rounded down, and the window keeps to its edge, so two halves of an odd width leave one point between them.
     static func frame(of layout: SnapLayout, taking fraction: SnapFraction, in visible: CGRect) -> CGRect {

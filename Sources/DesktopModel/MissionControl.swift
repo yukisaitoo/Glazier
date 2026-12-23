@@ -17,7 +17,8 @@ public enum MissionControl {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.map { window in
             MissionControlOverlay.Surface(
-                ownerName: window[kCGWindowOwnerName as String] as? String, layer: window[kCGWindowLayer as String] as? Int,
+                windowID: window[kCGWindowNumber as String] as? CGWindowID, ownerName: window[kCGWindowOwnerName as String] as? String,
+                layer: window[kCGWindowLayer as String] as? Int,
                 bounds: (window[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
             )
         }

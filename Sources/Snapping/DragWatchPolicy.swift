@@ -1,13 +1,5 @@
 import CoreGraphics
-
-/// A window as the window server lists it.
-struct ListedWindow {
-    let id: CGWindowID
-    let layer: Int
-    /// Origin at the top left of the main display.
-    let bounds: CGRect
-    var owner: String?
-}
+import DesktopModel
 
 /// Follows one press of the left mouse button at a time and decides which window it is on, whether that window is
 /// being moved or resized, and what of it the main thread hears. It is given what the window server says and asks
@@ -29,9 +21,9 @@ struct DragWatchPolicy {
     }
 
     /// `windows` is every window on screen, front to back.
-    mutating func mouseDown(at point: CGPoint, windows: [ListedWindow]) -> DragSample {
-        let hit = windows.first { $0.layer == 0 && $0.bounds.contains(point) }
-        (windowID, initial, motion, looks) = (hit?.id ?? 0, hit?.bounds, .none, 0)
+    mutating func mouseDown(at point: CGPoint, windows: [MissionControlOverlay.Surface]) -> DragSample {
+        let hit = windows.first { $0.windowID != nil && $0.layer == 0 && $0.bounds?.contains(point) == true }
+        (windowID, initial, motion, looks) = (hit?.windowID ?? 0, hit?.bounds, .none, 0)
         return DragSample(kind: .down, point: point, windowID: windowID, frame: initial)
     }
 

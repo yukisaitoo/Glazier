@@ -2,17 +2,6 @@ import CoreGraphics
 
 /// Puts a window at a frame, through the separate position and size writes Accessibility has.
 enum FrameWriter {
-    /// Writes `target` as it is. Returns the frame the window ended with, which is the app's choice and may not
-    /// be `target`, or nil when the app did not answer.
-    static func write(_ target: CGRect, to window: some SnapWindow) -> CGRect? {
-        // macOS limits a window's size to the display it is on, so the size is written before the move and again
-        // after it. See docs/research/accessibility.md "Setting a frame takes size, then position, then size again".
-        window.setSize(target.size)
-        window.setPosition(target.origin)
-        window.setSize(target.size)
-        return window.frame()
-    }
-
     /// Puts a window that is at `before` into a layout's frame on the display with the visible frame `bounds`,
     /// and deals with a window that takes another size than the layout's: such a window ends against the edge
     /// its layout touches, and on its display. A window of fixed size is moved and never resized.
@@ -20,16 +9,16 @@ enum FrameWriter {
     static func place(_ window: some SnapWindow, in layout: CGRect, from before: CGRect, bounds: CGRect, isFixedSize: Bool) -> CGRect? {
         let placement = FramePlacement(for: layout, in: bounds)
         if isFixedSize {
-            let destination = placement.frame(in: layout, taking: before.size).origin
+            let destination = placement.frame(taking: before.size).origin
             if destination != before.origin { window.setPosition(destination) }
         } else if before.size != layout.size, FrameWriteOrder.sizeFirst(from: before, to: layout, in: bounds) {
-            resizeThenMove(window, into: layout, placement)
+            resizeThenMove(window, placement)
         } else {
             if before.origin != layout.origin { window.setPosition(layout.origin) }
             if before.size != layout.size { window.setSize(layout.size) }
         }
         guard let after = window.frame() else { return nil }
-        let corrected = placement.corrected(after, in: layout)
+        let corrected = placement.corrected(after)
         guard corrected.origin != after.origin else { return after }
         window.setPosition(corrected.origin)
         return window.frame()
@@ -43,7 +32,7 @@ enum FrameWriter {
     ) {
         guard let size = history.takeSizeBeforeSnap(of: press.windowID, draggedFrom: press.frame), let current = window.frame(),
             current.size != size else { return }
-        let grab = DragRestorePlacement.grabPoint(in: current, initial: press.frame, mouseDown: press.point, fallback: press.point)
+        let grab = DragRestorePlacement.grabPoint(in: current, initial: press.frame, mouseDown: press.point)
         let target = DragRestorePlacement.frame(from: current, size: size, pointer: grab)
         window.withEnhancedUserInterfaceOff(restoresFlag: restoresFlag) {
             if target.origin != current.origin { window.setPosition(target.origin) }
@@ -51,7 +40,8 @@ enum FrameWriter {
         }
     }
 
-    private static func resizeThenMove(_ window: some SnapWindow, into layout: CGRect, _ placement: FramePlacement) {
+    private static func resizeThenMove(_ window: some SnapWindow, _ placement: FramePlacement) {
+        let layout = placement.layout
         window.setSize(layout.size)
         guard let resized = window.frame() else {
             window.setPosition(layout.origin)
@@ -60,7 +50,7 @@ enum FrameWriter {
         }
         // A window that came back smaller is placed as if it had the layout's size, which it is asked for again below.
         let size = CGSize(width: max(resized.width, layout.width), height: max(resized.height, layout.height))
-        let destination = placement.frame(in: layout, taking: size).origin
+        let destination = placement.frame(taking: size).origin
         guard resized.origin != destination else { return }
         window.setPosition(destination)
         guard differs(resized.size, from: layout.size) else { return }

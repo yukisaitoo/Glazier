@@ -12,6 +12,8 @@ final class AppWindowsPanel: NSPanel {
         isReleasedWhenClosed = false
         isFloatingPanel = true
         animationBehavior = .none
+        // A panel's default is true, and this app is hardly ever the active one.
+        // See docs/research/panels.md "A panel hides while its app is not active unless hidesOnDeactivate is false".
         hidesOnDeactivate = false
         // The default is false, and this app is never the active one while the panel is up.
         allowsToolTipsWhenApplicationIsInactive = true

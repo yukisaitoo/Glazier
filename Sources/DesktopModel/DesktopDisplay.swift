@@ -21,13 +21,14 @@ public struct DesktopDisplay: Sendable, Equatable {
         return screens.compactMap { screen in
             guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
             return DesktopDisplay(
-                id: id.uint32Value, frame: topLeft(screen.frame, mainHeight: mainHeight),
-                visibleFrame: topLeft(screen.visibleFrame, mainHeight: mainHeight))
+                id: id.uint32Value, frame: flipped(screen.frame, mainHeight: mainHeight),
+                visibleFrame: flipped(screen.visibleFrame, mainHeight: mainHeight))
         }
     }
 
-    /// A rect AppKit measures from the bottom left of the main display, measured from its top left instead.
-    static func topLeft(_ rect: CGRect, mainHeight: CGFloat) -> CGRect {
+    /// `rect` measured from the other corner of the main display: from its top left when AppKit measured it from the
+    /// bottom left, and the other way round. `mainHeight` is the main display's height.
+    public static func flipped(_ rect: CGRect, mainHeight: CGFloat) -> CGRect {
         CGRect(x: rect.minX, y: mainHeight - rect.maxY, width: rect.width, height: rect.height)
     }
 }

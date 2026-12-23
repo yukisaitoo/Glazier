@@ -36,6 +36,16 @@ struct SnapRequestTests {
         #expect(press(.fill, window, on: withDock) == .placed(rect(0, 25, 1440, 805)))
     }
 
+    @Test func aShortcutSnapsOnTheDisplayTheWindowIsOn() {
+        let main = display(rect(0, 0, 1680, 1050))
+        let second = DesktopDisplay(id: 2, frame: rect(1680, 0, 1920, 1080), visibleFrame: rect(1680, 25, 1920, 1055))
+        let window = MadeUpWindow(rect(2000, 100, 500, 400))
+        let request = SnapRequest(
+            windowID: 7, layout: .leftHalf, displays: [main, second], cyclesSizes: true, bundleIdentifier: nil,
+            assistiveTechnologyIsOn: false)
+        #expect(request.run(on: window, history: history) == .placed(rect(1680, 25, 960, 1055)))
+    }
+
     @Test func aWindowDraggedToAnotherDisplaysEdgeIsSnappedOnThatDisplay() {
         let window = MadeUpWindow(rect(200, 150, 700, 500))
         let main = display(rect(0, 0, 1680, 1050))
@@ -157,5 +167,10 @@ struct SnapRequestTests {
             #expect(press(.leftHalf, window) == .placed(rect(0, 0, 840, 1050)))
             #expect(!window.writes.contains { $0 == .setEnhancedUserInterface(false) || $0 == .setEnhancedUserInterface(true) })
         }
+    }
+
+    @Test func onlyASnapThatCouldNotBeDoneIsAFailure() {
+        #expect(SnapOutcome.notSnappable.isFailure && SnapOutcome.noAnswer.isFailure)
+        #expect(!SnapOutcome.placed(.zero).isFailure && !SnapOutcome.alreadyThere.isFailure && !SnapOutcome.missionControlIsUp.isFailure)
     }
 }

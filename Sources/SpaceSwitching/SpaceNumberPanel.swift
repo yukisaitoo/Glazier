@@ -50,7 +50,7 @@ public final class SpaceNumberPanel {
     }
 
     /// Builds the panel and draws it once while invisible, so the first switch does not pay for either.
-    /// It is not ordered in: the first `show` does that, on the Space that is active then.
+    /// It is not ordered in: the first `show` does that.
     private func prepare() {
         guard settings.showsNumber, panel == nil else { return }
         let panel = NSPanel(contentRect: view.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -65,7 +65,8 @@ public final class SpaceNumberPanel {
         // See docs/research/panels.md "A window on every Space stays on screen through a Space switch".
         panel.collectionBehavior = [.ignoresCycle, .fullScreenAuxiliary, .canJoinAllSpaces]
         panel.ignoresMouseEvents = true
-        // A panel's default is true, and this app is never the active one.
+        // A panel's default is true, and this app is hardly ever the active one.
+        // See docs/research/panels.md "A panel hides while its app is not active unless hidesOnDeactivate is false".
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
         panel.contentView = view
@@ -84,9 +85,6 @@ public final class SpaceNumberPanel {
         }
         drawNow()
         setAlpha(1, over: 0)
-        // A window left on the Space it was last shown on only moves to the active one by being ordered out and in.
-        // See docs/research/panels.md "A window on one Space moves to the active Space only by being ordered out and in".
-        if !panel.isOnActiveSpace { panel.orderOut(nil) }
         panel.orderFrontRegardless()
         startTimer()
     }
