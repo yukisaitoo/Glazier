@@ -54,7 +54,7 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **How verified:** `VERIFIED (command)`: `open -n -g -W "build/test/Glazier.app" --args --probe desktop-snapshot --out <file>`, field `displaySpaces`. Compare with the number of desktops shown in Mission Control. That the two keys hold the same number: a program that prints both for every Space and for the current one, run on macOS 27.2.1 on 2026-12-23 with two ordinary Spaces.
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Recheck when:** any macOS update.
-- **Relied on by:** `DesktopModel` (`DesktopSpaceRow`, and through it the jump in `SpaceSwitching`) `WindowTracking` (`Spaces`) and `SpaceSwitchCore`, which read `"id64"`. The probes, which read `"ManagedSpaceID"`. The other keys of a Space dictionary, `"uuid"` and `"Display Identifier"`, are not used.
+- **Relied on by:** `DesktopModel` (`DesktopSpaceRow`, and through it the jump in `SpaceSwitching`), `WindowTracking` (`Spaces`) and `SpaceSwitchCore`, which read `"id64"`. The probes, which read `"ManagedSpaceID"`. The other keys of a Space dictionary, `"uuid"` and `"Display Identifier"`, are not used.
 
 ## Fronting a window on another Space makes macOS run its own animated switch
 

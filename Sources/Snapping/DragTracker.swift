@@ -22,63 +22,31 @@ struct DragSample: Sendable {
     var motion = DragMotion.none
 }
 
-/// Follows a press of the left mouse button on the tap thread and says, without asking any app, whether the
-/// window under it is being moved or resized. It reads the window server and nothing else: at mouse down one
-/// listing of the windows on screen, then the one window's frame per drag event until it is known what the
-/// window is doing. A mouse event at the plain session tap does not name its window.
+/// Reads the window server for `DragWatchPolicy`, on the tap thread and without asking any app: at mouse down one
+/// listing of the windows on screen, then the one window's frame for as long as the policy asks for it. A mouse
+/// event at the plain session tap does not name its window.
 /// See docs/research/input.md "A mouse event names its window only at the annotated session tap".
 ///
 /// Only the tap thread touches it: that is what makes the unchecked `Sendable` true.
 final class DragTracker: @unchecked Sendable {
-    /// How many drag events may pass with the window where it was before the press counts as something else
-    /// than a drag of the window: a selection in it, a slider, a scroll bar.
-    static let patience = 30
-
-    private var windowID: CGWindowID = 0
-    private var initial: CGRect?
-    private var motion = DragMotion.none
-    private var looks = 0
+    private var policy = DragWatchPolicy()
 
     /// What to tell the main thread of this event, or nil when it is nothing to it.
     func sample(_ type: CGEventType, _ event: CGEvent) -> DragSample? {
-        let point = event.location
         switch type {
         case .leftMouseDown:
             let windows = Self.windowsOnScreen()
-            let hit = windows.first { $0.layer == 0 && $0.bounds.contains(point) }
-            (windowID, initial, motion, looks) = (hit?.id ?? 0, hit?.bounds, .none, 0)
+            var sample = policy.mouseDown(at: event.location, windows: windows)
             let surfaces = windows.map { MissionControlOverlay.Surface(ownerName: $0.owner, layer: $0.layer, bounds: $0.bounds) }
-            let isUp = MissionControl.gesture(in: surfaces) != .none
-            return DragSample(kind: .down, point: point, windowID: windowID, frame: initial, missionControlIsUp: isUp)
+            sample.missionControlIsUp = MissionControl.gesture(in: surfaces) != .none
+            return sample
         case .leftMouseDragged:
-            guard windowID != 0 else { return nil }
-            look()
-            guard motion != .none else { return nil }
-            // After a resize there is nothing more to say of this press.
-            if motion == .resize { windowID = 0 }
-            return DragSample(kind: .dragged, point: point, motion: motion)
+            return policy.dragged(to: event.location, frame: policy.windowToRead.flatMap(Self.frame))
         case .leftMouseUp:
-            guard windowID != 0 else { return nil }
-            look()
-            windowID = 0
-            return DragSample(kind: .upped, point: point, motion: motion)
+            return policy.mouseUp(at: event.location, frame: policy.windowToRead.flatMap(Self.frame))
         default:
             return nil
         }
-    }
-
-    /// Reads the window's frame once more, until it has moved or the patience is spent.
-    private func look() {
-        guard motion == .none, looks < Self.patience, let now = Self.frame(of: windowID) else { return }
-        looks += 1
-        motion = DragMotion(from: initial, to: now)
-    }
-
-    private struct ListedWindow {
-        let id: CGWindowID
-        let layer: Int
-        let bounds: CGRect
-        let owner: String?
     }
 
     /// Every window on screen, front to back. One round trip to the window server.
