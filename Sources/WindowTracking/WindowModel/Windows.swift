@@ -4,7 +4,7 @@ class Windows {
     static var list = [Window]()
     private(set) static var byWindowId = [CGWindowID: Window]()
     /// wids of tabs that just backgrounded (Space-less) as a new tab took over, kept visible through the
-    /// ~250ms until the new tab is discovered and groups them — so the group never drops to zero tiles (the
+    /// gap until the new tab is discovered and groups them — so the group never drops to zero tiles (the
     /// "window vanishes → app icon → window" gap). The derived `Window.isPhantom` reports a held wid
     /// non-phantom. The reducer inserts on a backgrounding 1326 right after a create or a recent untracked
     /// visible-Space join (`TabGroupResolver.shouldHoldVisibleThroughDiscovery`); cleared on a timeout, on

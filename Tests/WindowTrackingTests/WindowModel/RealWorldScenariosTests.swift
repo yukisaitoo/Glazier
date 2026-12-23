@@ -168,7 +168,8 @@ final class RealWorldScenariosTests: XCTestCase {
         (1326, 28159), (1326, 28160), (1326, 28165), // windowRemovedFromSpace
     ]
 
-    /// Terminal: the 3-tab group then FULLSCREENED (Cmd-Ctrl-F, 2026-07-06). The active tab (30170) moves to
+    /// Terminal: a tab group then FULLSCREENED (Cmd-Ctrl-F, 2026-07-06): the active tab and three background tabs.
+    /// The active tab (30170) moves to
     /// its own fullscreen Space 2 at the screen size 1440×864 @ (0,36); its background tabs keep STALE windowed
     /// geometry (757×543 @ (683,101), still Space-less) and AX exposes NO readable AXTabGroup for a fullscreen
     /// window (titles nil). The captured proof that size-keyed geometry can't group fullscreen tabs — the
@@ -440,7 +441,7 @@ final class RealWorldScenariosTests: XCTestCase {
     }
 
     /// **Two Finder windows must not fold into one group when a background tab lies about its
-    /// frame.** Live 2026-08-26 (4 reds in 8 runs). Both actives declare their own 3-tab AXTabGroup,
+    /// frame.** Both actives declare their own 3-tab AXTabGroup,
     /// so no group may hold more than three of these six windows — six under one representative is two
     /// windows merged, and five tiles the user cannot reach.
     ///
@@ -469,16 +470,12 @@ final class RealWorldScenariosTests: XCTestCase {
     }
 
     func testASwitchingWindowIsNotFoldedIntoTheNeighbourItOutranksInMru() {
-        // Live 2026-08-02, transcribed from `group form g1 rep=#129425 members=[129425, 129409, 129421]
-        // reason=geometry | geometryGroup Finder visible#129425 sp[3] background=[129409, 129421]`: switching a
-        // tab in the FRONT Finder window folded the OTHER Finder window's whole cluster over it. 129409 stopped
-        // being drawn, so the summon 15ms later offered 4 tiles instead of 5 and the default pick landed on
-        // Claude rather than the other Finder window (the user's report; the selection kernel was right, it was
-        // handed a list with a window missing).
+        // Live 2026-08-02: switching a tab in the FRONT Finder window (129409) must not fold it into the OTHER
+        // Finder window's cluster, where it would no longer be drawn.
         //
         // What waives the position split is 129425's tab count (3) matching the three-member cluster — the
-        // third tab is untracked, and 129409 filled its slot. What must refuse the fold is MRU: 129409 was
-        // focused LAST (`mru bump #129409 from=0`, 3s earlier), so it outranks the very window it is being
+        // third tab is untracked, and 129409 fills its slot. What must refuse the fold is MRU: 129409 was
+        // focused LAST, so it outranks the very window it would be
         // called a background tab of. A group's active tab is its most recently focused member by definition.
         //
         // The neighbour's own group must still form: 129421 is genuinely 129425's inactive tab.
@@ -1084,7 +1081,7 @@ final class RealWorldScenariosTests: XCTestCase {
     func testWindowDiscoveredAtLaunchNeverClaimsAnotherRealWindow() {
         // THE VOID, captured: two separate Finder windows share the tab title "lwouis". At launch both are
         // merely newly TRACKED — nothing was created — so the on-screen claim must not fire and 73977 must
-        // stay its own window. It getting tabbed here is what hid a real window and derailed the selection.
+        // stay its own window.
         let active = Self.finderTwoWindowsSharingATabTitleActive.tabWindow()
         let other = Self.finderTwoWindowsSharingATabTitleOther.tabWindow()
         let m = TabGroupResolver.matchSiblings(active: active,
@@ -1152,10 +1149,9 @@ final class RealWorldScenariosTests: XCTestCase {
     // MARK: - Composed window titles
 
     func testComposedWindowTitleMatchesNoSibling() {
-        // The defect itself, reproduced from the capture: the AXTabGroup names three tabs and not one of
-        // them can be matched to a window, because this app's window title is not its tab title. Reproduces
-        // the logged `matched=[] untracked=[all three]` exactly. Note the active's OWN title isn't removed
-        // from the list either, for the same reason.
+        // The AXTabGroup names three tabs and not one of them can be matched to a window, because this app's
+        // window title is not its tab title. Note the active's OWN title isn't removed from the list either, for
+        // the same reason.
         let active = Self.composedTitleActiveTab.tabWindow()
         let tab = Self.composedTitleBackgroundTab.tabWindow()
         let m = TabGroupResolver.matchSiblings(active: active, axTitles: Self.composedTitleActiveTab.axTabTitles!,
@@ -1166,7 +1162,7 @@ final class RealWorldScenariosTests: XCTestCase {
     }
 
     func testComposedTitleGroupIsFormedByTheTabCount() {
-        // The fix: the COUNT from that same unusable read confirms the geometry cluster, so the tabs are
+        // The COUNT from that same unusable read confirms the geometry cluster, so the tabs are
         // grouped into one tile without any title comparison. `tabCount` is derived from `axTabTitles`, the
         // live relationship. Ground truth: 28963 and 28961 are the visible and background tabs of ONE window.
         let active = Self.composedTitleActiveTab.tabWindow()
@@ -1286,8 +1282,7 @@ final class RealWorldScenariosTests: XCTestCase {
     func testHeldSpacelessVisibleNeverStrandsItsOwnTabs() {
         // Captured: the group's visible backgrounded (Space-less, held) while its tabs kept the backfilled
         // Space. Nothing has left this group — it's one fullscreen window's tabs. Judging "holds a Space the
-        // visible doesn't" against a Space-LESS visible marked all of them departed, unlinked them, and the
-        // switcher showed 3 tiles that never re-merged.
+        // visible doesn't" against a Space-LESS visible would mark all of them departed and draw a tile for each.
         let group: [CGWindowID] = [72050, 73147, 73201]
         let visible = Self.fullscreenFinderSwitchHeldVisible.tabWindow(tabbedSiblingWids: group)
         let tabs = Self.fullscreenFinderSwitchBackgroundTabs.map {
@@ -1417,12 +1412,10 @@ final class RealWorldScenariosTests: XCTestCase {
     }
 
     func testFinderNewWindowNotSwallowedByTabGroup() {
-        // Recorded live 2026-07-09: Finder with a 2-tab group (both "lwouis") + cmd-N opens a NEW window,
-        // also "lwouis", at Finder's cascaded position (~28px offset, within the 50px tolerance). Finder
-        // DESTROYS a backgrounded tab's window (only the active tab is a real window), so the group's second
-        // AXTabGroup title has no window — and the matcher claimed the NEW on-Space window to fill it, hiding
-        // it from the switcher ("appeared then disappeared"). An on-Space, non-tabbed window must never be
-        // claimed as an inactive tab; the title goes untracked (brute-force finds nothing → group shows as 1).
+        // Live 2026-07-09: a Finder window with two tabs titled "lwouis", beside a new window with the same title
+        // one cascade step away. Finder destroys a backgrounded tab's window, so the second tab title names no
+        // window. The new window must not be claimed to fill it: it is on a Space, is not tabbed, and is not at
+        // the active tab's position. The title stays untracked.
         let activeTab = CapturedWindow(pid: 779, wid: 42233, title: "lwouis", subrole: "AXStandardWindow",
             size: CGSize(width: 920, height: 436), position: CGPoint(x: 100, y: 100), spaceIds: [3],
             axTabTitles: ["lwouis", "lwouis"])

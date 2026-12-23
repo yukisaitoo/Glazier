@@ -1,7 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// One window as the reducer sees it.
+/// One window as the reducer sees it: who writes and clears each fact. How tab grouping reads one is on
+/// `TabWindow`.
 ///
 /// **The synthetic-fact rule lives here.** Facts the adapter writes that aren't raw OS reports — the hold
 /// (`held`), a borrowed Space (`spaceIsBorrowed`), the mirrored fullscreen flag (`isFullscreenMirrored`) —
@@ -49,44 +50,26 @@ struct TrackedWindow: Equatable {
     /// the latched CGS phantom verdict; the user-facing value is the derived `isPhantom(app:held:groups:spaceIdsOf:)`
     var cgsPhantomLatch = false
     /// The WindowServer's ordered-in bit (`WsWindowState.isVisible`): this window is ON SCREEN right now.
-    /// Genuine OS evidence, not an annotation.
-    ///
-    /// It is what separates a background TAB from a window that merely lost its Space membership, which is a
-    /// distinction geometry alone cannot make. Measured on macOS 26 by building a
-    /// real tab group: the background tab reads ordered-OUT with `spaceTypeMask` 0 and no CGS Space, while
-    /// its selected sibling and an unrelated window both read ordered-IN, `spaceTypeMask` 1, with a Space.
-    /// So an on-screen window is never somebody's background tab, whatever the Space query says about it.
-    ///
-    /// Defaults FALSE = "not known to be on screen". The grouping rules only ever refuse a fold on a TRUE, but
-    /// other rules read `!isOrderedIn` as evidence (`isClosingOffScreen`, background-tab detection), so a
-    /// window whose bit was never learned counts as off-screen there.
+    /// Genuine OS evidence, not an annotation. Written by the order events, the batched state query and
+    /// discovery, and turned off when the window leaves its last Space. A window whose bit was never learned reads
+    /// FALSE, and so counts as off screen (`isClosingOffScreen`, `TabWindow.isOrderedIn`).
     var isOrderedIn = false
     /// The WindowServer's compositing alpha (`WsRawWindow.alpha`). `0` is the alpha-0 phantom family stated
     /// exactly rather than inferred; 1 is every ordinary window. Defaults to 1 so an unset fixture is opaque.
     var alpha: Float = 1
     /// The Space this window most recently LEFT (from a 1326), cleared when it joins one again. HISTORY, and
-    /// the only thing that distinguishes a tab which just backgrounded inside window A from a brand-new tab
-    /// of window B: by current facts both are merely Space-less, same app, same size, unlinked. Genuine CGS
-    /// evidence, not an annotation: the event names the Space.
+    /// genuine CGS evidence: the event names the Space. What it tells apart: `TabWindow.lastLeftSpaceId`.
     var lastLeftSpaceId: UInt64?
     /// **The handover edge.** The wid that took this window's place on the Space it just left — its 1326 and
     /// that wid's 1325 name the same Space within `recentPairingWindow`. Cleared when this window joins a
-    /// Space again (it is no longer the one that was replaced).
-    ///
-    /// This is the fact a Space cannot supply. `lastLeftSpaceId` names the SPACE left, which identifies the
-    /// WINDOW only where one window owns a Space — true in fullscreen, false everywhere else: two Terminal
-    /// windows stacked at the same frame on one Space are identical on every other fact, so "it left Space 1"
-    /// is true of both and geometry hands one window's tab to the other
-    /// (`testBackgroundedTabIsNotStolenByAStackedWindowOfTheSameApp`). The successor's WID names the window.
+    /// Space again (it is no longer the one that was replaced). What it tells apart: `TabWindow.replacedByWid`.
     ///
     /// Recorded from either direction, because the two halves race: the leave may land first (the join is
     /// paired when it arrives) or the join first (the leave is paired against the remembered join). The
     /// `HandoverOrder` fuzz axis exists to keep both live.
     var replacedByWid: CGWindowID?
-    /// The other end of the same edge: the wid THIS window replaced on the Space it just joined. Read by
-    /// `dragOutVerdict`, which owns the rule: a join that replaced the previous representative or a group
-    /// member is a tab SWITCH; one that replaced an unrelated window, or nobody, is a drag-out candidate.
-    /// Cleared when this window leaves a Space.
+    /// The other end of the same edge: the wid THIS window replaced on the Space it just joined. Cleared when
+    /// this window leaves a Space.
     var replacedWid: CGWindowID?
     /// Tab-button count from this window's last AXTabGroup read (0 = none / not tabbed). Written by the two
     /// paths that read tabs (`discoveryLanded`, `titleAndTabsRead`) and NEVER cleared by a nil read: an
@@ -97,8 +80,9 @@ struct TrackedWindow: Equatable {
     /// The last completed AX tab-bar read. `unknown` means no answer was obtained and must never be folded
     /// into `standalone`; the latter is an actual successful read which found no AXTabGroup.
     var tabGroupObservation = TabGroupObservation.unknown
-    /// The last direct Space-membership answer. The displayed `spaceIds` may still be a borrowed tab Space,
-    /// so this preserves whether CGS actually answered independently of the derived presentation value.
+    /// This window's own Space membership, never one lent by a sibling, where `spaceIds` may hold a borrowed tab
+    /// Space. Usually CGS's answer. An empty one is stated without a query for a tab adopted in the background and
+    /// for our own windows. `unavailable` when nothing was learned.
     var spaceMembershipObservation = SpaceMembershipObservation.unavailable
     /// **The MRU truth**: the uptime at which the OS last told us this window came forward (the event's own
     /// `now`, never a time we invent). 0 = never seen focused, which sorts behind every window that was.
@@ -573,7 +557,7 @@ struct TrackedWindowState: Equatable {
     }
 
     /// Re-derive every window's dense MRU rank from `focusedAt`, most recent first. Windows never seen
-    /// focused (`focusedAt == 0`: freshly appended, or seeded from screen stacking on the first summon) sort
+    /// focused (`focusedAt == 0`: freshly appended, or seeded from screen stacking during startup) sort
     /// behind the rest and keep their relative order, since the tiebreak is the rank they already held.
     /// `preferring` wins an exact tie, so two windows brought forward at the same instant end up in the order
     /// the reports arrived. Returns the wids whose rank changed.
@@ -605,9 +589,6 @@ struct TrackedWindowState: Equatable {
     /// its place whatever the screen looks like. The guess is also blind in a specific direction: the query
     /// lists the visible Spaces' windows, so a background tab, a minimized window and anything on another
     /// Space are simply absent — read literally, they all go last.
-    ///
-    /// The query blocks, so its answer lands AFTER the first render of the very first summon: written over the
-    /// derivation, it would move the window the initial pick already highlighted.
     ///
     /// Windows the query cannot see keep their existing relative order behind the stacked ones: not being on
     /// screen says nothing about which of them the user touched last.

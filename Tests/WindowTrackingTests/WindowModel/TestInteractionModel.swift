@@ -230,12 +230,11 @@ struct TestInteractionModel {
     /// starts empty cannot tell the two apart, because history covers everything.
     ///
     /// Faithfulness notes, each mirroring what the corresponding action emits:
-    /// - every tab is UNTRACKED, so the first `show` discovers the actives and brute-force-adopts the
-    ///   inactive ones — exactly the launch path (`Applications.manuallyRefreshAllWindows`);
+    /// - every tab is UNTRACKED: the first `show` discovers the actives and the next one adopts the inactive tabs
+    ///   (see `show`), so a cold-start scenario needs two;
     /// - the LAST tab is active, since that is where opening tabs leaves you;
-    /// - a fullscreen window's background tabs stay FROZEN at the windowed frame (the model's established
-    ///   claim, confirmed in `TestScenarioSimulatorSpecs.md`) — which is why a pre-existing fullscreen group
-    ///   is the hard case: AX exposes no tab group for it, and its members aren't even in one size cluster;
+    /// - a fullscreen window's background tabs wear the frame `tabsFrozenAtWindowedFrame` picks. `true` is the hard
+    ///   case: AX exposes no tab group for the window, and its members aren't even in one size cluster;
     /// - the user is looking at the WINDOWED Space, as after a login. A test that wants to start inside a
     ///   fullscreen Space opens with `.switchToSpace(window:)`.
     mutating func seed(_ windows: [PreexistingWindow]) {
@@ -537,9 +536,9 @@ struct TestInteractionModel {
         // it here with `trackedActives`, for the same reason: a window this show is still discovering was
         // never asked about, so the answer must say nothing about it (`.spacesSynced`'s `queried`).
         let queriedWids = Set(world.flatMap { w in (w.tabs + w.staleWids).filter { $0.tracked }.map { $0.wid } })
-        // discover untracked ACTIVE tabs (the incoming active minted on a switch). Background tabs and stale
-        // wids need no adoption here — they were tracked when active and REMAIN tracked (Space-less, retained
-        // by Finder), and reconcile folds them; that is the accumulation, not a re-adoption.
+        // discover untracked ACTIVE tabs (the incoming active minted on a switch). A background tab or stale wid
+        // that was tracked while active REMAINS tracked (Space-less, retained by Finder), and reconcile folds it.
+        // A background tab that never was is adopted by the loop below.
         for i in world.indices {
             let active = world[i].tabs[world[i].activeTab]
             if !active.tracked {

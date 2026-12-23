@@ -101,8 +101,9 @@ enum ReducerInput: Equatable {
     /// The two CGS window lists the rescan fetched (visible excludes the `.invisible1/.invisible2` tags,
     /// all includes them) — the phantom-detection pass (`Applications.refreshWindowsViaWindowServer`).
     case cgsWindowListsRead(visible: Set<CGWindowID>, all: Set<CGWindowID>, queried: Set<CGWindowID>)
-    /// Screen stacking, top-most first, from the blocking CGS query the very first summon fires off-main
-    /// (`Windows.seedOrderFromZOrder`). The order to fall back on for windows AltTab has never seen focused.
+    /// Screen stacking, top-most first, from the blocking off-main CGS query made as windows are discovered at
+    /// launch, until the first summon (`Windows.reseedZOrderDuringStartup`). The order to fall back on for windows
+    /// AltTab has never seen focused.
     case zOrderRead(widsTopFirst: [CGWindowID])
 
     /// **The attention reducer committed a real-window decision.** A click or Cmd+` naming its target, or an

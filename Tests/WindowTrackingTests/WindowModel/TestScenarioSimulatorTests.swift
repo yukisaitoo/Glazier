@@ -238,8 +238,8 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// A REUSED tab switch never flashes the app ICON on the tile (a live report of a flicker when focusing a
     /// fullscreen window and summoning the switcher). A reused wid becomes the group's representative
     /// immediately via the atomic swap on its Space-join, which does not always reach `reconcile`, so the swap
-    /// itself hands it the outgoing tab's pixels: until its own capture lands, `TileView` draws the app icon
-    /// whenever `thumbnail == nil`.
+    /// itself hands it the outgoing tab's pixels: until its own capture lands, the switcher would draw the app
+    /// icon in place of the picture.
     func testReusedTabSwitchInheritsTheOutgoingTabsPixels() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .enterFullscreen(window: 0),
                        .newWindow(pid: 2), .show, .switchToSpace(window: 0),

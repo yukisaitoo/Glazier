@@ -281,8 +281,8 @@ final class TestReducerRunnerTests: XCTestCase {
     }
 
     /// A Cmd+T burst, as logged on macOS 27: a middle tab's discovery lands after the burst's last tab has
-    /// been discovered and is already drawn at the same frame. Holding the late tab, ungrouped, drew a second
-    /// tile until the next release check.
+    /// been discovered and is already drawn at the same frame. Holding the late tab too, ungrouped, would draw a
+    /// second tile until the next release check.
     func testATabDiscoveredAfterItsReplacementIsDrawnIsNotHeld() {
         let finderWindow = { (wid: CGWindowID, spaceIds: [UInt64]) in
             self.window(wid, title: "lwouis", size: CGSize(width: 812, height: 452),
@@ -1235,10 +1235,9 @@ final class TestReducerRunnerTests: XCTestCase {
 
     /// **The handover names a representative; it must not shrink the group.** When the app's AXTabGroup
     /// titles land in the same `discoveryLanded` as the mint, they group the incoming tab with every tab of
-    /// the window — and `formGroup` is exact-set, so re-forming from the inherited pair evicted the rest.
-    /// Measured live (2026-09-04): a tab opened while the cold scan was still running turned one 4-tab Finder
-    /// window into two tiles, because `axTitles` formed [900, 100, 101, 102] and the handover immediately
-    /// split it back into [900, 100].
+    /// the window — and `formGroup` is exact-set, so re-forming from the inherited set alone would evict the
+    /// rest. Measured live (2026-09-04) with a tab opened while the cold scan is still running: `axTitles` forms
+    /// [900, 100, 101, 102], and a handover that re-forms a smaller set leaves one window with two tiles.
     func testMintedTabSwitchKeepsTheTabsTheTitlesAlreadyGrouped() {
         var s = state(windows: [window(100, title: "t", spaceIds: [30], lastFocusOrder: 0),
                                 window(101, title: "t", spaceIds: [], lastFocusOrder: 1),
@@ -1259,8 +1258,7 @@ final class TestReducerRunnerTests: XCTestCase {
         ])
         XCTAssertEqual(harness.state.groups.siblingWids(of: 900)?.sorted(), [100, 101, 102, 900])
         // Asserted on the trace, not just the settled state: a later geometry pass re-forms the full group
-        // whenever the evicted tab happens to share the frame, which is what hid this in the model while the
-        // live switcher still drew two tiles.
+        // whenever the evicted tab shares the frame, so the settled state alone would not show the eviction.
         XCTAssertFalse(harness.trace.contains {
             $0.contains("group form") && $0.contains("reason=mintedTabSwitch") && !$0.contains("102")
         }, "the handover re-formed the group as an exact set and dropped #102, which the AXTabGroup titles "
@@ -1282,9 +1280,9 @@ final class TestReducerRunnerTests: XCTestCase {
     // MARK: - drag-out checks and same-frame folds
 
     /// A tab torn out of its window is still at the parent's frame when the first check runs, 0.4s after its
-    /// join, and no leave pairs with that join because the parent's active tab never moved. The first check
-    /// must not settle on "same frame, a switch": that ended the checks before the no-leave test, which needs
-    /// the pairing window to have elapsed, could run, and the torn-out window stayed hidden in the group.
+    /// join, and no leave pairs with that join because the parent's active tab never moved. The first check must
+    /// stay undecided on "same frame": calling it a switch would end the checks before the no-leave test, which
+    /// needs the pairing window to have elapsed, can run, and the torn-out window would stay hidden in the group.
     func testASameFrameDragOutIsConfirmedOnceThePairingWindowElapses() {
         var s = state(windows: [window(100, spaceIds: [3], lastFocusOrder: 0),
                                 window(101, spaceIds: [], lastFocusOrder: 1)])
@@ -1305,7 +1303,7 @@ final class TestReducerRunnerTests: XCTestCase {
     /// A→B→A inside the drag-out window: the user switches to tab B and straight back to A. B's leave clears
     /// its handover edge and normalize lends it the group's Space, so at B's second check A stands genuinely
     /// on the Space and B appears to share it. B left again: it is a background tab, not a torn-out window,
-    /// and splitting it off left a ghost tile.
+    /// and splitting it off would leave a ghost tile.
     func testSwitchingAwayAndStraightBackIsNotADragOut() {
         var s = state(windows: [window(100, spaceIds: [3], lastFocusOrder: 0),
                                 window(101, spaceIds: [], lastFocusOrder: 1)])
@@ -1351,14 +1349,14 @@ final class TestReducerRunnerTests: XCTestCase {
         XCTAssertEqual(harness.state.groups.siblingWids(of: 100)?.sorted(), [100, 101])
     }
 
-    // MARK: - the z-order seed (the very first summon)
+    // MARK: - the z-order seed (startup)
 
     private func mru(_ harness: TestReducerRunner) -> [CGWindowID] {
         harness.state.windows.sorted { $0.lastFocusOrder < $1.lastFocusOrder }.compactMap { $0.wid }
     }
 
     /// With no focus history at all, screen stacking IS the order: AltTab launched into a desktop it did not
-    /// watch being built, and top-most first is the best guess available on that first summon.
+    /// watch being built, and top-most first is the best guess available at startup.
     func testZOrderSeedsWindowsWithNoFocusHistory() {
         let harness = TestReducerRunner(initial: state(windows: [
             window(100, spaceIds: [3], lastFocusOrder: 0),
@@ -1370,10 +1368,8 @@ final class TestReducerRunnerTests: XCTestCase {
     }
 
     /// ...but a window we WATCHED being focused keeps its place. A real focus is knowledge; stacking is a
-    /// guess. Live capture (2026-08-02): the just-focused Terminal tab had backgrounded into its own
-    /// window, so the visible-Space query could not see it, and the seed sent it from tile 0 to tile 3 —
-    /// ~20ms into the first summon, after the initial pick had been resolved against the old order, so the
-    /// highlight came to rest on a window the user never chose.
+    /// guess. The visible-Space query cannot see a focused tab that has backgrounded into its own window (live
+    /// capture, 2026-08-02), so a seed written over the focus order would send it to the back.
     func testZOrderNeverDemotesAWindowThatWasActuallyFocused() {
         var focused = window(100, spaceIds: [3], lastFocusOrder: 0)
         focused.focusedAt = 10.0
@@ -1399,7 +1395,7 @@ final class TestReducerRunnerTests: XCTestCase {
         XCTAssertTrue(harness.trace.contains { $0.contains("zOrder seed reordered") }, "\(harness.trace)")
     }
 
-    /// The other side of it: a seed that genuinely changes nothing must stay silent, or every first summon
+    /// The other side of it: a seed that genuinely changes nothing must stay silent, or every startup seed
     /// repaints for no reason.
     func testZOrderThatChangesNothingSaysNothing() {
         let harness = TestReducerRunner(initial: state(windows: [

@@ -73,14 +73,14 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
 
     // MARK: - A. The captured sequence
 
-    /// The bug as reported, in the half the events own: after the Dock restore the window must no longer be
-    /// flagged minimized. Without it the window ends `isMinimized=true`, and with
-    /// `showMinimizedWindows == .showAtTheEnd` that renders it at the very back of the list, so the
-    /// quick alt+tabs kept toggling between the two OTHER windows and never reached it.
+    /// The half the events own: after the Dock restore the window must no longer be flagged minimized. A stale
+    /// flag dims the tile, sinks the window to the end of a Dock preview and hides it from
+    /// `LastFocusedWindowResolver`.
     ///
     /// The ORDER is deliberately not asserted: an 815 is not a statement about what the user is looking at,
     /// so the restored window reaches the front when its app says it has focus, not because it was ordered
-    /// in. Covered live, end to end.
+    /// in. That a committed attention decision fronts its window is
+    /// `WindowEventReducerFocusTests.testCommittedAttentionMovesTheOrder`.
     ///
     /// The flag is cleared from the EVENT, not from a read — so it clears even when no read lands at all.
     /// This is the half that no timing can rescue: after a Dock restore the app's `kAXMinimized` stays `true`
