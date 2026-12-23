@@ -179,7 +179,7 @@ class WindowServerEvents {
     /// An untracked window of ours (the switcher panel is never acquired) must not pass for one arriving:
     /// a window being created or joining the visible Space is what the reducer reads as a new tab on its way
     /// (`shouldHoldVisibleThroughDiscovery`), and the switcher panel joins every Space the instant it shows.
-    /// The ones AltTab tracks (Settings) still get their Space-membership changes.
+    /// The ones Glazier tracks (Settings) still get their Space-membership changes.
     private static func isOwnWindow(_ wid: CGWindowID) -> Bool {
         NSApp.windows.contains { $0.windowNumber == Int(wid) }
     }

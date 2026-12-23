@@ -1,7 +1,7 @@
 import Cocoa
 
 /// The two reads of an app's focused window that the attention model asks for: after a plain activation, and
-/// after AltTab's own switch. Each answer goes back through the reducer.
+/// after Glazier's own switch. Each answer goes back through the reducer.
 enum FocusedWindowReads {
     /// A plain activation names only a process. When the model has no focused-window fact for it, perform the
     /// one read that fills that hole. The answer carries the issue sequence allocated by `AttentionDriver`,
@@ -10,7 +10,7 @@ enum FocusedWindowReads {
         read(pid, key: "pid-\(pid)-activation-focus", viaActivationRead: true)
     }
 
-    /// **AltTab's own switch is heard from the OS, never assumed.** Once the focus operation has run, ask the
+    /// **Glazier's own switch is heard from the OS, never assumed.** Once the focus operation has run, ask the
     /// app where key focus actually landed. A switch inside the app that is already frontmost produces no
     /// activation, so for an app whose AX focus notifications never arrive this read is the only thing that
     /// says the user moved (`testTwoAltTabsIntoTheSameAppBothMoveTheOrder`). A focus that did not take reads

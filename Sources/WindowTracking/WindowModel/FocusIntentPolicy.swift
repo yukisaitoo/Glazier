@@ -17,7 +17,7 @@ struct FocusOutcomePolicy {
         let alpha: Double
     }
 
-    /// Re-read at the execution boundary: a native click or Cmd-Tab does not create an AltTab generation.
+    /// Re-read at the execution boundary: a native click or Cmd-Tab does not create a Glazier generation.
     /// Unknown focus and work delayed past `FocusIntentPolicy.repairHorizon` are not grounds for moving another
     /// window.
     static func mayRaise(_ targetWid: CGWindowID, _ targetPid: pid_t, frontPid: pid_t?, focusedWid: CGWindowID?,
@@ -53,7 +53,7 @@ struct FocusOutcomePolicy {
 struct FocusIntentPolicy {
     /// The process-wide AX messaging timeout (`AXUIElement.globalMessagingTimeoutInSeconds`), which is the
     /// longest a stale operation can plausibly have been blocked. Past it, the front the user is looking at is
-    /// more likely one they chose than one AltTab owes them.
+    /// more likely one they chose than one Glazier owes them.
     static let repairHorizon: TimeInterval = 1
 
     struct Intent {
@@ -65,7 +65,7 @@ struct FocusIntentPolicy {
 
     private var nextGeneration = UInt64(1)
     private(set) var current: Intent?
-    /// **The switch AltTab has asked for and not yet heard about.** Once an operation has run, it reads the
+    /// **The switch Glazier has asked for and not yet heard about.** Once an operation has run, it reads the
     /// app's focused window back (`FocusedWindowReads.afterFocusing`); until that answer lands, what the app
     /// would say about its focused window is about the window the user is LEAVING. Readers go through
     /// `awaitedAnswer`, and none writes the order from the request either: attention refuses to reuse that
@@ -222,7 +222,7 @@ class FocusIntents {
         withPolicy { $0.answeredTooEarly(pid: pid, wid: wid, attempt: attempt, now: ProcessInfo.processInfo.systemUptime) }
     }
 
-    /// Is AltTab still waiting to hear where its own switch into this app landed? See
+    /// Is Glazier still waiting to hear where its own switch into this app landed? See
     /// `FocusIntentPolicy.awaited`.
     func isAwaitingAnswer(from pid: pid_t) -> Bool {
         withPolicy { $0.awaitedAnswer(now: ProcessInfo.processInfo.systemUptime)?.pid == pid }

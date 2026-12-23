@@ -32,7 +32,7 @@ class AxObserverRegistry {
     private static let destroyCorrelations = Locked<[pid_t: AxDestroyCorrelation]>([:])
 
     /// **The join `AXUIElementDestroyed` needs.** Its element is dead by callback time, so it cannot be asked
-    /// its wid — but `CFEqual` recognises it against the element AltTab cached for the window when it was
+    /// its wid — but `CFEqual` recognises it against the element Glazier cached for the window when it was
     /// discovered, locally, in ~30ns and with no IPC. Mirrored off `Window.axUiElement`, which is main-owned,
     /// because the callback arrives on the AX thread.
     /// An entry going missing costs only the signal: an unmatched destroy is dropped, and removal falls back
@@ -130,7 +130,7 @@ class AxObserverRegistry {
         let observerGeneration: UInt64
     }
 
-    /// AltTab's own process is excluded: a same-process AX read runs AppKit on the CALLING thread, and this
+    /// Glazier's own process is excluded: a same-process AX read runs AppKit on the CALLING thread, and this
     /// provider's whole point is to do that work off-main. `AXUIElement.onCorrectThread` exists for the reads
     /// we cannot avoid; an observer we can simply not create.
     func processStarted(_ pid: pid_t) {
@@ -439,7 +439,7 @@ class AxObserverRegistry {
             // child, which IS the expense `TabReadPolicy` rations — but what it rations is the per-show pass
             // doing this for every tracked window on every summon, hundreds of trips per press. Here it is one
             // window, on a real user action, and `AxCallScheduler`'s per-key dedup collapses a burst. A "this
-            // app has shown tabs before" gate would never open for an app that had no tabs when AltTab
+            // app has shown tabs before" gate would never open for an app that had no tabs when Glazier
             // started, so the tabs it opens later would never be read here.
             let group = element.tabGroupObservation(pid: process.pid)
             DispatchQueue.main.async {

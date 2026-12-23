@@ -88,7 +88,7 @@ class WindowAttentionEvents {
     }
 
     private static func deliver(_ kind: AttentionSubtype, pid: pid_t, wid: CGWindowID) {
-        // AltTab's own panels take no attention: the switcher appearing is not the user going somewhere.
+        // Glazier's own panels take no attention: the switcher appearing is not the user going somewhere.
         guard pid != AXUIElement.currentProcessPid else { return }
         switch kind {
         case .clickActivate, .clickReactivate, .commandBacktick:
