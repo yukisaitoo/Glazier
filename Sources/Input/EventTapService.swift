@@ -26,7 +26,7 @@ public final class EventTapService {
     public init() {
         let ready = DispatchSemaphore(value: 0)
         let started = StartedRunLoop()
-        // @Sendable: without it Swift takes the block for main-actor code and stops the app when the new thread runs it.
+        // @Sendable: this runs on the new thread. See docs/architecture.md "Threads".
         let thread = Thread { @Sendable in
             started.runLoop = CFRunLoopGetCurrent()
             // A run loop with nothing to wait on returns at once. This port keeps it waiting until a tap is added.
@@ -39,7 +39,8 @@ public final class EventTapService {
         thread.start()
         ready.wait()
         // The thread sets the run loop before it signals.
-        runLoop = started.runLoop ?? CFRunLoopGetMain()
+        guard let runLoop = started.runLoop else { preconditionFailure("the tap thread signalled before it set its run loop") }
+        self.runLoop = runLoop
     }
 
     /// Starts a tap, or returns nil when macOS will not create it. That is what happens without Accessibility:
@@ -87,7 +88,7 @@ public final class EventTapService {
         // Without this the tap can linger. See docs/research/input.md "Invalidate a tap's port before releasing it".
         CFMachPortInvalidate(tap.port)
         // Released on the tap thread, after any callback already running there has returned.
-        // @Sendable: without it Swift takes the block for main-actor code and stops the app when the tap thread runs it.
+        // @Sendable: this runs on the tap thread. See docs/architecture.md "Threads".
         let context = tap.context
         CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { @Sendable in context.release() }
         CFRunLoopWakeUp(runLoop)
