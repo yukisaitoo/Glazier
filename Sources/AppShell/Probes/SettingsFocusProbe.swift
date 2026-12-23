@@ -17,6 +17,8 @@ enum SettingsFocusProbe {
         var seconds = 0
         var isActiveAtStart = false
         var isKeyAtStart = false
+        /// What made this process the active app: see `takeFocus`.
+        var becameActiveBy = ""
         /// What changed and when, in order, as "<milliseconds since the first beep> ms: <what>".
         var timeline: [String] = []
         /// How many pictures of the screen were kept, as `screen-<milliseconds>.png`. One per frame the screen
@@ -47,6 +49,7 @@ enum SettingsFocusProbe {
         guard let window = settings.window else { return result }
         // SwiftUI needs a moment to draw the page, and the window server to make the window key.
         try? await Task.sleep(for: .seconds(1))
+        result.becameActiveBy = await takeFocus(for: window)
         (result.isActiveAtStart, result.isKeyAtStart) = (NSApp.isActive, window.isKeyWindow)
         let clock = CMClockGetHostTimeClock()
         let start = CMClockGetTime(clock)
@@ -80,6 +83,26 @@ enum SettingsFocusProbe {
         (result.screenFrames, result.errors) = (frames.count, result.errors + frames.errors)
         NSSound.beep()
         return result
+    }
+
+    /// Makes this process the active app with `window` as its key window, and says what it took.
+    /// A process nobody clicked on is not made active for the asking: `NSApp.activate()` leaves the front app in front.
+    /// Opening the bundle again through Launch Services does it.
+    /// See docs/research/live-testing.md "A probe becomes the active app by opening its own bundle again".
+    private static func takeFocus(for window: NSWindow) async -> String {
+        if NSApp.isActive { return "showing the window" }
+        for (policy, way) in [(NSApplication.ActivationPolicy.accessory, "opening the bundle again"), (.regular, "that and a Dock icon")] {
+            NSApp.setActivationPolicy(policy)
+            let reopen = Process()
+            reopen.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            reopen.arguments = [Bundle.main.bundlePath]
+            try? reopen.run()
+            try? await Task.sleep(for: .milliseconds(800))
+            window.makeKeyAndOrderFront(nil)
+            try? await Task.sleep(for: .milliseconds(300))
+            if NSApp.isActive { return way }
+        }
+        return "nothing"
     }
 
     private static func sample(_ window: NSWindow) -> State {

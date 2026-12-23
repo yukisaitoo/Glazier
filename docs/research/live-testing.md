@@ -117,3 +117,12 @@ The tools: `GlazierFixture` opens one plain window in a separate process. The te
 
 - What a capture costs in time, and whether it works for a window on another Space.
 - Whether any of this holds on a virtual display. See `virtual-display.md`.
+
+## A probe becomes the active app by opening its own bundle again
+
+- **Rule:** A process with the accessory activation policy that was started with `open -n` from a shell is not the active app after `NSApp.activate()` and `makeKeyAndOrderFront`: its window is in front and is drawn as a background window, and the app the shell runs in stays the front app. `NSRunningApplication.current.activate(options: [])` does not change that, and neither does switching to the regular policy and asking again. Running `/usr/bin/open` on the process's own bundle path does: within about a second the process is the active app and its window is key, still with the accessory policy. When Mission Control is then closed through `open -g -a "Mission Control"`, the app that was in front before becomes the front app again about 300 ms before the window manager's shield goes, so such a probe sees Mission Control open with its window key and close with it at the back.
+- **Evidence:** Three runs of the settings focus probe on 2026-12-22, started from a shell inside Terminal. One tried the four ways in turn and wrote down `NSApp.isActive` and `isKeyWindow` after each: false after the first three, true after the fourth. The two that followed used only the fourth and report `becameActiveBy: opening the bundle again`. Both show `frontmost=com.apple.Terminal` and `active=false` in their timeline about 300 ms before `window manager gesture none`.
+- **How verified:** `VERIFIED (command)` for the way that works: `scripts/probe-settings-focus.sh 3`, fields `isActiveAtStart`, `isKeyAtStart` and `becameActiveBy`. The three ways that do not work were tried once, in code that was not kept.
+- **Verified on:** macOS 27.2.1, 2026-12-22.
+- **Recheck when:** a macOS update, or the probe reports `becameActiveBy: nothing`.
+- **Relied on by:** `AppShell` (`SettingsFocusProbe`).

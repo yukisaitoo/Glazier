@@ -11,10 +11,11 @@ struct SettingsSidebar: View {
             ForEach(SettingsPage.groups, id: \.self) { group in
                 Section {
                     ForEach(group) { page in
-                        // The icon's style is set, not left to the list. The list's own choice is drawn with a
-                        // compositing filter, and Mission Control leaves such a layer out of its picture of the window.
+                        // The icon's style is the colour `Color.secondary`. Left to the list, or given the style
+                        // `.secondary`, it is drawn with a compositing filter in the key window, and Mission Control
+                        // leaves such a layer out of its picture of the window.
                         // See docs/research/swiftui.md "Mission Control drops a sidebar label's icon".
-                        Label { Text(page.title) } icon: { Image(systemName: page.symbol).foregroundStyle(.secondary) }
+                        Label { Text(page.title) } icon: { Image(systemName: page.symbol).foregroundStyle(Color.secondary) }
                     }
                 }
             }
