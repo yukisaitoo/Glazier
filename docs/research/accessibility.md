@@ -1,18 +1,12 @@
 # Accessibility
 
-Reading and changing other apps' windows through the Accessibility API. All entries: **How verified:** `UNVERIFIED (read in source)`. **Verified on:** not yet. **Recheck when:** any macOS update, unless stated.
+Reading and changing other apps' windows through the Accessibility API. All entries, unless stated: **How verified:** `UNVERIFIED (read in source)`. **Verified on:** not yet. **Recheck when:** any macOS update.
 
 ## Setting a frame takes size, then position, then size again
 
 - **Rule:** macOS clamps a window's size to the display it is currently on. So a move to a bigger area must set size, then position, then size again.
 - **Evidence:** `Rectangle: Rectangle/General/AccessibilityElement.swift:159-168`.
-- **Relied on by:** `Snapping`.
-
-## Which goes first, size or position, depends on which overflows less
-
-- **Rule:** Rectangle's main path picks size-first or position-first by comparing which order pushes the window less far off screen, then re-places the window using the size the app actually accepted, then retries with at least the window's minimum size.
-- **Evidence:** `Rectangle: AccessibilityElement.swift:172-215`, `WindowMover/StandardWindowMover.swift` (`ImmediateFrameOrder`).
-- **Relied on by:** `Snapping`. `ImmediateFrameOrder` is pure and ports as is.
+- **Relied on by:** `AppShell` (`SnapProbe`), for its plain write of a frame. `Snapping` works the order out for each window: see "Moving a window that is off screen before resizing it can make macOS resize it against the Dock".
 
 ## Enhanced user interface must be off while a frame is written
 
@@ -27,6 +21,13 @@ Reading and changing other apps' windows through the Accessibility API. All entr
 - **How verified:** `VERIFIED (command)` for the last sentence: `scripts/probe-snap.sh --min-size 900x300`, `--fixed-size` and `--cell-size 9x17`, field `layouts`. `UNVERIFIED (read in source)` that a window without the resizable style says its size cannot be set: the probe's result is the same either way.
 - **Verified on:** macOS 27.2.1, 2026-12-21, on AppKit windows of the fixture only.
 - **Relied on by:** `Snapping` (`SnapRequest`, `FrameWriter`).
+
+## A system dialog may say its size can be set and then ignore the write
+
+- **Rule:** A window with the subrole `AXSystemDialog` may report a size that can be set and keep its size when it is written. So it is treated as one of fixed size, which is moved and never resized.
+- **Evidence:** `Rectangle: Managers/WindowManager.swift:175`, which counts the subrole as fixed size and does not say why. That such a window ignores the write is the likely reason, and nobody has looked at one.
+- **How verified:** `UNVERIFIED (inferred)`.
+- **Relied on by:** `Snapping` (`SnapRequest`). `WindowAdmissionResolver` turns this subrole away, so only a window whose subrole was not read yet when it was tracked can get there.
 
 ## After a move to another display the size may not have been applied
 

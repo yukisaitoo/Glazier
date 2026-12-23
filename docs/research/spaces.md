@@ -4,9 +4,9 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 
 ## An instant switch is a faked trackpad swipe sent to the Dock
 
-- **Rule:** There is no call that switches Space. The switch is made by posting a three-phase swipe (began, changed, ended) as DockControl events (type 30), each with a companion Gesture event (type 29), to the session event tap. Progress is set to the smallest value the Dock accepts (0.000016) and fling velocity to 9999, so the Dock commits the switch with nothing left to animate.
-- **Evidence:** `ISS: Sources/ISS/ISS.c:425-475`. Field values were copied from traces of another tool (`ISS.c:433`).
-- **How verified:** `VERIFIED (command)` that the method works as carried over: on 2026-12-17, with InstantSpaceSwitcher quit, the owner pressed Control Command Left and Right in the dev build and reported that Spaces switched instantly. The log shows fifteen `nextSpace` and `previousSpace` dispatches in five seconds and the app kept running. The individual values (the progress, the velocity, three phases) are `UNVERIFIED (read in source)`: nothing here varied them. To repeat: quit InstantSpaceSwitcher, turn `spaces.enabled` on, start the dev build, press the shortcuts.
+- **Rule:** There is no call that switches Space. The switch is made by posting a three-phase swipe (began, changed, ended) as DockControl events (type 30), each with a companion Gesture event (type 29), to the session event tap. Progress is set to the smallest value the Dock accepts (0.000016) and fling velocity to 9999, so the Dock commits the switch with nothing left to animate. The velocity on the ended phase is what commits it. With full progress the switch works too, but the Space that is left flashes first. All three phases are needed: with only two, "Mission Control doesn't work", as the source puts it. The Dock ignores a DockControl event with no companion.
+- **Evidence:** `ISS: Sources/ISS/ISS.c:425-475`. Field values were copied from traces of another tool, FasterSwiper (`ISS.c:433`), in which only the ended event carries a velocity. The flash, the three phases and the companion are from the comments beside the code.
+- **How verified:** `VERIFIED (command)` that the method works as carried over: on 2026-12-17, with InstantSpaceSwitcher quit, the owner pressed Control Command Left and Right in the dev build and reported that Spaces switched instantly. The log shows fifteen `nextSpace` and `previousSpace` dispatches in five seconds and the app kept running. The individual values (the progress, the velocity, three phases, the companion) are `UNVERIFIED (read in source)`: nothing here varied them. To repeat: quit InstantSpaceSwitcher, turn `spaces.enabled` on, start the dev build, press the shortcuts.
 - **Verified on:** macOS 27.2.1, 2026-12-17.
 - **Relied on by:** `SpaceSwitchCore`, `SpaceSwitching`.
 
@@ -28,17 +28,24 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 
 ## A window that shows on every Space can break the instant switch
 
-- **Rule:** When a window that appears on all Spaces "belongs" to the target Space (FaceTime does this), the switch must use progress 0.25 instead of the minimum.
-- **Evidence:** `ISS: ISS.c:271-280, 339-380`.
+- **Rule:** When a window that appears on all Spaces "belongs" to the target Space (FaceTime does this), the switch must use progress 0.25 instead of the minimum. With the minimum the window stays hidden until the next switch. More progress flickers more.
+- **Evidence:** `ISS: ISS.c:271-280, 339-380`. The fork's comments hold its trials: any progress from 0.1 to 1.0 worked. A slower fling also worked, but the highest one that did drifted from 166 to 120 between trials. Holding the ended event back by 16 to 33 ms, with progress 0.01 to 0.05, made FaceTime's call window flicker all the time. Its guess at the cause is that a Space's surfaces are built as the progress advances.
 - **How verified:** `UNVERIFIED (read in source)`.
 - **Relied on by:** `SpaceSwitching`.
 
 ## Swipe direction follows the natural scrolling setting
 
-- **Rule:** The sign of the faked swipe depends on the user's natural scrolling setting, which can change while the app runs.
+- **Rule:** The sign of the faked swipe depends on the user's natural scrolling setting, which can change while the app runs. With natural scrolling on, right is negative on macOS 27. A real swipe's sign, as a tap sees it, does not depend on the setting: right is always positive.
 - **Evidence:** `ISS: ISS.c:385-411`.
 - **How verified:** `UNVERIFIED (read in source)`.
 - **Relied on by:** `SpaceSwitching`.
+
+## A swallowed swipe still needs its ended event to reach the Dock
+
+- **Rule:** On macOS 27 the Dock needs the real ended event of a trackpad swipe to close its gesture state, also when the events before it were swallowed. With its progress and velocity set to zero it does not switch a second time.
+- **Evidence:** `ISS: ISS.c`, the comment in `handle_dock_swipe`.
+- **How verified:** `UNVERIFIED (read in source)`.
+- **Relied on by:** `SpaceSwitchCore` (`handle_dock_swipe`).
 
 ## The Space list is only correct when displays have separate Spaces
 

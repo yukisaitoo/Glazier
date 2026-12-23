@@ -37,7 +37,7 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | The Shortcuts page lists the switcher's keys as plain text. | They cannot be changed, and a list is how a user learns them. |
 | Opening Settings has no shortcut. | It is in the menu, and opening the app again opens it too. |
 | The sidebar has plain system symbols, and nothing on a page is drawn by hand where a standard control exists. | It should read as part of macOS. |
-| Accessibility is left to the standard controls. | macOS adapts them by itself, and nothing beyond that is checked. |
+| Accessibility is left to the standard controls. | macOS adapts them by itself. Only their look with increased contrast is checked. |
 
 ## Spaces
 

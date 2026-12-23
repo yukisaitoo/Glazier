@@ -16,7 +16,7 @@ How Glazier should look, read and behave. The bar is Apple's own apps, and where
 
 - "Space" with a capital means Apple's virtual desktop. The app never calls anything else a space.
 - "Focus" means bringing a window forward. The highlighted tile in the switcher is "selected".
-- "Snap" means placing a window in a layout. "Layout" is the place it goes (left half, top right quarter).
+- "Snap" means placing a window in a layout. "Layout" is the place it goes (left half, top half).
 - Shortcuts are written with key symbols in the UI and spelled out in documents.
 - Where Apple has a word, use Apple's word: "window previews", "Move left a Space", "Login Items & Extensions". Something System Settings shows is named exactly as System Settings names it, so the user can find it. Apple's English strings can be read from the settings extensions under `/System/Library/ExtensionKit/Extensions` with `plutil -convert json`.
 - A setting's label is in sentence case, as in System Settings ("Automatically hide and show the Dock"). Buttons, menu items, page names and box headings are in title case. "Open at Login" keeps Apple's capitals: it is Apple's own string.
@@ -27,11 +27,11 @@ How Glazier should look, read and behave. The bar is Apple's own apps, and where
 
 ## Settings layout
 
-A sidebar, as System Settings has. General, Window Snapping, Window Switcher, Spaces, Shortcuts, Permissions and About are built. The sidebar keeps three groups apart with a gap and no line, as System Settings does: General, then the three features, then the rest.
+A sidebar, as System Settings has. The pages are General, Window Snapping, Window Switcher, Spaces, Shortcuts, Permissions and About. The sidebar keeps three groups apart with a gap and no line, as System Settings does: General, then the three features, then the rest.
 
 The window is built as a Mac window is: the sidebar runs the full height with the close buttons on it, and the window's title is the name of the chosen page, drawn over the page. No page repeats its name as a heading.
 
-Settings is a place people configure once and leave, so it gets nothing whose only use is on a return visit. The sidebar is fixed: it has no hide button, cannot be collapsed, and has no divider to drag, so the pointer never changes over it. The pages are flat, so there are no back and forward buttons. They are added only if a page ever needs a subpage. The three feature pages arrive with their features. A feature's on and off switch is the first row of its own page, in a box by itself, and the rest of the page is disabled while it is off.
+Settings is a place people configure once and leave, so it gets nothing whose only use is on a return visit. The sidebar is fixed: it has no hide button, cannot be collapsed, and has no divider to drag, so the pointer never changes over it. The pages are flat, so there are no back and forward buttons. They are added only if a page ever needs a subpage. A feature's on and off switch is the first row of its own page, in a box by itself, and the rest of the page is disabled while it is off.
 
 On a page, an explanation is the second line of its control's label, drawn by the form. It is never a row of its own. Settings that belong together share one box. Nothing is drawn by hand where the form has a way to show it: no coloured status marks, no hand-set text sizes.
 

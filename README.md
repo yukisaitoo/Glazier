@@ -55,7 +55,7 @@ The live checks under `scripts/` (`doctor.sh` and `probe-*.sh`) build a test cop
 
 Glazier relies on Accessibility and on private macOS interfaces, so it cannot be sandboxed or sold on the Mac App Store, and any macOS update can break a part of it: the instant Space switch, the tracking of windows, taking Command Tab from macOS, or the Dock previews, which read the Dock through Accessibility.
 
-After an update, run `scripts/doctor.sh`. It changes nothing and shows no windows: it reads the permissions, calls each private interface Glazier depends on and compares the windows Glazier tracks with the ones macOS lists.
+After an update, run `scripts/doctor.sh`. It changes nothing and shows no windows: it reads the permissions, calls the private interfaces that only read, checks that the ones that change something still exist, and compares the windows Glazier tracks with the ones macOS lists.
 
 If Glazier is ever ended by a crash or a force quit, Command Tab can stay switched off in macOS. Starting Glazier again repairs it.
 
