@@ -38,7 +38,7 @@ final class SwitcherPresenter {
     init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
         (self.settings, self.desktop) = (settings, desktop)
         panel = SwitcherPanel(content: grid)
-        icons.onLoad = { [weak self] in self?.iconArrived() }
+        icons.onLoad = { [weak self] _, hasIcon in if hasIcon { self?.iconArrived() } }
         grid.onScroll = { [weak self] in self?.publishPointerMap() }
     }
 

@@ -3,23 +3,35 @@ import AppKit
 /// The app icons the tiles show, one per running app, drawn to pixels off the main thread and kept.
 @MainActor
 final class AppIconCache {
-    /// Called on the main thread each time an icon has been drawn, so that whoever shows icons can show it.
-    var onLoad: () -> Void = {}
+    /// Called on the main thread each time an icon has been drawn, so that whoever shows icons can show it, and,
+    /// with false, when an app turned out to have none.
+    var onLoad: (_ processID: pid_t, _ hasIcon: Bool) -> Void = { _, _ in }
 
     private var icons: [pid_t: CGImage] = [:]
     private var loading: Set<pid_t> = []
+    private let draw: @Sendable (pid_t, _ side: Int) -> CGImage?
+
+    /// `draw` runs off the main thread. Tests stand their own in.
+    init(draw: @escaping @Sendable (pid_t, _ side: Int) -> CGImage? = AppIconCache.drawIcon) {
+        self.draw = draw
+    }
 
     /// The icon of the app with this process ID, if it has been drawn yet. If not, or if the one held is smaller
     /// than `side` pixels, it is drawn now and `onLoad` is called when it is there.
     func icon(of processID: pid_t, side: Int) -> CGImage? {
-        let held = icons[processID]
-        if (held?.width ?? 0) < side, loading.insert(processID).inserted {
-            DispatchQueue.global(qos: .userInitiated).async {
-                let drawn = Self.draw(NSRunningApplication(processIdentifier: processID)?.icon, side: side)
-                DispatchQueue.main.async { MainActor.assumeIsolated { self.loaded(drawn, for: processID) } }
-            }
+        _ = load(processID, side: side)
+        return icons[processID]
+    }
+
+    /// Whether the icon is held, at least `side` pixels wide. If not, it is being drawn and `onLoad` follows.
+    func load(_ processID: pid_t, side: Int) -> Bool {
+        guard (icons[processID]?.width ?? 0) < side else { return true }
+        guard loading.insert(processID).inserted else { return false }
+        DispatchQueue.global(qos: .userInitiated).async { [draw] in
+            let drawn = draw(processID, side)
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.loaded(drawn, for: processID) } }
         }
-        return held
+        return false
     }
 
     /// Lets go of the icons of apps that no longer have a window listed.
@@ -29,16 +41,15 @@ final class AppIconCache {
 
     private func loaded(_ image: CGImage?, for processID: pid_t) {
         loading.remove(processID)
-        guard let image else { return }
-        icons[processID] = image
-        onLoad()
+        if let image { icons[processID] = image }
+        onLoad(processID, image != nil)
     }
 
     /// macOS draws an app icon with a margin around its rounded square: 84 points of a 1024 point icon, on each
     /// side. This draws the icon at `side` pixels with the margin cut off, so that it fills its place in a tile.
     /// Safe off the main thread.
-    private nonisolated static func draw(_ icon: NSImage?, side: Int) -> CGImage? {
-        guard let icon, side > 0 else { return nil }
+    nonisolated static func drawIcon(of processID: pid_t, side: Int) -> CGImage? {
+        guard let icon = NSRunningApplication(processIdentifier: processID)?.icon, side > 0 else { return nil }
         let margin = 84.0 * Double(side) / (1024 - 84 * 2)
         // Asked for with the margin, so that what is left after cutting it off is `side` wide.
         var proposed = CGRect(x: 0, y: 0, width: Double(side) + margin * 2, height: Double(side) + margin * 2)

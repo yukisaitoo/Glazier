@@ -5,11 +5,11 @@ import DesktopModel
 /// decides nothing about when the panel shows or goes: `DockPreviews` does.
 @MainActor
 final class AppWindowsPresenter {
-    /// The longest a preview waits for fresh pictures of all the windows it will show. A window that changed since
+    /// The longest a preview waits for its app's icon and for fresh pictures of all the windows it will show. A window that changed since
     /// it was last captured, as one that plays a video has, would otherwise show the old picture and then jump.
     /// One picture lands in about 45 ms, and more take about 40 ms each, so this is only reached by a picture that
     /// never comes. See docs/research/window-tracking/WindowCaptureSpecs.md "Dock previews".
-    static let longestPictureWait = DispatchTimeInterval.milliseconds(750)
+    static let longestWait = DispatchTimeInterval.milliseconds(750)
     /// How long changes to the windows are gathered before the panel is laid out again.
     static let refreshDelay = DispatchTimeInterval.milliseconds(50)
 
@@ -22,19 +22,19 @@ final class AppWindowsPresenter {
     private let desktop: SwitcherDesktop
     private let view = AppWindowsView()
     private let panel: AppWindowsPanel
-    private let icons = AppIconCache()
+    private let icons: AppIconCache
     private var anchor = AppWindowsPanelAnchor.centered(screen: .zero)
     private var shownWindowIDs: Set<CGWindowID> = []
-    private var wait = PictureWait()
+    private var wait = PreviewWait()
     /// Whether the panel is on screen for the user to see. It is on screen and invisible while the first preview
     /// waits for its pictures.
     private(set) var isRevealed = false
     private var refreshIsPending = false
 
-    init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
-        (self.settings, self.desktop) = (settings, desktop)
+    init(settings: SwitcherSettings, desktop: SwitcherDesktop, icons: AppIconCache = AppIconCache()) {
+        (self.settings, self.desktop, self.icons) = (settings, desktop, icons)
         panel = AppWindowsPanel(content: view)
-        icons.onLoad = { [weak self] in self?.requestRefresh() }
+        icons.onLoad = { [weak self] processID, hasIcon in self?.iconArrived(of: processID, hasIcon) }
         view.onPick = { [weak self] windowID in
             desktop.focus(windowID) {}
             self?.hide()
@@ -43,14 +43,14 @@ final class AppWindowsPresenter {
         view.onCommand = { command, windowID in desktop.perform(command, windowID) }
     }
 
-    /// The app whose windows are on screen, or will be once their pictures are fresh.
+    /// The app whose windows are on screen, or will be once everything in the preview has landed.
     private(set) var processID: pid_t?
     /// The panel's frame in AppKit's coordinates.
     var frame: CGRect { panel.frame }
 
-    /// Puts the app's windows beside its Dock icon, once their pictures are fresh. Does nothing for an app with no
-    /// window to list. A panel that is already up goes on showing the app before until then, and moves over without
-    /// fading.
+    /// Puts the app's windows beside its Dock icon, once their pictures are fresh and the app's icon is there. Does
+    /// nothing for an app with no window to list. A panel that is already up goes on showing the app before until
+    /// then, and moves over without fading.
     func show(_ processID: pid_t, anchor: AppWindowsPanelAnchor) {
         let wasShowing = self.processID != nil
         (self.processID, self.anchor) = (processID, anchor)
@@ -64,9 +64,10 @@ final class AppWindowsPresenter {
             if !panel.isVisible { panel.orderFrontInvisible() }
         }
         let sent = desktop.capturePictures(windows.prefix(shownCount(of: windows)).map(\.id), [])
-        wait.begin(sent)
-        guard !sent.isEmpty else { return reveal() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestPictureWait) { [number = wait.number] in
+        let icon: [PreviewWait.Item] = icons.load(processID, side: iconSide) ? [] : [.icon(processID)]
+        wait.begin(Set(sent.map(PreviewWait.Item.picture) + icon))
+        guard !(sent.isEmpty && icon.isEmpty) else { return reveal() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestWait) { [number = wait.number] in
             MainActor.assumeIsolated { if self.wait.isOn, self.wait.number == number { self.reveal() } }
         }
     }
@@ -100,11 +101,17 @@ final class AppWindowsPresenter {
     func pictureArrived(of windowID: CGWindowID) {
         guard processID != nil else { return }
         if wait.isOn {
-            if wait.landed(windowID) { reveal() }
+            if wait.landed(.picture(windowID)) { reveal() }
         } else if shownWindowIDs.contains(windowID) { requestRefresh() }
     }
 
-    /// The pictures that landed during the wait are taken up now, in the same frame as the panel shows them.
+    private func iconArrived(of processID: pid_t, _ hasIcon: Bool) {
+        if wait.isOn {
+            if wait.landed(.icon(processID)) { reveal() }
+        } else if hasIcon { requestRefresh() }
+    }
+
+    /// What landed during the wait is taken up now, in the same frame as the panel shows it.
     private func reveal() {
         wait.end()
         guard !refresh().isEmpty, !isRevealed else { return }
@@ -125,6 +132,11 @@ final class AppWindowsPresenter {
         CGSize(width: AppWindowsPanelLayout.widthMax(anchor: anchor), height: AppWindowsPanelLayout.heightMax(anchor: anchor))
     }
 
+    private var scale: CGFloat { NSScreen.screens.first { $0.frame.intersects(anchor.screen) }?.backingScaleFactor ?? 2 }
+
+    /// One image per app serves the small icon and the one that stands in for a picture. In pixels.
+    private var iconSide: Int { Int((AppWindowsPanelLayout.thumbnailBox.height * scale).rounded()) }
+
     private func shownCount(of windows: [DesktopWindow]) -> Int {
         AppWindowsPanelLayout.shownCount(windowSizes: windows.map { $0.frame?.size }, room: room)
     }
@@ -133,16 +145,13 @@ final class AppWindowsPresenter {
     /// goes once the app has no window left to list.
     @discardableResult
     private func refresh() -> [DesktopWindow] {
-        guard let processID else { return [] }
         let windows = listed()
         guard !windows.isEmpty else {
             hide()
             return []
         }
         let isDark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let scale = NSScreen.screens.first { $0.frame.intersects(anchor.screen) }?.backingScaleFactor ?? 2
-        // One image per app serves the small icon and the one that stands in for a picture.
-        let side = Int((AppWindowsPanelLayout.thumbnailBox.height * scale).rounded())
+        let (scale, side) = (scale, iconSide)
         let contents = windows.map { window in
             TileContent(
                 windowID: window.id, title: window.title.isEmpty ? window.appName ?? "" : window.title,
@@ -150,7 +159,8 @@ final class AppWindowsPresenter {
                 isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName,
                 buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isFullscreen: window.isFullscreen)
         }
-        icons.keep(only: [processID])
+        // Every app with a window, and not this one alone: the pointer comes back to the same few icons.
+        icons.keep(only: Set(desktop.windows().map(\.processID)))
         panel.appearance = NSAppearance(named: isDark ? .vibrantDark : .vibrantLight)
         let look = TileLook(fontSize: 12, isMedium: false, isDark: isDark, scale: scale)
         let (size, shownCount) = view.show(contents, windowSizes: windows.map { $0.frame?.size }, look: look, room: room)

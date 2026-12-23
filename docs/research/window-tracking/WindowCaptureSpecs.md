@@ -72,7 +72,7 @@ because the screenshot API fails when their Space is inactive.
 
 ## Dock previews
 
-- A Dock preview shows an app's windows only when a fresh picture of every one it has room for has landed. The
+- A Dock preview shows an app's windows only when a fresh picture of every one it has room for has landed, and the app's icon has been drawn. The
   fork waits 100ms at most, and not at all when the panel moves from one app to the next, so a playing video
   showed its old picture and then jumped.
 - The first preview is on screen and invisible meanwhile. One that is up goes on showing the app before, and
@@ -81,7 +81,9 @@ because the screenshot API fails when their Space is inactive.
   103ms in a process that had not asked ScreenCaptureKit for its windows yet (`scripts/probe-picture-times.sh`,
   macOS 27.2.1, 2026-12-22, two apps with one window each). At about 40ms for each further window (see
   `ActiveWindowCaptures`), that is room for some 17.
-- Enforced by `AppWindowsPresenterTests` and `PictureWaitTests`.
+- Drawing an app's icon starts with a read that takes about 56ms (`main-thread-ipc.md`), so the icons of all apps
+  with a window are kept between previews.
+- Enforced by `AppWindowsPresenterTests` and `PreviewWaitTests`.
 
 ## Edge cases
 
