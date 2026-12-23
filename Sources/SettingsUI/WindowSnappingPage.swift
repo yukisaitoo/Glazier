@@ -7,7 +7,10 @@ struct WindowSnappingPage: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Snap windows", isOn: binding(\.isEnabled))
+                Toggle(isOn: binding(\.isEnabled)) {
+                    Text("Snap windows")
+                    Text("Drag a window to a screen edge or press a shortcut.")
+                }
             }
             Group {
                 Section {
