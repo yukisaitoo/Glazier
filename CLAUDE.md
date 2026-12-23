@@ -26,7 +26,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 
 ## Code
 
-- Swift 6 mode, strict concurrency, warnings are errors. 4-space indent. `WindowTracking` is the exception: it came from AltTab and is Glazier's own code now, in Swift 5 mode and not linted. The comment rules hold there as everywhere. Clean up a file of it when you change it for another reason, not in a sweep. A later AltTab fix is ported by hand. Only `DesktopModel` imports it.
+- Swift 6 mode, strict concurrency, warnings are errors. 4-space indent. `WindowTracking` is the exception: it came from AltTab and is Glazier's own code now, in Swift 5 mode and not linted. The comment rules hold there as everywhere. A later AltTab fix is ported by hand. Only `DesktopModel` imports it.
 - SwiftUI for Settings and onboarding. AppKit for everything else. No Interface Builder.
 - Put decision logic in pure code that takes plain values and returns a result or a list of effects. Test it in a sibling test file. System calls go in a thin shell around it.
 - Shared things have one owner: windows and Spaces in `DesktopModel`, hotkeys and event taps in `Input`, private symbols in `PrivateAPI`. A feature never goes around them.
