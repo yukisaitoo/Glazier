@@ -10,6 +10,9 @@ mkdir -p "$1"
 OUT="$(cd "$1" && pwd)"
 cd "$(dirname "$0")/.."
 
-GLAZIER_RENDER_DIR="$OUT" swift test --disable-sandbox --filter RenderGallery 2>&1 | grep -E "✔|✘|error" || true
+if ! GLAZIER_RENDER_DIR="$OUT" swift test --disable-sandbox --filter RenderGallery 2>&1 | { grep -E "✔|✘|error" || true; }; then
+  echo "The render tests failed. Pictures in $OUT may be from an earlier run." >&2
+  exit 1
+fi
 echo "Renders in $OUT:"
 ls "$OUT"

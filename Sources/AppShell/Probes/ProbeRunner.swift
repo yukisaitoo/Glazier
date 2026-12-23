@@ -48,7 +48,11 @@ enum ProbeRunner {
     private static func runWindowProbe(_ command: ProbeCommand) async {
         switch command {
         case .settingsWindow(let page, let output):
-            write(await SettingsWindowProbe.run(page: SettingsPage(rawValue: page) ?? .general, capturePath: output + ".png"), to: output)
+            guard let known = SettingsPage(rawValue: page) else {
+                let pages = SettingsPage.allCases.map(\.rawValue).joined(separator: ", ")
+                return write(SettingsWindowProbe.Result(page: page, errors: ["unknown page, use one of: \(pages)"]), to: output)
+            }
+            write(await SettingsWindowProbe.run(page: known, capturePath: output + ".png"), to: output)
         case .windowCaptures(let folder, let output):
             write(await SettingsWindowProbe.captureEveryPage(into: URL(fileURLWithPath: folder)), to: output)
         case .windowWatch(let bundleID, let seconds, let folder, let output):
