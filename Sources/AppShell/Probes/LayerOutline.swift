@@ -35,10 +35,17 @@ enum LayerOutline {
         var notes: [String] = []
         if layer.isHidden { notes.append("hidden") }
         if let contents = layer.contents { notes.append("contentsAt=\(Unmanaged.passUnretained(contents as AnyObject).toOpaque())") }
-        // A Core Animation filter answers nil for a key it does not have.
-        for filter in (layer.filters ?? []) + [layer.compositingFilter].compactMap(\.self) {
-            guard let matrix = (filter as? NSObject)?.value(forKey: "inputColorMatrix") else { continue }
-            notes.append("matrix=\(matrix)")
+        // A filter is a CAFilter or just its name as a string. A CAFilter answers nil for a key it does not have,
+        // and a string throws an Objective-C exception, which would end the outline without a word.
+        for case let filter as NSObject in (layer.filters ?? []) + [layer.compositingFilter].compactMap(\.self) {
+            guard filter.className == "CAFilter", let matrix = filter.value(forKey: "inputColorMatrix") else { continue }
+            // A colour matrix is four rows of five numbers: red, green, blue and alpha, each with an offset.
+            // Some filters hold it as a value and some as plain bytes.
+            var numbers = [Float](repeating: 0, count: 20)
+            let size = MemoryLayout<Float>.size * 20
+            if let value = matrix as? NSValue { value.getValue(&numbers, size: size) }
+            if let data = matrix as? Data, data.count == size { numbers = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) } }
+            notes.append("matrix=" + numbers.map { String(format: "%.2f", $0) }.joined(separator: ","))
         }
         return notes
     }

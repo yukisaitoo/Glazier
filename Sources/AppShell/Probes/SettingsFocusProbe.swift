@@ -36,6 +36,11 @@ enum SettingsFocusProbe {
 
     static func run(seconds: Int, folder: URL) async -> Result {
         var result = Result(seconds: seconds)
+        // The window has focus for as long as this runs, so a watch that gets stuck must not keep it.
+        Task.detached {
+            try? await Task.sleep(for: .seconds(seconds + 15))
+            exit(3)
+        }
         let settings = SettingsWindow()
         PreviewState().show(in: settings.model)
         settings.show()
@@ -139,7 +144,14 @@ enum SettingsFocusProbe {
 private final class ScreenFrames: NSObject, SCStreamOutput {
     private let folder: URL
     private let start: CMTime
-    private let kept = Mutex<(count: Int, errors: [String])>((0, []))
+    private struct Kept {
+        var count = 0
+        var errors: [String] = []
+        /// The pixels of the frame before, to tell a frame that shows nothing new.
+        var last = Data()
+    }
+
+    private let kept = Mutex(Kept())
 
     var count: Int { kept.withLock { $0.count } }
     var errors: [String] { kept.withLock { $0.errors } }
@@ -157,8 +169,16 @@ private final class ScreenFrames: NSObject, SCStreamOutput {
         let milliseconds = Int(CMTimeSubtract(sampleBuffer.presentationTimeStamp, start).seconds * 1000)
         CVPixelBufferLockBaseAddress(pixels, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+        // The stream also hands over a frame when the screen changed outside the piece being watched.
+        guard let base = CVPixelBufferGetBaseAddress(pixels) else { return }
+        let bytes = Data(bytes: base, count: CVPixelBufferGetBytesPerRow(pixels) * CVPixelBufferGetHeight(pixels))
+        let isNew = kept.withLock { kept in
+            defer { kept.last = bytes }
+            return kept.last != bytes
+        }
+        guard isNew else { return }
         let context = CGContext(
-            data: CVPixelBufferGetBaseAddress(pixels), width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels),
+            data: base, width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels),
             bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(pixels), space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
         guard let image = context?.makeImage() else { return }
