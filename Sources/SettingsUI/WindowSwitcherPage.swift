@@ -18,7 +18,7 @@ struct WindowSwitcherPage: View {
                 Section {
                     Toggle(isOn: binding(\.staysOpenOnRelease)) {
                         Text("Keep the switcher open after releasing Command")
-                        Text("Choose a window with Return. When this is off, releasing Command chooses the selected window.")
+                        Text("Choose a window with Return or a click. Turn this off to choose by releasing Command.")
                     }
                 }
                 Section {
