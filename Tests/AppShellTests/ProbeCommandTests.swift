@@ -87,6 +87,14 @@ import Testing
         }
     }
 
+    @Test func parsesSettingsFocus() throws {
+        let arguments = ["Glazier", "--probe", "settings-focus", "--seconds", "9", "--dir", "/tmp/f", "--out", "/tmp/a.json"]
+        #expect(try ProbeCommand.parse(arguments) == .settingsFocus(seconds: 9, folder: "/tmp/f", output: "/tmp/a.json"))
+        #expect(throws: ProbeCommand.ArgumentError.self) {
+            try ProbeCommand.parse(["Glazier", "--probe", "settings-focus", "--out", "/tmp/a.json"])
+        }
+    }
+
     @Test func parsesSpaceNumber() throws {
         let arguments = ["Glazier", "--probe", "space-number", "--out", "/tmp/a.json"]
         #expect(try ProbeCommand.parse(arguments) == .spaceNumber(output: "/tmp/a.json"))

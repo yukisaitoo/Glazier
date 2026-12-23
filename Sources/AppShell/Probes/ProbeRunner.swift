@@ -21,7 +21,7 @@ enum ProbeRunner {
             write(await DragWatchProbe.run(seconds: seconds), to: output)
         case .dockHover, .switcherList, .commandTab, .switcherKeys:
             await runSwitcherProbe(command)
-        case .settingsWindow, .windowCaptures, .windowWatch, .spaceNumber, .windowMove, .snap:
+        case .settingsWindow, .windowCaptures, .windowWatch, .settingsFocus, .spaceNumber, .windowMove, .snap:
             await runWindowProbe(command)
         }
     }
@@ -51,6 +51,8 @@ enum ProbeRunner {
             write(await SettingsWindowProbe.captureEveryPage(into: URL(fileURLWithPath: folder)), to: output)
         case .windowWatch(let bundleID, let seconds, let folder, let output):
             write(await WindowWatchProbe.run(bundleID: bundleID, seconds: seconds, folder: URL(fileURLWithPath: folder)), to: output)
+        case .settingsFocus(let seconds, let folder, let output):
+            write(await SettingsFocusProbe.run(seconds: seconds, folder: URL(fileURLWithPath: folder)), to: output)
         case .spaceNumber(let output):
             write(await SpaceNumberProbe.run(capturePath: output + ".png"), to: output)
         case .windowMove(let pid, let output):

@@ -6,15 +6,17 @@ import AppKit
 /// out how AppKit or SwiftUI draws something, when two things that look alike behave differently on screen.
 @MainActor
 enum LayerOutline {
-    static func text(of window: NSWindow) -> String {
+    /// With `detailed`, each line also tells one drawing of a layer from the next: which object its contents are,
+    /// whether it is hidden, and the numbers its colour matrix filters hold.
+    static func text(of window: NSWindow, detailed: Bool = false) -> String {
         // The frame view is the content view's parent, and holds the title bar's layers too.
         guard let root = window.contentView?.superview?.layer ?? window.contentView?.layer else { return "" }
         var lines: [String] = []
-        add(root, depth: 0, to: &lines)
+        add(root, depth: 0, detailed: detailed, to: &lines)
         return lines.joined(separator: "\n") + "\n"
     }
 
-    private static func add(_ layer: CALayer, depth: Int, to lines: inout [String]) {
+    private static func add(_ layer: CALayer, depth: Int, detailed: Bool, to lines: inout [String]) {
         let frame = layer.convert(layer.bounds, to: nil)
         var notes = ["\(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))"]
         if let compositing = layer.compositingFilter { notes.append("compositing=\(compositing)") }
@@ -24,8 +26,21 @@ enum LayerOutline {
         if layer.opacity != 1 { notes.append("opacity=\(layer.opacity)") }
         if layer.mask != nil { notes.append("mask") }
         if let owner = layer.delegate { notes.append("owner=\(type(of: owner))") }
+        if detailed { notes += details(of: layer) }
         lines.append(String(repeating: "  ", count: depth) + "\(type(of: layer)) " + notes.joined(separator: " "))
-        layer.sublayers?.forEach { add($0, depth: depth + 1, to: &lines) }
+        layer.sublayers?.forEach { add($0, depth: depth + 1, detailed: detailed, to: &lines) }
+    }
+
+    private static func details(of layer: CALayer) -> [String] {
+        var notes: [String] = []
+        if layer.isHidden { notes.append("hidden") }
+        if let contents = layer.contents { notes.append("contentsAt=\(Unmanaged.passUnretained(contents as AnyObject).toOpaque())") }
+        // A Core Animation filter answers nil for a key it does not have.
+        for filter in (layer.filters ?? []) + [layer.compositingFilter].compactMap(\.self) {
+            guard let matrix = (filter as? NSObject)?.value(forKey: "inputColorMatrix") else { continue }
+            notes.append("matrix=\(matrix)")
+        }
+        return notes
     }
 }
 #endif

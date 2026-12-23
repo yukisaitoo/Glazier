@@ -15,6 +15,7 @@ enum ProbeCommand: Equatable {
     case windowCaptures(folder: String, output: String)
     case spaceNumber(output: String)
     case windowWatch(bundleID: String, seconds: Int, folder: String, output: String)
+    case settingsFocus(seconds: Int, folder: String, output: String)
     case doctor(keyTap: Bool, output: String)
     case desktopModel(output: String)
     case switcherList(output: String)
@@ -50,6 +51,9 @@ enum ProbeCommand: Equatable {
             return .desktopModel(output: output)
         case "doctor":
             return .doctor(keyTap: arguments.contains("--key-tap"), output: output)
+        case "settings-focus":
+            let seconds = value(after: "--seconds", in: arguments).flatMap(Int.init) ?? 20
+            return .settingsFocus(seconds: seconds, folder: try folder(for: name, in: arguments), output: output)
         case "drag-watch":
             return .dragWatch(seconds: value(after: "--seconds", in: arguments).flatMap(Int.init) ?? 20, output: output)
         default:
@@ -106,6 +110,11 @@ enum ProbeCommand: Equatable {
             throw ArgumentError(message: "\(name) needs --pid <process id>")
         }
         return pid
+    }
+
+    private static func folder(for name: String, in arguments: [String]) throws(ArgumentError) -> String {
+        guard let folder = value(after: "--dir", in: arguments) else { throw ArgumentError(message: "\(name) needs --dir <folder>") }
+        return folder
     }
 
     private static func value(after flag: String, in arguments: [String]) -> String? {
