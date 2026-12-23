@@ -24,8 +24,8 @@ What Glazier reads from the Dock's process through Accessibility: its row of ico
 
 - **Rule:** The label with the app's name that the Dock shows beside the icon under the pointer begins less than 8 points from the icon's Accessibility frame. A panel of ours over the Dock covers the label, but one that begins 8 points from the icon leaves the end of it showing.
 - **Evidence:** The owner saw the label stick out behind a Dock preview 8 points from the icon, in the build at `35ab56f`.
-- **How verified:** `UNVERIFIED (inferred)` that a gap of 4 points covers it. The label's frame was not measured: it only shows with the pointer on an icon.
-- **Verified on:** macOS 27.2.1, 2026-12-23, for the 8 points, with the Dock on the left, icons of 35 points and no magnification.
+- **How verified:** `VERIFIED (command)`: rest the pointer on a Dock icon in the build at `069b111`, which has a gap of 4 points. The owner did and saw no label. Its frame was not measured, so where exactly it begins is not known.
+- **Verified on:** macOS 27.2.1, 2026-12-23, with the Dock on the left, icons of 35 points and no magnification.
 - **Recheck when:** macOS is updated, or the label shows again.
 - **Relied on by:** `Switcher` (`DockPreviewsPolicy.gap`).
 
