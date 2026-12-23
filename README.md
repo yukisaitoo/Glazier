@@ -49,7 +49,7 @@ scripts/build.sh     # the app, at build/Glazier.app
 
 The live checks under `scripts/` (`doctor.sh` and `probe-*.sh`) build a test copy of the app at `build/test/Glazier.app` and start it with a flag. It has the app's bundle ID, so it sees the app's settings and permissions, and it refuses to start as a second Glazier.
 
-`CLAUDE.md` holds the conventions. `docs/architecture.md` describes the modules, `docs/testing.md` the test tiers, and `docs/research/` the facts about macOS the code depends on. `docs/parity.md` says which features of the three source apps are in Glazier, `docs/decisions.md` why it is built the way it is, and `docs/known-issues.md` what has not been watched working and what to do when something goes wrong.
+`CLAUDE.md` holds the conventions. `docs/architecture.md` describes the modules, `docs/testing.md` the test tiers, and `docs/research/` the facts about macOS the code depends on. `docs/parity.md` says which features of the three source apps are in Glazier, and `docs/decisions.md` why it is built the way it is.
 
 ## What a macOS update can break
 

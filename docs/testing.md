@@ -53,7 +53,7 @@ Use the lowest tier that can prove the claim.
 
 ## Rules
 
-1. **Every claim names its tier.** Whoever says a thing works says what was verified and at which tier. What nobody has watched working is listed in `docs/known-issues.md`.
+1. **Every claim names its tier.** Whoever says a thing works says what was verified and at which tier.
 2. **T5 needs a reason.** A behaviour may only be verified at T5 when T1 to T4 cannot cover it, and the script that does it says why.
 3. **T5 is batched and announced.** One short scripted run at a milestone. The person is told first what it will do and how long it takes, and starts it themselves.
 4. **No fake keystrokes below T5.** "Key press leads to action" is split in two: key to action is a pure function (T1), and action to effect is shown by a probe that makes the same calls (T4). T5 only proves that macOS delivers the key to the tap.

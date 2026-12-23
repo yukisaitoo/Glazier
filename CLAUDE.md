@@ -23,7 +23,6 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - `docs/upstream.md`: where code came from.
 - `docs/parity.md`: which features of the three source apps are in Glazier and which are not.
 - `docs/decisions.md`: the choices that are not obvious from the code, each with its reason.
-- `docs/known-issues.md`: what has not been watched working, the known faults, and the ways out. Keep it current when a change adds or settles one.
 
 ## Code
 
