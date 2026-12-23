@@ -55,9 +55,12 @@ if [[ "${CONFIG}" == "debug" && "${CODESIGN_IDENTITY}" == "-" ]]; then
 fi
 
 echo "Building (${CONFIG})..."
-# --disable-sandbox: see scripts/check.sh.
-swift build -c "${CONFIG}" --disable-sandbox 2>&1 | tail -3
-BIN_PATH=$(swift build -c "${CONFIG}" --disable-sandbox --show-bin-path)
+# --disable-sandbox and the release build's own folder: see scripts/check.sh.
+FLAGS=(-c "${CONFIG}" --disable-sandbox)
+[[ "${CONFIG}" == "debug" ]] || FLAGS+=(--scratch-path .build/shipped)
+output=$(swift build "${FLAGS[@]}" 2>&1) || { echo "$output" | grep -vE "^(Failed frontend command|/.*/swift-frontend )" >&2; exit 1; }
+echo "$output" | tail -3
+BIN_PATH=$(swift build "${FLAGS[@]}" --show-bin-path)
 
 # Start from an empty bundle so files from an older build cannot end up in this one.
 rm -rf "${APP:?}"

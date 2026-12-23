@@ -8,7 +8,7 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 
 | Command | What it does | Time |
 | --- | --- | --- |
-| `scripts/check.sh` | Build with warnings as errors, lint, run every T1 to T3 test. Run before every commit. | seconds |
+| `scripts/check.sh` | Build with warnings as errors, once for the tests and once as the app ships, lint, run every T1 to T3 test. Run before every commit. | about 20 seconds, a minute or two after a large change |
 | `swift test --disable-sandbox` | Tests only. | seconds |
 | `swift test --disable-sandbox --filter <Name>` | One test or suite. | seconds |
 | `scripts/build.sh` | Build, bundle and sign the app at `build/Glazier.app`. With `--test`, the test copy at `build/test/Glazier.app`: the same app, same bundle ID, with the probes and the preview compiled in. It only runs with `--probe` or `--preview`. The scripts below build it themselves. | under a minute |
@@ -16,7 +16,7 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 | `scripts/gallery.sh` | T3. Draw every preview scenario offscreen, light and dark, and write `build/gallery/index.html`. Shows no windows. With `--captures`, also T4: the test copy of the app shows the real settings window behind every other window and captures each page in both appearances. | under a minute. With `--captures`, the window is up for about 20 seconds |
 | `open -n "build/test/Glazier.app" --args --preview` | T5, by the owner. The test copy of the app shows the app's real windows and menu on made-up data, with a picker that puts them into each scenario. It starts no hotkeys, taps or permission tracking and saves nothing. It brings windows forward, so the owner starts it. Close the picker to quit. | until quit |
 | `scripts/icon.sh Resources` | Draw the app icon to PNGs in `build/icon` as macOS shows it, light and dark. Shows no windows. | seconds |
-| `scripts/probe-permissions.sh` | Print which permissions the app holds. `--request` makes macOS show its prompts. | seconds |
+| `scripts/probe-permissions.sh` | Print which permissions the app holds. `--request` makes macOS show its prompts. | seconds and the build |
 | `scripts/probe-virtual-display.sh` | **Disruptive.** Adds a virtual display for about 10 seconds. The built-in screen's resolution changes while it is attached. Ask first. | about 20 seconds |
 | `scripts/doctor.sh` | T4. The test copy of the app reads its permissions, calls each private API, creates and removes one event tap that sees no keyboard or pointer input, reads the Dock's row of icons through Accessibility, reads whether macOS answers Command Tab, starts window tracking and compares it with macOS, and prints a report. Changes nothing, shows nothing. With `--key-tap` it also listens to the keyboard for a moment, which may make macOS show a permission prompt: ask first. | about 10 seconds |
 | `open -n -g -W "build/test/Glazier.app" --args --probe accessibility-outline --pid <pid> --depth 5 --out <file>` | T4, read-only. Writes the role and frame of each element in another app's first window, read through Accessibility. For measuring how a system app lays its window out. The other app's window must be on screen: one that is closed or hidden is not listed. | seconds |

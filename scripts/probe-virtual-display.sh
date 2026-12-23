@@ -1,13 +1,16 @@
 #!/bin/bash
-# Live check (tier T4): add a display with no hardware behind it, put the fixture window on it, and report
-# what that did to the rest of the desktop. Needs Accessibility and Screen Recording granted to Glazier.
+# Disruptive live check: ask the owner before every run. It is not tier T4, because it changes the real screen.
+# It adds a display with no hardware behind it, puts the fixture window on it, and reports what that did to the
+# rest of the desktop. Needs Accessibility and Screen Recording granted to Glazier.
 #
-# For a few seconds the Mac has an extra display nobody can see. Windows can shift, and the pointer can
-# leave the real screen. The display is removed when the fixture process exits.
+# While the extra display is attached, about 10 seconds, the built-in screen's resolution can change, and windows
+# move or resize with it: docs/research/virtual-display.md "Attaching it changes the built-in display's resolution".
+# The pointer can leave the real screen. The display is removed when the fixture process exits.
 #
 # Usage: probe-virtual-display.sh [--full-screen]
 #   --full-screen  afterwards, also put the fixture window into full screen on the new display,
 #                  to see whether that display gets a second Space and what it does to focus.
+#                  The fixture takes keyboard focus while it is in full screen.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/build.sh --test >/dev/null

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APP="build/test/Glazier.app"
-[[ -d "$APP" ]] || scripts/build.sh --test >/dev/null
+scripts/build.sh --test >/dev/null
 mkdir -p build/probe
 OUT="$(pwd)/build/probe/permissions.json"
 rm -f "$OUT"
