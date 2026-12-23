@@ -74,7 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showAbout: { [weak self] in self?.showAbout() }
         )
         let showsMenuBarItem = settings.value(MenuBarItem.isShownKey)
-        (menuBarItem?.isShown, onboarding.showsMenuBarItem) = (showsMenuBarItem, showsMenuBarItem)
+        menuBarItem?.isShown = showsMenuBarItem
+        onboarding.showsMenuBarItem = showsMenuBarItem
         menuBarItem?.allowScreenRecording = { [weak self] in self?.permissions?.request(.screenRecording) }
         connectSettings()
         trackPermissions()
