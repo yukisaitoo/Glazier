@@ -51,7 +51,8 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
 @Observable
 public final class SettingsModel {
     public struct ShortcutRow: Identifiable, Equatable {
-        /// The action's name.
+        /// The action's name, which `setShortcut` takes. A row for a key that is not an action, such as one that works
+        /// only while the switcher is open, has an ID of its own.
         public let id: String
         public var title: String
         /// The heading the row goes under. The page draws one box per heading, in the order the rows come.
@@ -84,11 +85,11 @@ public final class SettingsModel {
         case enabled
         /// The user has to allow it in System Settings, under Login Items.
         case needsApproval
-        /// This build cannot open at login.
-        case unavailable
     }
 
-    public var page: SettingsPage? = .general
+    public var page = SettingsPage.general
+    /// The page `showAbout` took the place of.
+    private var pageBeforeAbout: SettingsPage?
     public var loginItem = LoginItem.off
     public var showsMenuBarItem = true
     public var shortcutRows: [ShortcutRow] = []
@@ -115,4 +116,16 @@ public final class SettingsModel {
     public var grant: (PermissionFlow.Step) -> Void = { _ in }
 
     public init() {}
+
+    /// Shows About in place of the open page, until `leaveAbout`.
+    public func showAbout() {
+        if page != .about { pageBeforeAbout = page }
+        page = .about
+    }
+
+    /// Goes back to the page `showAbout` took the place of, if About is still open.
+    public func leaveAbout() {
+        if page == .about, let pageBeforeAbout { page = pageBeforeAbout }
+        pageBeforeAbout = nil
+    }
 }

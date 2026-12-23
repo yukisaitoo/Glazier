@@ -1,4 +1,5 @@
 #if DEBUG
+import Carbon.HIToolbox
 import Settings
 import SettingsUI
 import Switcher
@@ -71,7 +72,6 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("general-login-waiting", "General", "Open at Login waiting for approval", .settings(.general)) {
             $0.loginItem = .needsApproval
         },
-        scenario("general-login-unavailable", "General", "Open at Login unavailable", .settings(.general)) { $0.loginItem = .unavailable },
         scenario("general-menu-bar-hidden", "General", "Show in menu bar off", .settings(.general)) { $0.showsMenuBarItem = false }
     ]
 
@@ -118,8 +118,8 @@ struct PreviewScenario: Identifiable, Equatable {
     ]
 
     private static let switcherHint = "In the preview the windows are made up, with the icons of apps that are running, and picking "
-        + "one brings nothing forward. Tab and the arrow keys move, Return and Escape close. A click does nothing yet. The picture "
-        + "shows the glass as a flat fill."
+        + "one brings nothing forward. Tab and the arrow keys move, Return and Escape close. Clicks do nothing here: they need the "
+        + "app's event tap, which the preview does not start. The picture shows the glass as a flat fill."
 
     private static let dockPreviewHint = "In the preview it shows in the middle of the screen, on made-up windows, and stays until "
         + "another scenario is picked. The real one shows beside the Dock icon the pointer rests on."
@@ -177,10 +177,9 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("dock-preview-many", "Dock preview", "More windows than fit", .dockPreview(windows: 24), hint: dockPreviewHint)
     ]
 
-    // Key codes: 123 and 124 are the left and right arrow keys.
-    private static let controlLeft = Shortcut(keyCode: 123, modifiers: [.control])
-    private static let controlCommandLeft = Shortcut(keyCode: 123, modifiers: [.control, .command])
-    private static let controlCommandRight = Shortcut(keyCode: 124, modifiers: [.control, .command])
+    private static let controlLeft = Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control])
+    private static let controlCommandLeft = Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control, .command])
+    private static let controlCommandRight = Shortcut(keyCode: UInt32(kVK_RightArrow), modifiers: [.control, .command])
     private static let recordHint = "Click a shortcut and type Shift A to see one turned down. A shortcut the running Glazier holds "
         + "fires there and cannot be recorded here."
 

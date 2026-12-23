@@ -10,17 +10,13 @@ struct GeneralPage: View {
                 Text("Open at Login")
                 if let loginItemNote { Text(loginItemNote) }
             }
-            .disabled(model.loginItem == .unavailable)
             Toggle("Show in menu bar", isOn: Binding { model.showsMenuBarItem } set: { model.setShowsMenuBarItem($0) })
         }
         .formStyle(.grouped)
     }
 
     private var loginItemNote: String? {
-        switch model.loginItem {
-        case .needsApproval: "Waiting for approval in System Settings > General > Login Items & Extensions."
-        case .unavailable: "Not available in a development build."
-        case .enabled, .off: nil
-        }
+        guard model.loginItem == .needsApproval else { return nil }
+        return "Waiting for approval in System Settings > General > Login Items & Extensions."
     }
 }

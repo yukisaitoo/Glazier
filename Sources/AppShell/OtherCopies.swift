@@ -6,8 +6,9 @@ enum OtherCopies {
     /// `scripts/build.sh --test` sets this in the Info.plist of the test copy.
     static let testCopyKey = "GlazierTestCopy"
 
-    /// Whether the app itself runs in another process. A test copy does not count: it only ever does a probe or
-    /// the preview, which start no feature and leave Command Tab to whoever has it.
+    /// Whether the app itself runs in another process. A test copy does not count: it runs beside the app in use, and
+    /// the preview and most probes leave Command Tab alone. A probe that takes Command Tab is not seen here, so an app
+    /// started during it switches Command Tab back on under it.
     static var includeTheApp: Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").contains { other in
             guard other.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return false }

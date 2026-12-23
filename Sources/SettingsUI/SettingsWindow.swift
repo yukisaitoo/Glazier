@@ -6,8 +6,8 @@ import SwiftUI
 /// the chosen page beside it. Made on first use and reused.
 @MainActor
 public final class SettingsWindow: NSObject, NSToolbarDelegate, NSWindowDelegate {
-    private static let sidebarWidth: CGFloat = 200
-    private static let size = NSSize(width: 700, height: 440)
+    static let sidebarWidth: CGFloat = 200
+    static let size = NSSize(width: 700, height: 440)
 
     public let model = SettingsModel()
     /// Called each time the window gets the keyboard, as it does when the user comes back to it from another app.
@@ -24,6 +24,7 @@ public final class SettingsWindow: NSObject, NSToolbarDelegate, NSWindowDelegate
         window.makeKeyAndOrderFront(nil)
     }
 
+    #if DEBUG
     /// Puts the window on screen behind every other window, without making the app active.
     /// For capturing it in a live check. Returns its window number.
     public func showAtBack() -> Int {
@@ -31,6 +32,7 @@ public final class SettingsWindow: NSObject, NSToolbarDelegate, NSWindowDelegate
         window.orderBack(nil)
         return window.windowNumber
     }
+    #endif
 
     private func makeWindow() -> NSWindow {
         // An AppKit split view, not a NavigationSplitView: only AppKit's can be told that its sidebar never
@@ -46,6 +48,7 @@ public final class SettingsWindow: NSObject, NSToolbarDelegate, NSWindowDelegate
         window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
         // A window only draws its title beside the sidebar, over the page, when it has a toolbar that holds
         // the sidebar's tracking separator.
+        // See docs/research/swiftui.md "An AppKit split view gives a full-height sidebar that can be fixed open".
         let toolbar = NSToolbar(identifier: "settings")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
@@ -67,7 +70,7 @@ public final class SettingsWindow: NSObject, NSToolbarDelegate, NSWindowDelegate
 
     /// Names the window after the chosen page, now and each time the page changes.
     private func titleFollowsPage() {
-        window?.title = withObservationTracking { (model.page ?? .general).title } onChange: { [weak self] in
+        window?.title = withObservationTracking { model.page.title } onChange: { [weak self] in
             // onChange runs before the new value is set, so read it on the next turn of the main actor.
             Task { @MainActor in self?.titleFollowsPage() }
         }
@@ -88,6 +91,8 @@ private final class FixedSplitViewController: NSSplitViewController {
     override func splitView(
         _ splitView: NSSplitView, effectiveRect proposedEffectiveRect: NSRect, forDrawnRect drawnRect: NSRect, ofDividerAt dividerIndex: Int
     ) -> NSRect {
+        // AppKit requires an override of this method to call super, even though the answer is not used.
+        // See docs/research/swiftui.md "An AppKit split view gives a full-height sidebar that can be fixed open".
         _ = super.splitView(splitView, effectiveRect: proposedEffectiveRect, forDrawnRect: drawnRect, ofDividerAt: dividerIndex)
         return .zero
     }

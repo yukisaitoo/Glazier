@@ -2,7 +2,7 @@ import AppKit
 @testable import AppShell
 import Foundation
 import Permissions
-import SettingsUI
+@testable import SettingsUI
 import SpaceSwitching
 import SwiftUI
 import Switcher
@@ -17,8 +17,9 @@ import TestSupport
 /// Contrast draws offscreen only where SwiftUI does the drawing".
 @MainActor
 @Suite struct ScenarioRenderGallery {
-    /// The page's share of the settings window: its width less the sidebar, its height less the title bar.
-    private static let pageSize = CGSize(width: 500, height: 390)
+    /// The page's share of the settings window: its width less the sidebar, its height less the title bar's 50 points.
+    private static let pageSize = CGSize(
+        width: SettingsWindow.size.width - SettingsWindow.sidebarWidth, height: SettingsWindow.size.height - 50)
     private static let appearances = [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)]
     private static let contrast: ColorSchemeContrast =
         ProcessInfo.processInfo.environment["GLAZIER_RENDER_CONTRAST"] == nil ? .standard : .increased
@@ -64,31 +65,24 @@ import TestSupport
             try write(view, size: NSHostingView(rootView: view).fittingSize, scenario, to: folder)
             return "image"
         case .spaceNumber(let isBlank):
-            for (suffix, appearance) in Self.appearances {
+            try write(scenario, to: folder) { _ in
                 // The second Space, as the preview shows it.
                 let view = SpaceNumberView()
                 view.number = isBlank ? "" : "2"
-                let bitmap = try #require(OffscreenRenderer.render(view, size: view.frame.size, appearance: appearance))
-                try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))
+                return view
             }
             return "image"
         case .dockPreview(let windows):
-            for (suffix, appearance) in Self.appearances {
-                // The room above a Dock at the bottom of the owner's display.
-                let view = SwitcherSample.dockPreviewView(
-                    windows: windows, room: CGSize(width: 1344, height: 900), isDark: appearance == .darkAqua)
-                let bitmap = try #require(OffscreenRenderer.render(view, size: view.frame.size, appearance: appearance))
-                try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))
-            }
+            // The room above a Dock at the bottom of the owner's display.
+            let room = CGSize(width: 1344, height: 900)
+            try write(scenario, to: folder) { SwitcherSample.dockPreviewView(windows: windows, room: room, isDark: $0) }
             return "image"
         case .switcher(let windows, let pictures):
-            for (suffix, appearance) in Self.appearances {
+            try write(scenario, to: folder) { isDark in
                 // The owner's display, and the tile a switcher opened from the second window starts on.
-                let view = SwitcherSample.view(
+                SwitcherSample.view(
                     windows: windows, selected: windows > 1 ? 1 : nil, size: state.switcher.size,
-                    displaySize: CGSize(width: 1680, height: 1050), isDark: appearance == .darkAqua, pictures: pictures)
-                let bitmap = try #require(OffscreenRenderer.render(view, size: view.frame.size, appearance: appearance))
-                try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))
+                    displaySize: CGSize(width: 1680, height: 1050), isDark: isDark, pictures: pictures)
             }
             return "image"
         case .settings(let page):
@@ -101,6 +95,16 @@ import TestSupport
             let height = max(Self.pageSize.height, NSHostingView(rootView: unrolled).fittingSize.height)
             try write(view, size: CGSize(width: Self.pageSize.width, height: height), scenario, to: folder)
             return height > Self.pageSize.height ? "tall" : "image"
+        }
+    }
+
+    /// Draws an AppKit view in both appearances. `makeView` is asked for a new one each time: the renderer moves the view
+    /// into a window of its own and resizes it.
+    private func write(_ scenario: PreviewScenario, to folder: URL, makeView: (_ isDark: Bool) -> NSView) throws {
+        for (suffix, appearance) in Self.appearances {
+            let view = makeView(appearance == .darkAqua)
+            let bitmap = try #require(OffscreenRenderer.render(view, size: view.frame.size, appearance: appearance))
+            try OffscreenRenderer.writePng(bitmap, to: folder.appendingPathComponent("\(scenario.id)-\(suffix).png"))
         }
     }
 

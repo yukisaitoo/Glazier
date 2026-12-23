@@ -25,7 +25,9 @@ public enum ShortcutAdvice {
         keyHasName ? text(problems: problems, failure: nil, titles: [:]) : cannotBeUsed
     }
 
-    /// `titles` maps a hotkey's ID to the name the user knows it by. The first problem that applies is the one reported.
+    /// `titles` maps a hotkey's ID to the name the user knows it by. A problem that stops the shortcut being registered
+    /// is reported first, then a registration that failed, and last a macOS shortcut on the same keys, which does not
+    /// stop a registration.
     public static func text(problems: [HotkeyTable.Problem], failure: HotkeyRegistry.Failure?, titles: [String: String]) -> String? {
         for problem in problems {
             switch problem {

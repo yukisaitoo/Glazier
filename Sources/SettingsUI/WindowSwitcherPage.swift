@@ -59,7 +59,7 @@ struct WindowSwitcherPage: View {
         // The switcher and the Dock previews both follow the exceptions.
         let isUsed = model.switcher.isEnabled || model.switcher.showsDockPreviews
         return Section {
-            ForEach(AppExceptionRow.rows(for: model.switcher.exceptions)) { row in
+            ForEach(model.switcher.exceptions.map(AppExceptionRow.init)) { row in
                 // Not a labelled row: that puts the menu on a line of its own when the name is long, and the rows
                 // then differ in height.
                 HStack {

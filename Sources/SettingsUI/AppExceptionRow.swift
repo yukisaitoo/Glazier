@@ -23,10 +23,6 @@ struct AppExceptionRow: Identifiable, Equatable {
         }
     }
 
-    static func rows(for exceptions: [AppException]) -> [AppExceptionRow] {
-        exceptions.map(AppExceptionRow.init)
-    }
-
     /// The list with an entry for `bundleID` at its end. An app that has an entry keeps the one it has.
     static func adding(_ bundleID: String, to exceptions: [AppException]) -> [AppException] {
         guard !bundleID.isEmpty, !exceptions.contains(where: { $0.bundleIdentifier == bundleID }) else { return exceptions }

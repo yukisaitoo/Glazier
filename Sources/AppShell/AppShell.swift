@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var dockPreviews: DockPreviews?
     /// The parts that are switched on and could not be started, for the settings window to say so.
     var startFailures: [StartFailure.Part: StartFailure] = [:]
-    private lazy var spaceNumber = SpaceNumberPanel(settings: SpaceSettings(from: settings))
+    lazy var spaceNumber = SpaceNumberPanel(settings: SpaceSettings(from: settings))
     var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
     var hasStarted = false
@@ -52,8 +52,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var isRelaunching = false
     /// The step the onboarding window last came up for. See `PermissionChangePolicy`.
     private var offeredStep: PermissionFlow.Step?
-    /// The settings page that was open when the menu's About item replaced it.
-    var pageBeforeAbout: SettingsPage?
     #if DEBUG
     private var preview: PreviewSession?
     #endif
@@ -138,8 +136,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .nothing:
             break
         }
-        menuBarItem?.offersSetup = !hasStarted
-        menuBarItem?.offersScreenRecording = hasStarted && permissions.screenRecording != .granted
+        let offers = MenuBarItem.offers(hasStarted: hasStarted, screenRecording: permissions.screenRecording)
+        menuBarItem?.offersSetup = offers.setup
+        menuBarItem?.offersScreenRecording = offers.screenRecording
     }
 
     /// Brings the window up for the step the user has come to: with the keyboard when the app has just been started,
@@ -164,8 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SystemCommandTab.giveBack()
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
-        // @Sendable: the completion runs off the main thread, and without it Swift takes the block for main-actor
-        // code and stops the app there.
+        // @Sendable: the completion runs off the main thread. See docs/architecture.md "Threads".
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { @Sendable _, _ in
             Task { @MainActor in NSApp.terminate(nil) }
         }
@@ -179,39 +177,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Desktop.handleClickEvent(event)
             return event
         }
-    }
-
-    private func startSpaceSwitching() {
-        let spaceSettings = SpaceSettings(from: settings)
-        startFailures[.spaces] = nil
-        guard spaceSettings.isEnabled, let eventTaps else { return }
-        let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "spaces")
-        guard let switcher = SpaceSwitcher(taps: eventTaps, settings: spaceSettings) else {
-            startFailures[.spaces] = .refusedByMacOS
-            return log.error("macOS refused the gesture tap, so Space switching is off")
-        }
-        spaceSwitcher = switcher
-        let spaceNumber = spaceNumber
-        switcher.onWillSwitch = { spaceNumber.switchWillStart() }
-        switcher.onDidSwitch = { spaceNumber.switchDidLand(index: $0, isMissionControlOpen: $1) }
-        dispatcher.setHandler(for: .previousSpace) { switcher.switchSpace(.left) }
-        dispatcher.setHandler(for: .nextSpace) { switcher.switchSpace(.right) }
-        log.info("space switching started")
-    }
-
-    /// Saves the settings and makes the running app match them: the gesture tap, the two handlers, the Space number
-    /// box and the hotkeys.
-    func applySpaceSettings(_ spaceSettings: SpaceSettings) {
-        spaceSettings.write(to: settings)
-        spaceNumber.update(spaceSettings)
-        if !spaceSettings.isEnabled, let spaceSwitcher {
-            spaceSwitcher.stop()
-            self.spaceSwitcher = nil
-            dispatcher.removeHandler(for: .previousSpace)
-            dispatcher.removeHandler(for: .nextSpace)
-        }
-        if let spaceSwitcher { spaceSwitcher.update(spaceSettings) } else if hasStarted { startSpaceSwitching() }
-        shortcutsChanged()
     }
 
     /// The features whose switch is on.
@@ -230,7 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if spaceSwitcher == nil { features.remove(.spaces) }
         if !tracksWindows { features.remove(.snapping) }
         if windowSwitcher?.isShortcutOff ?? true { features.remove(.switcher) }
-        return HotkeyPlan.table(settings, features: features)
+        return HotkeyPlan.table(features: features) { settings.value($0.shortcutKey) }
     }
 
     private func registerHotkeys() -> HotkeyRegistry {
@@ -245,9 +210,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         registry.table = hotkeyTable
         let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "hotkeys")
-        for (id, failure) in registry.failures {
-            log.error("\(id, privacy: .public) was not registered: \(String(describing: failure), privacy: .public)")
-        }
         let wanted = registry.table.shortcuts.count + registry.table.fixed.count
         log.info("registered \(registry.table.registrable.count - registry.failures.count) of \(wanted) hotkeys")
         return registry

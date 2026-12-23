@@ -9,7 +9,7 @@ public struct SettingsPageView: View {
     }
 
     public var body: some View {
-        switch model.page ?? .general {
+        switch model.page {
         case .general: GeneralPage(model: model)
         case .windowSnapping: WindowSnappingPage(model: model)
         case .spaces: SpacesPage(model: model)

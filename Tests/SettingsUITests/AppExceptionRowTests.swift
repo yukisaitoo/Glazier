@@ -15,15 +15,13 @@ import Testing
         #expect(summary(hidden: true, ignoresCommandTab: true) == "Not in switcher, gets Command Tab")
     }
 
-    @Test func anEntryThatIsOnlyAboutDockPreviewsIsListedAndSaysSo() {
+    @Test func anEntryThatIsOnlyAboutDockPreviewsSaysSo() {
         let dockOnly = AppException(bundleIdentifier: "com.example.dock", isLeftOutOfDockPreviews: true)
-        let rows = AppExceptionRow.rows(for: AppException.builtIn + [dockOnly])
-        #expect(rows.last?.summary == "No Dock preview")
-        #expect(rows.count == AppException.builtIn.count + 1)
+        #expect(AppExceptionRow(exception: dockOnly).summary == "No Dock preview")
     }
 
-    @Test func faceTimeIsListedAsHiddenAndLeftOutOfDockPreviews() {
-        let row = AppExceptionRow.rows(for: AppException.builtIn).first { $0.id == "com.apple.FaceTime" }
+    @Test func faceTimeIsHiddenAndLeftOutOfDockPreviews() {
+        let row = AppException.builtIn.first { $0.bundleIdentifier == "com.apple.FaceTime" }.map(AppExceptionRow.init)
         #expect(row?.summary == "Not in switcher, no Dock preview")
     }
 
@@ -39,10 +37,10 @@ import Testing
         #expect(AppExceptionRow(exception: AppException(bundleIdentifier: "com.parallels.")).name == "Parallels")
     }
 
-    @Test func anAppAddedIsListedThoughItHasNoRuleYet() {
-        let added = AppExceptionRow.adding("com.example.new", to: AppException.builtIn)
-        #expect(AppExceptionRow.rows(for: added).last?.id == "com.example.new")
-        #expect(AppExceptionRow.rows(for: added).last?.summary == "Nothing set")
+    @Test func anAppAddedGoesLastAndHasNoRuleYet() {
+        let added = AppExceptionRow.adding("com.example.new", to: AppException.builtIn).last.map(AppExceptionRow.init)
+        #expect(added?.id == "com.example.new")
+        #expect(added?.summary == "Nothing set")
     }
 
     @Test func anAppThatHasAnEntryIsNotAddedAgain() {
