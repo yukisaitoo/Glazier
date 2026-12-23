@@ -5,11 +5,11 @@ import os
 import PrivateAPI
 import SpaceSwitchCore
 
-/// Switches Spaces. It owns the gesture tap and is the only caller of the C core.
+/// Switches Spaces. It owns the gesture tap and makes every call that touches the C core's state.
 ///
-/// The core keeps its state in unlocked file-level variables, so every call into it is made on the tap thread:
-/// a request from the main actor goes there through `EventTapService.perform`, and what the core reports
-/// comes back to the main actor.
+/// The core keeps that state in unlocked file-level variables, so those calls are made on the tap thread: a
+/// request from the main actor goes there through `EventTapService.perform`, and what the core reports comes back
+/// to the main actor.
 @MainActor
 public final class SpaceSwitcher {
     public enum Direction: Sendable {
@@ -88,7 +88,8 @@ public final class SpaceSwitcher {
         run(jumps.effect(of: .switched))
     }
 
-    /// The user is going somewhere themselves: a window picked a moment ago is not to pull them back.
+    /// Drops a jump that is still waiting, so that its window is not focused. When the user goes somewhere themselves,
+    /// a window picked a moment ago is not to pull them back.
     private func cancelJump() {
         _ = jumps.effect(of: .cancelled)
         waitingJump = nil
@@ -133,7 +134,7 @@ public final class SpaceSwitcher {
     }
 
     public func stop() {
-        waitingJump = nil
+        cancelJump()
         tap.map(taps.remove)
         tap = nil
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
@@ -214,8 +215,6 @@ private struct MissionControlLook {
     let gesture: MissionControlOverlay.Gesture
     let description: String
 
-    // Not the core's own check: that one reads the Dock's windows, which show nothing of Mission Control on macOS 27.
-    // See docs/research/spaces.md "Mission Control and App Exposé are read from the window manager's overlay windows".
     init() {
         let surfaces = MissionControl.surfaces()
         gesture = MissionControl.gesture(in: surfaces)
