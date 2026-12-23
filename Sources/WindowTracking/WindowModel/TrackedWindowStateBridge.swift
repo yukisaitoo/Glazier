@@ -113,7 +113,6 @@ class TrackedWindowStateBridge {
         state.held = Windows.windowsHeldVisibleForTab
         state.carried = carried
         state.visibleSpaces = Spaces.visibleSpaces
-        state.spaceIndexById = Dictionary(Spaces.idsAndIndexes, uniquingKeysWith: { first, _ in first })
         state.frontmostPid = frontmostPid
         // The time of the input about to be reduced. Stamped here so no reducer branch reads a clock itself
         // (a pure reducer can't) yet every MRU write can say WHEN it happened — see `TrackedWindowState.now`.

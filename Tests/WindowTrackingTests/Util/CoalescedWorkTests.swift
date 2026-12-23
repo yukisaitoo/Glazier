@@ -237,7 +237,7 @@ final class CoalescedWorkTests: XCTestCase {
         var state = TrackedWindowState()
         var window = TrackedWindow(id: "wid-1", wid: 1, pid: 42, title: "A",
             size: CGSize(width: 800, height: 600), position: .zero,
-            spaceIds: [1], spaceIndexes: [1], isOnAllSpaces: false, spaceIsBorrowed: false,
+            spaceIds: [1], spaceIsBorrowed: false,
             isFullscreen: false, isFullscreenMirrored: false, isMinimized: false,
             isWindowlessApp: false, cgsPhantomLatch: false, lastFocusOrder: 0,
             creationOrder: 0, hasThumbnail: true)
@@ -246,7 +246,6 @@ final class CoalescedWorkTests: XCTestCase {
         state.apps[42] = TrackedApp(state: ApplicationState(pid: 42, bundleIdentifier: "test.app",
             localizedName: "Test", isHidden: false), isActive: true)
         state.visibleSpaces = [1]
-        state.spaceIndexById = [1: 1]
         state.frontmostPid = 42
         return state
     }

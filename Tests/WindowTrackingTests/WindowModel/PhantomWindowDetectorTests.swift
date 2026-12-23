@@ -12,7 +12,7 @@ final class PhantomWindowDetectorTests: XCTestCase {
                     spaceIds: [UInt64] = []) -> WindowState {
         WindowState(isPhantom: isPhantom, isWindowlessApp: false,
                     isFullscreen: false, isMinimized: isMinimized, isTabbed: isTabbed,
-                    isOnAllSpaces: false, spaceIds: spaceIds, spaceIndexes: [],
+                    spaceIds: spaceIds,
                     lastFocusOrder: 0, creationOrder: 0, title: "Title")
     }
 

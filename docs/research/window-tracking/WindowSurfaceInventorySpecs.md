@@ -51,3 +51,7 @@ complete: TextEdit can arrive before the frontmost Finder tab group. Successful 
 acquisitions release their pending entry; removed surfaces and exited processes cannot retain it. Once all
 requested descriptions have landed, the first summon shows at once, like every other. Subsequent summons do
 not use this startup gate.
+
+In Glazier: there is no such wait. The switcher opens on what is tracked so far, and the open panel updates as
+windows arrive. `isDiscoveryPending` is read only by the probes, through `Desktop.isDiscovering`, to know when the
+inventory is over.

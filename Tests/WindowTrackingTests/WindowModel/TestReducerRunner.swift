@@ -13,7 +13,10 @@ import Foundation
 /// recorded as pending and fired by explicit timer-input steps (`holdReleaseCheck` / `dragOutCheck` /
 /// `standaloneTabCheck`), so the caller picks every ordering (races are data here). The windowless placeholder is NOT modelled: live, the
 /// shell appends one to `Windows.list` (taking an MRU slot) when an app's last real window is removed or
-/// turns phantom, and the runner's list and `lastFocusOrder` ranks diverge from live after that.
+/// turns phantom, and the runner's list and `lastFocusOrder` ranks diverge from live after that. Nor is a surface
+/// replacement: after `.windowDestroyed`, a new wid with the same AX element enters through `.track` ungrouped
+/// and at the back, where the shell gives it the old one's focus time, creation order and group
+/// (`TrackedWindowState.inheritRetiredSurface`).
 /// Attention is shell-side too: `AttentionEngine` decides which window an activation, an AX focus answer or a
 /// click names and commits it as `.attentionCommitted`, so a replay that wants the MRU to move feeds that input
 /// itself.
@@ -24,12 +27,10 @@ final class TestReducerRunner {
         /// the shell appended a discovered window (`findOrCreate`/`appendWindow`, which precedes its
         /// `discoveryLanded` input; assigns `lastFocusOrder` like `Windows.appendWindow`)
         case track(TrackedWindow)
-        /// an app's AppKit active flag changing
-        case setAppActive(pid: pid_t, isActive: Bool)
-        /// the shell's frontmost-app pid changing
+        /// the shell's frontmost-app pid changing, the only source of every app's `isActive` (see `.input`)
         case setFrontmost(pid: pid_t?)
         /// ambient Space topology the reducer reads but doesn't own (a fullscreen transition / Space switch)
-        case setSpaces(visible: [UInt64], index: (UInt64, Int))
+        case setSpaces(visible: [UInt64])
         /// A window capture landed: the shell now has pixels for this wid. Modelled because the tile falls
         /// back to the app ICON whenever `thumbnail == nil`, so a tile handed to a window whose capture
         /// hasn't landed visibly flashes — which is a defect the user sees even when the tile itself never
@@ -89,18 +90,15 @@ final class TestReducerRunner {
             window.lastFocusOrder = state.windows.count
             state.windows.append(window)
             checkInvariants(context: "track \(window.id)", checkConvergence: false)
-        case .setAppActive(let pid, let isActive):
-            var app = state.apps[pid] ?? TrackedApp(state: ApplicationState(
-                pid: pid, bundleIdentifier: nil, localizedName: nil, isHidden: false))
-            app.isActive = isActive
-            state.apps[pid] = app
-            checkInvariants(context: "setAppActive \(pid)=\(isActive)", checkConvergence: false)
         case .setFrontmost(let pid):
             state.frontmostPid = pid
+            if let pid, state.apps[pid] == nil {
+                state.apps[pid] = TrackedApp(state: ApplicationState(pid: pid, bundleIdentifier: nil,
+                    localizedName: nil, isHidden: false))
+            }
             checkInvariants(context: "setFrontmost \(pid.map(String.init) ?? "nil")", checkConvergence: false)
-        case .setSpaces(let visible, let index):
+        case .setSpaces(let visible):
             state.visibleSpaces = visible
-            state.spaceIndexById[index.0] = index.1
         case .thumbnailCaptured(let wid):
             if let i = state.windowIndex(wid) { state.windows[i].hasThumbnail = true }
         case .input(let input):
@@ -109,6 +107,9 @@ final class TestReducerRunner {
             // above zero, since zero is "never focused" and could not move the MRU.
             clock = max(clock + tick, inputTime(input) ?? 0)
             state.now = clock
+            // Derived per dispatch, as `TrackedWindowStateBridge.snapshot` does.
+            let frontmostPid = state.frontmostPid
+            for pid in state.apps.keys { state.apps[pid]?.isActive = pid == frontmostPid }
             sortByFocus(&state)
             let effects = WindowEventReducer.reduce(&state, input)
             consumeFiredTimer(input)
@@ -167,8 +168,10 @@ final class TestReducerRunner {
             deferredCaptures.append(wid)
         case .removeWindowlessPlaceholder, .addWindowlessPlaceholder:
             break  // live, these change `Windows.list` and its MRU ranks; not modelled (see the type's doc)
-        case .copyThumbnail, .applyFocus, .updateScreenId, .checkShortcutsForFocusedWindow, .retireSurface:
+        case .copyThumbnail, .applyFocus, .updateScreenId, .checkShortcutsForFocusedWindow:
             break  // display/AppKit-side; no model content beyond what the reducer already wrote
+        case .retireSurface:
+            break  // live, a replacement surface inherits from this one; not modelled (see the type's doc)
         case .readFocusedWindowOnActivation:
             break  // never returned by `reduce`: the bridge adds it from the attention outcome
         }
@@ -183,13 +186,8 @@ final class TestReducerRunner {
         for j in state.windows.indices where state.windows[j].lastFocusOrder > order {
             state.windows[j].lastFocusOrder -= 1
         }
-        state.carried.pendingFocusPromotion.removeValue(forKey: wid)
-        state.carried.recentlyCreated.remove(wid)
-        state.carried.pendingSpaceRemoval.removeValue(forKey: wid)
+        state.carried.dropRemovedWindow(wid)
         state.held.remove(wid)
-        state.carried.pendingHandoverEdge.removeValue(forKey: wid)
-        state.carried.pendingGroupInheritance.removeValue(forKey: wid)
-        state.carried.dropGroupMembership(of: wid)
         for line in state.removeFromGroup(wid, reason: "windowRemoved") { trace.append("[\(stepIndex)] \(line)") }
     }
 
@@ -330,13 +328,12 @@ final class TestReducerRunner {
     }
 
     /// The focused window is never hidden: the window ranked first in focus order, when it belongs to the
-    /// frontmost, active app, must be shown (a focused window can never be a background tab). While another
+    /// frontmost app, must be shown (a focused window can never be a background tab). While another
     /// app's window still ranks first, before the attention commit lands, nothing is checked.
     private func checkFocusedWindowNeverHidden(_ context: String) {
         guard let focused = state.windows.first(where: { $0.lastFocusOrder == 0 }),
               !(focused.wid.map { widsInSpaceTransition.contains($0) } ?? false),
               let pid = state.frontmostPid, focused.pid == pid,
-              state.apps[pid]?.isActive == true,
               !focused.isWindowlessApp, !focused.isMinimized,
               state.apps[pid]?.state.isHidden != true else { return }
         if !isDisplayed(focused) {
@@ -401,11 +398,11 @@ extension TrackedWindowState {
 
 /// The shared `TrackedWindow` fixture for the reducer tests: an ordinary visible window with a thumbnail.
 func trackedWindow(_ wid: CGWindowID, _ pid: pid_t, _ title: String? = nil, order: Int, isMinimized: Bool = false,
-                   spaceIds: [UInt64] = [1], spaceIndexes: [Int] = [1],
+                   spaceIds: [UInt64] = [1],
                    size: CGSize? = CGSize(width: 800, height: 600), position: CGPoint? = CGPoint(x: 10, y: 10),
                    cgsPhantomLatch: Bool = false, isOrderedIn: Bool = false, creationOrder: Int? = nil) -> TrackedWindow {
     TrackedWindow(id: "wid-\(wid)", wid: wid, pid: pid, title: title ?? "w\(wid)", size: size, position: position,
-        spaceIds: spaceIds, spaceIndexes: spaceIndexes, isMinimized: isMinimized, cgsPhantomLatch: cgsPhantomLatch,
+        spaceIds: spaceIds, isMinimized: isMinimized, cgsPhantomLatch: cgsPhantomLatch,
         isOrderedIn: isOrderedIn, lastFocusOrder: order, creationOrder: creationOrder ?? Int(wid), hasThumbnail: true)
 }
 

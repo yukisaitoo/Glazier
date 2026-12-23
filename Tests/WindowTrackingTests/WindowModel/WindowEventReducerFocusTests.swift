@@ -22,7 +22,6 @@ final class WindowEventReducerFocusTests: XCTestCase {
             isActive: frontmost == Self.finderPid)
         s.frontmostPid = frontmost
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1]
         return s
     }
 
@@ -39,10 +38,10 @@ final class WindowEventReducerFocusTests: XCTestCase {
         var front = trackedWindow(Self.finderWid, Self.finderPid, "Finder", order: 0)
         front.focusedAt = 10
         var s = state([front, placeholder(order: 1)], frontmost: Self.finderPid)
-        s.now = 20
-        let effects = WindowEventReducer.reduce(&s, .appActivated(pid: Self.reaperPid, now: s.now))
+        s.now = 21
+        let effects = WindowEventReducer.reduce(&s, .appActivated(pid: Self.reaperPid, now: 20))
         XCTAssertEqual(s.windows.first { $0.isWindowlessApp }?.lastFocusOrder, 0)
-        XCTAssertEqual(s.windows.first { $0.isWindowlessApp }?.focusedAt, 20)
+        XCTAssertEqual(s.windows.first { $0.isWindowlessApp }?.focusedAt, 20, "the activation's own time")
         XCTAssertEqual(order(s, Self.finderWid), 1)
         XCTAssertTrue(effects.contains { if case .refreshUi = $0 { return true }; return false })
         s.now = 30
@@ -428,7 +427,8 @@ final class WindowEventReducerFocusTests: XCTestCase {
     }
 
     /// **A held window carrying NO group is not a handover**: a window entering fullscreen is held by accident
-    /// (measurement and mechanism at `inheritHeldGroupAtAttention`).
+    /// (mechanism at `inheritHeldGroupAtAttention`, measurement in TabGroupResolverSpecs.md, "A hold is not tab
+    /// evidence").
     func testSemanticFocusDoesNotCarryAHeldWindowThatCarriesNoGroup() {
         let incomingWid: CGWindowID = 900
         var s = state([trackedWindow(Self.reaperMainWid, Self.reaperPid, "Window 1", order: 0),
@@ -566,7 +566,7 @@ final class HeldGroupInheritanceTests: XCTestCase {
     private func finder(_ wid: CGWindowID, order: Int, spaceIds: [UInt64] = [1], pos: CGPoint = CGPoint(x: 10, y: 10),
                         orderedIn: Bool = true) -> TrackedWindow {
         var w = trackedWindow(wid, pid, Self.names[wid] ?? "x\(wid)", order: order, spaceIds: spaceIds,
-            spaceIndexes: spaceIds.map { _ in 1 }, position: pos, isOrderedIn: orderedIn)
+            position: pos, isOrderedIn: orderedIn)
         w.spaceMembershipObservation = spaceIds.isEmpty ? .unavailable : .known(spaceIds)
         return w
     }
@@ -578,7 +578,6 @@ final class HeldGroupInheritanceTests: XCTestCase {
             localizedName: "Finder", isHidden: false), isActive: true)
         s.frontmostPid = pid
         s.visibleSpaces = [1]
-        s.spaceIndexById = [1: 1]
         return s
     }
 
@@ -626,7 +625,7 @@ final class HeldGroupInheritanceTests: XCTestCase {
                .input(.spaceMembershipChanged(wid: 10, spaceId: 1, added: false, now: 1.02, inSpaceTransition: true)),
                .input(.attentionCommitted(wid: 20, observed: 20, at: 1.5))])
         XCTAssertNil(r.state.groups.groupId(of: 20))
-        r.run([.setSpaces(visible: [2], index: (2, 2)),
+        r.run([.setSpaces(visible: [2]),
                .input(.spaceMembershipChanged(wid: 10, spaceId: 2, added: true, now: 1.8, inSpaceTransition: true)),
                .input(.windowServerStateRead([WsWindowSnapshot(wid: 10, position: .zero, size: CGSize(width: 1440, height: 900),
                    isFullscreen: true, isVisible: true)])),

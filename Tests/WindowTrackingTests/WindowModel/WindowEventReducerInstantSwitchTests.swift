@@ -17,7 +17,6 @@ struct WindowEventReducerInstantSwitchTests {
             state: ApplicationState(pid: Self.pid, bundleIdentifier: "com.apple.TextEdit", localizedName: "TextEdit", isHidden: false),
             isActive: true)
         state.visibleSpaces = [1]
-        state.spaceIndexById = [1: 1, 2: 2]
         state.frontmostPid = Self.pid
         return state
     }
@@ -70,13 +69,13 @@ struct WindowEventReducerInstantSwitchTests {
     @Test func aWindowOpenedRightAfterAnInstantSwitchEndsUpTracked() {
         let runner = TestReducerRunner(initial: state())
         runner.run([
-            .input(.spaceTransitionStarted), .setSpaces(visible: [2], index: (2, 2)),
+            .input(.spaceTransitionStarted), .setSpaces(visible: [2]),
             .input(.windowCreated(wid: Self.born, now: 10.2, inSpaceTransition: true)),
             .input(.spaceChangeSettled), .input(.spaceTransitionEnded)
         ])
         #expect(runner.requests.contains(.discoverWindow(wid: Self.born)))
         runner.run([
-            .track(trackedWindow(Self.born, Self.pid, order: 1, spaceIds: [2], spaceIndexes: [2], isOrderedIn: true)),
+            .track(trackedWindow(Self.born, Self.pid, order: 1, spaceIds: [2], isOrderedIn: true)),
             .input(.discoveryLanded(
                 wid: Self.born, accepted: true, newlyTracked: true, adoptedAsInactiveTab: false, spaceMembership: .known([2]),
                 isOrderedIn: true, tabGroup: .standalone))

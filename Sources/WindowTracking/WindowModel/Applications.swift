@@ -146,7 +146,7 @@ class Applications {
                 + "perWindowProbe=[\(backfillProbe.joined(separator: " "))] "
                 + "unplaced=\(stillUnplaced) wsPlaces=\(placedByWindowServer.sorted())" }
             DispatchQueue.main.async {
-                // apply the topology first (the reducer's snapshot must see the fresh Space⇄index map),
+                // apply the topology first (the reducer's snapshot must see the fresh visible Spaces),
                 // then the per-window backfill + regroup is the reducer's `.spacesSynced` branch.
                 // `queried` is `trackedWids` as captured ABOVE, before the off-main work: windows discovered
                 // while this pass ran were never asked about, and the reducer must not read our silence about
@@ -251,9 +251,6 @@ class Applications {
                 // just proved it owns a window, and only the AX element is missing. On a cold start this sweep
                 // can land 34ms before the acquisition.
                 //
-                // The first summon also waits for these pending acquisitions, even when another app's
-                // window has already arrived. A partial inventory must not bypass the launch grace.
-                //
                 // The suppression is lifted by the batch itself, in `scheduleSurfaceAcquisitions`, not by a
                 // later sweep — sweeps are event-driven, so there may not be one.
                 //
@@ -329,17 +326,17 @@ class Applications {
     /// title refresh sharing the key would drop this discovery, and with it `finishAcquisition` and
     /// `.discoveryLanded`.
     /// `adoptedAsInactiveTab`: this window was found by the inactive-tab brute-force (`InactiveTabDiscovery.scan`)
-    /// — we already KNOW it's a background tab, and a background tab is on no Space (measured: see
-    /// `TrackedWindow.isOrderedIn`), so its membership is stated rather than queried. Arriving with a Space,
-    /// a cold-start adoption flood showed as on-screen windows the tab matcher was forbidden to claim: ghost
-    /// tiles until the next show's re-query. Forced Space-less, it arrives hidden like any unclaimed
-    /// background tab, and the group converges below.
+    /// — we already KNOW it's a background tab, and a background tab is on no Space (measured:
+    /// TabGroupResolverSpecs.md, "An on-screen window is nobody's background tab"), so its membership is stated
+    /// rather than queried. With a Space, a cold-start adoption flood would look like on-screen windows the tab
+    /// matcher may not claim: ghost tiles until the next show's re-query. Forced Space-less, it arrives hidden
+    /// like any unclaimed background tab, and the group converges below.
     static func addDiscoveredWindow(_ element: AXUIElement, _ discoveredRaw: WsRawWindow, _ app: Application,
                                     adoptedAsInactiveTab: Bool = false) {
         let wid = discoveredRaw.wid
         AxCallScheduler.shared.schedule(key: "wid-\(wid)-discover", context: app.debugId, pid: app.pid, scan: true) { [weak app] in
             // Enqueued after the successful model write below, or immediately when this attempt fails.
-            // A retrying app must not retain the startup gate until its full retry budget expires.
+            // A retrying app must not keep `isDiscoveryPending` true until its full retry budget expires.
             defer { DispatchQueue.main.async { WindowSurfaceInventory.finishAcquisition(wid) } }
             guard let app else { return }
             let isSelf = app.pid == AXUIElement.currentProcessPid
@@ -576,12 +573,9 @@ class Applications {
         // on our per-window stream.
         //
         // The cost is a gap: this wid's per-window events are unheard between its create and this
-        // line. MEASURED on macOS 26.5, 25 rapid create/destroy cycles with the WindowServer driven
-        // to ~99% CPU by 8 window-list hammers — gap p50 7.2ms, p99 12.7ms, and the WindowServer's
-        // first per-window event for a brand-new window never arrived before 7.1ms. A/B against a
-        // build that subscribed on the 811 instead: same 54 first-events, same 7.0ms floor, same
-        // distribution (p50 34ms), same 49 windows accepted. Nothing measurable is lost in the gap.
-        // Re-run that A/B before assuming it still holds on a new macOS.
+        // line. Nothing measurable is lost in it: the WindowServer sends a new window's first event no
+        // sooner (docs/research/window-server.md, "A new window sends no event of its own in its first
+        // 7 ms").
         //
         // It is also survivable by construction: everything discovery needs is read fresh here, and
         // exact attention arriving inside the gap waits for this wid to have a model object before it
@@ -792,8 +786,6 @@ class Applications {
             if DockEvents.isDock(runningApp) {
                 DockEvents.observe(processIdentifier)
             }
-            // com.apple.universalcontrol always fails subscribeToNotification. We blacklist it to save resources on everyone's machines
-            guard bundleIdentifier != "com.apple.universalcontrol" else { return }
             // classify off-main (process & sysctl IPC), then create on main if it's a real app.
             // findOrCreate stays synchronous for the rarer AX-event new-pid path (it re-checks the list).
             // `thenMain`, so the verdict is recorded on the thread that owns the table.
@@ -900,8 +892,7 @@ class Applications {
             return nil
         }
         // Asked with the bundle id in hand, so a reused pid misses and is classified properly. The lookup
-        // above is a LaunchServices read AppKit already caches; what the refusal saves is the process and
-        // sysctl IPC below.
+        // above is a LaunchServices read AppKit already caches; what the refusal saves is the sysctl calls below.
         guard !ApplicationVerdictCache.refusalStillAnswers(refusedByDiscovery[pid],
                   bundleId: runningApp.bundleIdentifier, evidence: evidence) else { return nil }
         guard ApplicationDiscriminator.isActualApplication(pid, runningApp.bundleIdentifier, evidence: evidence) else {

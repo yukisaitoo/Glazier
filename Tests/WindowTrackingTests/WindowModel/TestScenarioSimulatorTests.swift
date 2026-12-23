@@ -238,8 +238,8 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// A REUSED tab switch never flashes the app ICON on the tile (a live report of a flicker when focusing a
     /// fullscreen window and summoning the switcher). A reused wid becomes the group's representative
     /// immediately via the atomic swap on its Space-join, which does not always reach `reconcile`, so the swap
-    /// itself hands it the outgoing tab's pixels: until its own capture lands, `TileView` draws the app icon
-    /// whenever `thumbnail == nil`.
+    /// itself hands it the outgoing tab's pixels: until its own capture lands, the switcher would draw the app
+    /// icon in place of the picture.
     func testReusedTabSwitchInheritsTheOutgoingTabsPixels() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .enterFullscreen(window: 0),
                        .newWindow(pid: 2), .show, .switchToSpace(window: 0),
@@ -376,6 +376,9 @@ final class TestScenarioSimulatorTests: XCTestCase {
 
     // MARK: - the generator (random scenarios, shrunk to a minimal repro)
 
+    /// The seeds the sweep and the two guards of its scenarios share.
+    private static let sweptSeeds: Range<UInt64> = 0..<150
+
     /// A FIXED range of seeds, so this is an ordinary deterministic regression test rather than a flaky
     /// explorer: seed N always yields the same scenario. It exists because the scenarios above only cover
     /// races we thought of — this one covers the rest. A failure prints the scenario already SHRUNK by
@@ -385,12 +388,12 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// model emitting something the OS never would (e.g. a transition for a `switchToSpace` onto the Space
     /// you are already on) as it is the app.
     func testGeneratedScenariosStayCorrect() {
-        if let report = TestScenarioGenerator.sweepFailure(seeds: 0..<150) { XCTFail(report) }
+        if let report = TestScenarioGenerator.sweepFailure(seeds: Self.sweptSeeds) { XCTFail(report) }
     }
 
     /// A switch to the tab that is already active is a model no-op: a wasted slot that tests nothing.
     func testGeneratedTabSwitchesNameAnotherTab() {
-        for seed in UInt64(0)..<150 {
+        for seed in Self.sweptSeeds {
             let (scenario, c) = TestScenarioGenerator.scenario(seed: seed)
             var model = TestInteractionModel(duplicateTitles: c.duplicateTitles, reusesTabWindows: c.reusesTabWindows,
                 tabBarResizesWindow: c.tabBarResizesWindow, composedWindowTitles: c.composedWindowTitles)
@@ -405,7 +408,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
 
     /// `shrink` keeps only reachable candidates, so a seed whose own scenario is unreachable cannot shrink.
     func testGeneratedScenariosAreReachable() {
-        for seed in UInt64(0)..<150 {
+        for seed in Self.sweptSeeds {
             let (scenario, _) = TestScenarioGenerator.scenario(seed: seed)
             XCTAssertTrue(TestScenarioGenerator.isReachable(scenario), "seed \(seed): \(scenario)")
         }

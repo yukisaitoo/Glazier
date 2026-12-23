@@ -5,15 +5,15 @@ class ApplicationDiscriminator {
     static func isActualApplication(_ processIdentifier: pid_t, _ bundleIdentifier: String?,
                                     evidence: AdmissionEvidence = .discovery) -> Bool {
         let isZombie = processIdentifier.isZombie()
-        let isWindowManager = bundleIdentifier == ApplicationAdmissionResolver.windowManagerBundleId
+        let isRefusedByBundleId = ApplicationAdmissionResolver.refuses(bundleId: bundleIdentifier)
         // either fact alone refuses the process, so neither pays the process-type IPC below
-        let isXpc = !isZombie && !isWindowManager && !isNotXpc(processIdentifier, bundleIdentifier)
+        let isXpc = !isZombie && !isRefusedByBundleId && !isNotXpc(processIdentifier, bundleIdentifier)
         let isKnownUserFacingException = isXpc && (isPasswords(bundleIdentifier)
             || isAndroidEmulator(bundleIdentifier, processIdentifier))
         guard ApplicationAdmissionResolver.accepts(isXpc: isXpc, isZombie: isZombie,
-                  isKnownUserFacingException: isKnownUserFacingException, isWindowManager: isWindowManager,
+                  isKnownUserFacingException: isKnownUserFacingException, isRefusedByBundleId: isRefusedByBundleId,
                   evidence: evidence) else {
-            let reason = isZombie ? "zombie process" : isWindowManager ? "window manager" : "XPC process without attention"
+            let reason = isZombie ? "zombie process" : isRefusedByBundleId ? "refused bundle ID" : "XPC process without attention"
             Logger.debug { logTemplate(reason, processIdentifier, bundleIdentifier) }
             return false
         }

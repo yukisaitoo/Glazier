@@ -1,14 +1,15 @@
 import CoreGraphics
 import Foundation
 
-/// One window as the reducer sees it.
+/// One window as the reducer sees it: who writes and clears each fact. How tab grouping reads one is on
+/// `TabWindow`.
 ///
 /// **The synthetic-fact rule lives here.** Facts the adapter writes that aren't raw OS reports — the hold
 /// (`held`), a borrowed Space (`spaceIsBorrowed`), the mirrored fullscreen flag (`isFullscreenMirrored`) —
 /// are first-class fields, so no kernel can read a synthetic fact as OS evidence. `genuineIsFullscreen` masks the
 /// mirrored copy for the projections that must see only OS evidence (`tabWindow` and `Windows.describedSurfaces`);
-/// `storedWindowState` keeps the mirrored value, so the filters treat a fullscreen window's background tabs as
-/// fullscreen. `TrackedWindowState.tabWindow` is the only projection to the tab kernels' `TabWindow`, forwarding
+/// `storedWindowState` keeps the mirrored value, so the phantom checks treat a fullscreen window's background tabs
+/// as fullscreen. `TrackedWindowState.tabWindow` is the only projection to the tab kernels' `TabWindow`, forwarding
 /// the hold and the borrow: the live `TabGroups` re-pick goes through it too, and a second copy would drift.
 struct TrackedWindow: Equatable {
     /// stable identity: "wid-N" for tracked windows, "pid-N" for an app's
@@ -20,8 +21,6 @@ struct TrackedWindow: Equatable {
     var size: CGSize?
     var position: CGPoint?
     var spaceIds = [UInt64]()               // CGSSpaceID === UInt64
-    var spaceIndexes = [Int]()              // SpaceIndex === Int
-    var isOnAllSpaces = false
     /// SYNTHETIC marker: `spaceIds` was COPIED from a tab sibling (the backfill onto background tabs; the
     /// borrow onto a representative that just backgrounded) rather than reported by CGS/WindowServer. A
     /// borrowed Space is OUR annotation, not evidence: rules that read "holds a Space" as "genuinely
@@ -51,44 +50,26 @@ struct TrackedWindow: Equatable {
     /// the latched CGS phantom verdict; the user-facing value is the derived `isPhantom(app:held:groups:spaceIdsOf:)`
     var cgsPhantomLatch = false
     /// The WindowServer's ordered-in bit (`WsWindowState.isVisible`): this window is ON SCREEN right now.
-    /// Genuine OS evidence, not an annotation.
-    ///
-    /// It is what separates a background TAB from a window that merely lost its Space membership, which is a
-    /// distinction geometry alone cannot make. Measured on macOS 26 by building a
-    /// real tab group: the background tab reads ordered-OUT with `spaceTypeMask` 0 and no CGS Space, while
-    /// its selected sibling and an unrelated window both read ordered-IN, `spaceTypeMask` 1, with a Space.
-    /// So an on-screen window is never somebody's background tab, whatever the Space query says about it.
-    ///
-    /// Defaults FALSE = "not known to be on screen". The grouping rules only ever refuse a fold on a TRUE, but
-    /// other rules read `!isOrderedIn` as evidence (`isClosingOffScreen`, background-tab detection), so a
-    /// window whose bit was never learned counts as off-screen there.
+    /// Genuine OS evidence, not an annotation. Written by the order events, the batched state query and
+    /// discovery, and turned off when the window leaves its last Space. A window whose bit was never learned reads
+    /// FALSE, and so counts as off screen (`isClosingOffScreen`, `TabWindow.isOrderedIn`).
     var isOrderedIn = false
     /// The WindowServer's compositing alpha (`WsRawWindow.alpha`). `0` is the alpha-0 phantom family stated
     /// exactly rather than inferred; 1 is every ordinary window. Defaults to 1 so an unset fixture is opaque.
     var alpha: Float = 1
     /// The Space this window most recently LEFT (from a 1326), cleared when it joins one again. HISTORY, and
-    /// the only thing that distinguishes a tab which just backgrounded inside window A from a brand-new tab
-    /// of window B: by current facts both are merely Space-less, same app, same size, unlinked. Genuine CGS
-    /// evidence, not an annotation: the event names the Space.
+    /// genuine CGS evidence: the event names the Space. What it tells apart: `TabWindow.lastLeftSpaceId`.
     var lastLeftSpaceId: UInt64?
     /// **The handover edge.** The wid that took this window's place on the Space it just left — its 1326 and
     /// that wid's 1325 name the same Space within `recentPairingWindow`. Cleared when this window joins a
-    /// Space again (it is no longer the one that was replaced).
-    ///
-    /// This is the fact a Space cannot supply. `lastLeftSpaceId` names the SPACE left, which identifies the
-    /// WINDOW only where one window owns a Space — true in fullscreen, false everywhere else: two Terminal
-    /// windows stacked at the same frame on one Space are identical on every other fact, so "it left Space 1"
-    /// is true of both and geometry hands one window's tab to the other
-    /// (`testBackgroundedTabIsNotStolenByAStackedWindowOfTheSameApp`). The successor's WID names the window.
+    /// Space again (it is no longer the one that was replaced). What it tells apart: `TabWindow.replacedByWid`.
     ///
     /// Recorded from either direction, because the two halves race: the leave may land first (the join is
     /// paired when it arrives) or the join first (the leave is paired against the remembered join). The
     /// `HandoverOrder` fuzz axis exists to keep both live.
     var replacedByWid: CGWindowID?
-    /// The other end of the same edge: the wid THIS window replaced on the Space it just joined. Read by
-    /// `dragOutVerdict`, which owns the rule: a join that replaced the previous representative or a group
-    /// member is a tab SWITCH; one that replaced an unrelated window, or nobody, is a drag-out candidate.
-    /// Cleared when this window leaves a Space.
+    /// The other end of the same edge: the wid THIS window replaced on the Space it just joined. Cleared when
+    /// this window leaves a Space.
     var replacedWid: CGWindowID?
     /// Tab-button count from this window's last AXTabGroup read (0 = none / not tabbed). Written by the two
     /// paths that read tabs (`discoveryLanded`, `titleAndTabsRead`) and NEVER cleared by a nil read: an
@@ -99,8 +80,9 @@ struct TrackedWindow: Equatable {
     /// The last completed AX tab-bar read. `unknown` means no answer was obtained and must never be folded
     /// into `standalone`; the latter is an actual successful read which found no AXTabGroup.
     var tabGroupObservation = TabGroupObservation.unknown
-    /// The last direct Space-membership answer. The displayed `spaceIds` may still be a borrowed tab Space,
-    /// so this preserves whether CGS actually answered independently of the derived presentation value.
+    /// This window's own Space membership, never one lent by a sibling, where `spaceIds` may hold a borrowed tab
+    /// Space. Usually CGS's answer. An empty one is stated without a query for a tab adopted in the background and
+    /// for our own windows. `unavailable` when nothing was learned.
     var spaceMembershipObservation = SpaceMembershipObservation.unavailable
     /// **The MRU truth**: the uptime at which the OS last told us this window came forward (the event's own
     /// `now`, never a time we invent). 0 = never seen focused, which sorts behind every window that was.
@@ -127,14 +109,12 @@ struct TrackedWindow: Equatable {
     }
 
     /// The STORED kernel record: `isPhantom` carries the CGS latch and `isTabbed` is always false,
-    /// because both live facts are derived by whoever holds the tab registry — `TrackedWindowState` for the
-    /// reducer, the live `Window` for the shell. Feed this to `syncVerdict`; the derived record is
-    /// `TrackedWindowState.windowState(_:)` on one side and `Window.state` on the other.
+    /// because both live facts are derived by whoever holds the tab registry. Feed this to `syncVerdict`; the
+    /// record with both derived is `TrackedWindowState.windowState(_:)`.
     var storedWindowState: WindowState {
         WindowState(isPhantom: cgsPhantomLatch, isWindowlessApp: isWindowlessApp,
             isFullscreen: isFullscreen, isMinimized: isMinimized, isTabbed: false,
-            isOnAllSpaces: isOnAllSpaces, spaceIds: spaceIds, spaceIndexes: spaceIndexes,
-            lastFocusOrder: lastFocusOrder, creationOrder: creationOrder, title: title)
+            spaceIds: spaceIds, lastFocusOrder: lastFocusOrder, creationOrder: creationOrder, title: title)
     }
 
     /// DERIVED phantom verdict, computed at read time and never latched, so a window whose Space membership
@@ -160,17 +140,14 @@ struct TrackedWindow: Equatable {
         return PhantomWindowDetector.syncVerdict(storedWindowState, app, isOrderedIn: isOrderedIn, alpha: alpha)
     }
 
-    /// Writes a Space answer and what derives from it. Inactive tabs return no Space from
+    /// Writes a Space answer. Inactive tabs return no Space from
     /// `CGSCopySpacesForWindows`, so an empty answer falls back to `activeTabSpaces` (the active tab sibling's
     /// Spaces, nil when there is none or the answer must not borrow), MARKED borrowed. macOS bug: move a tab
     /// group to another Space and its other tabs stay on the old one, until the Dock focuses one and it
     /// teleports over; it behaves differently if the group was minimized after the move.
-    mutating func setSpaces(_ answer: [UInt64], activeTabSpaces: [UInt64]?, spaceIndexById: [UInt64: Int]) {
+    mutating func setSpaces(_ answer: [UInt64], activeTabSpaces: [UInt64]?) {
         let borrowed = answer.isEmpty ? activeTabSpaces ?? [] : []
-        let ids = answer.isEmpty ? borrowed : answer
-        spaceIds = ids
-        spaceIndexes = ids.compactMap { spaceIndexById[$0] }
-        isOnAllSpaces = ids.count > 1
+        spaceIds = answer.isEmpty ? borrowed : answer
         spaceIsBorrowed = !borrowed.isEmpty
     }
 
@@ -178,8 +155,6 @@ struct TrackedWindow: Equatable {
     /// evidence about this window.
     mutating func borrowSpaces(of source: TrackedWindow) {
         spaceIds = source.spaceIds
-        spaceIndexes = source.spaceIndexes
-        isOnAllSpaces = source.isOnAllSpaces
         spaceIsBorrowed = !source.spaceIds.isEmpty
     }
 }
@@ -388,6 +363,18 @@ struct TrackedWindowState: Equatable {
         /// drained on the three paths where that is decided: superseded, destroyed, and rejected by admission.
         var pendingHandoverEdge = [CGWindowID: PendingHandoverEdge]()
 
+        /// Drops what is remembered for a window that left the model. `offScreen` and `orderedInUntracked` stay:
+        /// they mirror the WindowServer's own state, which outlives our record of the window.
+        mutating func dropRemovedWindow(_ wid: CGWindowID) {
+            recentlyCreated.remove(wid)
+            pendingSpaceRemoval.removeValue(forKey: wid)
+            pendingFocusPromotion.removeValue(forKey: wid)
+            pendingHandoverEdge.removeValue(forKey: wid)
+            pendingGroupInheritance.removeValue(forKey: wid)
+            transparentRereads.removeValue(forKey: wid)
+            dropGroupMembership(of: wid)
+        }
+
         /// Drops the wid's own pending membership and strikes it from every entry's peers: an entry whose last
         /// peer is gone has no window left to join.
         mutating func dropGroupMembership(of wid: CGWindowID) {
@@ -401,8 +388,6 @@ struct TrackedWindowState: Equatable {
     var carried = Carried()
 
     var visibleSpaces = [UInt64]()
-    /// Space topology (`Spaces.idsAndIndexes`), for deriving `spaceIndexes` from `spaceIds`
-    var spaceIndexById = [UInt64: Int]()
     var frontmostPid: pid_t?
 
     // MARK: window access
@@ -457,8 +442,7 @@ struct TrackedWindowState: Equatable {
             groupFormedByTabCountOnly: table.groupId(of: wid).map { table.countOnlyGroups.contains($0) } ?? false)
     }
 
-    /// The reducer's derived record: patches `isTabbed` and `isPhantom` only, leaving `isHeldVisibleForTab` at
-    /// its default, so it is not the full `Window.state` record.
+    /// `storedWindowState` with `isTabbed` and `isPhantom` derived.
     func windowState(_ w: TrackedWindow) -> WindowState {
         var s = w.storedWindowState
         s.isTabbed = isTabbed(w)
@@ -530,6 +514,33 @@ struct TrackedWindowState: Equatable {
         return recomputeFocusRanks()
     }
 
+    /// What a surface the WindowServer retired leaves to the one replacing it under the same AX element.
+    struct RetiredSurface {
+        let wid: CGWindowID
+        let focusedAt: TimeInterval
+        let creationOrder: Int
+        let groupMembers: [CGWindowID]
+        let groupRepresentative: CGWindowID?
+    }
+
+    /// Hands `retired`'s focus time, creation order and tab group to its replacement, already in `windows`
+    /// (WindowLifecycleSpecs.md, "WindowServer surface end"). `mayRestoreFocus` is the shell's half of the
+    /// answer to whether the replacement is its app's focused window again: a window focused more recently, in
+    /// any app, a placeholder row included, keeps it from being that.
+    mutating func inheritRetiredSurface(_ newWid: CGWindowID, from retired: RetiredSurface,
+                                        mayRestoreFocus: Bool) -> (restoresFocus: Bool, logs: [String]) {
+        guard let i = windowIndex(newWid) else { return (false, []) }
+        windows[i].focusedAt = retired.focusedAt
+        windows[i].creationOrder = retired.creationOrder
+        let restoresFocus = mayRestoreFocus
+            && !windows.contains { $0.wid != newWid && $0.focusedAt > retired.focusedAt }
+        _ = recomputeFocusRanks(preferring: restoresFocus ? newWid : nil)
+        let members = retired.groupMembers.map { $0 == retired.wid ? newWid : $0 }.filter { window($0) != nil }
+        guard members.count > 1 else { return (restoresFocus, []) }
+        let shown = retired.groupRepresentative.flatMap { members.contains($0) ? $0 : nil } ?? newWid
+        return (restoresFocus, formGroup(members, representative: shown, reason: "surfaceReplacement").logs)
+    }
+
     /// Record that the OS brought `wid` forward at time `at`, then re-derive the ranks. Usually `at` is the
     /// newest time in the model and the window lands at the front.
     ///
@@ -546,7 +557,7 @@ struct TrackedWindowState: Equatable {
     }
 
     /// Re-derive every window's dense MRU rank from `focusedAt`, most recent first. Windows never seen
-    /// focused (`focusedAt == 0`: freshly appended, or seeded from screen stacking on the first summon) sort
+    /// focused (`focusedAt == 0`: freshly appended, or seeded from screen stacking during startup) sort
     /// behind the rest and keep their relative order, since the tiebreak is the rank they already held.
     /// `preferring` wins an exact tie, so two windows brought forward at the same instant end up in the order
     /// the reports arrived. Returns the wids whose rank changed.
@@ -578,9 +589,6 @@ struct TrackedWindowState: Equatable {
     /// its place whatever the screen looks like. The guess is also blind in a specific direction: the query
     /// lists the visible Spaces' windows, so a background tab, a minimized window and anything on another
     /// Space are simply absent — read literally, they all go last.
-    ///
-    /// The query blocks, so its answer lands AFTER the first render of the very first summon: written over the
-    /// derivation, it would move the window the initial pick already highlighted.
     ///
     /// Windows the query cannot see keep their existing relative order behind the stacked ones: not being on
     /// screen says nothing about which of them the user touched last.
@@ -638,8 +646,7 @@ struct TrackedWindowState: Equatable {
         let wasEmpty = before.isEmpty
         let wasPhantom = isPhantom(windows[i])
         windows[i].spaceMembershipObservation = .known(queried)
-        windows[i].setSpaces(queried, activeTabSpaces: activeTabSibling(of: windows[i])?.spaceIds,
-            spaceIndexById: spaceIndexById)
+        windows[i].setSpaces(queried, activeTabSpaces: activeTabSibling(of: windows[i])?.spaceIds)
         // A CGS verdict latched while this window's Spaces were briefly empty (mid Space-transition, e.g.
         // going fullscreen) is dropped once the window holds a Space again, a borrowed one included (see
         // WindowEventReducerPhantomSpecs.md); the live strong signal un-latches by
@@ -653,7 +660,7 @@ struct TrackedWindowState: Equatable {
     // MARK: Space-membership deltas
 
     /// Apply one 1325/1326 delta: mutate `spaceIds` directly
-    /// from the payload — no CGS re-query — and re-derive `spaceIndexes`/`isOnAllSpaces`. A 1325 is genuine
+    /// from the payload, with no CGS re-query. A 1325 is genuine
     /// CGS evidence, so it replaces a borrowed membership and clears the marker; a 1326 on a borrowed window is
     /// a no-op, because the lent Space was never in its genuine membership. A latch taken while the window was
     /// briefly Space-less is dropped once membership recovers. Returns whether the membership or its provenance
@@ -676,7 +683,7 @@ struct TrackedWindowState: Equatable {
             ids.remove(at: j)
         }
         windows[i].spaceMembershipObservation = .known(ids)
-        windows[i].setSpaces(ids, activeTabSpaces: nil, spaceIndexById: spaceIndexById)
+        windows[i].setSpaces(ids, activeTabSpaces: nil)
         // **Leaving every Space is leaving the screen, one-directional.** A window on no Space cannot be
         // composited on any display, so the ordered-in bit cannot still be true — and `PhantomWindowDetector`
         // reads that bit, so leaving it set would make a Space-less window claim to be on screen and exempt

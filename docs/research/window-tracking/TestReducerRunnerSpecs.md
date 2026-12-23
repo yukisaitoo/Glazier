@@ -12,7 +12,7 @@ shell around it — see `TrackedWindowStateBridge`), so a sequence of inputs run
 
 ## The architecture the harness rides on
 
-- **`TrackedWindowState`** (pure, both targets): the whole orchestration state — the window list, most
+- **`TrackedWindowState`** (pure): the whole orchestration state — the window list, most
   recently focused first (title/geometry matching is order-sensitive), app facts, the `TabGroupsTable` registry, the
   hold/pending sets, the activation entries, Space topology. Synthetic facts (`held`, `spaceIsBorrowed`,
   `isFullscreenMirrored`) are first-class fields. Tab grouping and admission read fullscreen through
@@ -28,15 +28,20 @@ shell around it — see `TrackedWindowStateBridge`), so a sequence of inputs run
   log facts). The live shell executes them verbatim; the harness records requests/timers and applies a pure
   twin of `removeWindow`. The windowless placeholder is not modelled: live, the shell adds one to
   `Windows.list` (taking an MRU slot) when an app's last real window goes or turns phantom, so after that the
-  harness's list and `lastFocusOrder` ranks are not the ones live has.
+  harness's list and `lastFocusOrder` ranks are not the ones live has. A surface replacement is not modelled
+  either: after `.windowDestroyed`, a new wid with the same accessibility element enters ungrouped and at the back,
+  where the shell gives it the old one's focus time, creation order and group (`WindowLifecycleSpecs.md`,
+  "WindowServer surface end").
 
 ## Driving it
 
 - `.input` runs one reduction. Its clock is the input's own `now` (an attention commit's `at`) where it carries one, else the previous
   step plus a tick — always above zero, since zero means "never focused".
 - The shell actions the reducer does not own are steps of their own: `.track` (the shell appending a
-  discovered window, which precedes its `.discoveryLanded`), `.setAppActive`, `.setFrontmost`,
-  `.setSpaces` (topology), and `.thumbnailCaptured` (the shell now has pixels).
+  discovered window, which precedes its `.discoveryLanded`), `.setFrontmost`, `.setSpaces` (the visible Spaces),
+  and `.thumbnailCaptured` (the shell now has pixels).
+- The front app is the only input about activity: every `.input` derives each app's `isActive` from it first, as
+  `TrackedWindowStateBridge.snapshot` does live.
 - The runner sorts the window list by `lastFocusOrder` before every `.input`, as `TrackedWindowStateBridge.snapshot`
   does live. Not cosmetic: `matchSiblings` is first-wins over list order. One difference remains: live, an attention
   commit made in the same dispatch as another event is reduced without a second sort.
@@ -90,7 +95,7 @@ is decoration. Add one when adding an invariant.
    window's tabs legitimately wear several frames at once (frozen before the transition vs frozen after it),
    and frames carry no theft signal there.
 3. **The focused window is never hidden** — the window ranked first in focus order, when it belongs to the
-   frontmost active app, unless it is minimized, windowless, its app hidden, or the OS is moving it between
+   frontmost app, unless it is minimized, windowless, its app hidden, or the OS is moving it between
    Spaces. While another app's window still ranks first, nothing is checked.
 4. **A real on-Space window is never claimed** — tabbed ⇒ Space empty/borrowed/held; exempt while a
    creation is in flight (the sanctioned atomic claim) or while a drag-out or standalone-tab verdict is

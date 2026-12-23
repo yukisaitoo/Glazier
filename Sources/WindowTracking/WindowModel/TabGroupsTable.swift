@@ -4,9 +4,8 @@ import CoreGraphics
 /// `AXTabGroup` element. Every window of a group hands out the SAME element while it is the selected tab, so
 /// two windows reporting the same token are in the same group by construction — no titles, no geometry, no
 /// arrival-time pairing. Measured on Finder / Terminal / TextEdit (see `TabGroupsTable.recordToken` for the
-/// limits that come with it). `UInt64` rather than `AXUIElementID` because this layer is pure and the AX
-/// typealias lives in the app target only; the two are the same width and the shell passes one straight in.
-typealias TabGroupToken = UInt64
+/// limits that come with it).
+typealias TabGroupToken = AXUIElementID
 
 /// The tab-group registry as a pure value type — the live `TabGroups` class delegates its storage and
 /// mutations here, so the reducer and the live model share ONE implementation of membership semantics: a wid
@@ -71,9 +70,9 @@ struct TabGroupsTable: Equatable {
 
     /// Does this group have a CLAIM TO THE SCREEN — a member on some Space, or one held through a tab swap?
     /// A live group's background tabs are legitimately Space-less and its representative must show, but a
-    /// group whose EVERY member is Space-less is dead remains (Finder retains destroyed tab windows), and
-    /// exempting those from phantom detection kept a ghost tile visible forever and shielded the corpses
-    /// from the dead-window sweep. `spaceIdsOf` reads from whichever window store the caller owns.
+    /// group whose EVERY member is Space-less is dead remains (Finder retains destroyed tab windows). Exempting
+    /// those from phantom detection would keep a ghost tile visible forever and shield the corpses from the
+    /// dead-window sweep. `spaceIdsOf` reads from whichever window store the caller owns.
     /// Known gap: a BORROWED Space counts as a claim, so a dead group can keep one forever. When a background
     /// member is synced before its representative, it borrows the representative's Space (`applyWindowSpaces`),
     /// the representative then reads empty and borrows it back (`showAsGroupRepresentative`), and every sync

@@ -13,18 +13,9 @@ class Window {
     /// reduced one back. A field added to `TrackedWindow` therefore crosses in both directions by
     /// construction; a field-by-field copy cannot promise that.
     ///
-    /// `cgsPhantomLatch` must never be read off it directly (see its member below). Kernels receive `state`,
-    /// which patches the derived values in. Nor may `hasThumbnail` be written: it mirrors `thumbnail`.
+    /// Read the derived `isPhantom`, never `cgsPhantomLatch` (see its member below). Nor may `hasThumbnail` be
+    /// written: it mirrors `thumbnail`.
     var tracked: TrackedWindow
-    /// Canonical data record this window exposes to the switcher's logic kernels (see `WindowState`), with
-    /// the derived facts (`isTabbed`, `isPhantom`, the tab hold) patched in.
-    var state: WindowState {
-        var s = tracked.storedWindowState
-        s.isTabbed = isTabbed
-        s.isPhantom = isPhantom
-        s.isHeldVisibleForTab = cgWindowId.map { Windows.windowsHeldVisibleForTab.contains($0) } ?? false
-        return s
-    }
     var cgWindowId: CGWindowID? {
         get { tracked.wid }
         set { tracked.wid = newValue }
@@ -51,9 +42,8 @@ class Window {
     /// `TabWindow` invariant (non-nil ⇒ ≥ 2 members) holds by construction.
     var tabbedSiblingWids: [CGWindowID]? { cgWindowId.flatMap { TabGroups.siblingWids(of: $0) } }
     /// DERIVED: a window is an inactive tab exactly when it belongs to a tab group AND is not the group's
-    /// representative (the member the group shows). Storing this as a flag is what allowed the contradictions
-    /// the registry exists to kill — a focused window flagged tabbed and hidden with nothing to correct it,
-    /// members disagreeing on who is visible. Get-only, so no call site can write it back.
+    /// representative (the member the group shows). Never store it as a flag: a stored copy can disagree with
+    /// the registry about which member is shown. Get-only, so no call site can write it back.
     var isTabbed: Bool { cgWindowId.map { TabGroups.isTabbed($0) } ?? false }
     var isHidden: Bool { application.isHidden }
     var screenId: ScreenUuid?
@@ -88,8 +78,7 @@ class Window {
 
     /// `axUiElement` is optional for an exact-attention destination whose app has not answered yet.
     init(_ axUiElement: AXUIElement?, _ application: Application, _ wid: CGWindowID, _ title: String?, _ isFullscreen: Bool, _ isMinimized: Bool, _ position: CGPoint?, _ size: CGSize?, _ axStatus: AxSemanticStatus, _ admissionEvidence: AdmissionEvidence) {
-        tracked = TrackedWindow(id: "wid-\(wid)", wid: wid, pid: application.pid,
-            spaceIds: [CGSSpaceID.max], spaceIndexes: [SpaceIndex.max])
+        tracked = TrackedWindow(id: "wid-\(wid)", wid: wid, pid: application.pid, spaceIds: [CGSSpaceID.max])
         self.axUiElement = axUiElement
         self.admissionEvidence = admissionEvidence
         self.application = application
@@ -111,14 +100,14 @@ class Window {
         // for ineligible apps; having a window means the app is eligible now)
         application.ensureAxUiElement()
         checkIfFocused()
-        // debug, not info: the reducer's `.discoveryLanded` line is the one that names a new window with the
-        // facts a report needs, and this fired for the same event
+        // debug, not info: the reducer's `.discoveryLanded` line names a new window with the facts a report
+        // needs, and this one only repeats it
         Logger.debug { self.debugId }
     }
 
     init(_ application: Application) {
         tracked = TrackedWindow(id: "pid-\(application.pid)", wid: nil, pid: application.pid,
-            spaceIds: [CGSSpaceID.max], spaceIndexes: [SpaceIndex.max], isWindowlessApp: true)
+            spaceIds: [CGSSpaceID.max], isWindowlessApp: true)
         admissionEvidence = .discovery
         self.application = application
         self.title = bestEffortTitle(nil)
@@ -289,6 +278,7 @@ class Window {
 
     /// `onFronted` runs on main once step 1 has fronted the target.
     func focus(_ onFronted: @escaping () -> Void = {}) {
+        guard let cgWindowId else { return }
         if let ownWindow = ownWindow() {
             // Our windows are only ordered out when closed, and stay listed until the phantom verdict lands.
             // Ordering one front would reopen what the user just dismissed.
@@ -296,26 +286,14 @@ class Window {
             FocusIntents.shared.supersede()
             NSApp.activate()
             ownWindow.makeKeyAndOrderFront(nil)
-        } else if self.isWindowlessApp || cgWindowId == nil {
-            FocusIntents.shared.supersede()
-            if let bundleUrl = application.bundleURL, self.isWindowlessApp {
-                // `openApplication` reports its outcome on a background queue, so the fallback
-                // activation runs there. `NSRunningApplication.activate` is documented thread safe.
-                let runningApplication = application.runningApplication
-                NSWorkspace.shared.openApplication(at: bundleUrl, configuration: NSWorkspace.OpenConfiguration()) { app, _ in
-                    if app == nil { runningApplication.activate(options: .activateAllWindows) }
-                }
-            } else {
-                application.runningApplication.activate(options: .activateAllWindows)
-            }
         } else {
             // macOS bug: when switching to a System Preferences window in another space, it switches to that space,
             // but quickly switches back to another window in that space
             // You can reproduce this buggy behaviour by clicking on the dock icon, proving it's an OS bug
             let originSpaceId = Spaces.currentSpaceId
             // The window order is NOT moved here. It moves when the OS reports the focus.
-            let generation = FocusIntents.shared.request(wid: cgWindowId!, pid: application.pid)
-            Windows.promoteAttentionEvidence(cgWindowId!)
+            let generation = FocusIntents.shared.request(wid: cgWindowId, pid: application.pid)
+            Windows.promoteAttentionEvidence(cgWindowId)
             // Only repair the origin Space (step 4) when we KNOW the target is on another Space. Empty spaceIds
             // means "Space unknown": the window was missing from the last CGS map (Slack windows drop out of it,
             // and it goes stale after sleep/monitor changes until syncSpacesState re-queries). Treating unknown
@@ -324,7 +302,7 @@ class Window {
             let targetMaybeCrossSpace = !self.spaceIds.isEmpty && !self.spaceIds.contains(originSpaceId)
             let originFrontPid = targetMaybeCrossSpace
                 ? NSWorkspace.shared.frontmostApplication.flatMap(Applications.knownPid) : nil
-            let target: FocusTarget = (cgWindowId!, application.pid, axUiElement, self.isMinimized)
+            let target: FocusTarget = (cgWindowId, application.pid, axUiElement, self.isMinimized)
             BackgroundWork.accessibilityCommandsQueue.addOperation { [weak self] in
                 self?.applyFocus(target, generation, originSpaceId, originFrontPid, onFronted)
             }
@@ -375,12 +353,10 @@ class Window {
         verifyNotCovered(target, generation)
     }
 
-    /// Steps 1 to 3 can all report success and still leave the previous app's window over the target.
-    /// In the reporter's captures (macOS 26.6.2) the target app was front, the raise had returned success, and
-    /// another app's window stayed above the target at every sample from +30ms to +150ms after the switch;
-    /// nothing moved it on its own. A second raise brought the target forward every time. So the on-screen
-    /// order is read once the switch has settled, and only the raise is repeated: step 1 has visibly landed
-    /// (the app is front), and step 2's synthetic click is not something to post twice.
+    /// Steps 1 to 3 can all report success and still leave another app's window over the target, and nothing
+    /// moves it on its own (FocusIntentPolicySpecs.md, "Verifying the result"). So the on-screen order is read
+    /// once the switch has settled, and only the raise is repeated: step 1 has landed (the app is front), and
+    /// step 2's synthetic click must not be posted twice.
     private func verifyNotCovered(_ target: FocusTarget, _ generation: FocusGeneration) {
         let deadline = ProcessInfo.processInfo.systemUptime + FocusIntentPolicy.repairHorizon
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
@@ -526,8 +502,7 @@ class Window {
     /// Only for a window the reducer has not seen yet (`init`, `Windows.findOrCreateCandidate`); every later Space
     /// answer goes through `TrackedWindowState.applyWindowSpaces`.
     func setSpacesAndScreen(_ answer: [CGSSpaceID]) {
-        tracked.setSpaces(answer, activeTabSpaces: activeTabSibling()?.spaceIds,
-            spaceIndexById: Dictionary(Spaces.idsAndIndexes, uniquingKeysWith: { first, _ in first }))
+        tracked.setSpaces(answer, activeTabSpaces: activeTabSibling()?.spaceIds)
         updateScreenId()
     }
 

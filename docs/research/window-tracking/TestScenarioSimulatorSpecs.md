@@ -31,8 +31,8 @@ generated event interleavings, so a race can be reproduced without a live captur
     end-of-run property — mid-switch the HELD outgoing tab is legitimately the tile — so it demands one tile,
     not the active one. A window that has never shown a tile is still being discovered, not vanishing; the
     DOUBLING half is never gated.
-  - **a tile never falls back to the app icon once its window had pixels.** `TileView` draws the icon exactly
-    when `thumbnail == nil`, so a tile handed to a wid whose capture hasn't landed FLASHES even though every
+  - **a tile never falls back to the app icon once its window had pixels.** The switcher draws the icon in
+    place of the picture while a window has no thumbnail, so a tile handed to a wid whose capture hasn't landed FLASHES even though every
     count stays right. New windows arrive with no pixels; captures land as their own read unit.
   - `groundTruthFailures(requireCompleteGroups:)` adds a third property: every tracked tab of one window is in
     ONE group. Off by default, because the tile count is satisfied either way — an ungrouped background tab is

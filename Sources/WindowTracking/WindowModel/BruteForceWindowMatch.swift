@@ -106,7 +106,7 @@ enum BruteForceWindowMatch {
     }
 
     /// How far a tab's height may differ from its visible tab's. Members drift by the tab bar's height when it
-    /// resizes them (440 vs 412 in `testAdoptsATabWhoseSizeDriftedFromItsParent`); their width does not.
+    /// resizes them (1049 vs 1021 in `testAdoptsATabWhoseHeightDriftedByTheTabBar`); their width does not.
     private static let tabBarHeightSlack: CGFloat = 40
 
     private static func sizeFits(_ a: CGRect, _ b: CGRect) -> Bool {

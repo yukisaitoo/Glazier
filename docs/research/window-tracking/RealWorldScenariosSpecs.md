@@ -64,8 +64,10 @@ move up to the coarser layer.
   all hold a Space, none exposes an AXTabGroup. The "must never group" ground truth.
 - **`removedFromSpaceStorm`** — the raw SkyLight (id, wid) burst when Terminal windows left a Space at once
   (807 resized / 816 orderedOut / 1326 removedFromSpace).
-- **`terminalFullscreenActive` / `terminalFullscreenBackgroundTabs`** — a 3-tab group fullscreened: active on
+- **`terminalFullscreenActive` / `terminalFullscreenBackgroundTabs`** — a tab group fullscreened, the active tab and
+  three background tabs: active on
   fullscreen Space 2 at 1440×864, background tabs frozen at 757×543 (Space-less), AXTabGroup unreadable (nil).
+  The note taken at capture said 3 tabs, the capture lists four windows, and which is right is not known.
 - **`dragOut*`** — "Move Tab to New Window": the leaving tab shrinks 757×543 → 757×527 (tab bar gone) and goes
   standalone; the 3 survivors stay 757×543. Pre-drag group `[30238, 30236, 30231, 30230]`.
 - **`finderGitActive` / `finderLwouisInactiveTab` / `finderMoviesStandalone`** — Finder tabs
@@ -116,8 +118,8 @@ move up to the coarser layer.
 - **`finderOrphanedExRep*`** — live 2026-07-16: Finder mints a new wid per tab switch; when the tracked
   outgoing window died, the representative fell back to an older member and normalize lent it a Space, then
   the next incoming tab re-formed the group without it and it stood as a permanent stray tile holding the
-  Space WE lent it. Hence `spaceIsBorrowed` is a first-class fact: claim-plausible like the hold, and dropped
-  when the membership that justified it ends; the same shape with a genuine Space stays protected.
+  Space WE lent it. Hence `spaceIsBorrowed` is a first-class fact, claim-plausible like the hold; the same shape
+  with a genuine Space stays protected.
 - **`terminalSameFrameBurst*`** — live 2026-07-16: 3 separate Terminal windows stacked at ONE position + a tab
   burst + a switch to a burst tab. The held outgoing tab, carrying a BORROWED Space, was rejected by the
   claim's on-screen protection and stood as a ghost 4th tile for ~200ms. Ground truth: a held window is

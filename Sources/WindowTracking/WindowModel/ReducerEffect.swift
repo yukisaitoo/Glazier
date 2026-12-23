@@ -52,16 +52,17 @@ enum ReducerEffect: Equatable {
     /// re-read the Space topology alone (`Spaces.refresh` — one CGS round-trip, 0.1ms p50), so the switcher
     /// filters and sorts against the Space being ARRIVED on. Fires on the leading edge of a transition.
     case refreshSpacesTopology
-    /// refresh Space topology + per-window membership after a Space change settles (`Spaces.refresh` +
-    /// `Applications.syncSpacesState`); feeds back `spacesSynced`
+    /// refresh Space topology + per-window membership after a Space change settles (`Applications.syncSpacesState`).
+    /// Queried off-main, so both are current only once `spacesSynced` comes back. An answer older than a later
+    /// Space query is dropped, and then nothing comes back.
     case refreshSpacesTopologyAndSync
     /// re-derive `screenId` from the window's fresh `spaceIds` (`Window.updateScreenId` — an
     /// `NSScreen`-coupled read the reducer can't do)
     case updateScreenId(CGWindowID)
-    /// a real window just un-phantomed — drop its app's stale windowless icon placeholder
+    /// a real window just un-phantomed — drop its app's stale windowless placeholder row
     case removeWindowlessPlaceholder(pid: pid_t)
-    /// the opposite edge: an app's last real window just turned phantom, so the app needs its windowless icon
-    /// placeholder NOW (`Application.addWindowlessWindowIfNeeded`, which re-checks the predicate)
+    /// the opposite edge: an app's last real window just turned phantom, so the app needs its windowless
+    /// placeholder row NOW (`Application.addWindowlessWindowIfNeeded`, which re-checks the predicate)
     case addWindowlessPlaceholder(pid: pid_t)
     /// the model has no focused-window fact for the process an activation named; issue its bounded AX read
     /// (`FocusedWindowReads.onActivation`)

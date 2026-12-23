@@ -101,8 +101,8 @@ enum WindowSurfaceInventory {
     private(set) static var hasFullSnapshot = false
     private static var pendingAcquisitions = Set<CGWindowID>()
 
-    /// A first window arriving does not mean the other windows in the same inventory are ready.
-    /// Keep the launch grace until the requested descriptions land or fail, not until the list is nonempty.
+    /// Pending until every requested description has landed or failed, not until the list is nonempty: a first
+    /// window arriving does not mean the other windows of the same inventory are ready.
     static var isDiscoveryPending: Bool { !hasFullSnapshot || !pendingAcquisitions.isEmpty }
 
     /// Each full sweep's batch REPLACES the pending set rather than adding to it. The scheduler keeps only a

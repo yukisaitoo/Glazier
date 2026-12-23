@@ -40,8 +40,8 @@ interleave; nothing else in `focus()` moves them apart.
   touch already covers it
 - a repair runs under the intent it repairs and allocates no generation, so it cannot supersede that intent
   or provoke a further repair
-- a focus this policy cannot re-assert — AltTab's own window, or a windowless app, which `Window.focus()`
-  reaches without a target wid — still supersedes what is pending, with nothing to repair to
+- a focus this policy cannot re-assert, which is AltTab's own window, still supersedes what is pending, with
+  nothing to repair to
 
 The window order does not follow the intent: it follows what the OS reports once an operation or a repair
 has run (`FocusedWindowReads.afterFocusing`). A repair that re-fronts the wrong window is

@@ -91,12 +91,12 @@ a fix: syncs run on a concurrent lane, so an older map could land after a newer 
 
 ## `Spaces.currentSpaceId` follows `NSScreen.main`
 
-`currentSpaceId` is the current Space of the display `NSScreen.main` names. Per the AppKit behaviour noted at
-`Screens.active()` (not measured here), that is the primary display while a fullscreen app is active on another
+`currentSpaceId` is the current Space of the display `NSScreen.main` names. Per AppKit behaviour noted in
+AltTab (not measured here), that is the primary display while a fullscreen app is active on another
 display, so with two displays it can name the primary display's Space while the user is in a fullscreen Space
 on the secondary. Its readers carry that gap: `Window.init`'s default Space (corrected when discovery or
-`syncSpacesState` lands), the focus path's origin Space for the cross-Space repair, and the app-only fallback of
-the shortcut-exception fullscreen check. A reader that needs what is on screen uses `visibleSpaces`.
+`syncSpacesState` lands), the focus path's origin Space for the cross-Space repair, and `TrackingEngine.spaces()`.
+A reader that needs what is on screen uses `visibleSpaces`.
 
 ## A window admitted on attention learns its Space when its discovery lands
 

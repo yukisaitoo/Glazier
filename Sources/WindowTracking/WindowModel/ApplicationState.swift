@@ -31,16 +31,21 @@ enum AdmissionEvidence: Equatable {
 }
 
 enum ApplicationAdmissionResolver {
-    /// The process that draws the desktop chrome on macOS 13+: the wallpaper, the Stage Manager strip and
-    /// the Mission Control overlays. It owns no window a user can switch to, so nothing about it is worth
-    /// an accessibility observer or an acquisition scan, and a click on its surfaces (the desktop) names no
-    /// window. It answers accessibility with nothing, so without this rule an inventory pass that sends its
-    /// wallpaper surface to acquisition spends three 250ms brute-force scans on it alone.
-    static let windowManagerBundleId = "com.apple.WindowManager"
+    /// Processes that are never tracked, whatever names them. Neither owns a window a user can switch to.
+    /// - `com.apple.WindowManager` draws the desktop chrome on macOS 13+: the wallpaper, the Stage Manager strip
+    ///   and the Mission Control overlays. A click on the desktop names one of its surfaces. It answers
+    ///   accessibility with nothing, so without this rule an inventory pass that sends its wallpaper surface to
+    ///   acquisition spends three 250ms brute-force scans on it alone.
+    /// - `com.apple.universalcontrol` refuses every accessibility notification subscription.
+    private static let refusedBundleIds: Set<String> = ["com.apple.WindowManager", "com.apple.universalcontrol"]
+
+    static func refuses(bundleId: String?) -> Bool {
+        bundleId.map { refusedBundleIds.contains($0) } ?? false
+    }
 
     static func accepts(isXpc: Bool, isZombie: Bool, isKnownUserFacingException: Bool,
-                        isWindowManager: Bool, evidence: AdmissionEvidence) -> Bool {
-        guard !isZombie, !isWindowManager else { return false }
+                        isRefusedByBundleId: Bool, evidence: AdmissionEvidence) -> Bool {
+        guard !isZombie, !isRefusedByBundleId else { return false }
         return !isXpc || isKnownUserFacingException || evidence == .attention
     }
 }
@@ -54,10 +59,11 @@ struct RefusedApplication: Equatable {
 /// May `Applications.findOrCreate` answer from a remembered refusal instead of asking the OS again?
 ///
 /// **The fast path in `findOrCreate` is the app list, which only ever holds ACCEPTED apps.** A refused pid
-/// is never added to it, so without this every inventory sweep re-buys the same verdict: `GetProcessForPID`,
-/// `GetProcessInformation` and a `sysctl` zombie probe, per refused pid, forever. Measured over one live pass:
-/// 8,978 classifications, of which a single `ThemeWidgetControlViewService` accounted for 1,072 and a single
-/// `CursorUIViewService` for 708, every one of them reaching the same answer.
+/// is never added to it, so without this every inventory sweep repeats, per refused pid and forever, a `sysctl`
+/// zombie probe, and a second `sysctl` for a process with no bundle id. (The process type itself is remembered by
+/// `ApplicationDiscriminator.xpcByPid`.) Measured over one live pass: 8,978 classifications, of which a single
+/// `ThemeWidgetControlViewService` accounted for 1,072 and a single `CursorUIViewService` for 708, every one of
+/// them reaching the same answer.
 ///
 /// Two rules, and both are load-bearing:
 ///   - **Only a `.discovery` refusal is reusable.** `ApplicationAdmissionResolver` admits an XPC process the

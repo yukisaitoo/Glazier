@@ -42,36 +42,43 @@ final class ApplicationVerdictCacheTests: XCTestCase {
 final class ApplicationAdmissionResolverTests: XCTestCase {
     func testOrdinaryApplicationIsAdmittedDuringDiscovery() {
         XCTAssertTrue(ApplicationAdmissionResolver.accepts(isXpc: false, isZombie: false,
-            isKnownUserFacingException: false, isWindowManager: false, evidence: .discovery))
+            isKnownUserFacingException: false, isRefusedByBundleId: false, evidence: .discovery))
     }
 
     func testUnengagedXpcProcessIsNotAdmittedDuringDiscovery() {
         XCTAssertFalse(ApplicationAdmissionResolver.accepts(isXpc: true, isZombie: false,
-            isKnownUserFacingException: false, isWindowManager: false, evidence: .discovery))
+            isKnownUserFacingException: false, isRefusedByBundleId: false, evidence: .discovery))
     }
 
     func testExactAttentionAdmitsItsXpcOwner() {
         XCTAssertTrue(ApplicationAdmissionResolver.accepts(isXpc: true, isZombie: false,
-            isKnownUserFacingException: false, isWindowManager: false, evidence: .attention))
+            isKnownUserFacingException: false, isRefusedByBundleId: false, evidence: .attention))
     }
 
     func testKnownUserFacingXpcExceptionStillWorksDuringDiscovery() {
         XCTAssertTrue(ApplicationAdmissionResolver.accepts(isXpc: true, isZombie: false,
-            isKnownUserFacingException: true, isWindowManager: false, evidence: .discovery))
+            isKnownUserFacingException: true, isRefusedByBundleId: false, evidence: .discovery))
     }
 
     func testZombieIsRejectedEvenWhenAttentionNamesIt() {
         XCTAssertFalse(ApplicationAdmissionResolver.accepts(isXpc: false, isZombie: true,
-            isKnownUserFacingException: false, isWindowManager: false, evidence: .attention))
+            isKnownUserFacingException: false, isRefusedByBundleId: false, evidence: .attention))
     }
 
     /// The window manager is a regular process, so nothing else refuses it; and a click on the desktop is
     /// exact attention on one of its surfaces, so the refusal has to hold for attention too.
-    func testWindowManagerIsRejectedEvenWhenAttentionNamesIt() {
+    func testARefusedBundleIdIsRejectedEvenWhenAttentionNamesIt() {
         XCTAssertFalse(ApplicationAdmissionResolver.accepts(isXpc: false, isZombie: false,
-            isKnownUserFacingException: false, isWindowManager: true, evidence: .discovery))
+            isKnownUserFacingException: false, isRefusedByBundleId: true, evidence: .discovery))
         XCTAssertFalse(ApplicationAdmissionResolver.accepts(isXpc: false, isZombie: false,
-            isKnownUserFacingException: false, isWindowManager: true, evidence: .attention))
+            isKnownUserFacingException: false, isRefusedByBundleId: true, evidence: .attention))
+    }
+
+    func testOnlyTheWindowManagerAndUniversalControlAreRefusedByBundleId() {
+        XCTAssertTrue(ApplicationAdmissionResolver.refuses(bundleId: "com.apple.WindowManager"))
+        XCTAssertTrue(ApplicationAdmissionResolver.refuses(bundleId: "com.apple.universalcontrol"))
+        XCTAssertFalse(ApplicationAdmissionResolver.refuses(bundleId: "com.apple.finder"))
+        XCTAssertFalse(ApplicationAdmissionResolver.refuses(bundleId: nil))
     }
 }
 

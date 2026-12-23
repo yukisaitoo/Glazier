@@ -188,15 +188,12 @@ struct TestScenarioGenerator {
     }
 
     /// Seeds whose scenarios currently FAIL, so the sweep can stay green while they are triaged one at a
-    /// time. This list is the backlog, and it is meant to SHRINK — never add to it to make a red build pass
-    /// without first reading the repro and writing down what it is. Each is reproducible on demand:
-    /// `TestScenarioGenerator.scenario(seed:)` then `shrink`. CHANGING THE GENERATOR RESHUFFLES WHICH SEED
-    /// PRODUCES WHAT, so this list must be recomputed after any edit to `scenario(seed:)` — it names
-    /// scenarios, not bugs.
+    /// time. Never add to it to make a red build pass without first reading the repro and writing down what it
+    /// is: `TestScenarioGenerator.scenario(seed:)` then `shrink`. When to recompute it:
+    /// TestScenarioSimulatorSpecs.md, "The generator".
     ///
     /// The committed sweep is kept small (`testGeneratedScenariosStayCorrect`) because each scenario runs
-    /// under every interleaving, and the wall-clock budget is better spent on orderings than on seeds: every
-    /// bug this generator has found lived in a race, not in an exotic action sequence.
+    /// under every interleaving, and the time is better spent on orderings than on seeds.
     ///
     /// When a seed does land here and the cause is in `matchSiblings`, resist bolting on another guard: it is
     /// pinned by several tests and deserves a considered change.
@@ -210,10 +207,9 @@ struct TestScenarioGenerator {
 
     /// Sweep `seeds`; returns the LOWEST-seed failure, already shrunk, rendered as a ready-to-paste scenario.
     ///
-    /// Seeds are independent and the kernel is pure, so the sweep fans out across the cores. It is by far the
-    /// suite's slowest test, and on an M2 (4+4 cores) it dropped from 8.8s to 2.2s in Debug, taking the whole
-    /// suite from 11.2s to 4.6s. Reporting stays deterministic because the LOWEST seed wins rather than
-    /// whichever core lands first, and only that one is shrunk.
+    /// Seeds are independent and the kernel is pure, so the sweep fans out across the cores. Reporting stays
+    /// deterministic because the LOWEST seed wins rather than whichever core lands first, and only that one is
+    /// shrunk.
     static func sweepFailure(seeds: Range<UInt64>) -> String? {
         let swept = seeds.filter { !knownFailingSeeds.contains($0) }
         let lock = NSLock()

@@ -86,4 +86,5 @@ cannot see:
 ## What no unit test can cover
 
 That the live Dock path emits the 815 at all, and that every queryable source lags it. Both are OS facts;
-they were established by measurement (above) and are re-checked live.
+they were established by measurement (above). Nothing in Glazier checks them again, so measure them again after a
+macOS update.

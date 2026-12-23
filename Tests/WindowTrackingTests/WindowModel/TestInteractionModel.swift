@@ -230,12 +230,11 @@ struct TestInteractionModel {
     /// starts empty cannot tell the two apart, because history covers everything.
     ///
     /// Faithfulness notes, each mirroring what the corresponding action emits:
-    /// - every tab is UNTRACKED, so the first `show` discovers the actives and brute-force-adopts the
-    ///   inactive ones — exactly the launch path (`Applications.manuallyRefreshAllWindows`);
+    /// - every tab is UNTRACKED: the first `show` discovers the actives and the next one adopts the inactive tabs
+    ///   (see `show`), so a cold-start scenario needs two;
     /// - the LAST tab is active, since that is where opening tabs leaves you;
-    /// - a fullscreen window's background tabs stay FROZEN at the windowed frame (the model's established
-    ///   claim, confirmed in `TestScenarioSimulatorSpecs.md`) — which is why a pre-existing fullscreen group
-    ///   is the hard case: AX exposes no tab group for it, and its members aren't even in one size cluster;
+    /// - a fullscreen window's background tabs wear the frame `tabsFrozenAtWindowedFrame` picks. `true` is the hard
+    ///   case: AX exposes no tab group for the window, and its members aren't even in one size cluster;
     /// - the user is looking at the WINDOWED Space, as after a login. A test that wants to start inside a
     ///   fullscreen Space opens with `.switchToSpace(window:)`.
     mutating func seed(_ windows: [PreexistingWindow]) {
@@ -279,14 +278,8 @@ struct TestInteractionModel {
             isFullscreen: w.isFullscreen, isVisible: !isMinimized, isMinimized: isMinimized)
     }
 
-    /// The app-activation steps every action fires (one app frontmost + active, others inactive).
-    private func appSteps(_ pid: pid_t) -> [TestReducerRunner.Step] {
-        var steps: [TestReducerRunner.Step] = [.setFrontmost(pid: pid), .setAppActive(pid: pid, isActive: true)]
-        for other in Set(world.map { $0.pid }) where other != pid {
-            steps.append(.setAppActive(pid: other, isActive: false))
-        }
-        return steps
-    }
+    /// The app activation every action fires.
+    private func appSteps(_ pid: pid_t) -> [TestReducerRunner.Step] { [.setFrontmost(pid: pid)] }
 
     // MARK: - the one entry point
 
@@ -368,7 +361,7 @@ struct TestInteractionModel {
         // Space — a model artefact that produces app-looking failures.
         if currentVisibleSpace != windowedSpace {
             currentVisibleSpace = windowedSpace
-            e.ordered = [.setSpaces(visible: [windowedSpace], index: (windowedSpace, 1))]
+            e.ordered = [.setSpaces(visible: [windowedSpace])]
         }
         e.ordered += appSteps(pid) + [.input(.windowCreated(wid: wid, now: tick(), inSpaceTransition: false))]
         e.readUnits = [[.track(trackedWindow(identity: identity, wid: wid, spaceIds: [windowedSpace])),
@@ -480,7 +473,7 @@ struct TestInteractionModel {
         currentVisibleSpace = space
         let activeWid = world[wi].activeWid
         var e = ActionEvents()
-        e.ordered = [.setSpaces(visible: [space], index: (space, 2))]
+        e.ordered = [.setSpaces(visible: [space])]
             + appSteps(world[wi].pid)
             + [.input(.windowServerStateRead([wsSnapshot(wi, isMinimized: false)])),
                .input(.spaceMembershipChanged(wid: activeWid, spaceId: space, added: true, now: tick(), inSpaceTransition: false)),
@@ -513,14 +506,14 @@ struct TestInteractionModel {
         // the viewport changes. Emitting the transient for them would claim a live window left its Space, and
         // the app would rightly hide it.
         guard world[wi].isFullscreen else {
-            e.ordered = [.setSpaces(visible: [space], index: (space, 1))]
+            e.ordered = [.setSpaces(visible: [space])]
                 + appSteps(world[wi].pid) + [.input(.windowFocused(wid: activeWid, now: tick()))]
             return e
         }
         transitioningIdentities.insert(world[wi].identity)
         e.ordered = [.input(.spaceMembershipChanged(wid: activeWid, spaceId: space, added: false,
                 now: tick(), inSpaceTransition: false)),
-            .setSpaces(visible: [space], index: (space, 2))]
+            .setSpaces(visible: [space])]
             + appSteps(world[wi].pid)
         // moving to a Space focuses the window there: an 808, which moves no MRU rank (see "Holes in
         // coverage" in TestScenarioSimulatorSpecs.md)
@@ -543,9 +536,9 @@ struct TestInteractionModel {
         // it here with `trackedActives`, for the same reason: a window this show is still discovering was
         // never asked about, so the answer must say nothing about it (`.spacesSynced`'s `queried`).
         let queriedWids = Set(world.flatMap { w in (w.tabs + w.staleWids).filter { $0.tracked }.map { $0.wid } })
-        // discover untracked ACTIVE tabs (the incoming active minted on a switch). Background tabs and stale
-        // wids need no adoption here — they were tracked when active and REMAIN tracked (Space-less, retained
-        // by Finder), and reconcile folds them; that is the accumulation, not a re-adoption.
+        // discover untracked ACTIVE tabs (the incoming active minted on a switch). A background tab or stale wid
+        // that was tracked while active REMAINS tracked (Space-less, retained by Finder), and reconcile folds it.
+        // A background tab that never was is adopted by the loop below.
         for i in world.indices {
             let active = world[i].tabs[world[i].activeTab]
             if !active.tracked {
@@ -643,7 +636,7 @@ struct TestInteractionModel {
         let title = composedWindowTitles ? tabTitle + Self.windowTitleSuffix : tabTitle
         let frame = w.frame(of: wid)
         return TrackedWindow(id: "wid-\(wid)", wid: wid, pid: w.pid, title: title,
-            size: frame.size, position: frame.position, spaceIds: spaceIds, spaceIndexes: [], isOnAllSpaces: false,
+            size: frame.size, position: frame.position, spaceIds: spaceIds,
             spaceIsBorrowed: false, isFullscreen: isFullscreen ?? w.isFullscreen, isFullscreenMirrored: false,
             isMinimized: w.isMinimized, isWindowlessApp: false, cgsPhantomLatch: false,
             // A brand-new window has NO pixels yet — its capture lands later, as its own read.

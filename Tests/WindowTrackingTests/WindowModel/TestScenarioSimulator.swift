@@ -127,10 +127,8 @@ final class TestScenarioSimulator {
         model.seed(preexisting)
         var s = TrackedWindowState()
         s.visibleSpaces = [model.windowedSpace]
-        s.spaceIndexById = [model.windowedSpace: 1]
         // A pre-existing fullscreen window's Space is part of the topology AltTab reads at launch, even
         // though no transition of ours ever created it.
-        for w in model.world where w.isFullscreen { s.spaceIndexById[w.space] = 2 }
         runner = TestReducerRunner(initial: s)
     }
 
@@ -218,9 +216,9 @@ final class TestScenarioSimulator {
     /// Windows that have had a tile at least once — what makes "vanish" mean something. See above.
     private var everShown = Set<Int>()
 
-    /// **A tile never falls back to the app icon once the window had pixels.** `TileView` draws the app icon
-    /// exactly when `thumbnail == nil`, so a window whose tile is handed to a wid with no capture yet FLASHES
-    /// — screenshot, icon, screenshot — even though the tile itself never disappears. That is a distinct
+    /// **A tile never falls back to the app icon once the window had pixels.** The switcher draws the app icon in
+    /// place of the picture while a window has no thumbnail, so one whose tile is handed to a wid with no capture
+    /// yet FLASHES — screenshot, icon, screenshot — even though the tile itself never disappears. That is a distinct
     /// defect from the vanish, invisible to every other check here. Only counts once some wid of the window
     /// HAS been captured: before that there is legitimately nothing to draw.
     private func checkNoIconFlash() {
