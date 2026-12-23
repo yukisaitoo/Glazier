@@ -140,7 +140,9 @@ enum DoctorProbe {
         return Check(name: "system shortcut list", passed: count > 0, detail: "\(count) enabled")
     }
 
-    /// Not a pass or fail: the layers of the Dock's on-screen windows, which is what Mission Control detection reads.
+    /// Not a pass or fail: the layers of the Dock's on-screen windows. Nothing in the app reads them. Layers 18 and 20
+    /// in a run made while Mission Control is open would mean that the older way of telling it works again.
+    /// See docs/research/spaces.md "Mission Control cannot be detected from the Dock on macOS 27".
     private static func dockWindows() -> Check {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         let ofTheDock = windows.filter { $0[kCGWindowOwnerName as String] as? String == "Dock" }

@@ -7,14 +7,6 @@ import ScreenCaptureKit
 /// Run through `scripts/probe-window-move.sh`. Findings: docs/research/live-testing.md.
 @MainActor
 enum WindowMoveProbe {
-    struct Frame: Encodable, Equatable {
-        let x, y, width, height: Double
-
-        init(_ rect: CGRect) {
-            (x, y, width, height) = (rect.origin.x, rect.origin.y, rect.width, rect.height)
-        }
-    }
-
     struct Capture: Encodable {
         var pixelWidth = 0
         var pixelHeight = 0
@@ -33,10 +25,10 @@ enum WindowMoveProbe {
         var stackIndexBefore: Int?
         var stackIndexAfter: Int?
         var onScreenNormalWindowCount = 0
-        var frameBefore: Frame?
-        var frameRequested: Frame?
-        var frameAfterAccessibility: Frame?
-        var frameAfterWindowServer: Frame?
+        var frameBefore: WindowFrame?
+        var frameRequested: WindowFrame?
+        var frameAfterAccessibility: WindowFrame?
+        var frameAfterWindowServer: WindowFrame?
         var capture: Capture?
         var errors: [String] = []
     }
@@ -45,21 +37,16 @@ enum WindowMoveProbe {
         var result = Result()
         result.accessibility = AXIsProcessTrusted()
         result.screenRecording = CGPreflightScreenCaptureAccess()
-        result.frontmostBefore = frontmostName()
+        result.frontmostBefore = SystemReading.frontmostApp()
         (result.stackIndexBefore, result.onScreenNormalWindowCount) = stackIndex(of: pid)
         moveWindow(of: pid, into: &result)
         // NSWorkspace learns about a change of front app on a later run-loop turn.
         try? await Task.sleep(for: .milliseconds(500))
-        result.frontmostAfter = frontmostName()
+        result.frontmostAfter = SystemReading.frontmostApp()
         result.stackIndexAfter = stackIndex(of: pid).index
         result.frameAfterWindowServer = windowServerFrame(of: pid)
         await capture(pid: pid, to: capturePath, into: &result)
         return result
-    }
-
-    private static func frontmostName() -> String {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return "none" }
-        return "\(app.localizedName ?? "?") (\(app.processIdentifier))"
     }
 
     private static func normalOnScreenWindows() -> [[String: Any]] {
@@ -73,11 +60,11 @@ enum WindowMoveProbe {
         return (windows.firstIndex { ($0[kCGWindowOwnerPID as String] as? Int32) == pid }, windows.count)
     }
 
-    private static func windowServerFrame(of pid: pid_t) -> Frame? {
+    private static func windowServerFrame(of pid: pid_t) -> WindowFrame? {
         guard let window = normalOnScreenWindows().first(where: { ($0[kCGWindowOwnerPID as String] as? Int32) == pid }),
               let bounds = window[kCGWindowBounds as String] as? NSDictionary,
               let rect = CGRect(dictionaryRepresentation: bounds) else { return nil }
-        return Frame(rect)
+        return WindowFrame(rect)
     }
 
     private static func moveWindow(of pid: pid_t, into result: inout Result) {
@@ -88,35 +75,19 @@ enum WindowMoveProbe {
             result.errors.append("could not read the window list: AXError \(status.rawValue)")
             return
         }
-        guard let before = frame(of: window) else {
+        guard let before = ElementReader.frame(of: window) else {
             result.errors.append("could not read the window frame")
             return
         }
         let target = CGRect(x: before.origin.x + 60, y: before.origin.y + 40, width: before.width + 80, height: before.height + 50)
-        result.frameBefore = Frame(before)
-        result.frameRequested = Frame(target)
+        result.frameBefore = WindowFrame(before)
+        result.frameRequested = WindowFrame(target)
         // Size, position, size: docs/research/accessibility.md "Setting a frame takes size, then position, then size again".
         for step in [set(window, size: target.size), set(window, position: target.origin), set(window, size: target.size)]
         where step != .success {
             result.errors.append("a frame write failed: AXError \(step.rawValue)")
         }
-        result.frameAfterAccessibility = frame(of: window).map(Frame.init)
-    }
-
-    private static func frame(of window: AXUIElement) -> CGRect? {
-        var position = CGPoint.zero
-        var size = CGSize.zero
-        var positionValue: CFTypeRef?
-        var sizeValue: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &positionValue) == .success,
-              AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeValue) == .success,
-              let positionValue, let sizeValue,
-              CFGetTypeID(positionValue) == AXValueGetTypeID(), CFGetTypeID(sizeValue) == AXValueGetTypeID(),
-              // swiftlint:disable:next force_cast
-              AXValueGetValue(positionValue as! AXValue, .cgPoint, &position),
-              // swiftlint:disable:next force_cast
-              AXValueGetValue(sizeValue as! AXValue, .cgSize, &size) else { return nil }
-        return CGRect(origin: position, size: size)
+        result.frameAfterAccessibility = ElementReader.frame(of: window).map(WindowFrame.init)
     }
 
     private static func set(_ window: AXUIElement, position: CGPoint) -> AXError {

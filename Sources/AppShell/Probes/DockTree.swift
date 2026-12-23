@@ -2,8 +2,8 @@
 import AppKit
 import ApplicationServices
 
-/// Reads the Dock's icons through Accessibility with raw calls, so that a probe shows what macOS answers and not
-/// what window tracking makes of it. Changes nothing. Every call is a round trip to the Dock's process.
+/// Reads the Dock's icons through Accessibility, with `ElementReader`'s raw calls. Changes nothing.
+/// See docs/research/dock.md "The Dock lists its icons through Accessibility".
 enum DockTree {
     /// What the Dock says of one of its icons. The frame has its origin at the top left of the main display.
     struct Item: Encodable, Equatable, Sendable {
@@ -19,7 +19,7 @@ enum DockTree {
     }
 
     /// The Dock's undocumented attribute for the red unread count on an icon.
-    /// See docs/research/dock.md "The Dock lists its icons through Accessibility".
+    /// See docs/research/dock.md "An icon's unread count is its `AXStatusLabel`".
     static let statusLabelAttribute = "AXStatusLabel"
 
     /// Any app can claim the Dock's bundle ID. Only the real one runs from this protected path.
@@ -37,33 +37,19 @@ enum DockTree {
 
     /// The Dock's first child with the list role: its row of icons. Its other children are its own surfaces.
     static func iconList(of dock: AXUIElement) -> AXUIElement? {
-        elements(dock, kAXChildrenAttribute).first { string($0, kAXRoleAttribute) == kAXListRole }
+        ElementReader.elements(dock, kAXChildrenAttribute).first { ElementReader.string($0, kAXRoleAttribute) == kAXListRole }
     }
 
     static func item(_ element: AXUIElement) -> Item {
-        var item = Item(subrole: string(element, kAXSubroleAttribute) ?? "", title: string(element, kAXTitleAttribute) ?? "")
-        item.isRunning = value(element, kAXIsApplicationRunningAttribute) as? Bool
-        item.path = (value(element, kAXURLAttribute) as? URL)?.path
-        item.statusLabel = string(element, statusLabelAttribute)
-        let frame = frame(of: element)
+        var item = Item()
+        item.subrole = ElementReader.string(element, kAXSubroleAttribute) ?? ""
+        item.title = ElementReader.string(element, kAXTitleAttribute) ?? ""
+        item.isRunning = ElementReader.value(element, kAXIsApplicationRunningAttribute) as? Bool
+        item.path = (ElementReader.value(element, kAXURLAttribute) as? URL)?.path
+        item.statusLabel = ElementReader.string(element, statusLabelAttribute)
+        let frame = ElementReader.frame(of: element) ?? .zero
         (item.x, item.y, item.width, item.height) = (frame.minX, frame.minY, frame.width, frame.height)
         return item
-    }
-
-    static func frame(of element: AXUIElement) -> CGRect {
-        var position = CGPoint.zero
-        var size = CGSize.zero
-        if let value = structure(element, kAXPositionAttribute) { AXValueGetValue(value, .cgPoint, &position) }
-        if let value = structure(element, kAXSizeAttribute) { AXValueGetValue(value, .cgSize, &size) }
-        return CGRect(origin: position, size: size)
-    }
-
-    static func elements(_ element: AXUIElement, _ attribute: String) -> [AXUIElement] {
-        value(element, attribute) as? [AXUIElement] ?? []
-    }
-
-    static func string(_ element: AXUIElement, _ attribute: String) -> String? {
-        value(element, attribute) as? String
     }
 
     /// The doctor's check of everything Dock previews and the unread count read, short of a hover: that needs the
@@ -74,14 +60,15 @@ enum DockTree {
         guard let list = iconList(of: application(pid)) else {
             return .init(name: name, passed: false, detail: "none of the Dock's children is a list")
         }
-        let items = elements(list, kAXChildrenAttribute).map(item)
+        let items = ElementReader.elements(list, kAXChildrenAttribute).map(item)
         let apps = items.filter { $0.subrole == kAXApplicationDockItemSubrole }
         let running = apps.filter { $0.isRunning == true }
         let complete = running.filter { $0.path != nil && $0.width > 0 && $0.height > 0 }
         let subscription = hoverSubscriptionError(pid, list)
+        let selected = ElementReader.elements(list, kAXSelectedChildrenAttribute).count
         let detail = "\(items.count) icons, \(apps.count) of them apps, \(running.count) running, \(complete.count) of those with a URL "
             + "and a frame, \(apps.filter { $0.statusLabel != nil }.count) with an unread count, "
-            + "\(elements(list, kAXSelectedChildrenAttribute).count) selected now, hover subscription: AXError \(subscription.rawValue)"
+            + "\(selected) selected now, hover subscription: AXError \(subscription.rawValue)"
         let passed = !running.isEmpty && complete.count == running.count && subscription == .success
         return .init(name: name, passed: passed, detail: detail)
     }
@@ -94,17 +81,6 @@ enum DockTree {
         let added = AXObserverAddNotification(observer, list, kAXSelectedChildrenChangedNotification as CFString, nil)
         if added == .success { AXObserverRemoveNotification(observer, list, kAXSelectedChildrenChangedNotification as CFString) }
         return added
-    }
-
-    private static func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
-        var value: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value : nil
-    }
-
-    private static func structure(_ element: AXUIElement, _ attribute: String) -> AXValue? {
-        guard let value = value(element, attribute), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
-        // swiftlint:disable:next force_cast
-        return (value as! AXValue)
     }
 }
 #endif

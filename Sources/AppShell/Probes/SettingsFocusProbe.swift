@@ -136,22 +136,12 @@ enum SettingsFocusProbe {
 
     private static func startStream(over rect: CGRect, to frames: ScreenFrames, errors: inout [String]) async -> SCStream? {
         do {
-            // ScreenCaptureKit measures from the top left of the first screen, AppKit from its bottom left.
-            guard let firstScreen = NSScreen.screens.first else { return nil }
-            let flipped = CGRect(x: rect.minX, y: firstScreen.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
-            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-            guard let display = content.displays.first(where: { $0.frame.contains(CGPoint(x: flipped.midX, y: flipped.midY)) }) else {
+            guard let (filter, configuration) = try await WindowCapture.pieceOfScreen(rect) else {
                 errors.append("the settings window is on no display")
                 return nil
             }
-            let filter = SCContentFilter(display: display, excludingWindows: [])
-            let configuration = SCStreamConfiguration()
-            configuration.sourceRect = flipped.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
-            configuration.width = Int(rect.width * CGFloat(filter.pointPixelScale))
-            configuration.height = Int(rect.height * CGFloat(filter.pointPixelScale))
             configuration.minimumFrameInterval = CMTime(value: 1, timescale: 120)
             configuration.pixelFormat = kCVPixelFormatType_32BGRA
-            configuration.showsCursor = false
             let stream = SCStream(filter: filter, configuration: configuration, delegate: nil)
             try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: "settings-focus-frames"))
             try await stream.startCapture()

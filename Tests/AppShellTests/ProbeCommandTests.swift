@@ -2,139 +2,96 @@
 import Testing
 
 @Suite struct ProbeCommandTests {
+    /// What a probe's own arguments are read as.
+    private func kind(_ arguments: String...) throws -> ProbeCommand.Kind? {
+        try ProbeCommand.parse(["Glazier", "--probe"] + arguments + ["--out", "/tmp/a.json"])?.kind
+    }
+
     @Test func ordinaryLaunchIsNotAProbe() throws {
         #expect(try ProbeCommand.parse(["Glazier"]) == nil)
         #expect(try ProbeCommand.parse(["Glazier", "-NSDocumentRevisionsDebugMode", "YES"]) == nil)
     }
 
+    @Test func theResultGoesToTheFileGiven() throws {
+        let parsed = try ProbeCommand.parse(["Glazier", "--probe", "desktop-model", "--out", "/tmp/a.json"])
+        #expect(parsed == ProbeCommand(kind: .desktopModel, output: "/tmp/a.json"))
+    }
+
     @Test func parsesPermissions() throws {
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "permissions", "--out", "/tmp/a.json"])
-            == .permissions(request: false, output: "/tmp/a.json"))
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "permissions", "--request", "--out", "/tmp/a.json"])
-            == .permissions(request: true, output: "/tmp/a.json"))
-    }
-
-    @Test func parsesWindowMove() throws {
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "window-move", "--pid", "123", "--out", "/tmp/a.json"])
-            == .windowMove(pid: 123, output: "/tmp/a.json"))
-    }
-
-    @Test func parsesSnap() throws {
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "snap", "--window", "4711", "--out", "/tmp/a.json"])
-            == .snap(windowID: 4711, output: "/tmp/a.json"))
-    }
-
-    @Test func parsesDragWatch() throws {
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "drag-watch", "--out", "/tmp/a.json"])
-            == .dragWatch(seconds: 20, output: "/tmp/a.json"))
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "drag-watch", "--seconds", "8", "--out", "/tmp/a.json"])
-            == .dragWatch(seconds: 8, output: "/tmp/a.json"))
-    }
-
-    @Test func parsesSwitcherList() throws {
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "switcher-list", "--out", "/tmp/a.json"])
-            == .switcherList(output: "/tmp/a.json"))
-    }
-
-    @Test func parsesPictureTimes() throws {
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "picture-times", "--out", "/tmp/a.json"])
-            == .pictureTimes(output: "/tmp/a.json"))
-    }
-
-    @Test func parsesCommandTab() throws {
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "command-tab", "--out", "/tmp/a.json"])
-            == .commandTab(step: "state", output: "/tmp/a.json"))
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "command-tab", "--step", "take-quit", "--out", "/tmp/a.json"])
-            == .commandTab(step: "take-quit", output: "/tmp/a.json"))
-    }
-
-    @Test func parsesSwitcherKeys() throws {
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "switcher-keys", "--seconds", "12", "--out", "/tmp/a.json"])
-            == .switcherKeys(seconds: 12, output: "/tmp/a.json"))
-    }
-
-    @Test func parsesDockHover() throws {
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "dock-hover", "--out", "/tmp/a.json"])
-            == .dockHover(seconds: 25, output: "/tmp/a.json"))
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "dock-hover", "--seconds", "8", "--out", "/tmp/a.json"])
-            == .dockHover(seconds: 8, output: "/tmp/a.json"))
+        #expect(try kind("permissions") == .permissions(request: false))
+        #expect(try kind("permissions", "--request") == .permissions(request: true))
     }
 
     @Test func parsesDesktopSnapshot() throws {
-        #expect(try ProbeCommand.parse(["Glazier", "--probe", "desktop-snapshot", "--out", "/tmp/a.json"])
-            == .desktopSnapshot(compareTo: nil, ignoringProcess: nil, output: "/tmp/a.json"))
-        let options = ["--compare-to", "/tmp/b.json", "--ignore-pid", "7", "--out", "/tmp/a.json"]
-        let compared = ["Glazier", "--probe", "desktop-snapshot"] + options
-        #expect(try ProbeCommand.parse(compared) == .desktopSnapshot(compareTo: "/tmp/b.json", ignoringProcess: 7, output: "/tmp/a.json"))
-    }
-
-    @Test func parsesSettingsWindow() throws {
-        let arguments = ["Glazier", "--probe", "settings-window", "--page", "shortcuts", "--out", "/tmp/a.json"]
-        #expect(try ProbeCommand.parse(arguments) == .settingsWindow(page: "shortcuts", output: "/tmp/a.json"))
-        let plain = ["Glazier", "--probe", "settings-window", "--out", "/tmp/a.json"]
-        #expect(try ProbeCommand.parse(plain) == .settingsWindow(page: "general", output: "/tmp/a.json"))
-    }
-
-    @Test func parsesWindowCaptures() throws {
-        let arguments = ["Glazier", "--probe", "window-captures", "--dir", "/tmp/shots", "--out", "/tmp/a.json"]
-        #expect(try ProbeCommand.parse(arguments) == .windowCaptures(folder: "/tmp/shots", output: "/tmp/a.json"))
-        #expect(throws: ProbeCommand.ArgumentError.self) {
-            try ProbeCommand.parse(["Glazier", "--probe", "window-captures", "--out", "/tmp/a.json"])
-        }
-    }
-
-    @Test func parsesWindowWatch() throws {
-        let arguments = ["Glazier", "--probe", "window-watch", "--bundle-id", "com.example.App", "--dir", "/tmp/w", "--out", "/tmp/a.json"]
-        let watch = ProbeCommand.windowWatch(bundleID: "com.example.App", seconds: 12, folder: "/tmp/w", output: "/tmp/a.json")
-        #expect(try ProbeCommand.parse(arguments) == watch)
-        #expect(throws: ProbeCommand.ArgumentError.self) {
-            try ProbeCommand.parse(["Glazier", "--probe", "window-watch", "--dir", "/tmp/w", "--out", "/tmp/a.json"])
-        }
-    }
-
-    @Test func parsesSettingsFocus() throws {
-        let arguments = ["Glazier", "--probe", "settings-focus", "--seconds", "9", "--dir", "/tmp/f", "--out", "/tmp/a.json"]
-        #expect(try ProbeCommand.parse(arguments) == .settingsFocus(seconds: 9, folder: "/tmp/f", output: "/tmp/a.json"))
-        #expect(throws: ProbeCommand.ArgumentError.self) {
-            try ProbeCommand.parse(["Glazier", "--probe", "settings-focus", "--out", "/tmp/a.json"])
-        }
-    }
-
-    @Test func parsesSpaceNumber() throws {
-        let arguments = ["Glazier", "--probe", "space-number", "--out", "/tmp/a.json"]
-        #expect(try ProbeCommand.parse(arguments) == .spaceNumber(output: "/tmp/a.json"))
+        #expect(try kind("desktop-snapshot") == .desktopSnapshot(compareTo: nil, ignoringProcess: nil))
+        #expect(try kind("desktop-snapshot", "--compare-to", "/tmp/b.json", "--ignore-pid", "7")
+            == .desktopSnapshot(compareTo: "/tmp/b.json", ignoringProcess: 7))
     }
 
     @Test func parsesAccessibilityOutline() throws {
-        let arguments = ["Glazier", "--probe", "accessibility-outline", "--pid", "42", "--depth", "6", "--out", "/tmp/a.json"]
-        #expect(try ProbeCommand.parse(arguments) == .accessibilityOutline(pid: 42, depth: 6, output: "/tmp/a.json"))
-        #expect(throws: ProbeCommand.ArgumentError.self) {
-            try ProbeCommand.parse(["Glazier", "--probe", "accessibility-outline", "--out", "/tmp/a.json"])
-        }
+        #expect(try kind("accessibility-outline", "--pid", "42") == .accessibilityOutline(pid: 42, depth: 4))
+        #expect(try kind("accessibility-outline", "--pid", "42", "--depth", "6") == .accessibilityOutline(pid: 42, depth: 6))
     }
 
     @Test func parsesDoctor() throws {
-        let plain = ["Glazier", "--probe", "doctor", "--out", "/tmp/a.json"]
-        #expect(try ProbeCommand.parse(plain) == .doctor(keyTap: false, output: "/tmp/a.json"))
-        let withKeyTap = ["Glazier", "--probe", "doctor", "--key-tap", "--out", "/tmp/a.json"]
-        #expect(try ProbeCommand.parse(withKeyTap) == .doctor(keyTap: true, output: "/tmp/a.json"))
+        #expect(try kind("doctor") == .doctor(keyTap: false))
+        #expect(try kind("doctor", "--key-tap") == .doctor(keyTap: true))
     }
 
-    @Test func parsesDesktopModel() throws {
-        let parsed = try ProbeCommand.parse(["Glazier", "--probe", "desktop-model", "--out", "/tmp/a.json"])
-        #expect(parsed == .desktopModel(output: "/tmp/a.json"))
+    @Test func parsesDragWatch() throws {
+        #expect(try kind("drag-watch") == .dragWatch(seconds: 20))
+        #expect(try kind("drag-watch", "--seconds", "8") == .dragWatch(seconds: 8))
+    }
+
+    @Test func parsesTheSwitcherAndDockProbes() throws {
+        #expect(try kind("dock-hover") == .switcher(.dockHover(seconds: 25)))
+        #expect(try kind("dock-hover", "--seconds", "8") == .switcher(.dockHover(seconds: 8)))
+        #expect(try kind("switcher-list") == .switcher(.switcherList))
+        #expect(try kind("picture-times") == .switcher(.pictureTimes))
+        #expect(try kind("command-tab") == .switcher(.commandTab(step: "state")))
+        #expect(try kind("command-tab", "--step", "take-quit") == .switcher(.commandTab(step: "take-quit")))
+        #expect(try kind("switcher-keys") == .switcher(.switcherKeys(seconds: 30)))
+        #expect(try kind("switcher-keys", "--seconds", "12") == .switcher(.switcherKeys(seconds: 12)))
+    }
+
+    @Test func parsesTheSettingsWindowProbes() throws {
+        #expect(try kind("settings-window") == .window(.settingsWindow(page: .general)))
+        #expect(try kind("settings-window", "--page", "shortcuts") == .window(.settingsWindow(page: .shortcuts)))
+        #expect(try kind("window-captures", "--dir", "/tmp/w") == .window(.windowCaptures(folder: "/tmp/w")))
+        #expect(try kind("settings-focus", "--dir", "/tmp/w") == .window(.settingsFocus(seconds: 20, folder: "/tmp/w")))
+        #expect(try kind("settings-focus", "--seconds", "9", "--dir", "/tmp/w") == .window(.settingsFocus(seconds: 9, folder: "/tmp/w")))
+    }
+
+    @Test func parsesTheOtherWindowProbes() throws {
+        #expect(try kind("window-watch", "--bundle-id", "com.example.App", "--dir", "/tmp/w")
+            == .window(.windowWatch(bundleID: "com.example.App", seconds: 12, folder: "/tmp/w")))
+        #expect(try kind("space-number") == .window(.spaceNumber))
+        #expect(try kind("window-move", "--pid", "123") == .window(.windowMove(pid: 123)))
+        #expect(try kind("snap", "--window", "4711") == .window(.snap(windowID: 4711)))
     }
 
     @Test(arguments: [
-        ["Glazier", "--probe"],
-        ["Glazier", "--probe", "--out", "/tmp/a.json"],
-        ["Glazier", "--probe", "permissions"],
-        ["Glazier", "--probe", "window-move", "--out", "/tmp/a.json"],
-        ["Glazier", "--probe", "window-move", "--pid", "abc", "--out", "/tmp/a.json"],
-        ["Glazier", "--probe", "snap", "--out", "/tmp/a.json"],
-        ["Glazier", "--probe", "nonsense", "--out", "/tmp/a.json"]
+        [], ["--out", "/tmp/a.json"], ["permissions"], ["nonsense", "--out", "/tmp/a.json"], ["window-move", "--out", "/tmp/a.json"],
+        ["window-move", "--pid", "abc", "--out", "/tmp/a.json"], ["snap", "--out", "/tmp/a.json"],
+        ["accessibility-outline", "--out", "/tmp/a.json"], ["window-captures", "--out", "/tmp/a.json"],
+        ["window-watch", "--dir", "/tmp/w", "--out", "/tmp/a.json"], ["window-watch", "--bundle-id", "com.a", "--out", "/tmp/a.json"],
+        ["settings-focus", "--out", "/tmp/a.json"]
     ])
     func rejectsAMalformedProbe(arguments: [String]) {
-        #expect(throws: ProbeCommand.ArgumentError.self) { try ProbeCommand.parse(arguments) }
+        #expect(throws: ProbeCommand.ArgumentError.self) { try ProbeCommand.parse(["Glazier", "--probe"] + arguments) }
+    }
+
+    /// The default must not stand in for an argument that was given and is wrong.
+    @Test(arguments: [
+        ["settings-window", "--page", "snapping"], ["settings-window", "--page"], ["drag-watch", "--seconds", "8s"],
+        ["dock-hover", "--seconds"], ["switcher-keys", "--seconds", "long"], ["settings-focus", "--dir", "/tmp/w", "--seconds", "x"],
+        ["window-watch", "--bundle-id", "com.a", "--dir", "/tmp/w", "--seconds", "x"],
+        ["accessibility-outline", "--pid", "42", "--depth", "deep"], ["desktop-snapshot", "--ignore-pid", "Finder"],
+        ["desktop-snapshot", "--compare-to"], ["command-tab", "--step"]
+    ])
+    func rejectsAnOptionalArgumentGivenWrong(arguments: [String]) {
+        #expect(throws: ProbeCommand.ArgumentError.self) {
+            try ProbeCommand.parse(["Glazier", "--probe"] + arguments + ["--out", "/tmp/a.json"])
+        }
     }
 }

@@ -17,7 +17,7 @@ scripts/build.sh --test >/dev/null
 mkdir -p build/probe
 OUT="$(pwd)/build/probe/drag-watch.json"
 rm -f "$OUT"
-echo "Building is done. Listening starts at the first beep, about three seconds from now, for ${1:-20} seconds."
+echo "Building is done. Listening starts at the first beep, a few seconds from now, for ${1:-20} seconds."
 open -n -g -W "build/test/Glazier.app" --args --probe drag-watch --seconds "${1:-20}" --out "$OUT"
 cat "$OUT"
 echo

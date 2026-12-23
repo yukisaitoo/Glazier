@@ -12,7 +12,7 @@ import Snapping
 /// It writes `snap probe:` lines to the log, so the engine's lines around each step can be counted.
 @MainActor
 enum SnapProbe {
-    typealias Frame = WindowMoveProbe.Frame
+    typealias Frame = WindowFrame
 
     struct Placement: Encodable {
         var requested: Frame
@@ -83,19 +83,19 @@ enum SnapProbe {
         result.secondsUntilTracked = waited
         result.visibleFrame = Frame(display.visibleFrame)
         result.frameBefore = Frame(before)
-        result.frontmostBefore = frontmostName()
+        result.frontmostBefore = SystemReading.frontmostApp()
         result.stackIndexBefore = stackIndex(of: windowID)
         result.single = await placeOnce(windowID, in: display.visibleFrame)
         result.burst = await placeFiveAtOnce(windowID, in: display.visibleFrame)
         result.layouts = await snapToEachLayout(windowID, in: display.visibleFrame)
-        result.frontmostAfter = frontmostName()
+        result.frontmostAfter = SystemReading.frontmostApp()
         result.stackIndexAfter = stackIndex(of: windowID)
         return result
     }
 
     /// The window is tracked from its app's first answer about it. Seconds waited, or nil after eight.
-    /// It then waits for the engine's first inventory, which starts a second after `start`, to be over, so that
-    /// the log around each step holds what the step caused and not the start-up.
+    /// It then waits for the engine's first inventory to be over, so that the log around each step holds what the step
+    /// caused and not the start-up.
     private static func waitUntilTracked(_ windowID: CGWindowID) async -> Double? {
         for step in 0..<80 {
             // The block does nothing: `act` is asked only whether the window has its element yet.
@@ -146,7 +146,7 @@ enum SnapProbe {
         placement.reported = reported.map(Frame.init)
         try? await Task.sleep(for: .milliseconds(500))
         log.info("snap probe: single ends")
-        placement.windowServer = windowServerFrame(of: windowID)
+        placement.windowServer = SystemReading.windowFrame(of: windowID).map(Frame.init)
         placement.model = Desktop.window(windowID)?.frame.map(Frame.init)
         placement.modelChanges = changes
         return placement
@@ -168,7 +168,7 @@ enum SnapProbe {
         try? await Task.sleep(for: .milliseconds(1000))
         log.info("snap probe: burst ends")
         burst.reported = reported
-        burst.windowServer = windowServerFrame(of: windowID)
+        burst.windowServer = SystemReading.windowFrame(of: windowID).map(Frame.init)
         burst.model = Desktop.window(windowID)?.frame.map(Frame.init)
         burst.modelChanges = changes
         burst.endedAtTheLastRequest = burst.windowServer == burst.requested.last
@@ -206,17 +206,12 @@ enum SnapProbe {
             if let outcome { snap.outcome = String(describing: outcome).components(separatedBy: "(").first ?? "" }
             if case .placed(let frame) = outcome { snap.reported = Frame(frame) }
             try? await Task.sleep(for: .milliseconds(300))
-            snap.windowServer = windowServerFrame(of: windowID)
+            snap.windowServer = SystemReading.windowFrame(of: windowID).map(Frame.init)
             snap.tookTheLayoutsFrame = snap.windowServer == snap.expected
-            snap.isOnItsDisplay = windowServerRect(of: windowID).map(visible.contains) ?? false
+            snap.isOnItsDisplay = SystemReading.windowFrame(of: windowID).map(visible.contains) ?? false
             snaps.append(snap)
         }
         return snaps
-    }
-
-    private static func frontmostName() -> String {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return "none" }
-        return "\(app.localizedName ?? "?") (\(app.processIdentifier))"
     }
 
     private static func stackIndex(of windowID: CGWindowID) -> Int? {
@@ -224,15 +219,6 @@ enum SnapProbe {
         let all = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
         return all.filter { ($0[kCGWindowLayer as String] as? Int) == 0 }
             .firstIndex { ($0[kCGWindowNumber as String] as? CGWindowID) == windowID }
-    }
-
-    private static func windowServerFrame(of windowID: CGWindowID) -> Frame? {
-        windowServerRect(of: windowID).map(Frame.init)
-    }
-
-    private static func windowServerRect(of windowID: CGWindowID) -> CGRect? {
-        let listed = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]] ?? []
-        return (listed.first?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
     }
 }
 #endif

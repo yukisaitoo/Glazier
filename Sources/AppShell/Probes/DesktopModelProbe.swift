@@ -49,11 +49,7 @@ enum DesktopModelProbe {
         }
         defer { clickTap.map(taps.remove) }
         if started {
-            await settle()
-            // A second inventory, as a feature would ask for one before it shows windows: it finds the tabs that
-            // the first look at their window came too early for.
-            Desktop.rescan()
-            try? await Task.sleep(for: .milliseconds(1500))
+            await settleWithTabs()
         }
         let waited = clock.now - began
         let windows = Desktop.windows, system = systemWindows()
@@ -67,9 +63,9 @@ enum DesktopModelProbe {
             model: windows.sorted { $0.focusRank < $1.focusRank }.map(describe), system: system)
     }
 
-    /// The full inventory starts a second after `start`, and windows on other Spaces come in after it. Done when
-    /// two seconds have gone by, no discovery is under way, and two looks a quarter of a second apart find the
-    /// same windows. Gives up after eight seconds.
+    /// Waits for the first inventory, windows on other Spaces included. Done when two seconds have gone by, no
+    /// discovery is under way, and two looks a quarter of a second apart find the same windows. Gives up after eight
+    /// seconds.
     static func settle() async {
         var previous: [DesktopWindow]?
         for look in 1...32 {
@@ -78,6 +74,14 @@ enum DesktopModelProbe {
             if look >= 8, !Desktop.isDiscovering, !now.isEmpty, now == previous { return }
             previous = now
         }
+    }
+
+    /// `settle`, then a second inventory, as a feature would ask for one before it shows windows: it finds the tabs
+    /// that the first look at their window came too early for.
+    static func settleWithTabs() async {
+        await settle()
+        Desktop.rescan()
+        try? await Task.sleep(for: .milliseconds(1500))
     }
 
     private static func describe(_ window: DesktopWindow) -> ModelWindow {

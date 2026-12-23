@@ -93,8 +93,8 @@ private final class Watch {
         let dock = DockTree.application(pid)
         guard let list = DockTree.iconList(of: dock) else { return result }
         result.listFound = true
-        result.iconsAtStart = DockTree.elements(list, kAXChildrenAttribute).count
-        result.listYAtStart = DockTree.frame(of: list).minY
+        result.iconsAtStart = ElementReader.elements(list, kAXChildrenAttribute).count
+        result.listYAtStart = (ElementReader.frame(of: list) ?? .zero).minY
         let watch = Watch(dock: dock, list: list, result: result)
         var created: AXObserver?
         let callback: AXObserverCallback = { _, element, _, context in
@@ -121,9 +121,10 @@ private final class Watch {
     private func notified(by element: AXUIElement) {
         guard result.notifications.count < Self.mostRecords else { return }
         let started = ProcessInfo.processInfo.systemUptime
-        var record = DockHoverProbe.Notification(seconds: now, roleOfTheElementHandedOver: DockTree.string(element, kAXRoleAttribute) ?? "")
-        record.item = DockTree.elements(list, kAXSelectedChildrenAttribute).first.map(DockTree.item)
-        record.listY = DockTree.frame(of: list).minY
+        var record = DockHoverProbe.Notification(
+            seconds: now, roleOfTheElementHandedOver: ElementReader.string(element, kAXRoleAttribute) ?? "")
+        record.item = ElementReader.elements(list, kAXSelectedChildrenAttribute).first.map(DockTree.item)
+        record.listY = (ElementReader.frame(of: list) ?? .zero).minY
         record.listIsStillTheOneWatched = DockTree.iconList(of: dock).map { CFEqual($0, list) } ?? false
         record.millisecondsToRead = (ProcessInfo.processInfo.systemUptime - started) * 1000
         // A pointer position from a new event has the same origin as an Accessibility frame: the main display's top left.
@@ -135,7 +136,7 @@ private final class Watch {
 
     /// Records the two fallbacks' answers when either has changed since the last tick.
     private func sample() {
-        let nowSelected = DockTree.elements(list, kAXSelectedChildrenAttribute).first.map(DockTree.item)
+        let nowSelected = ElementReader.elements(list, kAXSelectedChildrenAttribute).first.map(DockTree.item)
         if key(nowSelected) != selected, result.selectionChanges.count < Self.mostRecords {
             selected = key(nowSelected)
             result.selectionChanges.append(.init(seconds: now, item: nowSelected))

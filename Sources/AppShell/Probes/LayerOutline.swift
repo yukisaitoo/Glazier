@@ -37,6 +37,7 @@ enum LayerOutline {
         if let contents = layer.contents { notes.append("contentsAt=\(Unmanaged.passUnretained(contents as AnyObject).toOpaque())") }
         // A filter is a CAFilter or just its name as a string. A CAFilter answers nil for a key it does not have,
         // and a string throws an Objective-C exception, which would end the outline without a word.
+        // See docs/research/swiftui.md "A layer's filter can be a name instead of a CAFilter".
         for case let filter as NSObject in (layer.filters ?? []) + [layer.compositingFilter].compactMap(\.self) {
             guard filter.className == "CAFilter", let matrix = filter.value(forKey: "inputColorMatrix") else { continue }
             // A colour matrix is four rows of five numbers: red, green, blue and alpha, each with an offset.

@@ -28,7 +28,7 @@ enum SpaceNumberProbe {
     }
 
     static func run(capturePath: String) async -> Result {
-        var result = Result(frontmostBefore: frontmostApp)
+        var result = Result(frontmostBefore: SystemReading.frontmostApp())
         let box = SpaceNumberPanel(
             settings: SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true, showsNumber: true)
         )
@@ -43,6 +43,7 @@ enum SpaceNumberProbe {
         (result.level, result.isOnActiveSpace, result.isKey) = (window.level.rawValue, window.isOnActiveSpace, window.isKeyWindow)
         // The window server takes longer to list a new window than a number stays up, so the box is kept up the way
         // switches made one after another keep it up.
+        // See docs/research/live-testing.md "The window server needs a moment to list a new window".
         let keepingUp = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
@@ -69,12 +70,8 @@ enum SpaceNumberProbe {
         keepingUp.cancel()
         try? await Task.sleep(for: .seconds(SpaceNumberPolicy.showTime + SpaceNumberPolicy.fadeTime + 0.4))
         result.alphaAfterFade = window.alphaValue
-        result.frontmostAfter = frontmostApp
+        result.frontmostAfter = SystemReading.frontmostApp()
         return result
-    }
-
-    private static var frontmostApp: String {
-        NSWorkspace.shared.frontmostApplication?.localizedName ?? ""
     }
 }
 #endif

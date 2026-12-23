@@ -1,72 +1,61 @@
 #if DEBUG
 import AppKit
-import SettingsUI
-import Switcher
 
 @MainActor
 enum ProbeRunner {
     static func run(_ command: ProbeCommand) async {
-        switch command {
-        case .permissions(let request, let output):
+        let output = command.output
+        switch command.kind {
+        case .permissions(let request):
             write(await PermissionProbe.run(request: request), to: output)
-        case .desktopSnapshot(let earlier, let ignored, let output):
+        case .desktopSnapshot(let earlier, let ignored):
             write(DesktopSnapshotProbe.run(compareTo: earlier, ignoringProcesses: ignored.map { [$0] } ?? []), to: output)
-        case .accessibilityOutline(let pid, let depth, let output):
+        case .accessibilityOutline(let pid, let depth):
             write(AccessibilityOutlineProbe.run(pid: pid, depth: depth), to: output)
-        case .desktopModel(let output):
+        case .desktopModel:
             write(await DesktopModelProbe.run(), to: output)
-        case .doctor(let keyTap, let output):
+        case .doctor(let keyTap):
             write(await DoctorProbe.run(keyTap: keyTap), to: output)
-        case .dragWatch(let seconds, let output):
+        case .dragWatch(let seconds):
             write(await DragWatchProbe.run(seconds: seconds), to: output)
-        case .dockHover, .switcherList, .pictureTimes, .commandTab, .switcherKeys:
-            await runSwitcherProbe(command)
-        case .settingsWindow, .windowCaptures, .windowWatch, .settingsFocus, .spaceNumber, .windowMove, .snap:
-            await runWindowProbe(command)
+        case .switcher(let probe):
+            await run(probe, output: output)
+        case .window(let probe):
+            await run(probe, output: output)
         }
     }
 
-    /// The probes for the window switcher and the Dock.
-    private static func runSwitcherProbe(_ command: ProbeCommand) async {
-        switch command {
-        case .dockHover(let seconds, let output):
+    private static func run(_ probe: ProbeCommand.SwitcherProbe, output: String) async {
+        switch probe {
+        case .dockHover(let seconds):
             write(await DockHoverProbe.run(seconds: seconds), to: output)
-        case .switcherList(let output):
+        case .switcherList:
             write(await SwitcherListProbe.run(), to: output)
-        case .pictureTimes(let output):
+        case .pictureTimes:
             write(await PictureTimesProbe.run(), to: output)
-        case .commandTab(let step, let output):
+        case .commandTab(let step):
             await CommandTabProbe.run(step: step) { write($0, to: output) }
-        case .switcherKeys(let seconds, let output):
+        case .switcherKeys(let seconds):
             write(await SwitcherKeysProbe.run(seconds: seconds), to: output)
-        default:
-            break
         }
     }
 
-    /// The probes that put a window on screen or watch one.
-    private static func runWindowProbe(_ command: ProbeCommand) async {
-        switch command {
-        case .settingsWindow(let page, let output):
-            guard let known = SettingsPage(rawValue: page) else {
-                let pages = SettingsPage.allCases.map(\.rawValue).joined(separator: ", ")
-                return write(SettingsWindowProbe.Result(page: page, errors: ["unknown page, use one of: \(pages)"]), to: output)
-            }
-            write(await SettingsWindowProbe.run(page: known, capturePath: output + ".png"), to: output)
-        case .windowCaptures(let folder, let output):
+    private static func run(_ probe: ProbeCommand.WindowProbe, output: String) async {
+        switch probe {
+        case .settingsWindow(let page):
+            write(await SettingsWindowProbe.run(page: page, capturePath: output + ".png"), to: output)
+        case .windowCaptures(let folder):
             write(await SettingsWindowProbe.captureEveryPage(into: URL(fileURLWithPath: folder)), to: output)
-        case .windowWatch(let bundleID, let seconds, let folder, let output):
+        case .windowWatch(let bundleID, let seconds, let folder):
             write(await WindowWatchProbe.run(bundleID: bundleID, seconds: seconds, folder: URL(fileURLWithPath: folder)), to: output)
-        case .settingsFocus(let seconds, let folder, let output):
+        case .settingsFocus(let seconds, let folder):
             write(await SettingsFocusProbe.run(seconds: seconds, folder: URL(fileURLWithPath: folder)), to: output)
-        case .spaceNumber(let output):
+        case .spaceNumber:
             write(await SpaceNumberProbe.run(capturePath: output + ".png"), to: output)
-        case .windowMove(let pid, let output):
+        case .windowMove(let pid):
             write(await WindowMoveProbe.run(pid: pid, capturePath: output + ".png"), to: output)
-        case .snap(let windowID, let output):
+        case .snap(let windowID):
             write(await SnapProbe.run(windowID: windowID), to: output)
-        default:
-            break
         }
     }
 

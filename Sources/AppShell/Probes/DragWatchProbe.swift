@@ -5,14 +5,14 @@ import Input
 import Synchronization
 
 /// Listens to the left mouse button and to drags for a while, with window tracking running, and writes out for
-/// each press that moved the pointer what the model knew of the window under it and when. It answers what drag to
-/// snap needs to know before it is built: whether the event names its window, whether the model hears the
-/// window's moves while it is dragged, and how far behind the model is when the button comes up.
+/// each press that moved the pointer what the model knew of the window under it and when. It measures what drag to
+/// snap cannot rely on and what it reads instead: whether an event names its window, how far the model lags during a
+/// drag, and what one listing of the windows costs on the tap thread.
 /// It moves nothing, shows nothing and swallows no event: whoever runs it drags a window themselves.
 /// Run through `scripts/probe-drag-watch.sh`.
 @MainActor
 enum DragWatchProbe {
-    typealias Frame = WindowMoveProbe.Frame
+    typealias Frame = WindowFrame
 
     struct Drag: Encodable {
         /// The event's two fields that name a window, at mouse down.
@@ -82,8 +82,8 @@ enum DragWatchProbe {
     static func run(seconds: Int) async -> Result {
         var result = Result(seconds: seconds)
         result.started = Desktop.start()
-        // The first inventory starts a second after `start`.
-        try? await Task.sleep(for: .seconds(3))
+        guard result.started else { return result }
+        await DesktopModelProbe.settle()
         let samples = Samples()
         let taps = EventTapService()
         let tap = addTap(to: taps, samples: samples)
@@ -171,7 +171,7 @@ enum DragWatchProbe {
         }
         drag.longestGapBetweenModelUpdates = zip(press.updateTimes, press.updateTimes.dropFirst()).map { ($1 - $0) * 1000 }.max()
         let atUp = Desktop.window(press.windowID)?.frame
-        let server = windowServerFrame(of: press.windowID)
+        let server = SystemReading.windowFrame(of: press.windowID)
         drag.modelFrameAtMouseUp = atUp.map(Frame.init)
         drag.windowServerFrameAtMouseUp = server.map(Frame.init)
         drag.modelWasBehindAtMouseUp = atUp != server
@@ -180,7 +180,7 @@ enum DragWatchProbe {
             drag.originChanged = before.x != Double(server.minX) || before.y != Double(server.minY)
         }
         for _ in 0..<100 {
-            if let now = windowServerFrame(of: press.windowID), Desktop.window(press.windowID)?.frame == now {
+            if let now = SystemReading.windowFrame(of: press.windowID), Desktop.window(press.windowID)?.frame == now {
                 drag.millisecondsUntilModelCaughtUp = (ProcessInfo.processInfo.systemUptime - upAt) * 1000
                 break
             }
@@ -189,22 +189,10 @@ enum DragWatchProbe {
         return drag
     }
 
-    /// One round trip to the window server, on the calling thread. 0 when no ordinary window is at the point.
+    /// Reads the window list as `DragTracker` does, in one round trip on the calling thread. 0 when no ordinary window is
+    /// at the point.
     private nonisolated static func frontmostOrdinaryWindow(at point: CGPoint) -> UInt32 {
-        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-        let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
-        let hit = windows.first { window in
-            guard (window[kCGWindowLayer as String] as? Int) == 0,
-                let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })
-            else { return false }
-            return bounds.contains(point)
-        }
-        return hit?[kCGWindowNumber as String] as? UInt32 ?? 0
-    }
-
-    private static func windowServerFrame(of windowID: CGWindowID) -> CGRect? {
-        let listed = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]] ?? []
-        return (listed.first?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+        MissionControl.surfaces().first { $0.layer == 0 && $0.bounds?.contains(point) == true }?.windowID ?? 0
     }
 }
 #endif
