@@ -146,7 +146,7 @@ class Applications {
                 + "perWindowProbe=[\(backfillProbe.joined(separator: " "))] "
                 + "unplaced=\(stillUnplaced) wsPlaces=\(placedByWindowServer.sorted())" }
             DispatchQueue.main.async {
-                // apply the topology first (the reducer's snapshot must see the fresh Space⇄index map),
+                // apply the topology first (the reducer's snapshot must see the fresh visible Spaces),
                 // then the per-window backfill + regroup is the reducer's `.spacesSynced` branch.
                 // `queried` is `trackedWids` as captured ABOVE, before the off-main work: windows discovered
                 // while this pass ran were never asked about, and the reducer must not read our silence about
@@ -792,8 +792,6 @@ class Applications {
             if DockEvents.isDock(runningApp) {
                 DockEvents.observe(processIdentifier)
             }
-            // com.apple.universalcontrol always fails subscribeToNotification. We blacklist it to save resources on everyone's machines
-            guard bundleIdentifier != "com.apple.universalcontrol" else { return }
             // classify off-main (process & sysctl IPC), then create on main if it's a real app.
             // findOrCreate stays synchronous for the rarer AX-event new-pid path (it re-checks the list).
             // `thenMain`, so the verdict is recorded on the thread that owns the table.
@@ -900,8 +898,7 @@ class Applications {
             return nil
         }
         // Asked with the bundle id in hand, so a reused pid misses and is classified properly. The lookup
-        // above is a LaunchServices read AppKit already caches; what the refusal saves is the process and
-        // sysctl IPC below.
+        // above is a LaunchServices read AppKit already caches; what the refusal saves is the sysctl calls below.
         guard !ApplicationVerdictCache.refusalStillAnswers(refusedByDiscovery[pid],
                   bundleId: runningApp.bundleIdentifier, evidence: evidence) else { return nil }
         guard ApplicationDiscriminator.isActualApplication(pid, runningApp.bundleIdentifier, evidence: evidence) else {
