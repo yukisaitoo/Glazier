@@ -3,7 +3,7 @@ import Foundation
 /// Detects whether a window is a "phantom": present in macOS APIs (AX hands it back with a valid
 /// `CGWindowID`) but not something the app actually means to show the user — alpha=0 Outlook reminders,
 /// `orderOut:` / `show:false` Electron windows, WeChat/Teams hidden windows, etc. The pixel content may
-/// be absent, black, or anything; what matters is that AltTab shouldn't offer it as a switch target.
+/// be absent, black, or anything; what matters is that Glazier shouldn't offer it as a switch target.
 ///
 /// There are two phantom families, ordered out (`orderOut:` / `show:false`) and alpha 0, and the batched
 /// WindowServer query states each one as an exact fact: the ordered-in bit and the alpha. Those two facts

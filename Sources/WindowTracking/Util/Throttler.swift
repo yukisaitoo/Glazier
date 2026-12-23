@@ -21,7 +21,7 @@ class Throttler {
         }
     }
 
-    /// See `ThrottleSlot.reset`. For a throttle scoped to one switcher session rather than to AltTab's
+    /// See `ThrottleSlot.reset`. For a throttle scoped to one switcher session rather than to Glazier's
     /// lifetime.
     func reset() {
         dispatchPrecondition(condition: .onQueue(.main))

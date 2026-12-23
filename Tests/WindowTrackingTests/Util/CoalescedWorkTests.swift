@@ -3,111 +3,15 @@ import XCTest
 
 final class CoalescedWorkTests: XCTestCase {
     private final class Queue {
-        var now: UInt64 = 1_000_000_000
-        var jobs = [(deadline: UInt64, work: () -> Void)]()
+        var jobs = [() -> Void]()
 
-        func enqueue(_ delay: UInt64, _ work: @escaping () -> Void) {
-            jobs.append((now + delay, work))
+        func enqueue(_ work: @escaping () -> Void) {
+            jobs.append(work)
         }
 
         func runNext() {
-            let job = jobs.removeFirst()
-            now = max(now, job.deadline)
-            job.work()
+            jobs.removeFirst()()
         }
-    }
-
-    func testOverdueRepaintStillCoalescesUntilItsBlockRuns() {
-        let queue = Queue()
-        let coalescer = RepaintCoalescer(now: { queue.now }, enqueue: queue.enqueue)
-        var paints = 0
-        for _ in 0..<5 {
-            coalescer.request { paints += 1 }
-            queue.now += 25_000_000
-        }
-        XCTAssertEqual(queue.jobs.count, 1)
-        queue.runNext()
-        XCTAssertEqual(paints, 1)
-        XCTAssertTrue(queue.jobs.isEmpty)
-        coalescer.request { paints += 1 }
-        queue.runNext()
-        XCTAssertEqual(paints, 2)
-    }
-
-    func testReentrantRepaintWaitsForTheCompletedPaintsQuietPeriod() {
-        let queue = Queue()
-        let coalescer = RepaintCoalescer(now: { queue.now }, enqueue: queue.enqueue)
-        var paints = 0
-        coalescer.request {
-            paints += 1
-            coalescer.request { paints += 1 }
-            queue.now += 21_000_000
-        }
-        queue.runNext()
-        let quietEnds = queue.now + 84_000_000
-        queue.runNext()
-        XCTAssertEqual(paints, 1)
-        XCTAssertEqual(queue.jobs.count, 1)
-        XCTAssertEqual(queue.jobs.first?.deadline, quietEnds)
-        coalescer.request { XCTFail("A re-armed repaint still owns the pending block") }
-        XCTAssertEqual(queue.jobs.count, 1)
-        queue.runNext()
-        XCTAssertEqual(paints, 2)
-        XCTAssertTrue(queue.jobs.isEmpty)
-    }
-
-    func testWindowBurstSharesOneRepaint() {
-        let queue = Queue()
-        let coalescer = RepaintCoalescer(now: { queue.now }, enqueue: queue.enqueue)
-        var paints = 0
-        for _ in 0..<34 {
-            coalescer.request { paints += 1 }
-            queue.now += 400_000
-        }
-        XCTAssertEqual(queue.jobs.count, 1)
-        queue.runNext()
-        XCTAssertEqual(paints, 1)
-    }
-
-    func testRequestImmediatelyPaintsSynchronouslyAndSupersedesThePendingRepaint() {
-        let queue = Queue()
-        let coalescer = RepaintCoalescer(now: { queue.now }, enqueue: queue.enqueue)
-        var paints = 0
-        coalescer.request { queue.now += 50_000_000 }
-        queue.runNext()
-        coalescer.request { XCTFail("Attention superseded this structural repaint") }
-        coalescer.requestImmediately { paints += 1 }
-        XCTAssertEqual(paints, 1, "The immediate paint runs before the queued repaint's turn")
-        queue.runNext()
-        XCTAssertEqual(paints, 1)
-    }
-
-    func testCancelledTailCannotStealTheNextRepaintsSlot() {
-        let queue = Queue()
-        let coalescer = RepaintCoalescer(now: { queue.now }, enqueue: queue.enqueue)
-        var paints = 0
-        coalescer.request { XCTFail("Superseded repaint ran") }
-        coalescer.requestImmediately { paints += 1 }
-        coalescer.request { paints += 1 }
-        queue.runNext()
-        coalescer.request { XCTFail("The newer repaint must still own its slot") }
-        XCTAssertEqual(queue.jobs.count, 1)
-        queue.runNext()
-        XCTAssertEqual(paints, 2)
-    }
-
-    func testRequestDuringImmediatePaintWaitsForItsMeasuredCost() {
-        let queue = Queue()
-        let coalescer = RepaintCoalescer(now: { queue.now }, enqueue: queue.enqueue)
-        var paints = 0
-        coalescer.requestImmediately {
-            coalescer.request { paints += 1 }
-            queue.now += 50_000_000
-        }
-        queue.runNext()
-        XCTAssertEqual(paints, 0)
-        queue.runNext()
-        XCTAssertEqual(paints, 1)
     }
 
     func testSlowReadRetainsOneFollowUpAndAppliesEveryCompletedBatch() {
@@ -115,7 +19,7 @@ final class CoalescedWorkTests: XCTestCase {
         var batches = [Set<Int>]()
         var completions = [() -> Void]()
         var applied = 0
-        let coalescer = BatchCoalescer<Int>(enqueue: { queue.enqueue(0, $0) }) { batch, finish in
+        let coalescer = BatchCoalescer<Int>(enqueue: queue.enqueue) { batch, finish in
             batches.append(batch)
             completions.append {
                 applied += 1
@@ -149,7 +53,7 @@ final class CoalescedWorkTests: XCTestCase {
     func testSemanticEventInvalidatesOnlyItsWindowUntilTheFollowUpStarts() {
         let queue = Queue()
         var finishes = [() -> Void]()
-        let coalescer = BatchCoalescer<CGWindowID>(enqueue: { queue.enqueue(0, $0) }) { _, finish in
+        let coalescer = BatchCoalescer<CGWindowID>(enqueue: queue.enqueue) { _, finish in
             finishes.append(finish)
         }
         coalescer.request([1, 2])
@@ -171,7 +75,7 @@ final class CoalescedWorkTests: XCTestCase {
             var state = visibilityState(initiallyVisible)
             var complete: (() -> Void)?
             var coalescer: BatchCoalescer<CGWindowID>!
-            coalescer = BatchCoalescer(enqueue: { queue.enqueue(0, $0) }) { _, finish in
+            coalescer = BatchCoalescer(enqueue: queue.enqueue) { _, finish in
                 let snapshot = WsWindowSnapshot(wid: 1, position: .zero, size: CGSize(width: 800, height: 600),
                     isFullscreen: false, isVisible: initiallyVisible)
                 complete = {
@@ -212,7 +116,7 @@ final class CoalescedWorkTests: XCTestCase {
 
     func testEmptyRequestSchedulesNothing() {
         let queue = Queue()
-        let coalescer = BatchCoalescer<Int>(enqueue: { queue.enqueue(0, $0) }) { _, _ in }
+        let coalescer = BatchCoalescer<Int>(enqueue: queue.enqueue) { _, _ in }
         coalescer.request([])
         XCTAssertTrue(queue.jobs.isEmpty)
     }
@@ -221,7 +125,7 @@ final class CoalescedWorkTests: XCTestCase {
         let queue = Queue()
         var coalescer: BatchCoalescer<Int>!
         var batches = [Set<Int>]()
-        coalescer = BatchCoalescer(enqueue: { queue.enqueue(0, $0) }) { batch, finish in
+        coalescer = BatchCoalescer(enqueue: queue.enqueue) { batch, finish in
             batches.append(batch)
             if batches.count == 1 { coalescer.request([2]) }
             finish()

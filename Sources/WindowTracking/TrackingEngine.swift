@@ -2,7 +2,11 @@ import Cocoa
 import PrivateAPI
 
 /// The engine's front door, and the only public thing in this module. Everything is on the main thread, where
-/// the engine keeps its state, except the two members for the click tap.
+/// the engine keeps its state, except the members marked `nonisolated` and the calls on a `WindowElement`, which
+/// must be made off it.
+///
+/// What a caller may rely on is said once, on the matching member of `DesktopModel`: `Desktop`, `DesktopWindow` and
+/// the types beside them. A comment here adds what only the engine knows.
 @MainActor
 public enum TrackingEngine {
     /// One tracked window, as values. An app with no window has no record. Neither has a window the engine holds
@@ -12,68 +16,47 @@ public enum TrackingEngine {
         public let windowID: CGWindowID
         public let processID: pid_t
         public let bundleIdentifier: String?
-        /// The app's name as the Dock shows it, in the user's language.
         public let appName: String?
         public let title: String
-        /// Origin at the top left of the main display, as Accessibility and the window server report it.
         public let frame: CGRect?
         public let spaceIDs: [UInt64]
         public let isMinimized: Bool
         public let isFullscreen: Bool
         public let isOfHiddenApp: Bool
-        /// A tab that is not the one its window shows. macOS keeps such a tab as a window of its own.
         public let isInactiveTab: Bool
-        /// 0 for the window focused last, counting up.
         public let focusRank: Int
-        /// Counts up with each window the engine comes to know, so the older of two windows has the lower number.
         public let creationOrder: Int
-        /// Every window of the tab group this one belongs to, itself included. Empty for a window with no tabs.
         public let tabSiblingIDs: [CGWindowID]
-        /// The commands the window's own title bar offers a button for, or would take without one.
         public let offeredCommands: Set<WindowCommand>
-        /// The text of the red badge on the app's Dock icon, as `refreshDockBadges` last read it.
         public let dockBadge: String?
     }
 
-    /// What the three buttons of a window's title bar do.
     public enum WindowCommand: Sendable, CaseIterable {
         case close
-        /// Into the Dock, or back out of it.
         case toggleMinimized
         case toggleFullScreen
     }
 
     public struct SpacesRecord: Sendable, Equatable {
-        /// The Space of the display that has the menu bar focus.
         public let current: UInt64
-        /// The Space each display is showing.
         public let visible: [UInt64]
-        /// Every Space, in the order Mission Control shows them, display after display.
         public let all: [UInt64]
     }
 
     public enum Change: Sendable, Equatable {
-        /// Windows appeared, went, moved, changed Space or changed state.
         case windows
-        /// The focused window or the frontmost app changed.
         case focus
-        /// A new picture of this window is there to be read with `picture(of:)`.
         case picture(CGWindowID)
-        /// The pointer went onto an icon of the Dock, or off one. Only announced while `watchesDockHover` is set.
         case dockHover
     }
 
-    /// The icon of a running app in the Dock, with the pointer on it.
     public struct DockHover: Sendable, Equatable {
         public let processID: pid_t
         public let bundleIdentifier: String?
-        /// Origin at the top left of the main display.
         public let iconFrame: CGRect
-        /// The Dock's whole row of icons, in the same coordinates.
         public let listFrame: CGRect
     }
 
-    /// A window as it last looked. Not `Sendable`: it is made and used on the main thread.
     public struct Picture {
         let contents: CALayerContents
         /// What a layer takes as its contents: an image, or a surface. The surface belongs to a pixel buffer that
@@ -84,8 +67,6 @@ public enum TrackingEngine {
             case .pixelBuffer(let buffer): return buffer.flatMap { CVPixelBufferGetIOSurface($0)?.takeUnretainedValue() }
             }
         }
-        /// The size, in points, of the screen area the picture shows. A sheet that hangs past its window makes
-        /// that area larger than the window.
         public let size: CGSize
     }
 
@@ -111,7 +92,7 @@ public enum TrackingEngine {
         }
         TrackingHooks.pictureArrived = { windowID in MainActor.assumeIsolated { onChange(.picture(windowID)) } }
         TrackingHooks.dockHoverChanged = { MainActor.assumeIsolated { onChange(.dockHover) } }
-        TrackingHooks.focusedWindowChanged = { _, _ in MainActor.assumeIsolated { onChange(.focus) } }
+        TrackingHooks.focusedWindowChanged = { MainActor.assumeIsolated { onChange(.focus) } }
         BackgroundWork.start()
         AXUIElement.setGlobalTimeout()
         WindowServerEvents.observe()
@@ -135,16 +116,13 @@ public enum TrackingEngine {
         WindowServerEvents.spaceSwitchPosted()
     }
 
-    /// Reads the current Space and the Space list again now, on the main thread. Does nothing before `start`.
     public static func rereadSpaces() {
         guard isStarted else { return }
         Spaces.refresh()
     }
 
-    /// Whether the first inventory, or the look at a window it found, is still under way.
     public static var isDiscovering: Bool { WindowSurfaceInventory.isDiscoveryPending }
 
-    /// Asks for a full inventory now. At most one runs per second.
     public static func rescan() { Applications.manuallyRefreshAllWindows() }
 
     public static func windows() -> [WindowRecord] {
@@ -175,12 +153,8 @@ public enum TrackingEngine {
         return commands
     }
 
-    /// Asks a tracked window's app to close it, to put it in the Dock or take it out, or to make it full screen or
-    /// not. The calls that wait on the app are made off the main thread, each once, at most two per app at a
-    /// time. A window in full screen leaves it first and is closed or minimised a second later. The system
-    /// beeps for a window that cannot take the command: one whose app has not answered for it yet, or a tab
-    /// that is not showing, for the two toggles. Nothing is changed here: the list follows when macOS says
-    /// the window has changed. False, with nothing done, when the window is not tracked.
+    /// The calls that wait on the app are made off the main thread, each once, at most two per app at a time.
+    /// Nothing is changed here: the list follows when macOS says the window has changed.
     @discardableResult
     public static func perform(_ command: WindowCommand, on windowID: CGWindowID) -> Bool {
         guard let window = Windows.byWindowId[windowID] else { return false }
@@ -202,12 +176,8 @@ public enum TrackingEngine {
         if WindowServerEvents.inSpaceTransition { Spaces.refresh() }
     }
 
-    /// False only until the first app has been in front, just after login. It stays true when the front app quits
-    /// and nothing takes its place, so that a list then starts on the window used last.
     public static var hasFrontmostApp: Bool { Applications.frontmostPid != nil }
 
-    /// The bundle ID of the app in front, read when a `.focus` change has been announced. Nil when no app is in
-    /// front, when it has no bundle ID, or before `start`.
     public static func frontAppBundleID() -> String? {
         guard let pid = Applications.frontmostPid else { return nil }
         return Applications.list.first { $0.pid == pid }?.bundleIdentifier
@@ -223,7 +193,6 @@ public enum TrackingEngine {
     }
 
     public struct FrameAndRoles: Sendable {
-        /// Origin at the top left of the main display.
         public let frame: CGRect
         public let role: String?
         public let subrole: String?
@@ -241,7 +210,6 @@ public enum TrackingEngine {
         let element: AXUIElement
         public let processID: pid_t
 
-        /// Origin at the top left of the main display.
         public func frame() -> Answer<CGRect> {
             Self.answer {
                 let read = try element.attributes([kAXPositionAttribute, kAXSizeAttribute], pid: processID)
@@ -250,7 +218,6 @@ public enum TrackingEngine {
             }
         }
 
-        /// The frame with the role and the subrole, in one round trip.
         public func frameAndRoles() -> Answer<FrameAndRoles> {
             Self.answer {
                 let keys = [kAXPositionAttribute, kAXSizeAttribute, kAXRoleAttribute, kAXSubroleAttribute]
@@ -260,7 +227,6 @@ public enum TrackingEngine {
             }
         }
 
-        /// Whether the app says the size can be set.
         public func isResizable() -> Answer<Bool> {
             AXUIElement.onCorrectThread(pid: processID) {
                 var settable = DarwinBoolean(false)
@@ -272,8 +238,8 @@ public enum TrackingEngine {
             }
         }
 
-        /// The smallest size the window takes, from `AXMinSize` or else `AXMinimumSize`. Neither is in Apple's
-        /// list of attributes, and most apps answer neither.
+        /// From `AXMinSize` or else `AXMinimumSize`. Neither is in Apple's list of attributes. See
+        /// docs/research/accessibility.md "A window's minimum size is read from two attributes that are not standard".
         public func minimumSize() -> Answer<CGSize> {
             for key in ["AXMinSize", "AXMinimumSize"] {
                 switch copy(key, from: element) {
@@ -290,7 +256,6 @@ public enum TrackingEngine {
             return .refused
         }
 
-        /// The app's `AXEnhancedUserInterface` flag, which assistive apps switch on.
         public func enhancedUserInterface() -> Answer<Bool> {
             switch copy(Self.enhancedUserInterfaceKey, from: AXUIElementCreateApplication(processID)) {
             case .value(let value): return (value as? Bool).map { .value($0) } ?? .refused
@@ -341,10 +306,8 @@ public enum TrackingEngine {
         }
     }
 
-    /// Runs `body` off the main thread with the element of a tracked window. One block runs at a time per window,
-    /// a newer block replaces one that is still waiting, and at most three run per app. The block runs once:
-    /// `AxCallScheduler` only runs a block again when it throws, and `body` cannot.
-    /// False, with `body` never run, when the window is not tracked or its app has not yet answered for it.
+    /// At most three blocks run per app. A block runs once: `AxCallScheduler` only runs one again when it throws, and
+    /// `body` cannot.
     @discardableResult
     public static func act(on windowID: CGWindowID, _ body: @escaping @Sendable (WindowElement) -> Void) -> Bool {
         guard let window = Windows.byWindowId[windowID], let element = window.axUiElement else { return false }
@@ -354,11 +317,7 @@ public enum TrackingEngine {
         return true
     }
 
-    /// Brings a tracked window forward and gives it the keyboard: its app comes to the front, the window is raised,
-    /// and macOS goes to the window's Space if it is on another. Nothing here waits on the window's app: the
-    /// calls that do are made off the main thread. `onFronted` runs on the main thread once the app has been asked
-    /// to come forward. It is not called for a window that could not be focused.
-    /// False, with nothing done, when the window is not tracked.
+    /// Nothing here waits on the window's app: the calls that do are made off the main thread.
     @discardableResult
     public static func focus(_ windowID: CGWindowID, onFronted: @escaping @MainActor () -> Void = {}) -> Bool {
         guard let window = Windows.byWindowId[windowID] else { return false }
@@ -366,23 +325,18 @@ public enum TrackingEngine {
         return true
     }
 
-    /// Whether windows may be captured: the app holds Screen Recording. While false nothing is asked of
-    /// ScreenCaptureKit, which would answer a process without the grant by showing the system's prompt.
     public static var capturesPictures: Bool {
         get { WindowThumbnails.isPermitted }
         set { WindowThumbnails.isPermitted = newValue }
     }
 
-    /// The largest size, in pixels, at which any picture is shown. No capture is taken larger, and none is
-    /// taken at all while this is zero.
     public static var pictureMaxPixelSize: CGSize {
         get { WindowThumbnails.maxPixelSize.withLock { $0 } }
         set { WindowThumbnails.maxPixelSize.withLock { $0 = newValue } }
     }
 
-    /// Whether a UI that shows pictures is on screen. While it is, every change to a window captures it again.
-    /// While it is not, only a focus change, a new window and a settled Space switch do, and captures asked for
-    /// with `capturePictures` that have not yet been sent are dropped.
+    /// Whether a UI that shows pictures is on screen. While it is not, captures asked for with `capturePictures`
+    /// that have not yet been sent are dropped.
     public static var isPictureUiOpen: Bool {
         get { WindowThumbnails.isUiOpen }
         set {
@@ -393,16 +347,14 @@ public enum TrackingEngine {
         }
     }
 
-    /// Whether the Dock is asked to tell of the pointer coming onto and leaving its icons. While set, the
-    /// subscription is checked again whenever the Dock may have rebuilt its row of icons, which makes the old one
-    /// go silent: at wake, on a change of the screens, and each time another app comes to the front.
+    /// While set, the subscription is checked again whenever the Dock may have rebuilt its row of icons
+    /// (`DockEvents.dockMayHaveRebuiltList`).
     public static var watchesDockHover: Bool {
         get { DockEvents.watchesHover }
         set { DockEvents.watchesHover = newValue }
     }
 
-    /// Asks the Dock, off the main thread, which icon the pointer is on. `completion` runs on the main thread:
-    /// with nil when the pointer is on no icon of a running app the engine knows, or the Dock did not answer.
+    /// Nil also for a running app the engine does not know.
     public static func readDockHover(_ completion: @escaping @MainActor (DockHover?) -> Void) {
         DockEvents.readHoveredItem { item in
             MainActor.assumeIsolated {
@@ -414,8 +366,6 @@ public enum TrackingEngine {
         }
     }
 
-    /// Reads the red badges off the Dock's icons again, off the main thread and at most once a second. A
-    /// `.windows` change follows when one has changed. Call it while something shows badges.
     public static func refreshDockBadges() {
         guard isStarted else { return }
         Applications.refreshBadgesAsync()
@@ -427,19 +377,12 @@ public enum TrackingEngine {
         return Picture(contents: contents, size: area.size)
     }
 
-    /// Asks for a fresh picture of each of these windows, for a UI that is opening: in the order given, those in
-    /// `prioritized` first. Each lands as a `.picture` change. Returns the windows a capture was sent for, which
-    /// leaves out one that is being drawn back out of the Dock, and is empty without Screen Recording or with
-    /// the screen locked.
     @discardableResult
     public static func capturePictures(_ windowIDs: [CGWindowID], prioritized: Set<CGWindowID>) -> Set<CGWindowID> {
         WindowThumbnails.refreshAsync(
             windowIDs.compactMap { Windows.byWindowId[$0] }, .refreshOnlyThumbnailsAfterShowUi, prioritizedIds: prioritized)
     }
 
-    /// Call on the way out of the process, from any thread. No capture is sent from now on, and the call waits,
-    /// at most five seconds, for the ones macOS has not answered: macOS shows a Screen Recording dialog for a
-    /// capture that is still out when its process dies.
     public nonisolated static func finishCaptures() {
         ActiveWindowCaptures.beginTermination()
         let deadline = Date().addingTimeInterval(5)
@@ -450,9 +393,7 @@ public enum TrackingEngine {
         SpacesRecord(current: Spaces.currentSpaceId, visible: Spaces.visibleSpaces, all: Spaces.idsAndIndexes.map { $0.0 })
     }
 
-    /// The events `handleClickEvent` wants, from a listen-only tap at `.cgAnnotatedSessionEventTap`.
     public nonisolated static var clickEvents: CGEventMask { WindowAttentionEvents.eventsOfInterest }
 
-    /// Takes one event of the click tap, on the tap's thread. It names the window a click is about to activate.
     public nonisolated static func handleClickEvent(_ event: CGEvent) { WindowAttentionEvents.handle(event) }
 }

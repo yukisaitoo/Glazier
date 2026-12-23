@@ -27,7 +27,7 @@ struct TabReadCandidate: Equatable {
 }
 
 /// **Which windows pay for a tab read on a given switcher show.** The tab read is the most expensive thing
-/// AltTab asks of other processes, and everything that changes a tab group already announces itself, so the
+/// Glazier asks of other processes, and everything that changes a tab group already announces itself, so the
 /// per-show read is a backstop: owed when something structural happened, when nothing is known yet, or by a
 /// slow rolling sweep. The cost, the rules and what is deliberately not a rule are in `TabReadPolicySpecs.md`.
 enum TabReadPolicy {

@@ -74,7 +74,9 @@ class WindowAttentionEvents {
     /// event is dropped and nothing is stamped.
     private static func decode(_ event: CGEvent) {
         let length = event.getIntegerValueField(Fields.recordLength)
-        guard length == expectedRecordLength else { return }
+        guard length == expectedRecordLength else {
+            return Logger.warning { "attention tap: dropped an event of record length \(length), expected \(expectedRecordLength)" }
+        }
         let subtype = Int(event.getIntegerValueField(Fields.subtype))
         guard let kind = AttentionSubtype(rawValue: subtype) else {
             return Logger.debug { "attention tap: unhandled subtype \(subtype)" }
@@ -86,7 +88,7 @@ class WindowAttentionEvents {
     }
 
     private static func deliver(_ kind: AttentionSubtype, pid: pid_t, wid: CGWindowID) {
-        // AltTab's own panels take no attention: the switcher appearing is not the user going somewhere.
+        // Glazier's own panels take no attention: the switcher appearing is not the user going somewhere.
         guard pid != AXUIElement.currentProcessPid else { return }
         switch kind {
         case .clickActivate, .clickReactivate, .commandBacktick:

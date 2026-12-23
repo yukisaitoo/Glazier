@@ -487,7 +487,7 @@ class Applications {
     ///
     /// **Only for a window with no element**, deliberately. Adopting on every focus change would rebind a
     /// perfectly good element on the hot path and pay the role read below every time, for nothing: a window
-    /// AltTab already resolved keeps its element when it moves to another Space. Staleness has its own repair
+    /// Glazier already resolved keeps its element when it moves to another Space. Staleness has its own repair
     /// (`Window.raiseHealingStaleElement`).
     ///
     /// **The role read is not optional.** `_AXUIElementGetWindow` answers with the CONTAINING window's id for
@@ -698,7 +698,7 @@ class Applications {
     /// same path a read would take. Without it the title is only as fresh as the last order event or switcher
     /// show — the staleness `matchSiblings` sees when it compares fresh AX tab titles against model window
     /// titles.
-    /// Throttled separately because its rate is chosen by the observed app, not by AltTab's own reads.
+    /// Throttled separately because its rate is chosen by the observed app, not by Glazier's own reads.
     static func applyObservedTitle(wid: CGWindowID, title: String?, axTitleIsEmpty: Bool) {
         titleThrottler.throttleOrProceed(key: "\(wid)-title") {
             guard let window = Windows.byWindowId[wid] else { return }

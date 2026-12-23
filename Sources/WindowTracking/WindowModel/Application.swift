@@ -46,7 +46,7 @@ class Application: NSObject {
         executableURL = runningApplication.executableURL
         debugId = "(pid:\(state.pid) \(state.bundleIdentifier ?? bundleURL?.absoluteString ?? executableURL?.absoluteString ?? state.localizedName))"
         super.init()
-        // debug, not info: this fires for EVERY running process AltTab tracks, ~50 at launch, mostly daemons
+        // debug, not info: this fires for EVERY running process Glazier tracks, ~50 at launch, mostly daemons
         // and agents that can never appear in the switcher (PowerChime, loginwindow, AXVisualSupportAgent…).
         // `RunningApplicationsEvents` logs launches and quits.
         Logger.debug { self.debugId }
@@ -73,7 +73,7 @@ class Application: NSObject {
 
     /// Observing an `NSRunningApplication` property makes AppKit subscribe to a LaunchServices notification callback,
     /// and when that subscription fails AppKit raises NSInternalInconsistencyException ("Failed to register for
-    /// runningApplicationNotificationCallback") instead of returning, which would terminate AltTab from `init`, so
+    /// runningApplicationNotificationCallback") instead of returning, which would terminate Glazier from `init`, so
     /// registration runs inside an ObjC try/catch. Losing an observer only costs the mirror's freshness: the value
     /// seeded above stands, and `RunningApplicationsEvents` still sees launches and quits.
     private func observeMirror<Value>(_ keyPath: KeyPath<NSRunningApplication, Value>,

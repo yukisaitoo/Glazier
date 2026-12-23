@@ -34,7 +34,7 @@ class Windows {
 
     /// **The startup guess, re-made as windows turn up.**
     ///
-    /// AltTab launches into a desktop it did not watch being built, so it has no focus history and has to
+    /// Glazier launches into a desktop it did not watch being built, so it has no focus history and has to
     /// guess; screen stacking is that guess. It is re-made per discovery rather than once on a timer: the
     /// startup inventory is asynchronous (measured 2026-08-25: it lands ~280ms after a one-second timer), so a
     /// single early guess ranks an empty model. It is never made on the first summon either: its answer lands
@@ -49,7 +49,7 @@ class Windows {
         startupOrderIsAGuess = false
     }
 
-    /// Seeds the MRU from window z-order (top-most first) for the windows AltTab never saw focused. The
+    /// Seeds the MRU from window z-order (top-most first) for the windows Glazier never saw focused. The
     /// reducer's `.zOrderRead` branch writes it into the `focusedAt` tiebreak only — a real focus is
     /// knowledge, stacking is a guess. The query BLOCKS, hence the off-main scheduler; an answer
     /// landing after the first summon is discarded by the `startupOrderIsAGuess` re-check.
@@ -141,7 +141,7 @@ class Windows {
     /// **A window exact attention evidence named before ordinary discovery completed.** The WindowServer row
     /// supplies physical state while AX acquisition catches up.
     ///
-    /// **Only for a window a click, AltTab, or an app focus notification named.** Not for every unresolved
+    /// **Only for a window a click, Glazier, or an app focus notification named.** Not for every unresolved
     /// WindowServer row: a healthy app fails to resolve a wid constantly, because a background native tab
     /// exposes no AX window element at all, and tracking those makes them look already-tracked to the
     /// inactive-tab brute force, which then never goes looking for them (a tab group comes back with one
@@ -185,7 +185,7 @@ class Windows {
         return window
     }
 
-    /// AltTab's own popovers read level 0 for the first frames of their show, before AppKit raises them to the
+    /// Glazier's own popovers read level 0 for the first frames of their show, before AppKit raises them to the
     /// status bar level, and attention can name them in that gap; admitting one would leave a closed popover
     /// in the list for seconds. AppKit answers for our own surfaces directly: only a titled one is a window.
     private static func isOwnUntitledSurface(_ raw: WsRawWindow) -> Bool {
@@ -238,7 +238,7 @@ class Windows {
     }
 
     /// Exact attention named this window, so it is shown on that evidence rather than waiting for AX
-    /// acquisition. This covers a click, AltTab's own target, and the app's focus notification. Admission
+    /// acquisition. This covers a click, Glazier's own target, and the app's focus notification. Admission
     /// only: it does not move the window order.
     static func promoteAttentionEvidence(_ wid: CGWindowID) {
         let representativeWid = WindowSurfaceInventory.representativeWid(wid)

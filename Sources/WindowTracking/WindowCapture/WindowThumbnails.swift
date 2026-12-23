@@ -52,8 +52,8 @@ enum WindowThumbnails {
 
     /// Windows whose restore animation is still running. Nothing captures them until it ends.
     private static var restoringWids = Set<CGWindowID>()
-    /// How long the OS takes to draw a window back out of the Dock. Measured on macOS 26 (and unchanged for
-    /// as long as the genie has existed): the WindowServer's minimized tag clears ~644ms after the order-in
+    /// How long the OS takes to draw a window back out of the Dock. Measured on macOS 26
+    /// (`WindowEventReducerMinimizeSpecs.md`): the WindowServer's minimized tag clears ~644ms after the order-in
     /// that starts the animation. Rounded up, since capturing a beat late costs nothing and capturing a beat
     /// early costs the frame.
     private static let restoreAnimationDuration = 0.7

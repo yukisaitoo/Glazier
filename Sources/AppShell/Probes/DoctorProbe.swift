@@ -75,8 +75,7 @@ enum DoctorProbe {
         guard let number = ordinary?[kCGWindowNumber as String] as? Int else {
             return Check(name: name, passed: false, detail: "no window on screen")
         }
-        // 7 means every kind of Space.
-        let spaces = CGSCopySpacesForWindows(connection, 7, [number] as CFArray) as? [UInt64] ?? []
+        let spaces = CGSCopySpacesForWindows(connection, Int32(kCGSAllSpacesMask), [number] as CFArray) as? [UInt64] ?? []
         return Check(name: name, passed: !spaces.isEmpty && listed.isSuperset(of: spaces), detail: "window \(number) is on \(spaces)")
     }
 

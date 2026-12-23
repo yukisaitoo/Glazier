@@ -1,5 +1,4 @@
 import Foundation
-import PrivateAPI
 
 /// Executor for outgoing AX calls. Two jobs, on purpose nothing else:
 ///   1. don't explode threads — calls run on bounded pools (a blocked AX call ties a worker for the 1s

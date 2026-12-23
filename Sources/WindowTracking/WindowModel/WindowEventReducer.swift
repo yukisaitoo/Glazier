@@ -946,7 +946,7 @@ enum WindowEventReducer {
     /// macOS emits alongside it fire once per on-Space window, which is a set rather than an answer, so which
     /// window the user landed on can only come from the app. `AttentionModel` reuses that app's last answer,
     /// or requests one bounded `kAXFocusedWindow` read when it has no answer yet — unless an answer is
-    /// already on its way because AltTab asked this app for the switch, and then it waits for that one.
+    /// already on its way because Glazier asked this app for the switch, and then it waits for that one.
     private static func appActivated(_ state: inout TrackedWindowState, pid: pid_t, now: TimeInterval) -> [ReducerEffect] {
         state.frontmostPid = pid
         guard let changed = state.noteWindowlessFocus(pid, at: now) else { return [] }
@@ -1216,7 +1216,7 @@ enum WindowEventReducer {
                                               into effects: inout [ReducerEffect]) {
         let queriedSpaceIds = spaceMembership.spaceIds
         // Seed the ordered-in bit from the same WindowServer row this discovery was discriminated on.
-        // Without it the bit is false for every window that was already open when AltTab launched — no
+        // Without it the bit is false for every window that was already open when Glazier launched — no
         // order event ever fires for those — so tab-grouping's "an on-screen window is nobody's
         // background tab" rule would be unarmed exactly at cold start, which is when a whole desktop of
         // same-frame windows is discovered at once. Forced false for a tab we already know is in the

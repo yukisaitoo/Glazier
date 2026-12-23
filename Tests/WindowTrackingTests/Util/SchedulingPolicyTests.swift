@@ -88,40 +88,7 @@ final class SchedulingPolicyTests: XCTestCase {
         XCTAssertNil(slot.takeTail(nowNs: 200, generation: abandoned))
     }
 
-    // MARK: - B. RepaintCoalescingPolicy
-
-    func testRepaintLoneRequestWaitsOneFrame() {
-        // nothing painted yet, so no floor: the trailing edge is one frame out, never sooner
-        XCTAssertEqual(RepaintCoalescingPolicy.delayNs(nowNs: 1_000_000_000, notBeforeNs: 0), 16_000_000)
-    }
-
-    func testRepaintWaitsOutAFloorLeftByThePreviousPaint() {
-        // the previous paint's quiet ends 50ms out, which is further than one frame
-        XCTAssertEqual(RepaintCoalescingPolicy.delayNs(nowNs: 1_000_000_000, notBeforeNs: 1_050_000_000), 50_000_000)
-    }
-
-    func testRepaintFloorInsideOneFrameStillWaitsAFullFrame() {
-        // a floor only 5ms out must not pull the paint in ahead of the burst-merging window
-        XCTAssertEqual(RepaintCoalescingPolicy.delayNs(nowNs: 1_000_000_000, notBeforeNs: 1_005_000_000), 16_000_000)
-    }
-
-    func testRepaintQuietIsFourTimesTheMeasuredCost() {
-        // 21ms is a 35-tile paint, measured: it buys 84ms of quiet, i.e. repaints own at most a fifth of main
-        XCTAssertEqual(RepaintCoalescingPolicy.quietAfterNs(paintCostNs: 21_000_000), 84_000_000)
-    }
-
-    func testRepaintQuietFloorsAtOneFrame() {
-        // a 1ms paint would buy 4ms, which is less than a frame and would let the next one land in the same one
-        XCTAssertEqual(RepaintCoalescingPolicy.quietAfterNs(paintCostNs: 1_000_000), 16_000_000)
-        XCTAssertEqual(RepaintCoalescingPolicy.quietAfterNs(paintCostNs: 0), 16_000_000)
-    }
-
-    func testRepaintQuietCapsSoAPathologicalPaintCannotStarveTheSwitcher() {
-        // the 517ms paint seen in a capture would otherwise buy two full seconds of silence
-        XCTAssertEqual(RepaintCoalescingPolicy.quietAfterNs(paintCostNs: 517_000_000), 200_000_000)
-    }
-
-    // MARK: - C. RetryPolicy
+    // MARK: - B. RetryPolicy
 
     func testRetryBackoffSequence() {
         XCTAssertEqual(RetryPolicy.backoffDelayNs(retryCount: 0), 200_000_000)
@@ -169,7 +136,7 @@ final class SchedulingPolicyTests: XCTestCase {
         XCTAssertEqual(step(120_000_000_000), .giveUp)
     }
 
-    // MARK: - D. InFlightCap
+    // MARK: - C. InFlightCap
 
     func testInFlightCapParksPastTheLimitPerOwnerAndHandsOutInArrivalOrder() {
         var cap = InFlightCap<Int, String>(limit: 2)
@@ -199,7 +166,7 @@ final class SchedulingPolicyTests: XCTestCase {
         XCTAssertFalse(cap.admit("over", for: 1))
     }
 
-    // MARK: - E. AxCallBook
+    // MARK: - D. AxCallBook
 
     func testAKeyRunsOneCallAndKeepsOnlyTheLatestRequestBehindIt() {
         var book = AxCallBook<String>()
@@ -313,7 +280,7 @@ final class SchedulingPolicyTests: XCTestCase {
         XCTAssertEqual(book.request("dock-hover", "again", pid: 3)?.call, "again")
     }
 
-    // MARK: - F. InactiveTabScanPolicy
+    // MARK: - E. InactiveTabScanPolicy
 
     /// An attempt that adopted NOTHING must be retryable (see `InactiveTabScanPolicy`).
     func testFruitlessScanIsRetriedOnTheSameSituation() {
@@ -381,7 +348,7 @@ final class SchedulingPolicyTests: XCTestCase {
         XCTAssertEqual(AxTraversalPolicy.scanStart(cursor: cursor, lowestKnownId: 31130), 27130)
     }
 
-    // MARK: - G. SurfaceAcquisitionPolicy
+    // MARK: - F. SurfaceAcquisitionPolicy
 
     /// An app's oldest window can sit below every window we know (Firefox: window root at id 43, the known
     /// window's element near 14413), so the first and third attempts still walk from 0 and reach it (see
@@ -457,7 +424,7 @@ final class SchedulingPolicyTests: XCTestCase {
         XCTAssertFalse(SurfaceAcquisitionPolicy.hasGivenUp(attempts: afterReset))
     }
 
-    // MARK: - H. AX traversal bounds
+    // MARK: - G. AX traversal bounds
 
     func testTraversalReachesHighIdsWhileTimeRemains() {
         var elapsed = 0.0
@@ -547,7 +514,7 @@ final class SchedulingPolicyTests: XCTestCase {
         XCTAssertFalse(AxTraversalPolicy.mayStartIpc(elapsedMs: AxTraversalPolicy.budgetMs))
     }
 
-    // MARK: - I. CaptureOrder
+    // MARK: - H. CaptureOrder
 
     func testCaptureOrderPutsPrioritizedFirstAndKeepsTheGivenOrder() {
         XCTAssertEqual(CaptureOrder.prioritizedFirst([5, 1, 4, 2, 3]) { [4, 1, 3].contains($0) }, [1, 4, 3, 5, 2])

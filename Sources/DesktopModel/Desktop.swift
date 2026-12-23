@@ -190,7 +190,8 @@ public enum Desktop {
     /// change.
     public static var frontAppBundleID: String? { TrackingEngine.frontAppBundleID() }
 
-    /// Whether the first inventory of windows after `start` is still under way.
+    /// Whether an inventory of windows is still owed: the first has not landed, or an app has not yet answered for a
+    /// window the latest one found. Can turn true again after a later inventory, such as one `rescan` asks for.
     public static var isDiscovering: Bool { TrackingEngine.isDiscovering }
 
     /// Asks for a full inventory now. At most one runs per second.
@@ -265,7 +266,8 @@ public enum Desktop {
 
     /// Asks for a fresh picture of each of these windows, for something that is opening: in the order given,
     /// those in `prioritized` first. Each lands as a `.picture` change. Returns the windows a capture was sent
-    /// for: none without Screen Recording or with the screen locked.
+    /// for. That leaves out one being drawn back out of the Dock, and is none without Screen Recording or with the
+    /// screen locked.
     @discardableResult
     public static func capturePictures(_ ids: [CGWindowID], prioritized: Set<CGWindowID>) -> Set<CGWindowID> {
         TrackingEngine.capturePictures(ids, prioritized: prioritized)
@@ -289,7 +291,7 @@ public enum Desktop {
 
     /// Asks the Dock, off the main thread, which icon the pointer is on. `completion` runs on the main thread,
     /// with nil when the pointer is on no icon of a running app, when the Dock did not answer, and while
-    /// Mission Control or App Exposé is up.
+    /// Mission Control, App Exposé or Show Desktop is up. Unlike in `prepareToShow`, Show Desktop counts here.
     public static func readDockHover(_ completion: @escaping @MainActor (DesktopDockHover?) -> Void) {
         TrackingEngine.readDockHover { hover in
             guard let hover, MissionControl.gesture() == .none else { return completion(nil) }
@@ -300,9 +302,10 @@ public enum Desktop {
     }
 
     /// Asks a tracked window's app to close it, to put it in the Dock or take it out, or to make it full screen or
-    /// not. Nothing on this thread waits for the app. The system beeps for a window that cannot take the
-    /// command. `windows` changes when macOS says the window has. False, with nothing done, when the window is
-    /// not tracked.
+    /// not. Nothing on this thread waits for the app. A window in full screen leaves it first and is closed or
+    /// minimised a second later. The system beeps for a window that cannot take the command: one whose app has not
+    /// answered for it yet, or a tab that is not showing, for the two toggles. `windows` changes when macOS says the
+    /// window has. False, with nothing done, when the window is not tracked.
     @discardableResult
     public static func perform(_ command: DesktopWindow.Command, on id: CGWindowID) -> Bool {
         TrackingEngine.perform(command.engineCommand, on: id)

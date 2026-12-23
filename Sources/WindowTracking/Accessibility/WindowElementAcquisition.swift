@@ -1,5 +1,4 @@
 import Cocoa
-import PrivateAPI
 
 /// Resolve an `AXUIElement` for a WindowServer-discovered wid: one batched read of the app's published windows
 /// (`windowsIncludingKeyAndMain`), then the remote-token brute-force for the rest. `PublishedWindowsSpecs.md` says why

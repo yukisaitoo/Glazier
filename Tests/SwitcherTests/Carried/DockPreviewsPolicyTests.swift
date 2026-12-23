@@ -2,7 +2,7 @@ import XCTest
 @testable import Switcher
 
 /// Documents Dock hover previews' geometry and decisions by pinning `DockPreviewsPolicy`.
-/// Groups: A coordinates · B Dock edge · C pointer on an icon · D keeping the panel open · E read outcome
+/// Groups: A Dock edge · B pointer on an icon · C keeping the panel open · D read outcome
 final class DockPreviewsPolicyTests: XCTestCase {
     private let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
     private let leftIcon = CGRect(x: 4, y: 400, width: 40, height: 40)
@@ -14,14 +14,7 @@ final class DockPreviewsPolicyTests: XCTestCase {
             buttonHeld: buttonHeld, dismissedPid: dismissed, shownPid: shown)
     }
 
-    // MARK: - A. Coordinates
-
-    func testAccessibilityFrameIsFlippedAgainstThePrimaryScreen() {
-        let flipped = DockPreviewsPolicy.cocoaRect(axFrame: CGRect(x: 4, y: 100, width: 40, height: 50), primaryScreenHeight: 900)
-        XCTAssertEqual(flipped, CGRect(x: 4, y: 750, width: 40, height: 50))
-    }
-
-    // MARK: - B. Dock edge
+    // MARK: - A. Dock edge
 
     func testWideDockIsAtTheBottom() {
         XCTAssertEqual(DockPreviewsPolicy.dockEdge(listFrame: CGRect(x: 400, y: 0, width: 600, height: 60), screen: screen), .bottom)
@@ -40,7 +33,7 @@ final class DockPreviewsPolicyTests: XCTestCase {
         XCTAssertEqual(DockPreviewsPolicy.dockEdge(listFrame: CGRect(x: 1438, y: 200, width: 50, height: 500), screen: screen), .right)
     }
 
-    // MARK: - C. Pointer on an icon
+    // MARK: - B. Pointer on an icon
 
     func testPointerWithinTheSlopIsOnTheIcon() {
         XCTAssertTrue(DockPreviewsPolicy.isPointer(CGPoint(x: 50, y: 420), onItem: leftIcon))
@@ -52,7 +45,7 @@ final class DockPreviewsPolicyTests: XCTestCase {
         XCTAssertFalse(DockPreviewsPolicy.isPointer(CGPoint(x: 20, y: 380), onItem: leftIcon))
     }
 
-    // MARK: - D. Keeping the panel open
+    // MARK: - C. Keeping the panel open
 
     func testPointerInThePanelKeepsItOpen() {
         XCTAssertTrue(DockPreviewsPolicy.keepsOpen(pointer: CGPoint(x: 200, y: 310), icon: leftIcon, panel: leftPanel, edge: .left, hoverPending: false))
@@ -80,7 +73,7 @@ final class DockPreviewsPolicyTests: XCTestCase {
         XCTAssertTrue(DockPreviewsPolicy.keepsOpen(pointer: CGPoint(x: 20, y: 200), icon: leftIcon, panel: leftPanel, edge: .left, hoverPending: true))
     }
 
-    // MARK: - E. Read outcome
+    // MARK: - D. Read outcome
 
     func testRunningAppUnderThePointerShows() {
         XCTAssertEqual(outcome(), .show)

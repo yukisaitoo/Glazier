@@ -23,7 +23,7 @@ struct WsRawWindow: Equatable {
     var tags: UInt64 = 0
 }
 
-/// Pure decode of a `WsRawWindow` into the booleans AltTab's model needs. The bit/mask constants were
+/// Pure decode of a `WsRawWindow` into the booleans Glazier's model needs. The bit/mask constants were
 /// reverse-engineered live (diffing windows across states) — see `WsWindowStateSpecs.md` for the evidence.
 enum WsWindowState {
     /// `attributes` bit set while the window is on-screen / ordered-in; cleared when the window is ordered
@@ -42,7 +42,6 @@ enum WsWindowState {
     /// so it is no app-hidden signal by itself. Not read today — `ApplicationState.isHidden`
     /// comes from AppKit — but recorded here because it is the bit that would otherwise be confused with
     /// `minimizedTag`.
-    // periphery:ignore - deliberately recorded though unread; see the note above
     static let hiddenTag: UInt64 = 1 << 39
     /// `spaceTypeMask` bit set when the window lives on a fullscreen-type Space.
     static let fullscreenSpaceMask: UInt64 = 0x20

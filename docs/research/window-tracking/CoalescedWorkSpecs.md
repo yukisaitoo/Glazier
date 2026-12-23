@@ -1,17 +1,6 @@
 # CoalescedWork
 
-Main-thread scheduling adapters with injectable clocks and queues for deterministic tests.
-
-## RepaintCoalescer
-
-A scheduled repaint owns its pending slot until its block runs, even if its deadline has passed. Requests
-before execution merge into that repaint. The slot is released before painting so reentrant requests can
-schedule the next repaint. A queued repaint rechecks the quiet period when it runs; rearming preserves
-ownership of the slot. Timing constants and cost limits are in `SchedulingPolicySpecs.md`.
-
-Attention requests paint immediately, settling the default selection before modifier release can commit
-it. They invalidate any queued structural repaint using a generation token; an obsolete callback cannot
-clear a newer repaint's pending slot. Requests during the immediate paint observe its measured quiet period.
+A main-thread scheduling adapter with an injectable queue for deterministic tests.
 
 ## BatchCoalescer
 

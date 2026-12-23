@@ -103,9 +103,8 @@ public final class DockPreviews {
         let pointer = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? NSScreen.main else { return nil }
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-        let listFrame = DockPreviewsPolicy.cocoaRect(axFrame: item.listFrame, primaryScreenHeight: primaryHeight)
-        let hover = DockPreviewsPolicy.Hover(
-            pid: item.processID, icon: DockPreviewsPolicy.cocoaRect(axFrame: item.iconFrame, primaryScreenHeight: primaryHeight))
+        let listFrame = DesktopDisplay.flipped(item.listFrame, mainHeight: primaryHeight)
+        let hover = DockPreviewsPolicy.Hover(pid: item.processID, icon: DesktopDisplay.flipped(item.iconFrame, mainHeight: primaryHeight))
         return DockHoverPolicy.Reading(
             preview: DockHoverPolicy.Preview(
                 hover: hover, edge: DockPreviewsPolicy.dockEdge(listFrame: listFrame, screen: screen.frame), screen: screen.visibleFrame),

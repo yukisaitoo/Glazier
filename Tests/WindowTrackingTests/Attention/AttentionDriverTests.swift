@@ -325,13 +325,14 @@ final class AttentionDriverTests: XCTestCase {
         XCTAssertEqual(next.readPid, pid)
     }
 
-    /// The answer is attributed to the pid the observer reported.
-    func testAnOfferFromAnotherProcessFrontsThatProcess() {
+    /// The answer is attributed to the pid the observer reported, not to the app in front.
+    func testAnOfferFromABackgroundProcessIsCreditedToThatProcess() {
         var driver = AttentionDriver()
-        activated(&driver, otherPid)
+        activated(&driver, pid)
         let offer = driver.offerSemantic(pid: otherPid, wid: 9, context: context())
         let outcome = driver.decideSemantic(offer, context: context())
-        XCTAssertEqual(outcome.wid, 9)
-        XCTAssertEqual(driver.attention.visibleFront?.process.pid, otherPid)
+        XCTAssertNil(outcome.wid, "an answer from a background app is only recorded")
+        XCTAssertEqual(driver.attention.focusedWindow[ProcessGeneration(pid: otherPid, generation: 1)]?.observed.wid, 9)
+        XCTAssertNil(driver.attention.focusedWindow[ProcessGeneration(pid: pid, generation: 1)])
     }
 }
