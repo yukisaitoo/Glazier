@@ -25,7 +25,6 @@ final class SwitcherPresenter {
     private var selection = SwitcherSelection()
     private var metrics: SwitcherMetrics?
     private var display: DesktopDisplay?
-    private var titleHeights: [CGFloat: CGFloat] = [:]
     /// The panel's top left corner in the coordinates of a window's frame, which are those of a mouse event.
     private var panelOrigin = CGPoint.zero
     /// True from `show` until the panel is let go.
@@ -101,7 +100,7 @@ final class SwitcherPresenter {
     private func metrics(on display: DesktopDisplay) -> SwitcherMetrics {
         SwitcherMetrics(
             size: settings.size, displaySize: display.frame.size, physicalWidth: Self.physicalWidth(of: display),
-            titleHeight: titleHeight(for: settings.size))
+            titleHeight: NativeLook.titleHeight(of: .systemFont(ofSize: settings.size.fontSize, weight: .medium)))
     }
 
     /// How many pixels the display has to a point.
@@ -182,7 +181,8 @@ final class SwitcherPresenter {
                 windowID: window.id, title: window.title, icon: icons.icon(of: window.processID, side: side),
                 picture: Self.picture(capture, windowSize: window.frame?.size, awaitsPictures: awaitsPictures),
                 capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName, badge: window.dockBadge,
-                buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isFullscreen: window.isFullscreen)
+                buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isMinimized: window.isMinimized,
+                isFullscreen: window.isFullscreen)
         }
         icons.keep(only: Set(list.map(\.processID)))
         let size = grid.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: scale))
@@ -243,15 +243,6 @@ final class SwitcherPresenter {
         guard size.width > 0, size.height > 0, display.frame.height > 0,
             abs(display.frame.width / display.frame.height - size.width / size.height) < 0.2 else { return nil }
         return size.width
-    }
-
-    /// One line of the title's font. It depends on the font alone, never on a title.
-    private func titleHeight(for size: SwitcherMetrics.Size) -> CGFloat {
-        let fontSize = size.fontSize
-        if let known = titleHeights[fontSize] { return known }
-        let height = NSLayoutManager().defaultLineHeight(for: .systemFont(ofSize: fontSize, weight: .medium)).rounded(.up)
-        titleHeights[fontSize] = height
-        return height
     }
 
     /// What a tile shows under its title: the picture when there is one, the app icon in a box of the window's

@@ -5,7 +5,7 @@ import AppKit
 final class SnapPreviewView: NSVisualEffectView {
     static let radius: CGFloat = 14
 
-    private let edge = NSView()
+    private let edge = Edge()
 
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
@@ -14,13 +14,31 @@ final class SnapPreviewView: NSVisualEffectView {
         state = .active
         // The mask shapes the material itself. See docs/research/panels.md "A material in a clear window is shaped with a mask image".
         maskImage = Self.roundedMask
-        edge.wantsLayer = true
-        edge.layer?.cornerRadius = Self.radius
-        edge.layer?.borderWidth = 1.5
-        edge.layer?.borderColor = NSColor.white.withAlphaComponent(0.45).cgColor
         edge.frame = bounds
         edge.autoresizingMask = [.width, .height]
         addSubview(edge)
+    }
+
+    /// The thin line around the material: light on dark, and dark on light, where a white one is lost over a white page.
+    private final class Edge: NSView {
+        init() {
+            super.init(frame: .zero)
+            wantsLayer = true
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { nil }
+
+        override var wantsUpdateLayer: Bool { true }
+
+        /// Asked for again when the appearance changes.
+        override func updateLayer() {
+            let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua, .vibrantLight, .vibrantDark])
+                .map { [.darkAqua, .vibrantDark].contains($0) } ?? false
+            layer?.cornerRadius = SnapPreviewView.radius
+            layer?.borderWidth = 1.5
+            layer?.borderColor = isDark ? CGColor(gray: 1, alpha: 0.45) : CGColor(gray: 0, alpha: 0.25)
+        }
     }
 
     /// A rounded square that stretches to any size with its corners kept.

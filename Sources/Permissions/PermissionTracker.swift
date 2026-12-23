@@ -28,6 +28,7 @@ public final class PermissionTracker {
     private var retry = PermissionCheckRetry()
     private var checkRequested = false
     private var checking: Task<Void, Never>?
+    /// The wait before the next retry, until it is over or a new request has taken its place.
     private var retrying: Task<Void, Never>?
     private var notifyToken = NOTIFY_TOKEN_INVALID
 
@@ -58,6 +59,7 @@ public final class PermissionTracker {
     /// a read of its own afterwards.
     public func checkSoon() {
         retry.begin()
+        retrying = nil
         requestCheck()
     }
 
@@ -104,14 +106,15 @@ public final class PermissionTracker {
         retrying = Task {
             await system.sleep(delay)
             guard retry.generation == generation else { return }
+            retrying = nil
             requestCheck()
         }
     }
 
     /// Returns once no read is running or waiting to retry.
     func settled() async {
-        while let task = checking {
-            await task.value
+        while checking != nil || retrying != nil {
+            await checking?.value
             await retrying?.value
         }
     }

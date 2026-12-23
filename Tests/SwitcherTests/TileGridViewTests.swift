@@ -43,7 +43,8 @@ import TestSupport
             let buttons: [DesktopWindow.Command] = index == 2 ? [.close] : index == 4 ? [] : DesktopWindow.Command.allCases
             return TileContent(
                 windowID: CGWindowID(100 + index), title: title, icon: icon(color), picture: .icon, isDimmed: index % 4 == 3,
-                appName: index == 1 ? "Mail" : nil, badge: index == 1 ? "3" : index == 5 ? "128" : nil, buttons: buttons)
+                appName: index == 1 ? "Mail" : nil, badge: index == 1 ? "3" : index == 5 ? "128" : nil, buttons: buttons,
+                isMinimized: index % 4 == 3)
         }
     }
 
@@ -171,6 +172,9 @@ import TestSupport
         #expect(!texts.contains("Terminal") && !texts.contains("Inbox (3)"))
         #expect(texts.filter { $0 == "Close Window" }.count == 4)
         #expect(texts.filter { $0 == "Enter Full Screen" }.count == 3)
+        // The fourth window is minimised, and its yellow button brings it back.
+        #expect(texts.filter { $0 == "Minimize Window" }.count == 2)
+        #expect(texts.filter { $0 == "Restore Window" }.count == 1)
         #expect(view.toolTips.allSatisfy { tip in view.grid.frames.contains { $0.contains(tip.rect) } })
     }
 
@@ -201,6 +205,18 @@ import TestSupport
         let padding = SwitcherMetrics.panelPadding
         #expect(view.viewport == CGRect(x: padding, y: padding, width: size.width - 2 * padding, height: size.height - 2 * padding))
         #expect(view.scrollOffset == 0)
+    }
+
+    @Test func theTilesBelowTheOnesThatShowAreCounted() {
+        let view = TileGridView()
+        view.show(contents(40), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        // Rounding lets a sliver of the next row into view, which does not make it one that shows.
+        let below = view.grid.frames.filter { $0.midY > view.viewport.height }.count
+        #expect(below > 0 && view.moreText == "+\(below) more")
+        view.select(39, scrollsIntoView: true)
+        #expect(view.moreText == nil)
+        view.show(contents(3), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        #expect(view.moreText == nil)
     }
 
     @Test func scrollingToATileIsReportedAndMovesTheOffset() {

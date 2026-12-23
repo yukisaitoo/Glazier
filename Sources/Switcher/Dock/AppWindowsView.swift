@@ -13,6 +13,7 @@ final class AppWindowsView: NSView {
     private let glass = NSGlassEffectView()
     private let content = FlippedView()
     private let hover = CALayer()
+    private lazy var toolTips = TileToolTips(in: content)
     private let overflowLabel = NSTextField(labelWithString: "")
     private var tiles: [TileLayer] = []
     /// Where the tiles and their buttons are, in `content`'s coordinates, for placing the pointer.
@@ -55,8 +56,11 @@ final class AppWindowsView: NSView {
     func show(_ contents: [TileContent], windowSizes: [CGSize?], look: TileLook, room: CGSize) -> (size: CGSize, shownCount: Int) {
         isDark = look.isDark
         let thumbnails = windowSizes.map { AppWindowsPanelLayout.thumbnailSize(windowSize: $0) }
-        let layouts = zip(contents, thumbnails).map { AppWindowsPanelLayout.tile(thumbnailSize: $1, buttons: $0.buttons.count) }
+        let layouts = zip(contents, thumbnails).map {
+            AppWindowsPanelLayout.tile(thumbnailSize: $1, buttons: $0.buttons.count, hasPicture: $0.capture != nil)
+        }
         let grid = AppWindowsPanelLayout.grid(widths: layouts.map(\.size.width), widthMax: room.width, heightMax: room.height)
+        let origins = Self.centredOrigins(grid, widths: layouts.map(\.size.width))
         withoutAnimation {
             while tiles.count < grid.shownCount {
                 let tile = TileLayer()
@@ -66,11 +70,11 @@ final class AppWindowsView: NSView {
             for (index, tile) in tiles.enumerated() {
                 tile.isHidden = index >= grid.shownCount
                 guard index < grid.shownCount else { tile.clear(); continue }
-                tile.show(contents[index], layouts[index], at: grid.layout.origins[index], look)
+                tile.show(contents[index], layouts[index], at: origins[index], look)
             }
         }
         let placed = (0..<grid.shownCount).map { index in
-            let origin = grid.layout.origins[index]
+            let origin = origins[index]
             return PointerMap.Tile(
                 windowID: contents[index].windowID, frame: CGRect(origin: origin, size: layouts[index].size),
                 buttons: zip(contents[index].buttons, layouts[index].buttons).map {
@@ -82,7 +86,8 @@ final class AppWindowsView: NSView {
         glass.frame = bounds
         content.frame = bounds
         map = PointerMap(isOpen: true, panel: bounds, viewport: bounds, scrollOffset: 0, tiles: placed)
-        showOverflow(grid)
+        showOverflow(grid.hiddenCount, at: origins.last)
+        toolTips.show(Array(contents.prefix(grid.shownCount)), layouts, at: origins, look)
         showHover(under: window?.mouseLocationOutsideOfEventStream)
         return (size, grid.shownCount)
     }
@@ -90,13 +95,25 @@ final class AppWindowsView: NSView {
     /// Lets go of every tile's images and of what the pointer was on. No mouse-exit comes once the panel is out.
     func clear() {
         withoutAnimation { tiles.forEach { $0.clear() } }
+        toolTips.clear()
         (map, hovered, pressed, hover.isHidden) = (PointerMap(), .outside, nil, true)
     }
 
-    private func showOverflow(_ grid: AppWindowsPanelLayout.Grid) {
-        overflowLabel.isHidden = grid.hiddenCount == 0
-        guard grid.hiddenCount > 0, let origin = grid.layout.origins.last else { return }
-        overflowLabel.stringValue = "+\(grid.hiddenCount) more"
+    /// Where the tiles go, and after them the count of the rest, with each row in the middle of the panel as in the
+    /// switcher.
+    private static func centredOrigins(_ grid: AppWindowsPanelLayout.Grid, widths: [CGFloat]) -> [CGPoint] {
+        let slots = widths.prefix(grid.shownCount) + (grid.hiddenCount > 0 ? [AppWindowsPanelLayout.overflowTileWidth] : [])
+        let offsets = TileGridLayout.centeringOffsets(
+            rowWidths: grid.layout.rows.map { $0.map { slots[$0] } }, padding: AppWindowsPanelLayout.gridPadding, within: grid.layout.maxX)
+        var origins = grid.layout.origins
+        for (row, indexes) in grid.layout.rows.enumerated() { indexes.forEach { origins[$0].x += offsets[row] } }
+        return origins
+    }
+
+    private func showOverflow(_ hiddenCount: Int, at origin: CGPoint?) {
+        overflowLabel.isHidden = hiddenCount == 0
+        guard hiddenCount > 0, let origin else { return }
+        overflowLabel.stringValue = "+\(hiddenCount) more"
         let height = overflowLabel.fittingSize.height
         overflowLabel.frame = CGRect(
             x: origin.x, y: origin.y + (AppWindowsPanelLayout.tileHeight - height) / 2,

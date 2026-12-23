@@ -48,7 +48,7 @@ final class TileLayer: CALayer {
         icon.show(content.icon, in: layout.icon)
         showBadge(content.badge, onIcon: layout.icon, look)
         title.string = content.title
-        title.font = NSFont.systemFont(ofSize: look.fontSize, weight: look.isMedium ? .medium : .regular)
+        title.font = look.font
         title.fontSize = look.fontSize
         // Fixed colours, not the system's label colour: a dynamic colour resolves against the current appearance,
         // which is not always that of the panel.

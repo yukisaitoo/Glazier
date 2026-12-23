@@ -93,7 +93,7 @@ public enum SwitcherSample {
         let font = NSFont.systemFont(ofSize: size.fontSize, weight: .medium)
         let metrics = SwitcherMetrics(
             size: size, displaySize: displaySize, physicalWidth: nil,
-            titleHeight: NSLayoutManager().defaultLineHeight(for: font).rounded(.up))
+            titleHeight: NativeLook.titleHeight(of: font))
         let icons = Dictionary(uniqueKeysWithValues: apps.map { ($0.name, icon(at: $0.path)) })
         let contents = windows(count).map { window in
             let capture = pictures == .captured ? picture(of: window) : nil
@@ -102,7 +102,7 @@ public enum SwitcherSample {
                 picture: SwitcherPresenter.picture(capture, windowSize: window.frame?.size, awaitsPictures: pictures != .none),
                 capture: capture, isDimmed: window.isMinimized, appName: window.appName, badge: window.dockBadge,
                 buttons: DesktopWindow.Command.allCases,
-                isFullscreen: window.isFullscreen)
+                isMinimized: window.isMinimized, isFullscreen: window.isFullscreen)
         }
         let view = TileGridView()
         view.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: 2))
@@ -130,7 +130,7 @@ public enum SwitcherSample {
             let capture = picture(of: window)
             return TileContent(
                 windowID: window.id, title: window.title, icon: icon, picture: .icon, capture: window.isMinimized ? nil : capture,
-                isDimmed: window.isMinimized, buttons: DesktopWindow.Command.allCases)
+                isDimmed: window.isMinimized, buttons: DesktopWindow.Command.allCases, isMinimized: window.isMinimized)
         }
         let view = AppWindowsView()
         _ = view.show(

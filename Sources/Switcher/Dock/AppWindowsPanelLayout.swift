@@ -27,6 +27,8 @@ enum AppWindowsPanelLayout {
     /// truncates.
     static let minTileWidth = NativeLook.windowButtonsWidth + NativeLook.windowButtonsGap + iconSize + iconTitleSpacing
     static let titleHeight = CGFloat(18)
+    /// A text layer draws from its top, which leaves the capitals this much above the middle of the row.
+    static let titleDrop = CGFloat(1)
     static let iconSize = CGFloat(16)
     static let iconTitleSpacing = CGFloat(6)
     static let rowSpacing = CGFloat(4)
@@ -56,8 +58,9 @@ enum AppWindowsPanelLayout {
     }
 
     /// One tile, top to bottom: a row with `buttons` window buttons, the app icon and the title, then the
-    /// thumbnail. A window that offers no button starts with its icon at the edge.
-    static func tile(thumbnailSize: CGSize, buttons count: Int) -> TileLayout {
+    /// thumbnail. A window that offers no button starts with its icon at the edge. The app icon that stands in for a
+    /// missing picture stays the size of an icon, as in the switcher, in the middle of the thumbnail's place.
+    static func tile(thumbnailSize: CGSize, buttons count: Int, hasPicture: Bool = true) -> TileLayout {
         let width = tileWidth(thumbnailWidth: thumbnailSize.width)
         let (side, step) = (NativeLook.windowButtonSize, NativeLook.windowButtonSize + NativeLook.windowButtonSpacing)
         let buttonY = tileInset + ((titleHeight - side) / 2).rounded()
@@ -66,11 +69,14 @@ enum AppWindowsPanelLayout {
         let icon = CGRect(
             x: tileInset + buttonsWidth, y: tileInset + ((titleHeight - iconSize) / 2).rounded(), width: iconSize, height: iconSize)
         let titleX = icon.maxX + iconTitleSpacing
-        let title = CGRect(x: titleX, y: tileInset, width: max(0, width - titleX - tileInset), height: titleHeight)
+        let title = CGRect(
+            x: titleX, y: tileInset + titleDrop, width: max(0, width - titleX - tileInset), height: titleHeight - titleDrop)
         let picture = CGRect(
             origin: CGPoint(x: ((width - thumbnailSize.width) / 2).rounded(), y: tileInset + titleHeight + rowSpacing),
             size: thumbnailSize)
-        return TileLayout(size: CGSize(width: width, height: tileHeight), buttons: buttons, icon: icon, title: title, picture: picture)
+        let standIn = min(thumbnailSize.width, thumbnailSize.height, (thumbnailBox.height * SwitcherMetrics.standInIconShare).rounded())
+        let shown = hasPicture ? picture : picture.insetBy(dx: (picture.width - standIn) / 2, dy: (picture.height - standIn) / 2)
+        return TileLayout(size: CGSize(width: width, height: tileHeight), buttons: buttons, icon: icon, title: title, picture: shown)
     }
 
     /// The slot that says how many windows didn't fit.

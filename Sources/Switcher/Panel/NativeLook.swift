@@ -18,6 +18,12 @@ enum NativeLook {
     /// Between the window buttons and the app icon after them.
     static let windowButtonsGap = CGFloat(8)
 
+    /// The height of a layer that draws one line of a title. A line's default height is a point too little for some
+    /// sizes of the system font, and a text layer cuts what hangs below it.
+    static func titleHeight(of font: NSFont) -> CGFloat {
+        (font.ascender - font.descender).rounded(.up)
+    }
+
     /// Fixed sRGB values: a dynamic `NSColor`'s `cgColor` resolves against `NSAppearance.current`, not the
     /// view it is drawn in.
     static func selectionFill(isDark: Bool) -> CGColor {

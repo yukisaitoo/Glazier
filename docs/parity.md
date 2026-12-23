@@ -99,7 +99,8 @@ Glazier is built from three apps: InstantSpaceSwitcher for Space switching, Rect
 | Window buttons on each tile | Close, minimise and full screen, each with a tooltip that names it. |
 | The Dock's unread count on a tile | |
 | Minimised windows and windows of hidden apps dimmed | |
-| Tooltip with the whole title | Only for a title that is cut short. |
+| Tooltip with the whole title | Only for a title that is cut short, in the switcher and in Dock previews. |
+| "+N more" under a list that does not fit | AltTab only has the scroller. |
 | VoiceOver reads each tile | The window's title, then the app's name and unread count. |
 | Click picks, click outside closes, scroll | |
 | Highlight under the pointer | After the panel opens or a key moves the selection, the pointer has to travel a little before a tile lights up. |

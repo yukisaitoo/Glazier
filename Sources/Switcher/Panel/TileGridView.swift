@@ -18,6 +18,8 @@ final class TileGridView: NSView {
     private let hover = CALayer()
     private var hoverPolicy = HoverPolicy()
     private let emptyLabel = NSTextField(labelWithString: "No windows")
+    /// How many tiles are below the part of a long list that shows.
+    private let moreLabel = NSTextField(labelWithString: "")
     private var tiles: [TileLayer] = []
     private var isDark = false
     /// Each tile's window buttons, in the document view's coordinates as `grid.frames` are.
@@ -25,7 +27,8 @@ final class TileGridView: NSView {
     private var selected: Int?
     private var hovered: Int?
     private var hoveredButton: DesktopWindow.Command?
-    private(set) var toolTips: [ToolTip] = []
+    private lazy var toolTipSet = TileToolTips(in: document)
+    var toolTips: [TileToolTips.ToolTip] { toolTipSet.all }
     private(set) var tileElements: [TileAccessibilityElement] = []
 
     init() {
@@ -52,6 +55,10 @@ final class TileGridView: NSView {
         emptyLabel.font = .systemFont(ofSize: 13)
         emptyLabel.isHidden = true
         host.addSubview(emptyLabel)
+        moreLabel.textColor = .secondaryLabelColor
+        moreLabel.font = .systemFont(ofSize: 12)
+        moreLabel.isHidden = true
+        host.addSubview(moreLabel)
         for highlight in [hover, selection] {
             highlight.delegate = NoAnimationDelegate.shared
             highlight.cornerRadius = SwitcherMetrics.tileCornerRadius
@@ -93,7 +100,7 @@ final class TileGridView: NSView {
                 PointerMap.Button(command: $0, frame: $1.offsetBy(dx: origin.x, dy: origin.y))
             }
         }
-        showToolTips(contents, layouts, style)
+        toolTipSet.show(contents, layouts, at: frames.map(\.origin), style.look)
         describeTiles(contents)
         // The tiles have moved: what the pointer is on is worked out afresh below.
         (hovered, hoveredButton, hover.isHidden) = (nil, nil, true)
@@ -111,6 +118,7 @@ final class TileGridView: NSView {
             arrange(gridSize: CGSize(width: gridWidth, height: gridHeight), documentSize: CGSize(width: gridWidth, height: placed.maxY))
         }
         emptyLabel.isHidden = !contents.isEmpty
+        showMore()
         hoverUnderPointer()
         return frame.size
     }
@@ -158,8 +166,7 @@ final class TileGridView: NSView {
     /// Lets go of every tile's images, the largest thing a hidden panel would hold on to.
     func clear() {
         withoutAnimation { tiles.forEach { $0.clear() } }
-        document.removeAllToolTips()
-        toolTips = []
+        toolTipSet.clear()
     }
 
     /// Lights up the tile at `index`, or none. It is drawn under the selection and is not the selection: a pick
@@ -194,9 +201,26 @@ final class TileGridView: NSView {
     }
 
     @objc private func scrolled() {
+        showMore()
         hoverUnderPointer()
         onScroll()
     }
+
+    /// "+N more", in the margin under the tiles, for the ones that only show once the list is scrolled down.
+    private func showMore() {
+        let bottom = scrollView.documentVisibleRect.maxY
+        let count = grid.frames.filter { $0.midY > bottom }.count
+        moreLabel.isHidden = count == 0
+        guard count > 0 else { return }
+        moreLabel.stringValue = "+\(count) more"
+        moreLabel.sizeToFit()
+        let size = moreLabel.frame.size
+        moreLabel.setFrameOrigin(CGPoint(
+            x: (bounds.width - size.width) / 2, y: ((SwitcherMetrics.panelPadding - size.height) / 2).rounded()))
+    }
+
+    /// How many tiles the "+N more" under them stands for.
+    var moreText: String? { moreLabel.isHidden ? nil : moreLabel.stringValue }
 
     /// Tiles move under a pointer that is still when the list is laid out again or scrolled.
     private func hoverUnderPointer() {
@@ -218,41 +242,8 @@ final class TileGridView: NSView {
     }
 }
 
-/// Tooltips and VoiceOver. A tile is layers, so the view its layers are in speaks for it.
+/// VoiceOver. A tile is layers, so the view its layers are in speaks for it.
 extension TileGridView {
-    /// A rectangle of the document view and the words shown when the pointer rests in it.
-    struct ToolTip: Equatable {
-        let rect: CGRect
-        let text: NSString
-    }
-
-    /// A title that is cut short gets a tooltip with the whole of it, and each window button one that names it.
-    /// AppKit keeps a tracking area for each, so they are only set again when one has changed.
-    func showToolTips(_ contents: [TileContent], _ layouts: [TileLayout], _ style: TileStyle) {
-        let font = NSFont.systemFont(ofSize: style.metrics.fontSize, weight: .medium)
-        var tips: [ToolTip] = []
-        for (index, content) in contents.enumerated() {
-            let origin = grid.frames[index].origin
-            if (content.title as NSString).size(withAttributes: [.font: font]).width > layouts[index].title.width {
-                tips.append(ToolTip(rect: layouts[index].title.offsetBy(dx: origin.x, dy: origin.y), text: content.title as NSString))
-            }
-            tips += buttons[index].map { ToolTip(rect: $0.frame, text: Self.name(of: $0.command, isFullscreen: content.isFullscreen)) }
-        }
-        guard tips != toolTips else { return }
-        toolTips = tips
-        document.removeAllToolTips()
-        // A tooltip's owner is asked for its description, and is not kept alive by the view: `toolTips` keeps it.
-        for tip in tips { document.addToolTip(tip.rect, owner: tip.text, userData: nil) }
-    }
-
-    private static func name(of command: DesktopWindow.Command, isFullscreen: Bool) -> NSString {
-        switch command {
-        case .close: "Close Window"
-        case .toggleMinimized: "Minimize or Restore Window"
-        case .toggleFullScreen: isFullscreen ? "Exit Full Screen" : "Enter Full Screen"
-        }
-    }
-
     /// How VoiceOver reads the Dock's badge: its number when it is one.
     private static func spoken(badge: String) -> String {
         Int(badge).map { "Red badge with number \($0.formatted())" } ?? "Red badge"

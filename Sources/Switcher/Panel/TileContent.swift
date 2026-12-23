@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import DesktopModel
 
 /// How every tile of one showing is drawn.
@@ -16,6 +16,8 @@ struct TileLook {
     var isMedium = true
     let isDark: Bool
     let scale: CGFloat
+
+    var font: NSFont { .systemFont(ofSize: fontSize, weight: isMedium ? .medium : .regular) }
 }
 
 extension TileStyle {
@@ -40,6 +42,8 @@ struct TileContent {
     var badge: String?
     /// The window buttons the tile shows, in the order a title bar has them.
     var buttons: [DesktopWindow.Command] = []
+    /// Whether the yellow button brings the window back.
+    var isMinimized = false
     /// Turns the full screen button's symbol around.
     var isFullscreen = false
 }

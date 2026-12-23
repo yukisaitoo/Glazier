@@ -13,6 +13,8 @@ final class AppWindowsPanel: NSPanel {
         isFloatingPanel = true
         animationBehavior = .none
         hidesOnDeactivate = false
+        // The default is false, and this app is never the active one while the panel is up.
+        allowsToolTipsWhenApplicationIsInactive = true
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true

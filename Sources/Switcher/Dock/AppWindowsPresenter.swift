@@ -157,7 +157,8 @@ final class AppWindowsPresenter {
                 windowID: window.id, title: window.title.isEmpty ? window.appName ?? "" : window.title,
                 icon: icons.icon(of: window.processID, side: side), picture: .icon, capture: desktop.picture(window.id),
                 isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName,
-                buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isFullscreen: window.isFullscreen)
+                buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isMinimized: window.isMinimized,
+                isFullscreen: window.isFullscreen)
         }
         // Every app with a window, and not this one alone: the pointer comes back to the same few icons.
         icons.keep(only: Set(desktop.windows().map(\.processID)))
