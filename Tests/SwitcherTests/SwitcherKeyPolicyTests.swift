@@ -122,11 +122,22 @@ import Testing
         #expect(policy.isOpen)
     }
 
-    @Test func aHeldQIsPassedOnAsARepeat() {
+    @Test func onlyOptionQForceQuitsAndQAsksHoweverOftenItIsPressed() {
         var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
         _ = policy.handle(.triggerPressed, commandIsDown: true)
-        #expect(policy.handle(.key(code: keyQ), commandIsDown: false) == [.quitApp(isRepeat: false)])
-        #expect(policy.handle(.key(code: keyQ, isRepeat: true), commandIsDown: false) == [.quitApp(isRepeat: true)])
+        for _ in 0..<3 { #expect(policy.handle(.key(code: keyQ), commandIsDown: false) == [.quitApp]) }
+        #expect(policy.handle(.key(code: keyQ, modifiers: [.command]), commandIsDown: true) == [.quitApp])
+        #expect(policy.handle(.key(code: keyQ, modifiers: [.option]), commandIsDown: false) == [.forceQuitApp])
+        #expect(policy.handle(.key(code: keyQ, modifiers: [.option, .command]), commandIsDown: true) == [.forceQuitApp])
+        #expect(policy.handle(.key(code: keyQ, modifiers: [.option, .shift]), commandIsDown: false).isEmpty)
+        #expect(policy.isOpen)
+    }
+
+    @Test func aHeldQQuitsNothingMore() {
+        var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
+        _ = policy.handle(.triggerPressed, commandIsDown: true)
+        #expect(policy.handle(.key(code: keyQ, isRepeat: true), commandIsDown: false).isEmpty)
+        #expect(policy.handle(.key(code: keyQ, modifiers: [.option], isRepeat: true), commandIsDown: false).isEmpty)
     }
 
     @Test func theListOfKeysNamesEveryKeyTheSwitcherAnswersTo() {
@@ -135,7 +146,7 @@ import Testing
             [.move(.next, isRepeat: false), .move(.next, isRepeat: false)],
             [.move(.previous, isRepeat: false), .move(.previous, isRepeat: false)],
             [.move(.rowAbove, isRepeat: false), .move(.rowBelow, isRepeat: false)], [.pick(.key)], [.close], [.closeWindow],
-            [.toggleMinimized], [.toggleFullScreen], [.quitApp(isRepeat: false)]
+            [.toggleMinimized], [.toggleFullScreen], [.quitApp], [.forceQuitApp]
         ]
         func press(_ key: Shortcut) -> [Effect] {
             Array(run(staysOpen: true, [(.triggerPressed, true), (.key(code: key.keyCode, modifiers: key.modifiers), true)]).dropFirst())

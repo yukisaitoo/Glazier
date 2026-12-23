@@ -49,10 +49,10 @@ import Testing
             "Move left a Space", "Move right a Space", "Move window to the left half", "Move window to the right half",
             "Move window to the top half", "Move window to the bottom half", "Fill the screen", "Show the window switcher"
         ] + SwitcherKeyPolicy.listedKeys.map(\.title))
-        let snapping = Array(repeating: "Window Snapping", count: 5), switcher = Array(repeating: "Window Switcher", count: 10)
+        let snapping = Array(repeating: "Window Snapping", count: 5), switcher = Array(repeating: "Window Switcher", count: 11)
         let groups = ["Spaces", "Spaces"] + snapping + switcher
         #expect(PreviewState().shortcutRows.map(\.group) == groups)
-        #expect(PreviewState().shortcutRows.filter { !$0.fixedKeys.isEmpty }.count == 10)
+        #expect(PreviewState().shortcutRows.filter { !$0.fixedKeys.isEmpty }.count == 11)
     }
 
     @Test func recordingAnotherActionsShortcutNamesThatAction() {

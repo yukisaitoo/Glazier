@@ -1,39 +1,26 @@
 import AppKit
 
-/// Q in the switcher: asks the selected window's app to quit, and on a later press ends it. `QuitPolicy` decides
-/// which, and this finds out what the policy needs and carries its answer out.
+/// Q in the switcher asks the selected window's app to quit, and Option Q ends it. `QuitPolicy` decides what a
+/// press does, and this finds out what the policy needs and carries its answer out.
 @MainActor
 final class AppQuitter {
     /// Sends the request: an ordinary quit, or with `kills` an end the app has no say in. False when it could
     /// not be sent, as for a process that is not ours to signal.
     private let send: (pid_t, _ kills: Bool) -> Bool
-    /// Seconds that only ever count up, for telling how long ago a request was made.
-    private let now: () -> TimeInterval
-    /// The app this showing of the switcher last asked to quit, and when, in seconds of uptime.
-    private var request: (processID: pid_t, at: TimeInterval)?
 
-    init(send: @escaping (pid_t, _ kills: Bool) -> Bool, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
-        (self.send, self.now) = (send, now)
+    init(send: @escaping (pid_t, _ kills: Bool) -> Bool) {
+        self.send = send
     }
 
-    /// The switcher has opened: an app asked to quit at an earlier showing is not killed by the first press now.
-    func reset() {
-        request = nil
-    }
-
-    /// A press of Q with a window of this app selected. `isStillSelected` is asked again after the look at
-    /// launchd's files, which takes a moment and is made off the main thread. `willAct` runs just before a
-    /// request is sent.
-    func press(processID: pid_t, isRepeat: Bool, isStillSelected: @escaping () -> Bool, willAct: @escaping () -> Void) {
-        let decide = { [request, now] (isRestartedByMacos: Bool) in
-            QuitPolicy.action(
-                isARepeat: isRepeat, isOwnProcess: processID == ProcessInfo.processInfo.processIdentifier,
-                isRestartedByMacos: isRestartedByMacos,
-                secondsSinceQuitRequest: request.flatMap { $0.processID == processID ? now() - $0.at : nil })
+    /// A press of Q, or of Option Q with `isForced`, with a window of this app selected. `isStillSelected` is
+    /// asked again after the look at launchd's files, which takes a moment and is made off the main thread.
+    /// `willAct` runs just before a request is sent.
+    func press(processID: pid_t, isForced: Bool, isStillSelected: @escaping () -> Bool, willAct: @escaping () -> Void) {
+        let isOwnProcess = processID == ProcessInfo.processInfo.processIdentifier
+        // Quitting this app does not depend on whether macOS restarts it.
+        guard !isOwnProcess else {
+            return carryOut(QuitPolicy.action(isForced: isForced, isOwnProcess: true, isRestartedByMacos: false), processID, willAct)
         }
-        let withoutLookup = decide(false)
-        // Only a press that would quit or kill needs to know whether macOS restarts the app.
-        guard withoutLookup == .quit || withoutLookup == .kill else { return carryOut(withoutLookup, processID, willAct) }
         let executable = NSRunningApplication(processIdentifier: processID)?.executableURL?.path
         // Not on the queue for window commands: a hung app's commands hold its places there for seconds, and a
         // hung app is what the kill is for.
@@ -42,18 +29,17 @@ final class AppQuitter {
                 executable.map(Self.launchdRestarts) ?? false
             }.value
             guard isStillSelected() else { return }
-            carryOut(decide(isRestartedByMacos), processID, willAct)
+            let action = QuitPolicy.action(isForced: isForced, isOwnProcess: false, isRestartedByMacos: isRestartedByMacos)
+            carryOut(action, processID, willAct)
         }
     }
 
     private func carryOut(_ action: QuitPolicy.Action, _ processID: pid_t, _ willAct: () -> Void) {
         switch action {
-        case .nothing: break
         case .refuse: NSSound.beep()
         case .quitOwnProcess:
             _ = send(processID, false)
         case .quit:
-            request = (processID, now())
             willAct()
             if !send(processID, false) { NSSound.beep() }
         case .kill:

@@ -159,7 +159,6 @@ public final class WindowSwitcher {
         switch effect {
         case .open:
             guard desktop.prepareToShow() else { return close() }
-            quitter.reset()
             dockPreviews.hide()
             presenter.show(list(), hasFrontmostApp: desktop.hasFrontmostApp())
             desktop.observe { [weak self] in self?.desktopChanged($0) }
@@ -172,7 +171,8 @@ public final class WindowSwitcher {
         case .closeWindow: act(.close)
         case .toggleMinimized: act(.toggleMinimized)
         case .toggleFullScreen: act(.toggleFullScreen)
-        case .quitApp(let isRepeat): quitSelectedApp(isRepeat: isRepeat)
+        case .quitApp: quitSelectedApp(isForced: false)
+        case .forceQuitApp: quitSelectedApp(isForced: true)
         }
     }
 
@@ -184,10 +184,10 @@ public final class WindowSwitcher {
         desktop.perform(command, window.id)
     }
 
-    private func quitSelectedApp(isRepeat: Bool) {
+    private func quitSelectedApp(isForced: Bool) {
         guard let processID = presenter.selectedWindow?.processID else { return }
         quitter.press(
-            processID: processID, isRepeat: isRepeat,
+            processID: processID, isForced: isForced,
             isStillSelected: { [weak self] in self?.policy.isOpen == true && self?.presenter.selectedWindow?.processID == processID },
             willAct: { [weak self] in _ = self?.presenter.commitToAction(closesOneTab: false) })
     }

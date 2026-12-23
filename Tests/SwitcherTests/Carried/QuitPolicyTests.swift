@@ -2,44 +2,28 @@ import XCTest
 @testable import Switcher
 
 final class QuitPolicyTests: XCTestCase {
-    private func action(isARepeat: Bool = false, isOwnProcess: Bool = false, isRestartedByMacos: Bool = false,
-                        secondsSinceQuitRequest: TimeInterval? = nil) -> QuitPolicy.Action {
-        QuitPolicy.action(isARepeat: isARepeat, isOwnProcess: isOwnProcess, isRestartedByMacos: isRestartedByMacos,
-                          secondsSinceQuitRequest: secondsSinceQuitRequest)
+    private func action(isForced: Bool = false, isOwnProcess: Bool = false, isRestartedByMacos: Bool = false) -> QuitPolicy.Action {
+        QuitPolicy.action(isForced: isForced, isOwnProcess: isOwnProcess, isRestartedByMacos: isRestartedByMacos)
     }
 
     // MARK: - What a press does
 
-    func testTheFirstPressAsksTheAppToQuit() {
+    func testAnOrdinaryPressAsksTheAppToQuit() {
         XCTAssertEqual(action(), .quit)
     }
 
-    func testAPressOnAnAppAlreadyAskedKillsIt() {
-        XCTAssertEqual(action(secondsSinceQuitRequest: 1), .kill)
-        XCTAssertEqual(action(secondsSinceQuitRequest: 60), .kill)
+    func testAForcedPressKills() {
+        XCTAssertEqual(action(isForced: true), .kill)
     }
 
-    /// A double tap must not kill an app that is quitting, and saving, on its own.
-    func testAPressRightAfterTheRequestDoesNothing() {
-        XCTAssertEqual(action(secondsSinceQuitRequest: 0), .nothing)
-        XCTAssertEqual(action(secondsSinceQuitRequest: 0.99), .nothing)
-    }
-
-    func testAHeldKeyDoesNothing() {
-        XCTAssertEqual(action(isARepeat: true), .nothing)
-        XCTAssertEqual(action(isARepeat: true, secondsSinceQuitRequest: 5), .nothing)
-        XCTAssertEqual(action(isARepeat: true, isOwnProcess: true), .nothing)
-        XCTAssertEqual(action(isARepeat: true, isRestartedByMacos: true), .nothing)
-    }
-
-    func testAltTabItselfQuitsNormallyAndIsNeverKilled() {
+    func testThisAppItselfQuitsNormallyAndIsNeverKilled() {
         XCTAssertEqual(action(isOwnProcess: true), .quitOwnProcess)
-        XCTAssertEqual(action(isOwnProcess: true, secondsSinceQuitRequest: 5), .quitOwnProcess)
+        XCTAssertEqual(action(isForced: true, isOwnProcess: true), .quitOwnProcess)
     }
 
-    func testAnAppMacosRestartsIsRefusedHoweverOftenItIsPressed() {
+    func testAnAppMacosRestartsIsRefusedEitherWay() {
         XCTAssertEqual(action(isRestartedByMacos: true), .refuse)
-        XCTAssertEqual(action(isRestartedByMacos: true, secondsSinceQuitRequest: 5), .refuse)
+        XCTAssertEqual(action(isForced: true, isRestartedByMacos: true), .refuse)
     }
 
     // MARK: - Which apps macOS restarts

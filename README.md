@@ -9,7 +9,7 @@ It is a personal app with public source. There is no download, no notarized buil
 ## What it does
 
 - **Window snapping.** Control Option with an arrow key moves the window to that half of the screen, and Control Option Return fills the screen. Pressing a half again cycles it through a half, two thirds and one third. Dragging a window to a screen edge snaps it too, with a preview of where it will land.
-- **Window switcher.** Command Tab shows a panel of windows, not apps, each with a picture. It takes the place of the macOS app switcher while Glazier runs. In the panel, W closes the selected window, M minimizes it, F makes it full screen and Q quits its app. Resting the pointer on a Dock icon shows that app's windows.
+- **Window switcher.** Command Tab shows a panel of windows, not apps, each with a picture. It takes the place of the macOS app switcher while Glazier runs. In the panel, W closes the selected window, M minimizes it, F makes it full screen and Q quits its app. Option Q force quits the app, which loses its unsaved work. Resting the pointer on a Dock icon shows that app's windows.
 - **Spaces.** Control Command with the Left or Right arrow goes to the next Space with no slide, and so can a trackpad swipe. Picking a window on another Space goes there instantly too.
 
 Each feature has a page in Settings with its own switch. The shortcuts for snapping and Spaces can be changed on the Shortcuts page.

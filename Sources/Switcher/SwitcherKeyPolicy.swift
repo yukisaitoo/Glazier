@@ -41,8 +41,10 @@ public struct SwitcherKeyPolicy: Equatable, Sendable {
         case closeWindow
         case toggleMinimized
         case toggleFullScreen
-        /// A held Q must not go on to kill the app: `QuitPolicy` needs to know.
-        case quitApp(isRepeat: Bool)
+        /// Asks the selected window's app to quit.
+        case quitApp
+        /// Ends the selected window's app without asking it.
+        case forceQuitApp
     }
 
     /// Whether the panel is up, as far as the keys are concerned.
@@ -88,15 +90,16 @@ public struct SwitcherKeyPolicy: Equatable, Sendable {
     }
 
     /// Keys are told by their place on the keyboard, whatever the layout prints on them. A held key repeats only
-    /// where repeating is harmless: moving. Nil for a key the switcher has no use for.
+    /// where repeating is harmless: moving. Once a press has removed an app the selection sits on another one, so a
+    /// held Q would go on to quit that one. Nil for a key the switcher has no use for.
     private static func effect(ofKey code: UInt32, modifiers: Shortcut.Modifiers, isRepeat: Bool) -> Effect? {
         // Key code 48 is Tab, and Shift Tab goes back.
         if code == 48, modifiers.subtracting(.command) == [.shift] { return .move(.previous, isRepeat: isRepeat) }
+        // Key code 12 is Q. Ending an app loses its unsaved work, so it has a key of its own.
+        if code == 12, modifiers.subtracting(.command) == [.option] { return isRepeat ? nil : .forceQuitApp }
         // The keys work with Command still held and with nothing held. Any other modifier makes it another key.
         guard modifiers.isSubset(of: [.command]) else { return nil }
         if let direction = moves[code] { return .move(direction, isRepeat: isRepeat) }
-        // Key code 12 is Q.
-        if code == 12 { return .quitApp(isRepeat: isRepeat) }
         return isRepeat ? nil : pressedOnce[code]
     }
 
@@ -109,15 +112,16 @@ public struct SwitcherKeyPolicy: Equatable, Sendable {
         ("Select the window above or below", [key(126), key(125)]), ("Choose the selected window", [key(36)]),
         ("Close the switcher", [key(53)]), ("Close the selected window", [key(13)]),
         ("Minimize or restore the selected window", [key(46)]), ("Enter or exit full screen", [key(3)]),
-        ("Quit the selected window's app", [key(12)])
+        ("Quit the selected window's app", [key(12)]),
+        ("Force quit the selected window's app", [Shortcut(keyCode: 12, modifiers: [.option])])
     ]
 
     private static func key(_ code: UInt32) -> Shortcut { Shortcut(keyCode: code, modifiers: []) }
 
     /// Tab and the four arrow keys.
     private static let moves: [UInt32: Direction] = [48: .next, 123: .previous, 124: .next, 125: .rowBelow, 126: .rowAbove]
-    /// Return, Enter on the number pad, Escape, W, M and F.
+    /// Return, Enter on the number pad, Escape, W, M, F and Q.
     private static let pressedOnce: [UInt32: Effect] = [
-        36: .pick(.key), 76: .pick(.key), 53: .close, 13: .closeWindow, 46: .toggleMinimized, 3: .toggleFullScreen
+        36: .pick(.key), 76: .pick(.key), 53: .close, 13: .closeWindow, 46: .toggleMinimized, 3: .toggleFullScreen, 12: .quitApp
     ]
 }
