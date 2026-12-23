@@ -38,6 +38,15 @@ How the app learns what windows exist and where they are. All entries, unless on
 - **Evidence:** `AltTab: src/App.swift:225-255`.
 - **Relied on by:** nothing now. `AppShell` starts the tracking after the permission check, all at once.
 
+## A new window sends no event of its own in its first 7 ms
+
+- **Rule:** The window server's first event for one new window, on the per-window stream, comes no sooner than about 7 ms after the create. The app subscribes to a window only once a query has said it is worth tracking, a median of 7.2 ms after the create, and loses nothing measurable by it.
+- **Evidence:** `AltTab: src/window-model/Applications.swift` (`applyDiscoveredChain`), measured on macOS 26.5 over 25 rapid create and destroy cycles, with 8 processes listing windows to drive the window server to about 99% CPU. From create to subscription: p50 7.2 ms, p99 12.7 ms. The first event never arrived before 7.1 ms. Against a build that subscribed on the create event (811): the same 54 first events, the same 7.0 ms floor, the same spread (p50 34 ms) and the same 49 windows accepted.
+- **How verified:** `UNVERIFIED (read in source)`. Repeating the comparison needs a build that subscribes on the create event, and no script here makes one.
+- **Verified on:** not yet.
+- **Recheck when:** any macOS update.
+- **Relied on by:** `WindowTracking` (`Applications.applyDiscoveredChain`), which also reads everything afresh as it subscribes.
+
 ## The tracking engine is a pure reducer plus a bridge
 
 - **Rule:** Not an OS fact, but the shape to keep. `WindowEventReducer.reduce(&state, input) -> [effect]` is pure. `TrackedWindowStateBridge` snapshots the live objects, runs the reducer, applies the result and runs the effects.
