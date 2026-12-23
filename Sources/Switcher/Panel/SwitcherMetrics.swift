@@ -8,9 +8,21 @@ public struct SwitcherMetrics: Equatable, Sendable {
         case large
 
         /// The side of the app icon in a tile's title row.
-        var iconSize: CGFloat { [.small: 16, .medium: 20, .large: 22][self] ?? 20 }
+        var iconSize: CGFloat {
+            switch self {
+            case .small: 16
+            case .medium: 20
+            case .large: 22
+            }
+        }
         /// The title's font size. The font is the system's, at medium weight.
-        var fontSize: CGFloat { [.small: 13, .medium: 14, .large: 16][self] ?? 14 }
+        var fontSize: CGFloat {
+            switch self {
+            case .small: 13
+            case .medium: 14
+            case .large: 16
+            }
+        }
         /// How many rows of tiles fit a display that is wider than high, and one that is higher than wide.
         func rows(isLandscape: Bool) -> Int {
             switch self {
@@ -36,12 +48,12 @@ public struct SwitcherMetrics: Equatable, Sendable {
     static let standInIconShare: CGFloat = 0.48
 
     /// How many rows of tiles fit the panel at its tallest.
-    public let rows: Int
-    public let iconSize: CGFloat
-    public let fontSize: CGFloat
+    let rows: Int
+    let iconSize: CGFloat
+    let fontSize: CGFloat
     /// The height of one line of the title, in the title font.
-    public let titleHeight: CGFloat
-    public let displaySize: CGSize
+    let titleHeight: CGFloat
+    let displaySize: CGSize
     /// The share of the display's width the panel may take.
     let widthOnDisplay: CGFloat
     /// The narrowest and the widest a tile may be, as shares of the grid's greatest width.
@@ -49,7 +61,7 @@ public struct SwitcherMetrics: Equatable, Sendable {
 
     /// `physicalWidth` is the display's width in millimetres, nil when the display does not say. `titleHeight`
     /// depends on the font alone and is measured by whoever has AppKit.
-    public init(size: Size, displaySize: CGSize, physicalWidth: CGFloat?, titleHeight: CGFloat) {
+    init(size: Size, displaySize: CGSize, physicalWidth: CGFloat?, titleHeight: CGFloat) {
         rows = size.rows(isLandscape: displaySize.width >= displaySize.height)
         (iconSize, fontSize) = (size.iconSize, size.fontSize)
         self.titleHeight = titleHeight

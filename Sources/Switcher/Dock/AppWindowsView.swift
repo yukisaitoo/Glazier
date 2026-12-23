@@ -25,12 +25,7 @@ final class AppWindowsView: NSView {
     init() {
         super.init(frame: .zero)
         glass.contentView = content
-        glass.cornerRadius = AppWindowsPanelLayout.cornerRadius
-        // See docs/research/panels.md "A glass view needs its layer clipped to its corners".
-        glass.wantsLayer = true
-        glass.layer?.masksToBounds = true
-        glass.layer?.cornerCurve = .continuous
-        glass.layer?.cornerRadius = AppWindowsPanelLayout.cornerRadius
+        NativeLook.roundCorners(of: glass, radius: AppWindowsPanelLayout.cornerRadius)
         addSubview(glass)
         content.wantsLayer = true
         hover.delegate = NoAnimationDelegate.shared
@@ -38,7 +33,7 @@ final class AppWindowsView: NSView {
         hover.cornerCurve = NativeLook.cornerCurve
         hover.isHidden = true
         content.layer?.addSublayer(hover)
-        overflowLabel.font = .systemFont(ofSize: 12)
+        overflowLabel.font = .systemFont(ofSize: AppWindowsPanelLayout.fontSize)
         overflowLabel.textColor = .secondaryLabelColor
         overflowLabel.alignment = .center
         overflowLabel.isHidden = true
@@ -61,23 +56,13 @@ final class AppWindowsView: NSView {
         }
         let grid = AppWindowsPanelLayout.grid(widths: layouts.map(\.size.width), widthMax: room.width, heightMax: room.height)
         let origins = Self.centredOrigins(grid, widths: layouts.map(\.size.width))
-        withoutAnimation {
-            while tiles.count < grid.shownCount {
-                let tile = TileLayer()
-                tiles.append(tile)
-                content.layer?.addSublayer(tile)
-            }
-            for (index, tile) in tiles.enumerated() {
-                tile.isHidden = index >= grid.shownCount
-                guard index < grid.shownCount else { tile.clear(); continue }
-                tile.show(contents[index], layouts[index], at: origins[index], look)
-            }
-        }
-        let placed = (0..<grid.shownCount).map { index in
+        let shown = Array(contents.prefix(grid.shownCount))
+        withoutAnimation { tiles.show(shown, layouts, at: origins, look, in: content.layer) }
+        let placed = shown.indices.map { index in
             let origin = origins[index]
             return PointerMap.Tile(
-                windowID: contents[index].windowID, frame: CGRect(origin: origin, size: layouts[index].size),
-                buttons: zip(contents[index].buttons, layouts[index].buttons).map {
+                windowID: shown[index].windowID, frame: CGRect(origin: origin, size: layouts[index].size),
+                buttons: zip(shown[index].buttons, layouts[index].buttons).map {
                     PointerMap.Button(command: $0, frame: $1.offsetBy(dx: origin.x, dy: origin.y))
                 })
         }
@@ -87,7 +72,7 @@ final class AppWindowsView: NSView {
         content.frame = bounds
         map = PointerMap(isOpen: true, panel: bounds, viewport: bounds, scrollOffset: 0, tiles: placed)
         showOverflow(grid.hiddenCount, at: origins.last)
-        toolTips.show(Array(contents.prefix(grid.shownCount)), layouts, at: origins, look)
+        toolTips.show(shown, layouts, at: origins, look)
         showHover(under: window?.mouseLocationOutsideOfEventStream)
         return (size, grid.shownCount)
     }

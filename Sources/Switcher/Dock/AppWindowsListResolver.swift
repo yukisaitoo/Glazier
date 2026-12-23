@@ -2,13 +2,13 @@ import CoreGraphics
 import DesktopModel
 
 /// Which of an app's windows a Dock preview lists, and in what order.
-enum AppWindowsSelection {
+enum AppWindowsListResolver {
     /// The app's windows, a tab group as the one tab it shows, the window focused last first, and minimised
     /// windows and those of a hidden app after the others. With `currentSpaceOnly`, a window on no Space that is
     /// showing is left out, unless it is minimised: macOS does not say reliably which Space a minimised window
     /// belongs to.
-    static func select(
-        _ windows: [DesktopWindow], processID: pid_t, currentSpaceOnly: Bool, visibleSpaces: [UInt64]
+    static func list(
+        of windows: [DesktopWindow], processID: pid_t, currentSpaceOnly: Bool, visibleSpaces: [UInt64]
     ) -> [DesktopWindow] {
         windows.filter { window in
             window.processID == processID && !window.isInactiveTab

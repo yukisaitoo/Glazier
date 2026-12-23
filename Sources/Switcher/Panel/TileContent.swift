@@ -17,7 +17,16 @@ struct TileLook {
     let isDark: Bool
     let scale: CGFloat
 
-    var font: NSFont { .systemFont(ofSize: fontSize, weight: isMedium ? .medium : .regular) }
+    var font: NSFont { Self.font(ofSize: fontSize, isMedium: isMedium) }
+
+    /// The font a title is drawn in, for measuring one before there is a tile.
+    static func font(ofSize size: CGFloat, isMedium: Bool = true) -> NSFont {
+        .systemFont(ofSize: size, weight: isMedium ? .medium : .regular)
+    }
+
+    static func dockPreview(isDark: Bool, scale: CGFloat) -> TileLook {
+        TileLook(fontSize: AppWindowsPanelLayout.fontSize, isMedium: false, isDark: isDark, scale: scale)
+    }
 }
 
 extension TileStyle {

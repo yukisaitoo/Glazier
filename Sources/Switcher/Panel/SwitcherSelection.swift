@@ -7,11 +7,11 @@ import DesktopModel
 /// on, and it is worked out again on every change of the list: the switcher opens while windows are still being
 /// found, and a default that held on to its first window would trail that window across the list. Once the user
 /// has moved it, it is their choice and follows that one window by its ID however the list is reordered.
-public struct SwitcherSelection: Equatable, Sendable {
+struct SwitcherSelection: Equatable, Sendable {
     /// The selected tile's place in the list last given to `reconcile`. Nil while the list is empty.
-    public private(set) var index: Int?
-    public private(set) var windowID: CGWindowID?
-    public private(set) var isUsersPick = false
+    private(set) var index: Int?
+    private(set) var windowID: CGWindowID?
+    private(set) var isUsersPick = false
     private var heirs: Heirs?
 
     /// Who takes the selection over if the window an action was aimed at leaves the list, as the list stood when
@@ -23,11 +23,9 @@ public struct SwitcherSelection: Equatable, Sendable {
         let candidates: [CGWindowID]
     }
 
-    public init() {}
-
     /// Brings the selection in line with the list as it is now. Call when the switcher opens and whenever the
     /// list has changed.
-    public mutating func reconcile(with list: [DesktopWindow], hasFrontmostApp: Bool) {
+    mutating func reconcile(with list: [DesktopWindow], hasFrontmostApp: Bool) {
         guard !list.isEmpty else { return self = SwitcherSelection() }
         guard isUsersPick, let windowID else {
             heirs = nil
@@ -43,7 +41,7 @@ public struct SwitcherSelection: Equatable, Sendable {
 
     /// Moves to the next tile (`by` 1) or the one before (-1), around the end of the list to its other end. A move
     /// made by a key that is held down stops at the end.
-    public mutating func step(by step: Int, in list: [DesktopWindow], isRepeat: Bool) {
+    mutating func step(by step: Int, in list: [DesktopWindow], isRepeat: Bool) {
         guard !list.isEmpty else { return }
         let from = min(index ?? 0, list.count - 1)
         let next = ((from + step) % list.count + list.count) % list.count
@@ -52,7 +50,7 @@ public struct SwitcherSelection: Equatable, Sendable {
     }
 
     /// Selects the tile at `index` as the user's own choice: a move by row, or a click.
-    public mutating func pick(_ index: Int, in list: [DesktopWindow]) {
+    mutating func pick(_ index: Int, in list: [DesktopWindow]) {
         guard list.indices.contains(index) else { return }
         isUsersPick = true
         heirs = nil
@@ -63,7 +61,7 @@ public struct SwitcherSelection: Equatable, Sendable {
     /// quit. The selection becomes the user's choice, and its heirs are noted. `closesOneTab` is for closing a
     /// window that is one tab of several: the window stays, shown by another of its tabs, which inherits first.
     /// Then come the tiles after it, then the ones before it, nearest first.
-    public mutating func commitToAction(in list: [DesktopWindow], closesOneTab: Bool) {
+    mutating func commitToAction(in list: [DesktopWindow], closesOneTab: Bool) {
         guard let index, list.indices.contains(index) else { return }
         isUsersPick = true
         let window = list[index]

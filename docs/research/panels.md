@@ -104,7 +104,7 @@ Panels the app shows without becoming the active app: the Space number box, the 
 - **How verified:** `UNVERIFIED (read in source)`. An offscreen render draws the glass as a flat fill and cannot show the outline: look at all four corners of the real panel, light and dark.
 - **Verified on:** not yet.
 - **Recheck when:** macOS is updated.
-- **Relied on by:** `Switcher` (`TileGridView`).
+- **Relied on by:** `Switcher` (`NativeLook.roundCorners`, for `TileGridView` and `AppWindowsView`).
 
 ## A tracking area that is always active reports the pointer to a panel of an app that is not active
 
@@ -113,7 +113,7 @@ Panels the app shows without becoming the active app: the Space number box, the 
 - **How verified:** `UNVERIFIED (inferred)`: read in Apple's reference, not seen in the switcher's panel.
 - **Verified on:** not yet.
 - **Recheck when:** the highlight under the pointer is seen not to follow it.
-- **Relied on by:** `Switcher` (`TileGridView`'s highlight under the pointer).
+- **Relied on by:** `Switcher` (the highlight under the pointer in `TileGridView` and `AppWindowsView`).
 
 ## A view can give tooltips and VoiceOver elements for things it draws as layers
 

@@ -66,6 +66,30 @@ import Testing
         #expect(two.icon.minX == 53)
     }
 
+    /// A Dock preview's row: 6 of inset, a title row of 18, and the same buttons and gap as the switcher's.
+    @Test func aDockPreviewsWindowButtonsStartItsTitleRowAsTheSwitchersDo() {
+        let tile = AppWindowsPanelLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 3)
+        #expect(tile.buttons == [6, 27, 48].map { CGRect(x: $0, y: 8, width: 14, height: 14) })
+        #expect(tile.icon == CGRect(x: 70, y: 7, width: 16, height: 16))
+        let none = AppWindowsPanelLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 0)
+        #expect(none.buttons.isEmpty && none.icon.minX == 6)
+    }
+
+    @Test func aDockPreviewsStandInIconStaysTheSizeOfAnIconAndTheTileKeepsItsWidth() {
+        let box = AppWindowsPanelLayout.thumbnailSize(windowSize: CGSize(width: 1280, height: 800))
+        let with = AppWindowsPanelLayout.tile(thumbnailSize: box, buttons: 3)
+        let without = AppWindowsPanelLayout.tile(thumbnailSize: box, buttons: 3, hasPicture: false)
+        #expect(with.size == without.size)
+        #expect(without.picture.width == 86 && without.picture.height == 86)
+        #expect(without.picture.midX == with.picture.midX && without.picture.midY == with.picture.midY)
+    }
+
+    @Test func aDockPreviewsTitleSitsALittleLowerInItsRowAndEndsWhereTheRowDoes() {
+        let tile = AppWindowsPanelLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 3)
+        #expect(tile.title.minY == AppWindowsPanelLayout.tileInset + 1)
+        #expect(tile.title.maxY == AppWindowsPanelLayout.tileInset + AppWindowsPanelLayout.titleHeight)
+    }
+
     @Test func theWindowButtonsPushTheIconAndTheTitleAlong() {
         let plain = TileLayout(.captured(CGSize(width: 1680, height: 1050)), metrics: metrics)
         let pushed = TileLayout(.captured(CGSize(width: 1680, height: 1050)), metrics: metrics, buttons: 3)

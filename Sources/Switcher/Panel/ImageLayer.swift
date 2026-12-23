@@ -17,11 +17,6 @@ func withoutAnimation(_ body: () -> Void) {
     body()
 }
 
-/// A view whose y grows downward, as the tile layouts' does.
-final class FlippedView: NSView {
-    override var isFlipped: Bool { true }
-}
-
 /// A layer that shows one image and never animates.
 final class ImageLayer: CALayer {
     override init() {

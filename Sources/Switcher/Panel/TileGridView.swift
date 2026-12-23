@@ -35,13 +35,7 @@ final class TileGridView: NSView {
         super.init(frame: .zero)
         // The glass only draws what is inside its content view.
         glass.contentView = host
-        glass.cornerRadius = SwitcherMetrics.panelCornerRadius
-        // The glass draws a straight outline outside its own rounded shape unless its layer is clipped to the
-        // same corners. See docs/research/panels.md "A glass view needs its layer clipped to its corners".
-        glass.wantsLayer = true
-        glass.layer?.masksToBounds = true
-        glass.layer?.cornerCurve = .continuous
-        glass.layer?.cornerRadius = SwitcherMetrics.panelCornerRadius
+        NativeLook.roundCorners(of: glass, radius: SwitcherMetrics.panelCornerRadius)
         addSubview(glass)
         document.wantsLayer = true
         scrollView.documentView = document
@@ -105,16 +99,7 @@ final class TileGridView: NSView {
         // The tiles have moved: what the pointer is on is worked out afresh below.
         (hovered, hoveredButton, hover.isHidden) = (nil, nil, true)
         withoutAnimation {
-            while tiles.count < contents.count {
-                let tile = TileLayer()
-                tiles.append(tile)
-                document.layer?.addSublayer(tile)
-            }
-            for (index, tile) in tiles.enumerated() {
-                tile.isHidden = index >= contents.count
-                guard index < contents.count else { tile.clear(); continue }
-                tile.show(contents[index], layouts[index], at: frames[index].origin, style.look)
-            }
+            tiles.show(contents, layouts, at: frames.map(\.origin), style.look, in: document.layer)
             arrange(gridSize: CGSize(width: gridWidth, height: gridHeight), documentSize: CGSize(width: gridWidth, height: placed.maxY))
         }
         emptyLabel.isHidden = !contents.isEmpty

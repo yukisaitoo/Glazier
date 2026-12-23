@@ -122,8 +122,8 @@ final class AppWindowsPresenter {
     /// The app's windows, in the order the preview lists them.
     private func listed() -> [DesktopWindow] {
         guard let processID else { return [] }
-        return AppWindowsSelection.select(
-            desktop.windows(), processID: processID, currentSpaceOnly: settings.dockPreviewsCurrentSpaceOnly,
+        return AppWindowsListResolver.list(
+            of: desktop.windows(), processID: processID, currentSpaceOnly: settings.dockPreviewsCurrentSpaceOnly,
             visibleSpaces: desktop.visibleSpaces())
     }
 
@@ -159,8 +159,8 @@ final class AppWindowsPresenter {
         // Every app with a window, and not this one alone: the pointer comes back to the same few icons.
         icons.keep(only: Set(desktop.windows().map(\.processID)))
         panel.appearance = NSAppearance(named: isDark ? .vibrantDark : .vibrantLight)
-        let look = TileLook(fontSize: 12, isMedium: false, isDark: isDark, scale: scale)
-        let (size, shownCount) = view.show(contents, windowSizes: windows.map { $0.frame?.size }, look: look, room: room)
+        let (size, shownCount) = view.show(
+            contents, windowSizes: windows.map { $0.frame?.size }, look: .dockPreview(isDark: isDark, scale: scale), room: room)
         let frame = NSRect(origin: AppWindowsPanelLayout.panelOrigin(panelSize: size, anchor: anchor), size: size)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
         let shown = Array(windows.prefix(shownCount))

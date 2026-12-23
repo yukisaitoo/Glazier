@@ -44,10 +44,3 @@ enum TilesPanelLayout {
         return (min(upper, max(0.09, minRatio)), upper)
     }
 }
-
-enum ThumbnailPlaceholderLayout {
-    static func reservesWindowGeometry(_ windowSize: CGSize?, screenRecordingGranted: Bool) -> Bool {
-        guard screenRecordingGranted, let windowSize else { return false }
-        return windowSize.width > 0 && windowSize.height > 0
-    }
-}

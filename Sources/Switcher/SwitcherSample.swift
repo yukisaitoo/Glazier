@@ -90,10 +90,9 @@ public enum SwitcherSample {
         windows count: Int, selected: Int?, size: SwitcherMetrics.Size, displaySize: CGSize, isDark: Bool,
         pictures: Pictures = .none
     ) -> NSView {
-        let font = NSFont.systemFont(ofSize: size.fontSize, weight: .medium)
         let metrics = SwitcherMetrics(
             size: size, displaySize: displaySize, physicalWidth: nil,
-            titleHeight: NativeLook.titleHeight(of: font))
+            titleHeight: NativeLook.titleHeight(of: TileLook.font(ofSize: size.fontSize)))
         let icons = Dictionary(uniqueKeysWithValues: apps.map { ($0.name, icon(at: $0.path)) })
         let contents = windows(count).map { window in
             let capture = pictures == .captured ? picture(of: window) : nil
@@ -128,7 +127,8 @@ public enum SwitcherSample {
         let view = AppWindowsView()
         _ = view.show(
             contents, windowSizes: windows(count).map { $0.frame?.size },
-            look: TileLook(fontSize: 12, isMedium: false, isDark: isDark, scale: 2), room: room)
+            look: .dockPreview(isDark: isDark, scale: 2),
+            room: room)
         return view
     }
 

@@ -105,7 +105,7 @@ final class SwitcherPresenter {
     private func metrics(on display: DesktopDisplay) -> SwitcherMetrics {
         SwitcherMetrics(
             size: settings.size, displaySize: display.frame.size, physicalWidth: Self.physicalWidth(of: display),
-            titleHeight: NativeLook.titleHeight(of: .systemFont(ofSize: settings.size.fontSize, weight: .medium)))
+            titleHeight: NativeLook.titleHeight(of: TileLook.font(ofSize: settings.size.fontSize)))
     }
 
     /// How many pixels the display has to a point.

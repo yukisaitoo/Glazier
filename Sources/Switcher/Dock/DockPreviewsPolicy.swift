@@ -4,7 +4,6 @@ import Foundation
 /// Dock. `DockPreviews` feeds them live values.
 enum DockPreviewsPolicy {
     static let hoverDelay = 0.2
-    static let checkInterval = 0.2
     static let leaveGrace = 0.25
     /// A hover notification older than this no longer keeps the panel open: its read failed or never came back.
     static let hoverPendingTimeout = 1.0
@@ -60,7 +59,7 @@ enum DockPreviewsPolicy {
 
     // MARK: - Decisions
 
-    // Seven plain facts, as the fork has them and as its tests give them.
+    // Each fact the decision rests on is its own parameter, so a test can change one and leave the rest.
     // swiftlint:disable function_parameter_count
     /// What a Dock read, done `waited` seconds after the latest hover notification, leads to. A read that no
     /// longer matches the pointer is stale; the shown app is a duplicate notification; the dismissed app needs
