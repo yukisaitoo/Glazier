@@ -62,7 +62,7 @@ public final class WindowAccess: @unchecked Sendable {
         ask { window.isResizable() } ?? true
     }
 
-    /// The smallest size the window takes. Nil for the many apps that do not say.
+    /// The smallest size the window takes. Nil when the app does not say.
     public func minimumSize() -> CGSize? {
         ask { window.minimumSize() }
     }

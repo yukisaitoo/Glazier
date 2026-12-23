@@ -388,7 +388,7 @@ enum SurfaceAcquisitionPolicy {
     /// only window root at id 43 under descendants up to ~14k), and a repeat also catches a tree that was not
     /// ready the first time. The second walks from a margin below the lowest known id
     /// (`AxTraversalPolicy.scanStart`), which reaches a long-lived app's windows past the ids one 250ms walk
-    /// from 0 covers. Every range the sweep reached when it always started at 0 is still walked.
+    /// from 0 covers.
     static func traversalStart(attemptsSpent: Int, lowestKnownId: UInt64?) -> UInt64 {
         guard attemptsSpent == 1 else { return 0 }
         return AxTraversalPolicy.scanStart(cursor: nil, lowestKnownId: lowestKnownId)
