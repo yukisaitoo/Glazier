@@ -29,7 +29,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - Swift 6 mode, strict concurrency, warnings are errors. 4-space indent. `WindowTracking` is the exception: it came from AltTab and is Glazier's own code now, in Swift 5 mode and not linted. The comment rules hold there as everywhere. A later AltTab fix is ported by hand. Only `DesktopModel` imports it.
 - SwiftUI for Settings and onboarding. AppKit for everything else. No Interface Builder.
 - Put decision logic in pure code that takes plain values and returns a result or a list of effects. Test it in a sibling test file. System calls go in a thin shell around it.
-- Shared things have one owner: windows and Spaces in `DesktopModel`, hotkeys and event taps in `Input`, private symbols in `PrivateAPI`. A feature never goes around them.
+- Shared things have one owner. Ask `DesktopModel` for windows and Spaces, and `Input` for hotkeys and event taps. A feature never registers a hotkey, creates a tap or subscribes to window events itself. Private symbols are declared only in `PrivateAPI`. One exception: code on the event tap's thread may read the window server directly, because waiting for the main thread would make input lag. See `docs/architecture.md`.
 - Favour low latency. Reuse objects. Use observer APIs, don't poll. Nothing on the main thread waits on another app.
 - Aim for compact code. Use guard clauses to keep the happy path unindented. Don't separate groups of statements inside a method with blank lines: if a block needs a comment to be followable, make it a named method. Don't wrap a single call in a one-caller helper.
 - Folders group files that change together.
