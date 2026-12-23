@@ -159,9 +159,11 @@ final class TestReducerRunnerTests: XCTestCase {
         let stray = window(1, spaceIds: [], lastFocusOrder: 0)
         var s = state(windows: [stray, window(2, spaceIds: [3], lastFocusOrder: 1)], frontmostPid: nil)
         // Space-less + ungrouped ⇒ phantom ⇒ hidden: no violation
+        XCTAssertTrue(s.isPhantom(s.window(1)!))
         XCTAssertEqual(TestReducerRunner(initial: s).violations, [])
         // held ⇒ exempt from phantom ⇒ shown, still no violation (the hold is the sanctioned exemption)
         s.held = [1]
+        XCTAssertFalse(s.isPhantom(s.window(1)!))
         XCTAssertEqual(TestReducerRunner(initial: s).violations, [])
     }
 
@@ -1084,20 +1086,8 @@ final class TestReducerRunnerTests: XCTestCase {
     /// finally discovered: a successor torn out into a window of its own (which then gains a tab) no longer
     /// stands for the mint's window.
     func testSupersededMintDoesNotFollowItsSuccessorIntoAnotherWindow() {
-        var s = state(windows: [window(100, spaceIds: [3], lastFocusOrder: 0),
-                                window(101, spaceIds: [], lastFocusOrder: 1)])
-        s.formGroup([100, 101], representative: 100, reason: "test")
-        let first = TestReducerRunner(initial: s)
-        first.run([
-            .input(.spaceMembershipChanged(wid: 900, spaceId: 3, added: true, now: 10.0, inSpaceTransition: false)),
-            .input(.spaceMembershipChanged(wid: 100, spaceId: 3, added: false, now: 10.01, inSpaceTransition: false)),
-            .input(.windowCreated(wid: 901, now: 10.1, inSpaceTransition: false)),
-            .input(.spaceMembershipChanged(wid: 901, spaceId: 3, added: true, now: 10.11, inSpaceTransition: false)),
-            .input(.spaceMembershipChanged(wid: 900, spaceId: 3, added: false, now: 10.12, inSpaceTransition: false)),
-            .track(window(901, spaceIds: [3])),
-            .input(.discoveryLanded(wid: 901, accepted: true, newlyTracked: true, adoptedAsInactiveTab: false,
-                                    queriedSpaceIds: [3], isOrderedIn: true, tabTitles: nil, tabGroupToken: nil)),
-        ])
+        let first = TestReducerRunner(initial: supersededMintFixture())
+        first.run(supersededMintSteps)
         XCTAssertEqual(first.state.groups.siblingWids(of: 901)?.sorted(), [100, 101, 901])
         var torn = first.state
         let elsewhere = CGPoint(x: 80, y: 600)

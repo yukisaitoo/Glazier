@@ -279,14 +279,8 @@ struct TestInteractionModel {
             isFullscreen: w.isFullscreen, isVisible: !isMinimized, isMinimized: isMinimized)
     }
 
-    /// The app-activation steps every action fires (one app frontmost + active, others inactive).
-    private func appSteps(_ pid: pid_t) -> [TestReducerRunner.Step] {
-        var steps: [TestReducerRunner.Step] = [.setFrontmost(pid: pid), .setAppActive(pid: pid, isActive: true)]
-        for other in Set(world.map { $0.pid }) where other != pid {
-            steps.append(.setAppActive(pid: other, isActive: false))
-        }
-        return steps
-    }
+    /// The app activation every action fires.
+    private func appSteps(_ pid: pid_t) -> [TestReducerRunner.Step] { [.setFrontmost(pid: pid)] }
 
     // MARK: - the one entry point
 

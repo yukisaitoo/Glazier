@@ -11,6 +11,9 @@ import XCTest
 /// projects it onto whatever record a kernel needs (`TabWindow` / `WindowState`), supplying the algorithm
 /// state for the step under test. So when a kernel's inputs or logic change, the captures stay valid and
 /// only the projections/expectations move. See `RealWorldScenariosSpecs.md` for provenance and how to add one.
+///
+/// A Space the engine LENT a window is not one of those facts: such a capture reads Space-less here, and its test
+/// lends the Space with `TabWindow.lent`.
 final class RealWorldScenariosTests: XCTestCase {
 
     /// One window exactly as AX + CGS + WindowServer reported it at capture time.
@@ -586,19 +589,18 @@ final class RealWorldScenariosTests: XCTestCase {
         spaceIds: [], isFullscreen: true, axTabTitles: nil)          // brand-new: no link, momentarily Space-less
     static let fullscreenFinderAddTabHeldOldActive = CapturedWindow(pid: 779, wid: 72050, title: "lwouis",
         subrole: "AXStandardWindow", size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),
-        spaceIds: [4267], isFullscreen: true, axTabTitles: nil)      // backgrounded, held, Space borrowed back
+        spaceIds: [], isFullscreen: true, axTabTitles: nil)          // just backgrounded
     static let fullscreenFinderAddTabFrozenSibling = CapturedWindow(pid: 779, wid: 72045, title: "lwouis",
         subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 249, y: 205),
-        spaceIds: [], isFullscreen: true, axTabTitles: nil)          // frozen at the pre-fullscreen size
+        spaceIds: [], axTabTitles: nil)                              // frozen at the pre-fullscreen size
 
-    /// Fullscreen Finder, switching tabs: the held visible is Space-less, its tabs keep the backfilled Space
-    /// (2026-07-15 debug-log capture).
+    /// Fullscreen Finder, switching tabs, just after the visible backgrounded (2026-07-15 debug-log capture).
     static let fullscreenFinderSwitchHeldVisible = CapturedWindow(pid: 779, wid: 72050, title: "lwouis",
         subrole: "AXStandardWindow", size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),
-        spaceIds: [], isFullscreen: true, axTabTitles: nil)   // just backgrounded + held ⇒ no Space of its own
+        spaceIds: [], isFullscreen: true, axTabTitles: nil)
     static let fullscreenFinderSwitchBackgroundTabs: [CapturedWindow] = [73147, 73201].map {
         CapturedWindow(pid: 779, wid: $0, title: "lwouis", subrole: "AXStandardWindow",
-            size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0), spaceIds: [4267],
+            size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0), spaceIds: [],
             isFullscreen: true)
     }
 
@@ -782,14 +784,14 @@ final class RealWorldScenariosTests: XCTestCase {
     static let terminalSameFrameBurstIncoming = CapturedWindow(pid: 93001, wid: 77467, title: "~",
         subrole: "AXStandardWindow", size: CGSize(width: 1027, height: 1103), position: CGPoint(x: 0, y: 31),
         spaceIds: [3628], axTabTitles: ["~", "~", "~", "~", "~", "~"])
-    /// The outgoing active: held, its group just dissolved, carrying the Space normalize borrowed back.
+    /// The outgoing active, just backgrounded. The engine held it, its group just dissolved.
     static let terminalSameFrameBurstHeldOutgoing = CapturedWindow(pid: 93001, wid: 77468, title: "~",
         subrole: "AXStandardWindow", size: CGSize(width: 1027, height: 1103), position: CGPoint(x: 0, y: 31),
-        spaceIds: [3628])
-    /// A settled background tab of the same group (Space backfilled from its active sibling).
+        spaceIds: [])
+    /// A settled background tab of the same group.
     static let terminalSameFrameBurstSettledTab = CapturedWindow(pid: 93001, wid: 77438, title: "~",
         subrole: "AXStandardWindow", size: CGSize(width: 1027, height: 1103), position: CGPoint(x: 0, y: 31),
-        spaceIds: [3628])
+        spaceIds: [])
     /// The two genuinely SEPARATE windows, at the same stacked position but 4px taller (no tab bar).
     static let terminalSameFrameBurstSeparateWindows: [CapturedWindow] = [77435, 77431].map {
         CapturedWindow(pid: 93001, wid: $0, title: "~", subrole: "AXStandardWindow",
@@ -799,10 +801,10 @@ final class RealWorldScenariosTests: XCTestCase {
     func testHeldOutgoingTabIsClaimableDespiteItsBorrowedSpace() {
         // The ghost tile: the incoming tab's claim must take the HELD outgoing tab even though it
         // holds a (borrowed) Space — and must still leave the two separate same-position windows alone.
-        var held = Self.terminalSameFrameBurstHeldOutgoing.tabWindow()
-        held.isHeld = true
+        let held = Self.terminalSameFrameBurstHeldOutgoing.tabWindow().lent(3628, isHeld: true)
         let active = Self.terminalSameFrameBurstIncoming.tabWindow(tabbedSiblingWids: [77467, 77438])
-        let tab = Self.terminalSameFrameBurstSettledTab.tabWindow(isTabbed: true, tabbedSiblingWids: [77467, 77438])
+        let tab = Self.terminalSameFrameBurstSettledTab
+            .tabWindow(isTabbed: true, tabbedSiblingWids: [77467, 77438]).lent(3628)
         let separate = Self.terminalSameFrameBurstSeparateWindows.map { $0.tabWindow() }
         let m = TabGroupResolver.matchSiblings(active: active,
             axTitles: Self.terminalSameFrameBurstIncoming.axTabTitles!,
@@ -814,11 +816,14 @@ final class RealWorldScenariosTests: XCTestCase {
     }
 
     func testUnheldOnScreenWindowStillProtectedInTheSameShape() {
-        // The same facts WITHOUT the hold: the on-screen protection must still reject the claim — the hold
-        // is the only thing distinguishing a backgrounding tab from a real same-title same-frame window here.
-        let notHeld = Self.terminalSameFrameBurstHeldOutgoing.tabWindow()
+        // The same window on its Space in its own right, not lent it and not held: the on-screen protection must
+        // still reject the claim, because those marks are all that tells a backgrounding tab from a real
+        // same-title same-frame window here.
+        var notHeld = Self.terminalSameFrameBurstHeldOutgoing.tabWindow()
+        notHeld.spaceIds = [3628]
         let active = Self.terminalSameFrameBurstIncoming.tabWindow(tabbedSiblingWids: [77467, 77438])
-        let tab = Self.terminalSameFrameBurstSettledTab.tabWindow(isTabbed: true, tabbedSiblingWids: [77467, 77438])
+        let tab = Self.terminalSameFrameBurstSettledTab
+            .tabWindow(isTabbed: true, tabbedSiblingWids: [77467, 77438]).lent(3628)
         let m = TabGroupResolver.matchSiblings(active: active,
             axTitles: Self.terminalSameFrameBurstIncoming.axTabTitles!,
             sameAppWindows: [active, notHeld, tab])
@@ -862,12 +867,11 @@ final class RealWorldScenariosTests: XCTestCase {
         spaceIds: [3628], axTabTitles: Array(repeating: "lwouis", count: 16) + ["Movies"] + Array(repeating: "lwouis", count: 18))
     static let finderOrphanedExRep = CapturedWindow(pid: 5050, wid: 75637, title: "lwouis",
         subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
-        spaceIds: [3628])  // the BORROWED Space
+        spaceIds: [])
 
     func testExRepresentativeWithABorrowedSpaceIsClaimable() {
         let group: [CGWindowID] = [75637, 75638, 75642]
-        var exRep = Self.finderOrphanedExRep.tabWindow(tabbedSiblingWids: group)
-        exRep.spaceIsBorrowed = true
+        var exRep = Self.finderOrphanedExRep.tabWindow(tabbedSiblingWids: group).lent(3628)
         exRep.lastFocusOrder = 1
         let reader = Self.finderOrphanedExRepReader.tabWindow()
         let m = TabGroupResolver.matchSiblings(active: reader,
@@ -879,7 +883,8 @@ final class RealWorldScenariosTests: XCTestCase {
     func testExRepresentativeWithAGenuineSpaceStaysProtected() {
         // The same shape with a GENUINE Space (borrow flag off): the on-screen protection must still hold —
         // that is a real separate window sharing a tab title (the void).
-        let notBorrowed = Self.finderOrphanedExRep.tabWindow()
+        var notBorrowed = Self.finderOrphanedExRep.tabWindow()
+        notBorrowed.spaceIds = [3628]
         let reader = Self.finderOrphanedExRepReader.tabWindow()
         let m = TabGroupResolver.matchSiblings(active: reader,
             axTitles: Self.finderOrphanedExRepReader.axTabTitles!, sameAppWindows: [reader, notBorrowed])
@@ -1223,6 +1228,7 @@ final class RealWorldScenariosTests: XCTestCase {
         let group: [CGWindowID] = [72695, 72045, 72050]
         let newTab = Self.fullscreenFinderAddTabNewTab.tabWindow()
         let oldActive = Self.fullscreenFinderAddTabHeldOldActive.tabWindow(tabbedSiblingWids: group)
+            .lent(4267, isHeld: true)
         let frozen = Self.fullscreenFinderAddTabFrozenSibling.tabWindow(isTabbed: true, tabbedSiblingWids: group)
         // `newlyDiscovered` is what the discovery pass passes: in fullscreen AX names nothing and the new tab
         // is momentarily Space-less, so this is the only fact that identifies which member just took over.
@@ -1284,7 +1290,9 @@ final class RealWorldScenariosTests: XCTestCase {
         // switcher showed 3 tiles that never re-merged.
         let group: [CGWindowID] = [72050, 73147, 73201]
         let visible = Self.fullscreenFinderSwitchHeldVisible.tabWindow(tabbedSiblingWids: group)
-        let tabs = Self.fullscreenFinderSwitchBackgroundTabs.map { $0.tabWindow(isTabbed: true, tabbedSiblingWids: group) }
+        let tabs = Self.fullscreenFinderSwitchBackgroundTabs.map {
+            $0.tabWindow(isTabbed: true, tabbedSiblingWids: group).lent(4267)
+        }
         XCTAssertEqual(TabGroupResolver.membersThatLeftGroup(visible: visible, members: [visible] + tabs), [],
             "a Space-less visible can't prove anything left its group")
     }
@@ -1504,5 +1512,16 @@ final class RealWorldScenariosTests: XCTestCase {
             sameAppWindows: Self.twoGroupsSameApp.map { $0.tabWindow() })
         XCTAssertEqual(m, SiblingMatch(siblingWids: [30561, 30537], matchedWids: [30537],
             untrackedTitles: [], toUntabWids: []))
+    }
+}
+
+private extension TabWindow {
+    /// The engine's part of a capture: a Space lent to a window CGS listed on none.
+    func lent(_ space: UInt64, isHeld: Bool = false) -> TabWindow {
+        var window = self
+        window.spaceIds = [space]
+        window.spaceIsBorrowed = true
+        window.isHeld = isHeld
+        return window
     }
 }
