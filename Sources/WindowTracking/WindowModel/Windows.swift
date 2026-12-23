@@ -11,16 +11,12 @@ class Windows {
     /// removal, or once the wid becomes a real background tab (`isTabbed`, hidden anyway).
     static var windowsHeldVisibleForTab = Set<CGWindowID>()
     private struct SurfaceRetirement {
-        let oldWid: CGWindowID
+        let surface: TrackedWindowState.RetiredSurface
         let pid: pid_t
         let element: AXUIElement
         let expiresAt: TimeInterval
-        let focusedAt: TimeInterval
-        let creationOrder: Int
         let thumbnail: CALayerContents?
         let capturedArea: CGRect?
-        let groupMembers: [CGWindowID]
-        let groupRepresentative: CGWindowID?
         let wasFocusedWindow: Bool
     }
     private static var surfaceRetirements = [SurfaceRetirement]()
@@ -284,10 +280,10 @@ class Windows {
         guard let window = byWindowId[wid], let element = window.axUiElement else { return }
         let members = TabGroups.siblingWids(of: wid) ?? [wid]
         let representative = TabGroups.groupId(of: wid).flatMap { TabGroups.representativeByGroup[$0] }
-        surfaceRetirements.append(SurfaceRetirement(oldWid: wid, pid: window.application.pid,
-            element: element, expiresAt: now + surfaceRetirementLifetime, focusedAt: window.focusedAt,
-            creationOrder: window.creationOrder, thumbnail: window.thumbnail, capturedArea: window.capturedArea, groupMembers: members,
-            groupRepresentative: representative,
+        let surface = TrackedWindowState.RetiredSurface(wid: wid, focusedAt: window.focusedAt,
+            creationOrder: window.creationOrder, groupMembers: members, groupRepresentative: representative)
+        surfaceRetirements.append(SurfaceRetirement(surface: surface, pid: window.application.pid, element: element,
+            expiresAt: now + surfaceRetirementLifetime, thumbnail: window.thumbnail, capturedArea: window.capturedArea,
             wasFocusedWindow: window.application.focusedWindow === window))
         DispatchQueue.main.asyncAfter(deadline: .now() + surfaceRetirementLifetime) {
             pruneSurfaceRetirements(now: ProcessInfo.processInfo.systemUptime)
@@ -308,29 +304,16 @@ class Windows {
             $0.pid == window.application.pid && CFEqual($0.element, element)
         }), let newWid = window.cgWindowId else { return }
         let retirement = surfaceRetirements.remove(at: i)
-        window.focusedAt = retirement.focusedAt
-        window.creationOrder = retirement.creationOrder
         window.thumbnail = retirement.thumbnail
         window.capturedArea = retirement.capturedArea
-        // Any app's newer focus blocks the restore, so a surface replaced while the user is in another app
-        // leaves this app's `focusedWindow` nil until its next focused-window read (on activation).
-        let newerFocusExists = list.contains { $0 !== window && $0.focusedAt > retirement.focusedAt }
-        let restoreFocus = retirement.wasFocusedWindow && !newerFocusExists
-            && window.application.focusedWindow == nil
-        if restoreFocus { window.application.focusedWindow = window }
         var state = TrackedWindowStateBridge.snapshot()
-        _ = state.recomputeFocusRanks(preferring: restoreFocus ? newWid : nil)
-        let members = retirement.groupMembers.map { $0 == retirement.oldWid ? newWid : $0 }
-            .filter { state.window($0) != nil }
-        if members.count > 1 {
-            let representative = retirement.groupRepresentative == retirement.oldWid
-                ? newWid : (retirement.groupRepresentative.flatMap { members.contains($0) ? $0 : nil } ?? newWid)
-            let mutation = state.formGroup(members, representative: representative,
-                reason: "surfaceReplacement")
-            for line in mutation.logs { Logger.debug { line } }
-        }
+        let inherited = state.inheritRetiredSurface(newWid, from: retirement.surface,
+            mayRestoreFocus: retirement.wasFocusedWindow && window.application.focusedWindow == nil)
         TrackedWindowStateBridge.apply(state)
-        Logger.debug { "surface continuity #\(retirement.oldWid)→#\(newWid) pid=\(retirement.pid)" }
+        // Not restored, the app's `focusedWindow` stays nil until its next focused-window read (on activation).
+        if inherited.restoresFocus { window.application.focusedWindow = window }
+        for line in inherited.logs { Logger.debug { line } }
+        Logger.debug { "surface continuity #\(retirement.surface.wid)→#\(newWid) pid=\(retirement.pid)" }
     }
 
     static func removeWindows(_ windows: [Window], _ addWindowlessWindowIfNeeded: Bool) {
@@ -343,13 +326,8 @@ class Windows {
                 Applications.invalidateWindowStateReads([wid])
                 AxObserverRegistry.noteTrackedElement(pid: w.application.pid, wid: wid, element: nil)
                 byWindowId.removeValue(forKey: wid)
-                TrackedWindowStateBridge.carried.pendingFocusPromotion.removeValue(forKey: wid)
-                TrackedWindowStateBridge.carried.recentlyCreated.remove(wid)
-                TrackedWindowStateBridge.carried.pendingSpaceRemoval.removeValue(forKey: wid)
+                TrackedWindowStateBridge.carried.dropRemovedWindow(wid)
                 windowsHeldVisibleForTab.remove(wid)
-                TrackedWindowStateBridge.carried.pendingHandoverEdge.removeValue(forKey: wid)
-                TrackedWindowStateBridge.carried.pendingGroupInheritance.removeValue(forKey: wid)
-                TrackedWindowStateBridge.carried.dropGroupMembership(of: wid)
                 // deliberately no `WindowServerEvents.unsubscribe`: leaving the model doesn't mean the wid is
                 // gone from the WindowServer, and a wid that comes back only announces itself through the
                 // per-window events that opt-in carries.

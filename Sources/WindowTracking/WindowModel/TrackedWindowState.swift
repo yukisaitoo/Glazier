@@ -379,6 +379,18 @@ struct TrackedWindowState: Equatable {
         /// drained on the three paths where that is decided: superseded, destroyed, and rejected by admission.
         var pendingHandoverEdge = [CGWindowID: PendingHandoverEdge]()
 
+        /// Drops what is remembered for a window that left the model. `offScreen` and `orderedInUntracked` stay:
+        /// they mirror the WindowServer's own state, which outlives our record of the window.
+        mutating func dropRemovedWindow(_ wid: CGWindowID) {
+            recentlyCreated.remove(wid)
+            pendingSpaceRemoval.removeValue(forKey: wid)
+            pendingFocusPromotion.removeValue(forKey: wid)
+            pendingHandoverEdge.removeValue(forKey: wid)
+            pendingGroupInheritance.removeValue(forKey: wid)
+            transparentRereads.removeValue(forKey: wid)
+            dropGroupMembership(of: wid)
+        }
+
         /// Drops the wid's own pending membership and strikes it from every entry's peers: an entry whose last
         /// peer is gone has no window left to join.
         mutating func dropGroupMembership(of wid: CGWindowID) {
@@ -516,6 +528,33 @@ struct TrackedWindowState: Equatable {
               !windows.contains(where: { $0.pid == pid && !$0.isWindowlessApp && !isPhantom($0) }) else { return nil }
         windows[i].focusedAt = max(windows[i].focusedAt, at)
         return recomputeFocusRanks()
+    }
+
+    /// What a surface the WindowServer retired leaves to the one replacing it under the same AX element.
+    struct RetiredSurface {
+        let wid: CGWindowID
+        let focusedAt: TimeInterval
+        let creationOrder: Int
+        let groupMembers: [CGWindowID]
+        let groupRepresentative: CGWindowID?
+    }
+
+    /// Hands `retired`'s focus time, creation order and tab group to its replacement, already in `windows`
+    /// (WindowLifecycleSpecs.md, "WindowServer surface end"). `mayRestoreFocus` is the shell's half of the
+    /// answer to whether the replacement is its app's focused window again: a window focused more recently, in
+    /// any app, a placeholder row included, keeps it from being that.
+    mutating func inheritRetiredSurface(_ newWid: CGWindowID, from retired: RetiredSurface,
+                                        mayRestoreFocus: Bool) -> (restoresFocus: Bool, logs: [String]) {
+        guard let i = windowIndex(newWid) else { return (false, []) }
+        windows[i].focusedAt = retired.focusedAt
+        windows[i].creationOrder = retired.creationOrder
+        let restoresFocus = mayRestoreFocus
+            && !windows.contains { $0.wid != newWid && $0.focusedAt > retired.focusedAt }
+        _ = recomputeFocusRanks(preferring: restoresFocus ? newWid : nil)
+        let members = retired.groupMembers.map { $0 == retired.wid ? newWid : $0 }.filter { window($0) != nil }
+        guard members.count > 1 else { return (restoresFocus, []) }
+        let shown = retired.groupRepresentative.flatMap { members.contains($0) ? $0 : nil } ?? newWid
+        return (restoresFocus, formGroup(members, representative: shown, reason: "surfaceReplacement").logs)
     }
 
     /// Record that the OS brought `wid` forward at time `at`, then re-derive the ranks. Usually `at` is the

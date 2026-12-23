@@ -38,10 +38,10 @@ final class WindowEventReducerFocusTests: XCTestCase {
         var front = trackedWindow(Self.finderWid, Self.finderPid, "Finder", order: 0)
         front.focusedAt = 10
         var s = state([front, placeholder(order: 1)], frontmost: Self.finderPid)
-        s.now = 20
-        let effects = WindowEventReducer.reduce(&s, .appActivated(pid: Self.reaperPid, now: s.now))
+        s.now = 21
+        let effects = WindowEventReducer.reduce(&s, .appActivated(pid: Self.reaperPid, now: 20))
         XCTAssertEqual(s.windows.first { $0.isWindowlessApp }?.lastFocusOrder, 0)
-        XCTAssertEqual(s.windows.first { $0.isWindowlessApp }?.focusedAt, 20)
+        XCTAssertEqual(s.windows.first { $0.isWindowlessApp }?.focusedAt, 20, "the activation's own time")
         XCTAssertEqual(order(s, Self.finderWid), 1)
         XCTAssertTrue(effects.contains { if case .refreshUi = $0 { return true }; return false })
         s.now = 30

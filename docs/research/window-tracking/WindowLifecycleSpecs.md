@@ -31,7 +31,8 @@ retirement record containing MRU time, creation order, thumbnail, group membersh
 the app's focus. A new wid may inherit those facts only when it belongs to the same process and its AX element
 is explicitly equal. Any window focused more recently than the retired window, in any app and whether before or
 after the retirement, keeps the replacement from taking the front; the app's `focusedWindow` then stays empty
-until its next focused-window read.
+until its next focused-window read. The matching is the shell's (`Windows.restoreSurfaceContinuity`), and what is
+inherited is decided by `TrackedWindowState.inheritRetiredSurface`, pinned by `TrackedWindowStateTests`.
 
 Process exit clears pending AX facts and surface retirements immediately.
 

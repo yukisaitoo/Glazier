@@ -92,8 +92,8 @@ enum WindowEventReducer {
             return spaceChangeSettled(&state)
         case .spaceTransitionEnded:
             return spaceTransitionEnded(&state)
-        case .appActivated(let pid, _):
-            return appActivated(&state, pid: pid)
+        case .appActivated(let pid, let now):
+            return appActivated(&state, pid: pid, now: now)
         case .discoveryLanded(let wid, let accepted, let newlyTracked, let adoptedAsInactiveTab,
                               let spaceMembership, let isOrderedIn, let tabGroup):
             return discoveryLanded(&state, wid: wid, accepted: accepted, newlyTracked: newlyTracked,
@@ -161,22 +161,16 @@ enum WindowEventReducer {
     // MARK: - WS-event branches
 
     private static func windowDestroyed(_ state: inout TrackedWindowState, wid: CGWindowID) -> [ReducerEffect] {
+        // For a wid never discovered too: nothing else drains what is remembered for one created and destroyed
+        // without a landing.
+        state.carried.dropRemovedWindow(wid)
+        state.held.remove(wid)
+        // The WindowServer's own facts about the wid end with it.
         state.carried.createdInSpaceTransition.remove(wid)
         state.carried.moveDiscoveryAt.removeValue(forKey: wid)
-        state.carried.pendingFocusPromotion.removeValue(forKey: wid)
-        state.carried.recentlyCreated.remove(wid)
-        state.carried.pendingHandoverEdge.removeValue(forKey: wid)
-        state.carried.pendingSpaceRemoval.removeValue(forKey: wid)
-        state.held.remove(wid)
         state.carried.offScreen.remove(wid)
         state.carried.orderedInUntracked.remove(wid)
         state.carried.untrackedJoinedSpace.removeValue(forKey: wid)
-        state.carried.transparentRereads.removeValue(forKey: wid)
-        // A membership kept for a wid that was never superseded now outlives the drain (see
-        // `spaceMembershipChanged`), so a wid created and destroyed without ever being discovered would
-        // strand its entry forever. Nothing else drains it.
-        state.carried.pendingGroupInheritance.removeValue(forKey: wid)
-        state.carried.dropGroupMembership(of: wid)
         if state.window(wid) != nil {
             if let i = state.windowIndex(wid) { state.windows[i].lifecycle = .surfaceEnded }
             return [.log(state.removalLog(wid, reason: "wsDestroyed")),
@@ -959,9 +953,9 @@ enum WindowEventReducer {
     /// window the user landed on can only come from the app. `AttentionModel` reuses that app's last answer,
     /// or requests one bounded `kAXFocusedWindow` read when it has no answer yet — unless an answer is
     /// already on its way because AltTab asked this app for the switch, and then it waits for that one.
-    private static func appActivated(_ state: inout TrackedWindowState, pid: pid_t) -> [ReducerEffect] {
+    private static func appActivated(_ state: inout TrackedWindowState, pid: pid_t, now: TimeInterval) -> [ReducerEffect] {
         state.frontmostPid = pid
-        guard let changed = state.noteWindowlessFocus(pid, at: state.now) else { return [] }
+        guard let changed = state.noteWindowlessFocus(pid, at: now) else { return [] }
         return [.log("mru windowless pid=\(pid) by=activation"),
                 .refreshUi(wids: changed, onlyWhileSwitcherOpen: true)]
     }
