@@ -3,6 +3,8 @@ public enum StartFailure: Equatable, Sendable {
     /// Something with a switch of its own that can fail to start.
     public enum Part: Hashable, Sendable {
         case switcher
+        case dockPreviews
+        case snapping
         case dragToSnap
         case spaces
     }

@@ -17,9 +17,12 @@ records; a test overrides it only to model a count read at a different instant t
 
 ## How to add a scenario
 
-Run the app with `--logs=debug` (one line per event: the input, then every decision the reducer made for it,
-plus the per-show tile dump with frames/spaceIds/flags), reproduce ONCE on a real machine, then transcribe the
-raw values into a new `static let` capture with a provenance comment (app, macOS version, date, gesture) and
+Start `/usr/bin/log stream --level debug --style compact --predicate 'subsystem == "com.yukisaitoo.Glazier" AND
+category == "windows"'` with its output going to a file, and check that lines arrive: debug lines are only made
+while something listens. There is one line per event: the input, then every decision the reducer made for it. Tab
+reads are the `axTabGroup` lines. Then use the app as usual and reproduce ONCE on a real machine. For frames, Spaces
+and window state run `scripts/probe-desktop-model.sh` right after. It tracks the windows afresh in a process of its
+own, so it shows the state after the event only, and no `AXSubrole` or tab titles. Then transcribe the raw values into a new `static let` capture with a provenance comment (app, macOS version, date, gesture) and
 iterate offline against it. Extend `frameCorpus` when the capture has 2+ windows and means something without
 per-test state, so the cross-cutting frame invariants cover it too. Never hand-tune the numbers to make a
 test pass — if behavior changed, change the expectation. When a capture samples a RACE, don't trust the one

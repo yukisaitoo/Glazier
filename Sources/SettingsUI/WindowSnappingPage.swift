@@ -9,7 +9,7 @@ struct WindowSnappingPage: View {
             Section {
                 Toggle(isOn: binding(\.isEnabled)) {
                     Text("Snap windows")
-                    Text("Drag a window to a screen edge or press a shortcut.")
+                    Text(model.startFailures[.snapping]?.text ?? "Drag a window to a screen edge or press a shortcut.")
                 }
             }
             Section {

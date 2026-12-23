@@ -45,6 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
     var hasStarted = false
+    /// Whether windows are tracked. The tracking does not start when macOS lacks a private call it needs, and the
+    /// features that work on windows then stay off.
+    private(set) var tracksWindows = false
+    /// Whether a new copy of the app has been asked for and this one is about to quit.
+    private var isRelaunching = false
     /// The step the onboarding window last came up for. See `PermissionChangePolicy`.
     private var offeredStep: PermissionFlow.Step?
     /// The settings page that was open when the menu's About item replaced it.
@@ -109,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Desktop.capturesPictures = permissions.screenRecording == .granted
         let effect = PermissionChangePolicy.effect(
             accessibility: permissions.accessibility, screenRecording: permissions.screenRecording, hasStarted: hasStarted,
-            offeredStep: offeredStep
+            offeredStep: offeredStep, isRelaunching: isRelaunching
         )
         switch effect {
         case .start:
@@ -155,6 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Starts a new copy of the app, then quits this one. Command Tab goes back to macOS first: the new copy
     /// takes it again when it starts, and given back later it would be taken from under the new copy.
     private func relaunch() {
+        isRelaunching = true
         SystemCommandTab.giveBack()
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
@@ -166,7 +172,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startWindowTracking() {
-        guard Desktop.start() else { return }
+        tracksWindows = Desktop.start()
+        guard tracksWindows else { return }
         // The click tap names the window a click is about to activate. It listens and swallows nothing.
         _ = eventTaps?.add(at: .cgAnnotatedSessionEventTap, events: Desktop.clickEvents, canSwallow: false) { _, event in
             Desktop.handleClickEvent(event)
@@ -216,11 +223,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return features
     }
 
-    /// The shortcuts to register: those of the features that are on. Space switching and the switcher only count once
-    /// they have started, and the switcher not while an app the exceptions leave Command Tab to is in front.
+    /// The shortcuts to register: those of the features that are on and can run. Space switching and the switcher only
+    /// count once they have started, and the switcher not while an app the exceptions leave Command Tab to is in front.
     var hotkeyTable: HotkeyTable {
         var features = enabledFeatures
         if spaceSwitcher == nil { features.remove(.spaces) }
+        if !tracksWindows { features.remove(.snapping) }
         if windowSwitcher?.isShortcutOff ?? true { features.remove(.switcher) }
         return HotkeyPlan.table(settings, features: features)
     }

@@ -36,6 +36,7 @@ struct WindowSwitcherPage: View {
             Section {
                 Toggle(isOn: binding(\.showsDockPreviews)) {
                     Text("Show an app’s windows on hover")
+                    if let failure = model.startFailures[.dockPreviews] { Text(failure.text) }
                 }
                 Picker("Show windows from", selection: binding(\.dockPreviewsCurrentSpaceOnly)) {
                     Text("All Spaces").tag(false)

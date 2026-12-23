@@ -89,6 +89,9 @@ struct PreviewScenario: Identifiable, Equatable {
         },
         scenario("snapping-drag-failed", "Window Snapping", "On, drag to snap could not start", .settings(.windowSnapping)) {
             $0.startFailures[.dragToSnap] = .refusedByMacOS
+        },
+        scenario("snapping-failed", "Window Snapping", "On, could not start", .settings(.windowSnapping)) {
+            $0.startFailures[.snapping] = .missingInMacOS
         }
     ]
 
@@ -144,6 +147,9 @@ struct PreviewScenario: Identifiable, Equatable {
         },
         scenario("switcher-page-failed", "Window Switcher", "On, could not start", .settings(.windowSwitcher)) {
             $0.startFailures[.switcher] = .commandTabTaken
+        },
+        scenario("switcher-page-previews-failed", "Window Switcher", "On, Dock previews could not start", .settings(.windowSwitcher)) {
+            $0.startFailures[.dockPreviews] = .otherCopyRunning
         },
         scenario("switcher-page-picks-on-release", "Window Switcher", "On, releasing Command chooses", .settings(.windowSwitcher)) {
             $0.switcher.staysOpenOnRelease = false

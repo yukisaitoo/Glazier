@@ -24,6 +24,10 @@ extension AppDelegate {
         guard windowSwitcher == nil else { return }
         startFailures[.switcher] = nil
         guard switcherSettings.isEnabled, let eventTaps else { return }
+        guard tracksWindows else {
+            startFailures[.switcher] = .missingInMacOS
+            return switcherLog.error("windows are not tracked, so the window switcher is off")
+        }
         guard !OtherCopies.includeTheApp else {
             startFailures[.switcher] = .otherCopyRunning
             return switcherLog.error("the other Glazier is running, so the window switcher is off")
@@ -46,9 +50,19 @@ extension AppDelegate {
 
     /// Dock previews run with the switcher on or off. They start and stop with their own setting.
     func startDockPreviews() {
+        let switcherSettings = SwitcherSettings(from: settings)
         guard dockPreviews == nil else { return }
-        guard !OtherCopies.includeTheApp else { return switcherLog.error("the other Glazier is running, so Dock previews are off") }
-        dockPreviews = DockPreviews(settings: SwitcherSettings(from: settings), desktop: jumpingDesktop)
+        startFailures[.dockPreviews] = nil
+        guard switcherSettings.showsDockPreviews else { return }
+        guard tracksWindows else {
+            startFailures[.dockPreviews] = .missingInMacOS
+            return switcherLog.error("windows are not tracked, so Dock previews are off")
+        }
+        guard !OtherCopies.includeTheApp else {
+            startFailures[.dockPreviews] = .otherCopyRunning
+            return switcherLog.error("the other Glazier is running, so Dock previews are off")
+        }
+        dockPreviews = DockPreviews(settings: switcherSettings, desktop: jumpingDesktop)
         dockPreviews?.isSwitcherOpen = { [weak self] in self?.windowSwitcher?.isOpen ?? false }
     }
 
@@ -77,7 +91,10 @@ extension AppDelegate {
         dockPreviews?.update(switcherSettings)
         windowSwitcher?.update(switcherSettings)
         let wasRunning = windowSwitcher != nil
-        if hasStarted { startSwitcher() }
+        if hasStarted {
+            startSwitcher()
+            startDockPreviews()
+        }
         // The hotkey follows the switcher: registered when it has just started, gone when it has just stopped.
         shortcutsChanged()
         if windowSwitcher == nil { SystemCommandTab.giveBack() } else if !wasRunning { takeSystemCommandTab() }
@@ -100,12 +117,18 @@ extension AppDelegate {
 
 /// Window snapping.
 extension AppDelegate {
+    private var snappingLog: Logger { Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "snapping") }
+
     /// Gives each snapping action its handler, and starts drag to snap if it is on. With snapping off the actions
     /// have no handler, as the Space actions have none with Space switching off.
     func startSnapping() {
         let snapSettings = SnapSettings(from: settings)
-        startFailures[.dragToSnap] = nil
+        (startFailures[.snapping], startFailures[.dragToSnap]) = (nil, nil)
         guard snapSettings.isEnabled else { return }
+        guard tracksWindows else {
+            startFailures[.snapping] = .missingInMacOS
+            return snappingLog.error("windows are not tracked, so window snapping is off")
+        }
         for action in Action.allCases {
             guard let layout = action.snapLayout else { continue }
             dispatcher.setHandler(for: action) { [weak self] in
@@ -117,8 +140,7 @@ extension AppDelegate {
         dragSnapper = DragSnapper(taps: eventTaps, snapper: snapper)
         if dragSnapper == nil {
             startFailures[.dragToSnap] = .refusedByMacOS
-            Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "snapping")
-                .error("macOS refused the mouse tap, so drag to snap is off")
+            snappingLog.error("macOS refused the mouse tap, so drag to snap is off")
         }
     }
 

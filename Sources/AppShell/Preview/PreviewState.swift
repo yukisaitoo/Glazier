@@ -67,7 +67,8 @@ struct PreviewState: Equatable {
         case .screenRecording: screenRecording = .granted
         }
         let effect = PermissionChangePolicy.effect(
-            accessibility: accessibility, screenRecording: screenRecording, hasStarted: hasStarted, offeredStep: offeredStep)
+            accessibility: accessibility, screenRecording: screenRecording, hasStarted: hasStarted, offeredStep: offeredStep,
+            isRelaunching: false)
         if effect == .start { hasStarted = true }
         return effect
     }
