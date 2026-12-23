@@ -74,10 +74,10 @@ extension AppDelegate {
         model.macOSTilesOnDrag = SystemTiling.isOn
         // Read from the settings, not from the table: the table leaves out a feature that is off.
         let problems = hotkeyTable.problems(systemShortcuts: SystemShortcuts.enabled())
-        model.shortcutRows = ShortcutAdvice.adding(
+        let rows = ShortcutAdvice.adding(
             to: HotkeyPlan.rows(settings, features: enabledFeatures), problems: problems, failures: hotkeys?.failures ?? [:],
-            fixedTitles: HotkeyPlan.fixedTitles
-        ) + HotkeyPlan.fixedRows(features: enabledFeatures)
+            fixedTitles: HotkeyPlan.fixedTitles)
+        model.shortcutRows = HotkeyPlan.page(rows, features: enabledFeatures)
     }
 
     func shortcutsChanged() {

@@ -102,8 +102,8 @@ struct PreviewState: Equatable {
                 isEnabled: slot.feature.map(features.contains) ?? true)
         }
         let problems = table.problems(systemShortcuts: systemShortcuts)
-        return ShortcutAdvice.adding(to: rows, problems: problems, failures: table.registrable.compactMapValues { failures[$0] })
-            + HotkeyPlan.fixedRows(features: features)
+        let advised = ShortcutAdvice.adding(to: rows, problems: problems, failures: table.registrable.compactMapValues { failures[$0] })
+        return HotkeyPlan.page(advised, features: features)
     }
 
     /// Puts the values on the settings window's model. The version reads as a release build's does.

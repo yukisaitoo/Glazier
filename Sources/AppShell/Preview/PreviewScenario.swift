@@ -132,6 +132,16 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("switcher-page-exceptions-removed", "Window Switcher", "On, built-in exceptions removed", .settings(.windowSwitcher)) {
             $0.switcher.exceptions.removeLast(8)
         },
+        scenario("switcher-page-exceptions-long", "Window Switcher", "On, exceptions with several rules", .settings(.windowSwitcher)) {
+            $0.switcher.exceptions = [
+                AppException(
+                    bundleIdentifier: "com.apple.ScreenSharing", isHiddenFromSwitcher: true, ignoresCommandTab: true,
+                    isLeftOutOfDockPreviews: true),
+                AppException(
+                    bundleIdentifier: "com.example.an-app-that-is-gone", isHiddenFromSwitcher: true, ignoresCommandTab: true),
+                AppException(bundleIdentifier: "com.apple.TextEdit")
+            ]
+        },
         scenario("switcher-page-failed", "Window Switcher", "On, could not start", .settings(.windowSwitcher)) {
             $0.startFailures[.switcher] = .commandTabTaken
         },

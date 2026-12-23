@@ -8,13 +8,19 @@ struct AppExceptionRow: Identifiable, Equatable {
 
     var id: String { exception.bundleIdentifier }
 
-    /// What the exception does, in a few words, for the row's trailing edge.
+    /// What the exception does, in a few words, for the row's trailing edge. All three rules in words would leave the
+    /// app's name no room, so they are counted.
     var summary: String {
-        var parts: [String] = []
-        if exception.isHiddenFromSwitcher { parts.append("Hidden") }
-        if exception.ignoresCommandTab { parts.append("Ignores Command Tab") }
-        if exception.isLeftOutOfDockPreviews { parts.append("No Dock preview") }
-        return parts.isEmpty ? "No exception" : parts.joined(separator: ", ")
+        switch (exception.isHiddenFromSwitcher, exception.ignoresCommandTab, exception.isLeftOutOfDockPreviews) {
+        case (false, false, false): "Nothing set"
+        case (true, false, false): "Not in switcher"
+        case (false, true, false): "Gets Command Tab"
+        case (false, false, true): "No Dock preview"
+        case (true, true, false): "Not in switcher, gets Command Tab"
+        case (true, false, true): "Not in switcher, no Dock preview"
+        case (false, true, true): "Gets Command Tab, no Dock preview"
+        case (true, true, true): "3 exceptions"
+        }
     }
 
     static func rows(for exceptions: [AppException]) -> [AppExceptionRow] {

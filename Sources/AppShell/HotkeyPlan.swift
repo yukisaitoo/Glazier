@@ -27,18 +27,25 @@ enum HotkeyPlan {
         }
     }
 
-    /// The rows that only show their keys: the switcher's trigger, then the keys that work while it is open.
-    /// Command Shift Tab has no row of its own: it is the trigger held with Shift, and the list has Shift Tab.
-    static func fixedRows(features: Set<Action.Feature>) -> [SettingsModel.ShortcutRow] {
+    /// The heading of the keys that work while the switcher is open and nowhere else.
+    static let inSwitcherTitle = "While the Window Switcher Is Open"
+
+    /// Every row of the Shortcuts page: the features in the order of the sidebar, and last the long box of keys that
+    /// only work while the switcher is open. `changeable` are the rows from `rows`, with their advice. The others
+    /// only show their keys. Command Shift Tab has no row of its own: it is the trigger held with Shift, and the list
+    /// has Shift Tab.
+    static func page(_ changeable: [SettingsModel.ShortcutRow], features: Set<Action.Feature>) -> [SettingsModel.ShortcutRow] {
         let (group, isEnabled) = (Action.Feature.switcher.title, features.contains(.switcher))
         let trigger = SettingsModel.ShortcutRow(
             id: Action.showSwitcher.rawValue, title: Action.showSwitcher.title, group: group, shortcut: nil,
             fixedKeys: Action.showSwitcher.fixedShortcut.map { [$0] } ?? [], isEnabled: isEnabled)
         let inSwitcher = SwitcherKeyPolicy.listedKeys.map { row in
             SettingsModel.ShortcutRow(
-                id: "switcher.\(row.title)", title: row.title, group: group, shortcut: nil, fixedKeys: row.keys, isEnabled: isEnabled)
+                id: "switcher.\(row.title)", title: row.title, group: inSwitcherTitle, shortcut: nil, fixedKeys: row.keys,
+                isEnabled: isEnabled)
         }
-        return [trigger] + inSwitcher
+        let isSpaces = { (row: SettingsModel.ShortcutRow) in row.group == Action.Feature.spaces.title }
+        return changeable.filter { !isSpaces($0) } + [trigger] + changeable.filter(isSpaces) + inSwitcher
     }
 
     /// The names of the actions whose shortcut cannot be changed, for the advice on a row that asks for one of them.

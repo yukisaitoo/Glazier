@@ -17,6 +17,14 @@ public enum ShortcutAdvice {
         }
     }
 
+    static let cannotBeUsed = "This shortcut can’t be used. Choose another."
+
+    /// Why a shortcut just typed is turned down, or nil when it can be saved. A key with no name comes first: no
+    /// modifier makes it one that can be shown.
+    static func rejection(keyHasName: Bool, problems: [HotkeyTable.Problem]) -> String? {
+        keyHasName ? text(problems: problems, failure: nil, titles: [:]) : cannotBeUsed
+    }
+
     /// `titles` maps a hotkey's ID to the name the user knows it by. The first problem that applies is the one reported.
     public static func text(problems: [HotkeyTable.Problem], failure: HotkeyRegistry.Failure?, titles: [String: String]) -> String? {
         for problem in problems {
@@ -34,7 +42,7 @@ public enum ShortcutAdvice {
         }
         switch failure {
         case .claimedByAnotherApp: return "Another app uses this shortcut. Choose another, or change it in that app."
-        case .refused: return "This shortcut can’t be used. Choose another."
+        case .refused: return cannotBeUsed
         case nil: break
         }
         guard problems.contains(.usedBySystem) else { return nil }

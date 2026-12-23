@@ -129,8 +129,8 @@ final class ShortcutRecorderControl: NSButton {
         }
         let candidate = Shortcut(keyCode: UInt32(event.keyCode), modifiers: modifiers)
         let problems = HotkeyTable(["candidate": candidate]).problems()["candidate"] ?? []
-        guard ShortcutLabel.keyName(candidate.keyCode) != nil, problems.isEmpty else {
-            onRejection(ShortcutAdvice.text(problems: problems, failure: nil, titles: [:]))
+        if let rejection = ShortcutAdvice.rejection(keyHasName: ShortcutLabel.keyName(candidate.keyCode) != nil, problems: problems) {
+            onRejection(rejection)
             return NSSound.beep()
         }
         isRecording = false

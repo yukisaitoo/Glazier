@@ -46,11 +46,12 @@ import Testing
     @Test func theDefaultShortcutsGetNoAdvice() {
         #expect(PreviewState().shortcutRows.allSatisfy { $0.advice == nil })
         #expect(PreviewState().shortcutRows.map(\.title) == [
-            "Move left a Space", "Move right a Space", "Move window to the left half", "Move window to the right half",
-            "Move window to the top half", "Move window to the bottom half", "Fill the screen", "Show the window switcher"
+            "Move window to the left half", "Move window to the right half", "Move window to the top half",
+            "Move window to the bottom half", "Fill the screen", "Show the window switcher", "Move left a Space", "Move right a Space"
         ] + SwitcherKeyPolicy.listedKeys.map(\.title))
-        let snapping = Array(repeating: "Window Snapping", count: 5), switcher = Array(repeating: "Window Switcher", count: 11)
-        let groups = ["Spaces", "Spaces"] + snapping + switcher
+        let snapping = Array(repeating: "Window Snapping", count: 5)
+        let inSwitcher = Array(repeating: HotkeyPlan.inSwitcherTitle, count: 10)
+        let groups = snapping + ["Window Switcher", "Spaces", "Spaces"] + inSwitcher
         #expect(PreviewState().shortcutRows.map(\.group) == groups)
         #expect(PreviewState().shortcutRows.filter { !$0.fixedKeys.isEmpty }.count == 11)
     }
@@ -87,7 +88,8 @@ import Testing
         state.snapping.isEnabled = false
         #expect(Set(state.shortcutRows.filter { !$0.isEnabled }.map(\.group)) == ["Window Snapping"])
         state.switcher.isEnabled = false
-        #expect(Set(state.shortcutRows.filter { !$0.isEnabled }.map(\.group)) == ["Window Snapping", "Window Switcher"])
+        #expect(Set(state.shortcutRows.filter { !$0.isEnabled }.map(\.group))
+            == ["Window Snapping", "Window Switcher", HotkeyPlan.inSwitcherTitle])
         #expect(Set(state.shortcutRows.filter { $0.isEnabled }.map(\.group)) == ["Spaces"])
     }
 

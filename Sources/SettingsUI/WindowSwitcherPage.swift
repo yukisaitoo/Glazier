@@ -35,7 +35,7 @@ struct WindowSwitcherPage: View {
             .disabled(!model.switcher.isEnabled)
             Section {
                 Toggle(isOn: binding(\.showsDockPreviews)) {
-                    Text("Show an app's windows on hover")
+                    Text("Show an app’s windows on hover")
                 }
                 Picker("Show windows from", selection: binding(\.dockPreviewsCurrentSpaceOnly)) {
                     Text("All Spaces").tag(false)
@@ -43,7 +43,7 @@ struct WindowSwitcherPage: View {
                 }
                 .disabled(!model.switcher.showsDockPreviews)
             } header: {
-                Text("Dock previews")
+                Text("Dock Previews")
             }
             exceptions
         }
@@ -62,19 +62,18 @@ struct WindowSwitcherPage: View {
                 // Not a labelled row: that puts the menu on a line of its own when the name is long, and the rows
                 // then differ in height.
                 HStack {
-                    Label {
-                        Text(row.name)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    } icon: {
-                        Image(nsImage: row.icon)
-                            .resizable()
-                            .frame(width: 20, height: 20)
-                    }
+                    // Not a Label either: it sits lower than the menu.
+                    Image(nsImage: row.icon)
+                        .resizable()
+                        .frame(width: 20, height: 20)
+                        .accessibilityHidden(true)
+                    Text(row.name)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                     Spacer()
                     Menu(row.summary) {
                         Toggle("Hide from the switcher", isOn: flag(row.id, \.isHiddenFromSwitcher))
-                        Toggle("Ignore Command Tab input", isOn: flag(row.id, \.ignoresCommandTab))
+                        Toggle("Send Command Tab to this app", isOn: flag(row.id, \.ignoresCommandTab))
                         Toggle("Leave out of Dock previews", isOn: flag(row.id, \.isLeftOutOfDockPreviews))
                         Divider()
                         Button("Remove") { set(AppExceptionRow.removing(row.id, from: model.switcher.exceptions)) }
@@ -91,7 +90,7 @@ struct WindowSwitcherPage: View {
             }
             .disabled(!isUsed)
         } header: {
-            Text("App exceptions")
+            Text("App Exceptions")
         } footer: {
             ShortcutsButton(model: model)
         }

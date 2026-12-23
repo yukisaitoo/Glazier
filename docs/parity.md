@@ -95,7 +95,7 @@ Glazier is built from three apps: InstantSpaceSwitcher for Space switching, Rect
 | The list of windows | Every window: on every Space and screen, minimised, of hidden apps and in full screen. Background tabs are left out. Ordered by app name, then title, then the older window first. |
 | Size setting | Small, Medium or Large. |
 | "Show on" setting for several displays | Active screen, screen with the pointer, or screen with the menu bar. |
-| App exceptions | Three independent yes or no rules per app: hide from the switcher, ignore Command Tab input while that app is in front, leave out of Dock previews. A built-in list covers FaceTime and the common remote desktop and virtual machine apps. |
+| App exceptions | Three independent yes or no rules per app: hide from the switcher, send Command Tab to the app while it is in front, leave out of Dock previews. A built-in list covers FaceTime and the common remote desktop and virtual machine apps. |
 | Window buttons on each tile | Close, minimise and full screen, each with a tooltip that names it. |
 | The Dock's unread count on a tile | |
 | Minimised windows and windows of hidden apps dimmed | |

@@ -56,11 +56,8 @@ private struct ShortcutRowView: View {
     @State private var rejection: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            // Not LabeledContent: it lines its label up with the content's text baseline, and an AppKit view has none.
+        LabeledContent {
             HStack {
-                Text(row.title)
-                Spacer()
                 if row.shortcut != nil, row.isEnabled {
                     Button("Remove Shortcut", systemImage: "xmark.circle.fill") { model.setShortcut(row.id, nil) }
                         .labelStyle(.iconOnly)
@@ -74,13 +71,9 @@ private struct ShortcutRowView: View {
                 // An AppKit view in a form takes all the width it is offered unless told its size.
                 .fixedSize()
             }
-            if let advice = rejection ?? row.advice {
-                Label(advice, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .symbolRenderingMode(.multicolor)
-                    .imageScale(.small)
-            }
+        } label: {
+            Text(row.title)
+            if let advice = rejection ?? row.advice { Text(advice) }
         }
     }
 }

@@ -112,8 +112,8 @@ public struct SwitcherKeyPolicy: Equatable, Sendable {
         ("Select the window above or below", [key(126), key(125)]), ("Choose the selected window", [key(36)]),
         ("Close the switcher", [key(53)]), ("Close the selected window", [key(13)]),
         ("Minimize or restore the selected window", [key(46)]), ("Enter or exit full screen", [key(3)]),
-        ("Quit the selected window's app", [key(12)]),
-        ("Force quit the selected window's app", [Shortcut(keyCode: 12, modifiers: [.option])])
+        ("Quit the selected window’s app", [key(12)]),
+        ("Force quit the selected window’s app", [Shortcut(keyCode: 12, modifiers: [.option])])
     ]
 
     private static func key(_ code: UInt32) -> Shortcut { Shortcut(keyCode: code, modifiers: []) }

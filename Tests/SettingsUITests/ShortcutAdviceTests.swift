@@ -1,5 +1,5 @@
 import Input
-import SettingsUI
+@testable import SettingsUI
 import Testing
 
 @Suite struct ShortcutAdviceTests {
@@ -31,6 +31,13 @@ import Testing
     @Test func aProblemInTheTableIsReportedBeforeARefusal() {
         let advice = ShortcutAdvice.text(problems: [.needsCommandOrControl], failure: .refused(-50), titles: titles)
         #expect(advice?.hasPrefix("Include Command or Control") == true)
+    }
+
+    @Test func aTypedKeyWithNoNameIsTurnedDownWhateverIsHeldWithIt() {
+        #expect(ShortcutAdvice.rejection(keyHasName: false, problems: []) == "This shortcut can’t be used. Choose another.")
+        #expect(ShortcutAdvice.rejection(keyHasName: false, problems: [.needsCommandOrControl]) == ShortcutAdvice.cannotBeUsed)
+        #expect(ShortcutAdvice.rejection(keyHasName: true, problems: [.needsCommandOrControl])?.hasPrefix("Include Command") == true)
+        #expect(ShortcutAdvice.rejection(keyHasName: true, problems: []) == nil)
     }
 
     @Test func rowsGetTheirAdviceAndNameEachOtherByTitle() {

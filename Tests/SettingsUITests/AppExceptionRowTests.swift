@@ -9,10 +9,10 @@ import Testing
     }
 
     @Test func theSummarySaysWhatTheExceptionDoes() {
-        #expect(summary() == "No exception")
-        #expect(summary(hidden: true) == "Hidden")
-        #expect(summary(ignoresCommandTab: true) == "Ignores Command Tab")
-        #expect(summary(hidden: true, ignoresCommandTab: true) == "Hidden, Ignores Command Tab")
+        #expect(summary() == "Nothing set")
+        #expect(summary(hidden: true) == "Not in switcher")
+        #expect(summary(ignoresCommandTab: true) == "Gets Command Tab")
+        #expect(summary(hidden: true, ignoresCommandTab: true) == "Not in switcher, gets Command Tab")
     }
 
     @Test func anEntryThatIsOnlyAboutDockPreviewsIsListedAndSaysSo() {
@@ -24,7 +24,7 @@ import Testing
 
     @Test func faceTimeIsListedAsHiddenAndLeftOutOfDockPreviews() {
         let row = AppExceptionRow.rows(for: AppException.builtIn).first { $0.id == "com.apple.FaceTime" }
-        #expect(row?.summary == "Hidden, No Dock preview")
+        #expect(row?.summary == "Not in switcher, no Dock preview")
     }
 
     @Test func everyBuiltInAppThatDoesNotComeWithMacOSHasAName() {
@@ -42,7 +42,7 @@ import Testing
     @Test func anAppAddedIsListedThoughItHasNoRuleYet() {
         let added = AppExceptionRow.adding("com.example.new", to: AppException.builtIn)
         #expect(AppExceptionRow.rows(for: added).last?.id == "com.example.new")
-        #expect(AppExceptionRow.rows(for: added).last?.summary == "No exception")
+        #expect(AppExceptionRow.rows(for: added).last?.summary == "Nothing set")
     }
 
     @Test func anAppThatHasAnEntryIsNotAddedAgain() {
