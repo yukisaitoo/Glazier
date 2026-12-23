@@ -173,7 +173,7 @@ class TrackedWindowStateBridge {
             case .applyFocus(let wid):
                 if let w = Windows.byWindowId[wid] {
                     w.application.focusedWindow = w
-                    TrackingHooks.focusedWindowChanged(w, nil)
+                    TrackingHooks.focusedWindowChanged()
                 }
             // The hook is told of every change. `onlyWhileSwitcherOpen` is about the pictures alone: with no UI
             // up that shows them, such a change names no window to capture again.
@@ -225,8 +225,8 @@ class TrackedWindowStateBridge {
             case .checkShortcutsForFocusedWindow:
                 if let frontmostPid = Applications.frontmostPid,
                    let frontmostApp = Applications.findOrCreate(frontmostPid),
-                   let focusedWindow = frontmostApp.focusedWindow {
-                    TrackingHooks.focusedWindowChanged(focusedWindow, nil)
+                   frontmostApp.focusedWindow != nil {
+                    TrackingHooks.focusedWindowChanged()
                 }
             case .log:
                 break  // joined into one line per input by `logDecisions`

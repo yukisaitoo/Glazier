@@ -9,7 +9,7 @@ protocol SnapWindow {
     func frame() -> CGRect?
     /// True when the app does not say.
     func isResizable() -> Bool
-    /// Nil for the many apps that do not say.
+    /// Nil when the app does not say.
     func minimumSize() -> CGSize?
     func enhancedUserInterface() -> Bool?
     @discardableResult

@@ -14,10 +14,6 @@ struct SpaceTransitionPolicy: Equatable {
     }
 
     struct Reaction: Equatable {
-        /// Whether to read the current Space now, `ReducerInput.spaceTransitionStarted`. True for every
-        /// notification, not only the first of a burst: instant switches follow each other faster than a
-        /// burst ends, and each lands on a different Space.
-        let readsSpaces: Bool
         let settleWakeUp: TimeInterval
         let endWakeUp: TimeInterval
     }
@@ -40,7 +36,7 @@ struct SpaceTransitionPolicy: Equatable {
         quietUntil = now + Self.quietTime
         settleAt = now + Self.settleDelay
         owesEnd = true
-        return Reaction(readsSpaces: true, settleWakeUp: now + Self.settleDelay, endWakeUp: quietUntil)
+        return Reaction(settleWakeUp: now + Self.settleDelay, endWakeUp: quietUntil)
     }
 
     /// The app posted a switch. Its windows start moving before the window server announces the change, so

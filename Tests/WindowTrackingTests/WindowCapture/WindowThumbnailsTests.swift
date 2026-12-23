@@ -10,6 +10,21 @@ struct WindowThumbnailsTests {
         WindowThumbnails.isPartial(actual, windowSize: window, area: area, 2, within: box)
     }
 
+    @Test func aPictureIsNeverLargerThanTheWindowIs() {
+        #expect(WindowThumbnails.capturePixelSize(CGSize(width: 200, height: 100), 2, within: box) == CGSize(width: 400, height: 200))
+    }
+
+    @Test func aPictureIsScaledToTheTighterSideOfTheLimit() {
+        #expect(WindowThumbnails.capturePixelSize(CGSize(width: 1120, height: 360), 1, within: box) == CGSize(width: 560, height: 180))
+        #expect(WindowThumbnails.capturePixelSize(CGSize(width: 560, height: 720), 1, within: box) == CGSize(width: 280, height: 360))
+    }
+
+    @Test func thereIsNoPictureWithoutALimitOrASize() {
+        #expect(WindowThumbnails.capturePixelSize(window, 2, within: .zero) == nil)
+        #expect(WindowThumbnails.capturePixelSize(.zero, 2, within: box) == nil)
+        #expect(!WindowThumbnails.isPartial(.zero, windowSize: window, area: nil, 2, within: .zero))
+    }
+
     @Test func aWholePictureIsNotPartialAndAMuchSmallerOneIs() throws {
         let whole = try #require(WindowThumbnails.capturePixelSize(window, 2, within: box))
         #expect(!isPartial(whole, area: nil) && !isPartial(whole, area: window))

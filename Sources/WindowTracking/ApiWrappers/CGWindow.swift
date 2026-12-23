@@ -1,5 +1,4 @@
 import Cocoa
-import PrivateAPI
 
 typealias CGWindow = [CFString: Any]
 

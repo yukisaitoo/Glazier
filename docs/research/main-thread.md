@@ -14,6 +14,12 @@ The main thread is one budget shared by all three features. All entries, unless 
 - **Evidence:** `AltTab: AGENTS.md`.
 - **Relied on by:** `Switcher`, `SpaceSwitching` (space number box).
 
+## Window events come in bursts, so an open list is drawn after a burst and not at its start
+
+- **Rule:** An app that quits with 34 windows sends all 34 destroy notifications within 14 ms. A list drawn on the first event of a burst has to be drawn again for the rest, so an open list gathers changes and draws once at the end.
+- **Evidence:** `AltTab: src/util/SchedulingPolicy.swift` (`RepaintCoalescingPolicy`), measured on its switcher over 785 requests: drawing at the end took 361 paints and a p90 latency of 30 ms, drawing at the start 392 paints and 200 ms. A paint of 35 tiles took 21 ms.
+- **Relied on by:** `Switcher` (`SwitcherRefreshPolicy`, which gathers for 50 ms, a figure of its own that was not part of the measurement).
+
 ## A frame is sent just before the run loop sleeps
 
 - **Rule:** Core Animation sends the implicit transaction, which is what was drawn in this turn, from a run loop observer for `beforeWaiting` and `exit` at order 2000000. An observer for `beforeWaiting` with a lower order runs before the frame is sent, one with a higher order after it.

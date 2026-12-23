@@ -19,5 +19,8 @@ points near the frame can hit resize regions.
 The event's window ID is at `0x3c`, the event type at `0x08`, and the required flag
 at `0x3a`. The declared length remains `0xf8`; a zero-filled `0x100`-byte allocation
 keeps the WindowServer read padding safe. The callback must consume the pointer
-synchronously.
+synchronously. On macOS 14.7.4 and later the WindowServer's `CGSEncodeEventRecord`
+can read past the `0xf8`-byte record and abort on whatever follows it in memory.
+That comes from upstream AltTab's commit `782f1fe2`, which cites issue 123 of
+`karinushka/paneru`: read in source, not reproduced here.
 Both edges are byte-for-byte identical apart from the event type.

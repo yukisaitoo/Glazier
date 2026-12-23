@@ -26,7 +26,7 @@ extern CFArrayRef CGSCopyManagedDisplaySpaces(CGSConnectionID connection) CF_RET
 extern CGSSpaceID CGSGetActiveSpace(CGSConnectionID connection) __attribute__((weak_import));
 
 /// The Spaces the given windows are on, as numbers. `windowIDs` is an array of window numbers.
-/// A `mask` of 7 means every kind of Space.
+/// `mask` is `kCGSAllSpacesMask`.
 extern CFArrayRef CGSCopySpacesForWindows(CGSConnectionID connection, int mask, CFArrayRef windowIDs)
     CF_RETURNS_RETAINED __attribute__((weak_import));
 
@@ -39,7 +39,7 @@ enum {
 };
 
 // The window query calls live in SkyLight, a private system framework this module links. They are weak
-// imports too, and `WindowQueryCallsAreAvailable` says whether they are all there.
+// imports too, and `WindowTrackingCallsAreAvailable` says whether they are all there.
 // See docs/research/window-server.md "One query reads every field of many windows".
 
 /// Asks the window server about the given windows in one round trip. `windowIDs` is an array of window

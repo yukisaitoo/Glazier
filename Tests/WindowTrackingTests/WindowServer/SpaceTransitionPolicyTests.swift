@@ -11,7 +11,7 @@ struct SpaceTransitionPolicyTests {
     @Test func oneSwitchSettlesAfterAQuarterSecondAndEndsAfterAHalf() {
         var policy = SpaceTransitionPolicy()
         let reaction = policy.spaceChanged(at: 10)
-        #expect(reaction == .init(readsSpaces: true, settleWakeUp: 10.25, endWakeUp: 10.5))
+        #expect(reaction == .init(settleWakeUp: 10.25, endWakeUp: 10.5))
         #expect(policy.isInTransition(at: 10.49))
         #expect(!policy.isInTransition(at: 10.5))
         #expect(fire([reaction.settleWakeUp, reaction.endWakeUp], on: &policy) == ["settled at 10.25", "ended at 10.50"])
@@ -23,12 +23,11 @@ struct SpaceTransitionPolicyTests {
         #expect(policy.due(atWakeUp: 10).isEmpty)
     }
 
-    @Test func tenSwitchesInARowEachReadTheSpacesAndSettleOnce() {
+    @Test func tenSwitchesInARowSettleOnce() {
         var policy = SpaceTransitionPolicy()
         var wakeUps = [TimeInterval]()
         for step in 0..<10 {
             let reaction = policy.spaceChanged(at: 10 + Double(step) * 0.06)
-            #expect(reaction.readsSpaces)
             wakeUps += [reaction.settleWakeUp, reaction.endWakeUp]
         }
         #expect(policy.isInTransition(at: 11.03))

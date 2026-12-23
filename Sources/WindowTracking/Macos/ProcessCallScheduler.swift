@@ -1,5 +1,4 @@
 import Cocoa
-import PrivateAPI
 
 /// Off-main scheduler for blocking process & sysctl queries. Sibling of `AxCallScheduler` (Accessibility)
 /// and `CgsCallScheduler` (WindowServer). Runs the work off the main thread and delivers results on main.

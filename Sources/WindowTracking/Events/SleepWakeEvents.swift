@@ -8,7 +8,6 @@ class SleepWakeEvents {
     }
 
     /// Both notifications land here, so a system wake that also wakes the displays runs this twice.
-    // periphery:ignore:parameters notification - NotificationCenter selector signature
     @objc private static func handleWake(_ notification: Notification) {
         Logger.info { "" }
         AxObserverRegistry.shared.recoverAll(.wake)

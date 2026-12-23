@@ -46,6 +46,7 @@ class DockEvents {
     /// silent without an error. Called on each of those and on every app activation: a Dock-setting change
     /// ends with the user leaving System Settings, which activates another app. One off-main AX read of the
     /// Dock per call, so nothing runs while the machine is idle.
+    /// See docs/research/dock.md "The Dock's row of icons is rebuilt, and the old one goes silent".
     ///
     /// `settling`: the Dock may still be building its list when the event arrives (a relaunched Dock has none
     /// yet, a wake or display change can rebuild it a beat later), so check once more after `settleDelay`.
@@ -74,8 +75,7 @@ class DockEvents {
         }
     }
 
-    /// Subscribes again when the Dock's current list isn't the subscribed one: the Dock rebuilds it (display or
-    /// Dock-setting changes, wake), and the old one goes silent without an error.
+    /// Subscribes again when the Dock's current list isn't the subscribed one.
     static func checkHoverSubscription() {
         guard let dockPid else { return }
         let subscribed = list

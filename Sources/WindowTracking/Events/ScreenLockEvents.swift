@@ -1,8 +1,10 @@
 import Cocoa
 
 class ScreenLockEvents {
-    // Written on main (notifications + startup). Also read off main by the capture guards on the
-    // concurrent screenshotsQueue — a benign Bool read, same as `WindowThumbnails.isUiOpen` in those closures.
+    // Written on main (notifications + startup). Read off main by the capture guards on the concurrent
+    // screenshotsQueue, a benign Bool read like `WindowThumbnails.isUiOpen` in those closures, and by
+    // `WindowCloseConfirmation.confirmAbsentFromApp` on the AX pool. The second one matters: an app asked while
+    // the screen is locked publishes no windows, so a late `false` there can judge a live window closed.
     static var isScreenLocked = false
 
     static func observe() {

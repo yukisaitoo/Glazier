@@ -1,10 +1,10 @@
 import Cocoa
 import PrivateAPI
 
-/// The WindowServer event tap: AltTab's source of truth for window lifecycle, geometry and Space
+/// The WindowServer event tap: Glazier's source of truth for window lifecycle, geometry and Space
 /// membership. Those physical facts come from SkyLight's notify-proc stream — immune to a busy or AX-lying
-/// app (e.g. Electron throwing away its AX tree). See `SkyLight.framework.swift` for the underlying calls and
-/// `windowserver/` for the pure decision layer (routing, decode). Per-process AX observers own
+/// app (e.g. Electron throwing away its AX tree). See `PrivateAPI.h` for the underlying calls and
+/// `WindowServer/` for the pure decision layer (routing, decode). Per-process AX observers own
 /// semantic focus and title signals; AX reads still supply discovery attributes and actions.
 class WindowServerEvents {
     /// The wids opted in for per-window delivery (mandatory since Sequoia). Order in/out, focus, and the
@@ -50,7 +50,7 @@ class WindowServerEvents {
                 TrackedWindowStateBridge.dispatch(.appActivated(pid: pid, now: ProcessInfo.processInfo.systemUptime))
                 if let frontmostApp {
                     _ = frontmostApp.addWindowlessWindowIfNeeded()
-                    TrackingHooks.focusedWindowChanged(frontmostApp.focusedWindow, frontmostApp)
+                    TrackingHooks.focusedWindowChanged()
                 }
                 // An app the user just went to is worth one more subscription attempt if its earlier ones
                 // were refused: it is demonstrably alive and it is the app whose semantics matter next.
@@ -111,32 +111,27 @@ class WindowServerEvents {
         }
     }
 
-    /// The four window-lifecycle cases each tell `MissionControl` to take a look: the overlay that says a
-    /// gesture is up is created, ordered in, ordered out and destroyed like any other surface, and that is
-    /// the only announcement left on macOS 27 (see `MissionControl`). The look is coalesced there, so every
-    /// other app's window doing the same thing costs one throttled window-list read.
     private static func handle(_ n: WsNotification, _ w0: UInt32, _ space: UInt64, _ widInSpace: UInt32,
                               _ at: TimeInterval) {
         switch n {
         case .activeSpaceChanged, .spaceCurrentChanged:
             // `SpaceTransitionPolicy` holds the times. The cheap half of the reaction runs now
-            // (`WindowEventReducer.spaceTransitionStarted`), and the wake-ups bring the expensive half once the
-            // burst is over and the look at the windows born meanwhile.
+            // (`WindowEventReducer.spaceTransitionStarted`), for every notification and not only the first of a
+            // burst: instant switches follow each other faster than a burst ends, and each lands on a different
+            // Space. The wake-ups bring the expensive half once the burst is over and the look at the windows
+            // born meanwhile.
             let reaction = spaceTransition.spaceChanged(at: ProcessInfo.processInfo.systemUptime)
-            if reaction.readsSpaces { TrackedWindowStateBridge.dispatch(.spaceTransitionStarted) }
+            TrackedWindowStateBridge.dispatch(.spaceTransitionStarted)
             wakeUpForSpaceTransition(at: reaction.settleWakeUp)
             wakeUpForSpaceTransition(at: reaction.endWakeUp)
         case .windowCreated:
             // Creation bookkeeping lives in the reducer (`.windowCreated`). Window numbers are unique for
             // the login session, so this event must not discard facts already learned for the same surface.
             // Discovery subscribes after it has read the level.
-            missionControlSurfaceChanged(w0)
+            break
         case .windowDestroyed:
-            missionControlSurfaceChanged(w0)
             unsubscribe(w0)
             WindowSurfaceInventory.remove(w0)
-        case .windowOrderedIn, .windowOrderedOut:
-            missionControlSurfaceChanged(w0)
         default:
             break
         }
@@ -144,14 +139,6 @@ class WindowServerEvents {
         // one line (`TrackedWindowStateBridge.dispatch`). A raw 1329/1401 is not itself a reducer input (its
         // inputs are `.spaceTransitionStarted` and `.spaceChangeSettled`), so `route` logs it.
         route(n, w0, space, widInSpace, at)
-    }
-
-    /// Our windows cannot be gesture overlays. Invalidating on their own show/hide forces the release path
-    /// to synchronously query the window list before handing back the keyboard.
-    /// `NSApp.windows` covers creation before inventory admission; unknown owners remain conservative.
-    private static func missionControlSurfaceChanged(_ wid: CGWindowID) {
-        guard !isOwnWindow(wid), WindowSurfaceInventory.raw(wid)?.pid != getpid() else { return }
-        TrackingHooks.surfacesChanged()
     }
 
     /// Turn a WindowServer notification into a `ReducerInput` and dispatch it through the reducer, which owns

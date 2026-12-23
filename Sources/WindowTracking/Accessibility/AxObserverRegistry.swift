@@ -557,8 +557,8 @@ class AxObserverRegistry {
     /// nil when the notification is subscribed.
     ///
     /// `kAXErrorAPIDisabled` (-25211) is a busy app, not a lost permission: several processes answer it on a
-    /// machine with Accessibility granted (measured). AltTab losing its own permission restarts the process
-    /// (`StartupRecovery.accessibilityRevoked`), so no per-app result is ever treated as global.
+    /// machine with Accessibility granted (measured). Glazier losing its own permission restarts the process
+    /// (`PermissionChangePolicy`), so no per-app result is ever treated as global.
     private static func error(from result: AXError) -> AxObserverError? {
         switch result {
         case .success, .notificationAlreadyRegistered: return nil

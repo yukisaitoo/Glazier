@@ -12,7 +12,7 @@ enum RefreshCausedBy {
 class WindowCaptureScreenshots {
     // SCShareableContent.getExcludingDesktopWindows is expensive for the OS; we cache as much as possible.
     // Locked because reads and writes happen from different operations on
-    // BackgroundWork.screenshotsQueue, which is concurrent (maxConcurrentOperationCount = 8).
+    // BackgroundWork.screenshotsQueue, which is concurrent.
     static let cachedSCWindows = Locked<[SCWindow]>([])
     private static let shareableContentLock = NSLock()
     private static let maxPendingShareableCaptures = 256
@@ -46,7 +46,7 @@ class WindowCaptureScreenshots {
     static func oneTimeScreenshots(_ windowsToScreenshot: [Window], _ source: RefreshCausedBy, prioritizedIds: Set<CGWindowID>? = nil) {
         // Snapshot Window state on the main thread before hopping to screenshotsQueue. Windows.byWindowId,
         // Window.size, Window.screenId and Screens.all are plain (lock-free) dictionaries
-        // and mutable properties touched only on main; reading them from screenshotsQueue (8-way concurrent)
+        // and mutable properties touched only on main; reading them from the concurrent screenshotsQueue
         // races with main-thread mutation and can corrupt the heap.
         // Trade-off: size is fixed at call time, so a window resized between snapshot and capture will be captured
         // at the old size. Acceptable because the next refresh will re-snapshot.
@@ -303,7 +303,7 @@ class ActiveWindowCaptures {
     /// A capture the OS never answers must not hold its slot for the life of the session: replayd can wedge
     /// machine-wide under bursts, which is exactly when a lost callback is likeliest and exactly when
     /// the remaining slots matter most. Generous, because a slow capture is not a lost one — this is the
-    /// pathological case only, and it matches the drain budget `TrackingEngine.finishCaptures` allows.
+    /// pathological case only.
     private static let watchdogSeconds = 5.0
 
     private static let lock = NSLock()
@@ -311,9 +311,9 @@ class ActiveWindowCaptures {
     /// Slots taken. The watchdog frees a slot whose request the OS never answered.
     private static var inFlight = 0
     /// Requests sent to the OS and not answered yet, which the quit drain waits for (`OutstandingCaptures`).
-    /// 30s for one the watchdog freed: six watchdog periods, long enough for a slow answer to still land
-    /// inside it, short enough that a capture lost for good stops costing every later quit the 5s drain.
-    /// Chosen, not measured.
+    /// One the watchdog freed counts for a while longer: long enough for a slow answer to still land, short
+    /// enough that a capture lost for good stops making every later quit wait out the drain. Chosen, not
+    /// measured.
     private static var outstanding = OutstandingCaptures(abandonedCountsForNs: 30_000_000_000)
     private static var waiting = [(@escaping () -> Void) -> Void]()
 
@@ -398,7 +398,7 @@ class ActiveWindowCaptures {
         lock.unlock()
     }
 
-    /// Requests the OS hasn't answered yet, including ones the watchdog freed in the last 30s.
+    /// Requests the OS hasn't answered yet, including ones the watchdog freed recently (`OutstandingCaptures`).
     static func outstandingCount() -> Int {
         lock.lock()
         defer { lock.unlock() }
