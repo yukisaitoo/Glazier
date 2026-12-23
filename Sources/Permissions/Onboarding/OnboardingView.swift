@@ -90,10 +90,13 @@ public struct OnboardingView: View {
     }
 
     private func explanation(for step: PermissionFlow.Step) -> String {
-        let instruction = "Turn on Glazier in the list that opens, then come back here."
+        // macOS shows a message of its own, and not the list, the first time a permission is asked for.
+        // See docs/research/permissions.md "The permission prompt only shows while the app has no entry".
+        let instruction = "If macOS asks first, let it open System Settings. Then turn on Glazier in the list."
         switch step {
         case .accessibility: return "Glazier needs your permission to move and switch windows. \(instruction)"
-        case .screenRecording: return "Window previews need one more permission. \(instruction)"
+        case .screenRecording:
+            return "Window previews need one more permission. \(instruction) Setup is then done, and this window closes."
         }
     }
 

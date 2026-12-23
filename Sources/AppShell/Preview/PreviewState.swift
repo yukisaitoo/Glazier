@@ -58,11 +58,13 @@ struct PreviewState: Equatable {
 
     /// Stands in for the whole trip to System Settings: the permission is granted at once.
     mutating func grant(_ step: PermissionFlow.Step) -> PermissionChangePolicy.Effect {
+        let offeredStep = PermissionFlow.liveStep(accessibility: accessibility, screenRecording: screenRecording)
         switch step {
         case .accessibility: accessibility = .granted
         case .screenRecording: screenRecording = .granted
         }
-        let effect = PermissionChangePolicy.effect(accessibility: accessibility, screenRecording: screenRecording, hasStarted: hasStarted)
+        let effect = PermissionChangePolicy.effect(
+            accessibility: accessibility, screenRecording: screenRecording, hasStarted: hasStarted, offeredStep: offeredStep)
         if effect == .start { hasStarted = true }
         return effect
     }

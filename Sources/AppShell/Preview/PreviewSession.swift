@@ -62,12 +62,13 @@ final class PreviewSession {
     }
 
     /// Carries out what the app does when its permissions change: onboarding closes itself once nothing is left,
-    /// and comes up when something still is.
+    /// and comes up when the user has moved on a step.
     private func changePermissions(_ apply: (inout PreviewState) -> PermissionChangePolicy.Effect) {
         let effect = apply(&state)
         refresh()
         if effect == .start { onboarding.close() }
-        if effect == .showOnboarding, !onboarding.isVisible { showOnboarding() }
+        guard effect == .showOnboarding else { return }
+        onboarding.showWithoutFocus(accessibility: state.accessibility, screenRecording: state.screenRecording)
     }
 
     private func refresh() {

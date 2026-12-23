@@ -21,7 +21,7 @@ The tools: `GlazierFixture` opens one plain window in a separate process. The te
 - **Evidence:** Same experiment. The frontmost app did not change in either run. Stack index was 1 of 2 with `orderBack` and 0 of 2 with `--front`.
 - **How verified:** `VERIFIED (command)`: as above.
 - **Verified on:** macOS 27.2, 2026-12-17.
-- **Relied on by:** `GlazierFixture`, which defaults to the back.
+- **Relied on by:** `GlazierFixture`, which defaults to the back, and `Permissions` (`OnboardingWindow.showWithoutFocus`).
 - **Limits of the evidence:** "Behind" was behind a single window. If the desktop is showing, the fixture window is visible on it.
 
 ## Starting the app with `open -g` does not bring it forward

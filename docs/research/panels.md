@@ -35,7 +35,7 @@ Windows the app floats over everything else and that never take focus: the Space
 - **Evidence:** `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:79-83, 100-104`.
 - **How verified:** `UNVERIFIED (read in source)`.
 - **Recheck when:** the number does not show after a switch.
-- **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`).
+- **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`), `Permissions` (`OnboardingWindow.showWithoutFocus`).
 
 ## A view change shows a frame later than an alpha change
 

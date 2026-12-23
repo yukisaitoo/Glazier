@@ -28,8 +28,19 @@ public final class OnboardingWindow {
         window?.makeKeyAndOrderFront(nil)
     }
 
-    /// Redraws an open window and leaves it where it is in the window order. A reading arrives while the user is
-    /// in System Settings granting a permission, and bringing this window forward would take focus from there.
+    /// Puts the window in front of the others and leaves the keyboard where it is: the user is in System Settings,
+    /// where they have just allowed a permission.
+    /// See docs/research/live-testing.md "A window opened at the back by a background process stays out of the way".
+    public func showWithoutFocus(accessibility: PermissionStatus, screenRecording: PermissionStatus) {
+        let view = view(accessibility: accessibility, screenRecording: screenRecording)
+        if let content { content.rootView = view } else { makeWindow(showing: view) }
+        // An open window only comes over from another Space by being taken off screen first.
+        // See docs/research/panels.md "A window on one Space moves to the active Space only by being ordered out and in".
+        if let window, window.isVisible, !window.isOnActiveSpace { window.orderOut(nil) }
+        window?.orderFrontRegardless()
+    }
+
+    /// Redraws an open window and leaves it where it is in the window order.
     public func update(accessibility: PermissionStatus, screenRecording: PermissionStatus) {
         guard isVisible else { return }
         content?.rootView = view(accessibility: accessibility, screenRecording: screenRecording)

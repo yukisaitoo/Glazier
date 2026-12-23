@@ -44,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBarItem: MenuBarItem?
     /// Whether the features have been started in this run. They start once, when the permissions allow it.
     var hasStarted = false
+    /// The step the onboarding window last came up for. See `PermissionChangePolicy`.
+    private var offeredStep: PermissionFlow.Step?
     #if DEBUG
     private var preview: PreviewSession?
     #endif
@@ -76,8 +78,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
-    /// Opening the app while it runs is the way back to Settings when the menu bar item is hidden.
+    /// Opening the app while it runs is the way back to Settings when the menu bar item is hidden, and to setup
+    /// while that is unfinished: no feature runs until it is done.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard menuBarItem?.offersSetup != true else {
+            showOnboarding()
+            return false
+        }
         dispatcher.dispatch(.openSettings, from: .menu)
         return false
     }
@@ -97,12 +104,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow.model.screenRecording = permissions.screenRecording
         Desktop.capturesPictures = permissions.screenRecording == .granted
         let effect = PermissionChangePolicy.effect(
-            accessibility: permissions.accessibility, screenRecording: permissions.screenRecording, hasStarted: hasStarted
+            accessibility: permissions.accessibility, screenRecording: permissions.screenRecording, hasStarted: hasStarted,
+            offeredStep: offeredStep
         )
         switch effect {
         case .start:
             hasStarted = true
-            menuBarItem?.offersSetup = false
             onboarding.close()
             eventTaps = EventTapService()
             startWindowTracking()
@@ -113,8 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hotkeys = registerHotkeys()
             takeSystemCommandTab()
         case .showOnboarding:
-            menuBarItem?.offersSetup = true
-            if !onboarding.isVisible { showOnboarding() }
+            offerStep()
         case .relaunch:
             // Every event tap and hotkey stops before anything else happens.
             eventTaps?.removeAll()
@@ -123,7 +129,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .nothing:
             break
         }
+        menuBarItem?.offersSetup = !hasStarted
         menuBarItem?.offersScreenRecording = hasStarted && permissions.screenRecording != .granted
+    }
+
+    /// Brings the window up for the step the user has come to: with the keyboard when the app has just been started,
+    /// and without it when they have moved on a step in System Settings.
+    private func offerStep() {
+        guard let permissions else { return }
+        let isFirst = offeredStep == nil
+        offeredStep = PermissionFlow.liveStep(accessibility: permissions.accessibility, screenRecording: permissions.screenRecording)
+        guard !isFirst else { return showOnboarding() }
+        onboarding.showWithoutFocus(accessibility: permissions.accessibility, screenRecording: permissions.screenRecording)
     }
 
     private func showOnboarding() {

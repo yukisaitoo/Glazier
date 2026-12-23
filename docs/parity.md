@@ -140,7 +140,7 @@ Glazier is built from three apps: InstantSpaceSwitcher for Space switching, Rect
 | --- | --- |
 | Picking a window on another Space goes there instantly, then focuses it | From the switcher and from a Dock preview, while Space switching is on. A minimised window, a window of a hidden app and a full-screen Space are left to macOS, which slides. `spaces.jumpsToPickedWindow` set to false with `defaults write` turns it off. |
 | One menu bar item | About, Settings and Quit, plus a line to finish setting up or to allow Screen Recording while one is missing. It replaces each source app's own. |
-| Show in menu bar | With the item hidden, opening the app again opens Settings. |
+| Show in menu bar | With the item hidden, opening the app again opens Settings, or setup while that is unfinished. |
 | Open at Login | One setting for the whole app, through `SMAppService`. |
 | One Settings window | Pages: General, Window Snapping, Window Switcher, Spaces, Shortcuts, Permissions, About. Each feature has its own on and off switch at the top of its page. The pages are SwiftUI. It opens from the menu bar menu and by opening the app again. |
 | One Shortcuts page | Every shortcut in the app. The snapping and Space shortcuts can be changed, and a shortcut that clashes with another, with macOS or with another app gets a sentence that says so. Restore Defaults. The switcher's keys are listed and cannot be changed. |

@@ -40,8 +40,4 @@ public enum PermissionFlow {
         case .screenRecording: return screenRecording == .notGranted ? .upcoming : .done
         }
     }
-
-    public static func isComplete(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> Bool {
-        liveStep(accessibility: accessibility, screenRecording: screenRecording) == nil
-    }
 }
