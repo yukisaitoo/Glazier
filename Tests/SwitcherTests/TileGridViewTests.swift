@@ -48,19 +48,21 @@ import TestSupport
         }
     }
 
-    private func render(
-        _ count: Int, selected: Int?, hovered: Int? = nil, appearance: NSAppearance.Name, name: String
-    ) throws -> NSBitmapImageRep {
-        let view = TileGridView()
-        let size = view.show(contents(count), TileStyle(metrics: metrics, isDark: appearance == .darkAqua, scale: 2))
-        view.select(selected, scrollsIntoView: true)
-        view.hover(hovered)
-        let bitmap = try #require(OffscreenRenderer.render(view, size: size, appearance: appearance))
-        if let folder = ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] {
-            try OffscreenRenderer.writePng(bitmap, to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
+    /// The panel drawn offscreen, in light and in dark, for telling two states of it apart.
+    private func renders(
+        of contents: [TileContent], selected: Int? = nil, hovered: Int? = nil, button: DesktopWindow.Command? = nil
+    ) throws -> [Data] {
+        try [NSAppearance.Name.aqua, .darkAqua].map { appearance in
+            let view = TileGridView()
+            let size = view.show(contents, TileStyle(metrics: metrics, isDark: appearance == .darkAqua, scale: 2))
+            view.select(selected, scrollsIntoView: true)
+            view.hover(hovered, button: button)
+            let bitmap = try #require(OffscreenRenderer.render(view, size: size, appearance: appearance))
+            return try #require(bitmap.representation(using: .png, properties: [:]))
         }
-        return bitmap
     }
+
+    private func areAllDifferent(_ some: [Data], _ others: [Data]) -> Bool { zip(some, others).allSatisfy { $0 != $1 } }
 
     @Test func thePanelGrowsWithTheTilesUntilTheRowIsFull() throws {
         let view = TileGridView()
@@ -87,36 +89,23 @@ import TestSupport
         #expect(view.grid.frames.count == 2 && view.grid.rows == [[0, 1]])
     }
 
-    @Test func drawsTheTilesWithTheSelectedOneHighlighted() throws {
-        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            let bitmap = try render(7, selected: 1, appearance: appearance, name: "switcher-tiles-\(name)")
-            #expect(bitmap.pixelsWide > 0)
-        }
-        _ = try render(0, selected: nil, appearance: .aqua, name: "switcher-empty-light")
+    @Test func theSamePanelIsDrawnTheSameEveryTime() throws {
+        #expect(try renders(of: contents(7), selected: 1) == renders(of: contents(7), selected: 1))
     }
 
-    @Test func drawsTheTileUnderThePointerLighterThanTheSelectedOne() throws {
-        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            let plain = try render(7, selected: 1, appearance: appearance, name: "switcher-tiles-\(name)")
-            let hovered = try render(7, selected: 1, hovered: 3, appearance: appearance, name: "switcher-hover-\(name)")
-            #expect(plain.tiffRepresentation != hovered.tiffRepresentation)
-        }
+    /// The fifth tile has no buttons, which change colour on a selected or hovered tile and would hide a highlight
+    /// that is not drawn.
+    @Test func theSelectedTileIsHighlighted() throws {
+        #expect(areAllDifferent(try renders(of: contents(7), selected: 4), try renders(of: contents(7))))
     }
 
-    @Test func drawsPicturesOfTheWindowsAndTheIconsThatStandInBeforeTheyLand() throws {
-        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            for (state, captured) in [("pictures", true), ("awaited", false)] {
-                let view = TileGridView()
-                let style = TileStyle(metrics: metrics, isDark: appearance == .darkAqua, scale: 2)
-                let size = view.show(pictured(7, captured: captured), style)
-                view.select(1, scrollsIntoView: true)
-                let bitmap = try #require(OffscreenRenderer.render(view, size: size, appearance: appearance))
-                if let folder = ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] {
-                    let file = URL(fileURLWithPath: folder).appendingPathComponent("switcher-tiles-\(state)-\(name).png")
-                    try OffscreenRenderer.writePng(bitmap, to: file)
-                }
-            }
-        }
+    @Test func theTileUnderThePointerIsLit() throws {
+        let plain = try renders(of: contents(7), selected: 1)
+        #expect(areAllDifferent(try renders(of: contents(7), selected: 1, hovered: 4), plain))
+    }
+
+    @Test func aTileShowsItsWindowsPictureOnceThereIsOne() throws {
+        #expect(areAllDifferent(try renders(of: pictured(7, captured: true)), try renders(of: pictured(7, captured: false))))
     }
 
     @Test func aTileIsAsWideAsItsPictureNeeds() {
@@ -149,18 +138,10 @@ import TestSupport
         #expect(view.buttons[1].allSatisfy { tile.contains($0.frame) })
     }
 
-    @Test func drawsTheButtonUnderThePointerWithItsSymbol() throws {
-        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            let view = TileGridView()
-            let size = view.show(contents(7), TileStyle(metrics: metrics, isDark: appearance == .darkAqua, scale: 2))
-            view.select(1, scrollsIntoView: true)
-            view.hover(3, button: .close)
-            let bitmap = try #require(OffscreenRenderer.render(view, size: size, appearance: appearance))
-            if let folder = ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] {
-                let file = URL(fileURLWithPath: folder).appendingPathComponent("switcher-tiles-buttons-\(name).png")
-                try OffscreenRenderer.writePng(bitmap, to: file)
-            }
-        }
+    /// The tile's buttons are in colour in both, so only the symbol differs.
+    @Test func theButtonUnderThePointerShowsItsSymbol() throws {
+        let onTheTile = try renders(of: contents(7), selected: 1, hovered: 3)
+        #expect(areAllDifferent(try renders(of: contents(7), selected: 1, hovered: 3, button: .close), onTheTile))
     }
 
     @Test func aTitleCutShortAndEveryWindowButtonHaveATooltip() {

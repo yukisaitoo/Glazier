@@ -14,9 +14,6 @@ struct SnapPreviewViewTests {
         let edge = try #require(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: 1))
         let middle = try #require(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2))
         #expect(edge != middle)
-        if let folder = ProcessInfo.processInfo.environment["GLAZIER_RENDER_DIR"] {
-            try OffscreenRenderer.writePng(bitmap, to: URL(fileURLWithPath: folder).appendingPathComponent("snap-preview.png"))
-        }
     }
 
     @Test func theEdgeIsDarkerThanTheMiddleInLightModeAndLighterInDarkMode() throws {

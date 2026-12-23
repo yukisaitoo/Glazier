@@ -177,12 +177,11 @@ final class SwitcherPresenter {
         let awaitsPictures = desktop.capturesPictures()
         let contents = list.map { window in
             let capture = desktop.picture(window.id)
-            return TileContent(
-                windowID: window.id, title: window.title, icon: icons.icon(of: window.processID, side: side),
-                picture: Self.picture(capture, windowSize: window.frame?.size, awaitsPictures: awaitsPictures),
-                capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName, badge: window.dockBadge,
-                buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isMinimized: window.isMinimized,
-                isFullscreen: window.isFullscreen)
+            let picture = Self.picture(capture, windowSize: window.frame?.size, awaitsPictures: awaitsPictures)
+            var content = TileContent(
+                window, icon: icons.icon(of: window.processID, side: side), picture: picture, capture: capture)
+            content.badge = window.dockBadge
+            return content
         }
         icons.keep(only: Set(list.map(\.processID)))
         let size = grid.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: scale))

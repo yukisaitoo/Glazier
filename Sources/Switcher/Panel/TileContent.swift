@@ -47,3 +47,15 @@ struct TileContent {
     /// Turns the full screen button's symbol around.
     var isFullscreen = false
 }
+
+extension TileContent {
+    /// The tile that stands for `window`, in the switcher and in a Dock preview alike. The badge is left out: only
+    /// the switcher shows one.
+    init(_ window: DesktopWindow, icon: CGImage?, picture: TileLayout.Picture, capture: DesktopPicture?) {
+        self.init(
+            windowID: window.id, title: window.title.isEmpty ? window.appName ?? "" : window.title, icon: icon, picture: picture,
+            capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName,
+            buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isMinimized: window.isMinimized,
+            isFullscreen: window.isFullscreen)
+    }
+}

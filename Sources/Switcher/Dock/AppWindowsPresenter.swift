@@ -154,11 +154,7 @@ final class AppWindowsPresenter {
         let (scale, side) = (scale, iconSide)
         let contents = windows.map { window in
             TileContent(
-                windowID: window.id, title: window.title.isEmpty ? window.appName ?? "" : window.title,
-                icon: icons.icon(of: window.processID, side: side), picture: .icon, capture: desktop.picture(window.id),
-                isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName,
-                buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isMinimized: window.isMinimized,
-                isFullscreen: window.isFullscreen)
+                window, icon: icons.icon(of: window.processID, side: side), picture: .icon, capture: desktop.picture(window.id))
         }
         // Every app with a window, and not this one alone: the pointer comes back to the same few icons.
         icons.keep(only: Set(desktop.windows().map(\.processID)))

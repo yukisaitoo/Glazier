@@ -64,7 +64,7 @@ Drawing a view to an image with nothing on screen, so UI can be reviewed without
 
 - **Rule:** `cacheDisplay` draws the sublayers a layer-backed view was given by hand: image layers, text layers with their truncation, a rounded fill, opacity, all in the flipped coordinates of a flipped view, also inside a scroll view. An `NSGlassEffectView` comes out as one flat colour that follows the appearance, in its rounded shape, with its content view drawn on top.
 - **Evidence:** Renders of the window switcher's tiles, which are layers and not views, on 2026-12-21: icons, titles cut short with dots, the dimmed icon of a minimised window, the highlight under the selected tile, three rows inside the scroll view.
-- **How verified:** `VERIFIED (command)`: `scripts/render.sh build/renders`, then look at `switcher-rows-dark.png` and `switcher-many-light.png`. `TileGridViewTests` draws the same view and checks its sizes, not its pixels.
+- **How verified:** `VERIFIED (command)`: `scripts/render.sh build/renders`, then look at `switcher-rows-dark.png` and `switcher-many-light.png`. `TileGridViewTests` draws the same view and checks its sizes, and that a selection, a hover, a picture and a button symbol each change what is drawn.
 - **Verified on:** macOS 27.2.1, 2026-12-21.
 - **Recheck when:** a macOS update, or a change to `OffscreenRenderer`.
 - **Relied on by:** the switcher's T3 renders. This answers open spike 3 in `docs/testing.md` for the switcher: layout, type and icons can be judged from a render, the glass cannot.

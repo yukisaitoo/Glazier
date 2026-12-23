@@ -97,12 +97,10 @@ public enum SwitcherSample {
         let icons = Dictionary(uniqueKeysWithValues: apps.map { ($0.name, icon(at: $0.path)) })
         let contents = windows(count).map { window in
             let capture = pictures == .captured ? picture(of: window) : nil
-            return TileContent(
-                windowID: window.id, title: window.title, icon: icons[window.appName ?? ""] ?? nil,
-                picture: SwitcherPresenter.picture(capture, windowSize: window.frame?.size, awaitsPictures: pictures != .none),
-                capture: capture, isDimmed: window.isMinimized, appName: window.appName, badge: window.dockBadge,
-                buttons: DesktopWindow.Command.allCases,
-                isMinimized: window.isMinimized, isFullscreen: window.isFullscreen)
+            let picture = SwitcherPresenter.picture(capture, windowSize: window.frame?.size, awaitsPictures: pictures != .none)
+            var content = TileContent(window, icon: icons[window.appName ?? ""] ?? nil, picture: picture, capture: capture)
+            content.badge = window.dockBadge
+            return content
         }
         let view = TileGridView()
         view.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: 2))
@@ -123,15 +121,10 @@ public enum SwitcherSample {
     }
 
     /// The content of a Dock preview for `count` made-up windows of one app, laid out for a room of `room`. For
-    /// drawing offscreen: it is in no window. The tile at `hovered`, if any, is drawn as under the pointer.
+    /// drawing offscreen: it is in no window.
     public static func dockPreviewView(windows count: Int, room: CGSize, isDark: Bool) -> NSView {
         let icon = icon(at: apps[1].path)
-        let contents = windows(count).map { window in
-            let capture = picture(of: window)
-            return TileContent(
-                windowID: window.id, title: window.title, icon: icon, picture: .icon, capture: window.isMinimized ? nil : capture,
-                isDimmed: window.isMinimized, buttons: DesktopWindow.Command.allCases, isMinimized: window.isMinimized)
-        }
+        let contents = windows(count).map { TileContent($0, icon: icon, picture: .icon, capture: picture(of: $0)) }
         let view = AppWindowsView()
         _ = view.show(
             contents, windowSizes: windows(count).map { $0.frame?.size },
