@@ -35,13 +35,6 @@ final class TestReducerRunner {
         /// hasn't landed visibly flashes — which is a defect the user sees even when the tile itself never
         /// disappears.
         case thumbnailCaptured(wid: CGWindowID)
-        /// The reducer always sees its windows in MRU order (`TrackedWindowStateBridge.snapshot` sorts them,
-        /// whatever order the switcher displays). NOT cosmetic — several reducer
-        /// rules are order-sensitive first-wins (`applyWindowSpaces`' sibling backfill walks the list in
-        /// order; `matchSiblings` claims the first compatible candidate), so which member of a group comes
-        /// first decides outcomes. Live: after switching tabs the new representative sits at index 0, AHEAD
-        /// of its own background tabs.
-        case sortByMru
     }
 
     /// Wids the OS is currently moving between Spaces. Such a window is genuinely absent from every Space
@@ -110,15 +103,13 @@ final class TestReducerRunner {
             state.spaceIndexById[index.0] = index.1
         case .thumbnailCaptured(let wid):
             if let i = state.windowIndex(wid) { state.windows[i].hasThumbnail = true }
-        case .sortByMru:
-            state.windows.sort { $0.lastFocusOrder < $1.lastFocusOrder }
-            checkInvariants(context: "sortByMru", checkConvergence: false)
         case .input(let input):
             // What the shell stamps on every dispatch (`TrackedWindowState.now`): replayed, not read from a
             // clock. An input that carries its own `now` sets it; anything else advances by a tick. Always
             // above zero, since zero is "never focused" and could not move the MRU.
             clock = max(clock + tick, inputTime(input) ?? 0)
             state.now = clock
+            sortByFocus(&state)
             let effects = WindowEventReducer.reduce(&state, input)
             consumeFiredTimer(input)
             for effect in effects { apply(effect) }
@@ -134,6 +125,14 @@ final class TestReducerRunner {
             checkInvariants(context: context, checkConvergence: !isSpaceJoin)
             joinOwingConvergence = isSpaceJoin ? context : nil
         }
+    }
+
+    /// The reducer always sees its windows most recently focused first: `TrackedWindowStateBridge.snapshot` sorts them
+    /// for every dispatch. `TabGroupResolver.matchSiblings` claims the first compatible candidate, so which member of
+    /// a group comes first decides outcomes. After a tab switch the new representative is at index 0, ahead of its
+    /// own background tabs.
+    private func sortByFocus(_ state: inout TrackedWindowState) {
+        state.windows.sort { $0.lastFocusOrder < $1.lastFocusOrder }
     }
 
     /// The last input, when it was a Space JOIN whose fixed-point check `perform` skipped.
@@ -275,6 +274,7 @@ final class TestReducerRunner {
     private func checkReconcileHasConverged(_ context: String) {
         let before = reconcileFingerprint(state)
         var copy = state
+        sortByFocus(&copy)
         _ = WindowEventReducer.reconcile(&copy)
         let after = reconcileFingerprint(copy)
         if before != after {

@@ -12,8 +12,8 @@ shell around it — see `TrackedWindowStateBridge`), so a sequence of inputs run
 
 ## The architecture the harness rides on
 
-- **`TrackedWindowState`** (pure, both targets): the whole orchestration state — the window list in `Windows.list`
-  order (title/geometry matching is order-sensitive), app facts, the `TabGroupsTable` registry, the
+- **`TrackedWindowState`** (pure, both targets): the whole orchestration state — the window list, most
+  recently focused first (title/geometry matching is order-sensitive), app facts, the `TabGroupsTable` registry, the
   hold/pending sets, the activation entries, Space topology. Synthetic facts (`held`, `spaceIsBorrowed`,
   `isFullscreenMirrored`) are first-class fields. Tab grouping and admission read fullscreen through
   `TrackedWindow.genuineIsFullscreen`; the filters read the mirrored value on purpose.
@@ -36,8 +36,10 @@ shell around it — see `TrackedWindowStateBridge`), so a sequence of inputs run
   step plus a tick — always above zero, since zero means "never focused".
 - The shell actions the reducer does not own are steps of their own: `.track` (the shell appending a
   discovered window, which precedes its `.discoveryLanded`), `.setAppActive`, `.setFrontmost`,
-  `.setSpaces` (topology), `.thumbnailCaptured` (the shell now has pixels), and `.sortByMru`
-  (`Windows.sort()` before a show — not cosmetic, several reducer rules are first-wins over list order).
+  `.setSpaces` (topology), and `.thumbnailCaptured` (the shell now has pixels).
+- The runner sorts the window list by `lastFocusOrder` before every `.input`, as `TrackedWindowStateBridge.snapshot`
+  does live. Not cosmetic: `matchSiblings` is first-wins over list order. One difference remains: live, an attention
+  commit made in the same dispatch as another event is reduced without a second sort.
 - Timer effects land in `pendingTimers` and fire only when a test feeds the matching check input
   (`holdReleaseCheck` / `dragOutCheck` / `standaloneTabCheck`), so a test picks every ordering — races are
   data. Async requests are logged in `requests`; the test supplies their results as later inputs.

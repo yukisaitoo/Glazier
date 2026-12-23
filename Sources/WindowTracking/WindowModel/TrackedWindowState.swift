@@ -226,7 +226,7 @@ enum SpaceMembershipObservation: Equatable {
 /// recording then replays as a unit test: fixture = initial state + inputs, assertions = invariants after
 /// every step (see `TestReducerRunner`).
 ///
-/// It holds the window list (in `Windows.list` order — the title-match and geometry
+/// It holds the window list (most recently focused first — the title-match and geometry
 /// passes are order-sensitive, "first compatible wins"), the app facts, the group registry, the held
 /// set the shell keeps on `Windows`, and the Space topology the
 /// decisions read. Plus the DERIVED reads (`isTabbed` / `isPhantom`) and the kernel projections

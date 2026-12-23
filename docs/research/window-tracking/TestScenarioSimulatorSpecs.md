@@ -79,7 +79,8 @@ produced failures that looked exactly like app bugs:
   accumulate, stay tracked, and reconcile folds them.
 - **The reducer's window list is MRU, not creation order** — `TrackedWindowStateBridge.snapshot` hands it the
   windows by focus whatever order the switcher displays, so after a switch the new representative is at index
-  0, ahead of its own tabs (`.sortByMru`). Several reducer rules are first-wins over list order.
+  0, ahead of its own tabs. `TestReducerRunner` sorts the same way before every input. `matchSiblings` is first-wins
+  over list order.
 - **CGS returns an empty Space list for a backgrounded tab** — every per-window probe in the capture was
   `#<wid>→[]`. The model leaves background tabs out of its Space re-query instead of answering `[]` for them
   as the app's backfill does, so the reducer's borrow path for an empty answer (`TrackedWindow.setSpaces`)

@@ -533,9 +533,6 @@ struct TestInteractionModel {
     /// varies (e.g. a Space re-query landing before vs after a title read).
     private mutating func show() -> ActionEvents {
         var e = ActionEvents()
-        // `Windows.sort()` runs before the tiles are built, so every read below lands against an MRU-ordered
-        // list — which is the order the reducer's first-wins rules walk.
-        e.ordered = [.sortByMru]
         // Which actives AltTab knows about is snapshotted HERE, before any of this show's discoveries land:
         // every read below is ISSUED now and lands later, in whatever order. Reading tracked-ness as the
         // event list is built would let the Space re-query name a wid the show itself is still discovering,
