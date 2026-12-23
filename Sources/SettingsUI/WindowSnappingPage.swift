@@ -16,7 +16,7 @@ struct WindowSnappingPage: View {
                 Section {
                     Toggle(isOn: binding(\.cyclesSizes)) {
                         Text("Press a shortcut again to cycle sizes")
-                        Text("Left half, then two thirds, then one third.")
+                        Text("Half of the screen, then two thirds, then one third.")
                     }
                 } footer: {
                     ShortcutsButton(model: model)
