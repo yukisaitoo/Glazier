@@ -28,3 +28,12 @@ How SwiftUI's own views behave on macOS, where the code had to work around it.
 - **Verified on:** macOS 27.2.1, 2026-12-20.
 - **Recheck when:** a macOS update. If Mission Control draws such layers again, the icon can go back to `Label(title, systemImage:)`.
 - **Relied on by:** `SettingsUI` (`SettingsSidebar`). The selected row's highlight is AppKit's and has the same compositing filter, so it may also be missing in Mission Control. Nothing here can change that.
+
+## A sidebar list parts sections that have no header with a gap
+
+- **Rule:** In a sidebar-style `List`, rows are about 32 points apart. A `Section` with no header draws no line and no title: its first row sits about 13 points further below the last row of the section before it. The gap is the list's own, as System Settings has between the groups of its sidebar. A `Divider()` put between rows is a row of its own: it is drawn as a line across the sidebar and takes a full 32 points, and neither padding on it nor `defaultMinListRowHeight` on the list makes that row shorter. A `Divider()` as a section's header is drawn upright, as a short stroke at the left edge, not as a line across.
+- **Evidence:** Four captures of the real settings window on 2026-12-22, one per variant, with the distances read off the row labels in the 2x pictures: 64 pixels from row to row, 90 pixels across a gap between sections, 128 pixels across a divider row.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-settings-window.sh general`, then look at the capture it names. Only the variant with sections is in the code, so the other three need the sidebar changed to be seen again.
+- **Verified on:** macOS 27.2.1, 2026-12-22.
+- **Recheck when:** a macOS update, or the sidebar's groups look crowded or run together.
+- **Relied on by:** `SettingsUI` (`SettingsSidebar`).

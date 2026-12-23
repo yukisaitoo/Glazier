@@ -5,11 +5,19 @@ struct SettingsSidebar: View {
     let model: SettingsModel
 
     var body: some View {
-        List(model.pages, selection: selectedPage) { page in
-            // The icon's style is set, not left to the list. The list's own choice is drawn with a compositing filter,
-            // and Mission Control leaves such a layer out of its picture of the window.
-            // See docs/research/swiftui.md "Mission Control drops a sidebar label's icon".
-            Label { Text(page.title) } icon: { Image(systemName: page.symbol).foregroundStyle(.secondary) }
+        List(selection: selectedPage) {
+            // In a sidebar list, a section with no header draws nothing of its own: the list leaves a gap before it.
+            // See docs/research/swiftui.md "A sidebar list parts sections that have no header with a gap".
+            ForEach(SettingsPage.groups, id: \.self) { group in
+                Section {
+                    ForEach(group) { page in
+                        // The icon's style is set, not left to the list. The list's own choice is drawn with a
+                        // compositing filter, and Mission Control leaves such a layer out of its picture of the window.
+                        // See docs/research/swiftui.md "Mission Control drops a sidebar label's icon".
+                        Label { Text(page.title) } icon: { Image(systemName: page.symbol).foregroundStyle(.secondary) }
+                    }
+                }
+            }
         }
         .listStyle(.sidebar)
     }

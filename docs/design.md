@@ -27,7 +27,7 @@ How Glazier should look, read and behave. The bar is Apple's own apps, and where
 
 ## Settings layout
 
-A sidebar, as System Settings has. General, Window Snapping, Window Switcher, Spaces, Shortcuts, Permissions and About are built.
+A sidebar, as System Settings has. General, Window Snapping, Window Switcher, Spaces, Shortcuts, Permissions and About are built. The sidebar keeps three groups apart with a gap and no line, as System Settings does: General, then the three features, then the rest.
 
 The window is built as a Mac window is: the sidebar runs the full height with the close buttons on it, and the window's title is the name of the chosen page, drawn over the page. No page repeats its name as a heading.
 

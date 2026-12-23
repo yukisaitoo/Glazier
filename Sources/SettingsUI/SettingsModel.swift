@@ -16,6 +16,10 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
 
     public var id: Self { self }
 
+    /// The pages as the sidebar lists them, top to bottom, in the groups it keeps apart: the app, its features, the rest.
+    /// `SettingsPageTests` checks that no page is left out.
+    public static let groups: [[Self]] = [[.general], [.windowSnapping, .windowSwitcher, .spaces], [.shortcuts, .permissions, .about]]
+
     public var title: String {
         switch self {
         case .general: "General"
@@ -103,7 +107,4 @@ public final class SettingsModel {
     public var grant: (PermissionFlow.Step) -> Void = { _ in }
 
     public init() {}
-
-    /// The pages the sidebar lists, top to bottom.
-    var pages: [SettingsPage] { SettingsPage.allCases }
 }
