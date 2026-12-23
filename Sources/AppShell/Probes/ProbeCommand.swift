@@ -19,6 +19,7 @@ enum ProbeCommand: Equatable {
     case doctor(keyTap: Bool, output: String)
     case desktopModel(output: String)
     case switcherList(output: String)
+    case pictureTimes(output: String)
     case commandTab(step: String, output: String)
     case switcherKeys(seconds: Int, output: String)
     case accessibilityOutline(pid: Int32, depth: Int, output: String)
@@ -68,6 +69,8 @@ enum ProbeCommand: Equatable {
             return .dockHover(seconds: value(after: "--seconds", in: arguments).flatMap(Int.init) ?? 25, output: output)
         case "switcher-list":
             return .switcherList(output: output)
+        case "picture-times":
+            return .pictureTimes(output: output)
         case "command-tab":
             return .commandTab(step: value(after: "--step", in: arguments) ?? "state", output: output)
         case "switcher-keys":

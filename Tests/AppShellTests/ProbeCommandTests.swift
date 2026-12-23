@@ -36,6 +36,11 @@ import Testing
             == .switcherList(output: "/tmp/a.json"))
     }
 
+    @Test func parsesPictureTimes() throws {
+        #expect(try ProbeCommand.parse(["Glazier", "--probe", "picture-times", "--out", "/tmp/a.json"])
+            == .pictureTimes(output: "/tmp/a.json"))
+    }
+
     @Test func parsesCommandTab() throws {
         #expect(try ProbeCommand.parse(["Glazier", "--probe", "command-tab", "--out", "/tmp/a.json"])
             == .commandTab(step: "state", output: "/tmp/a.json"))

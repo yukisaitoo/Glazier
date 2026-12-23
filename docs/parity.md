@@ -104,7 +104,7 @@ Glazier is built from three apps: InstantSpaceSwitcher for Space switching, Rect
 | Click picks, click outside closes, scroll | |
 | Highlight under the pointer | After the panel opens or a key moves the selection, the pointer has to travel a little before a tile lights up. |
 | Window titles | A tile shows its window's title. There is no setting for it. |
-| Dock icon hover previews | "Show an app's windows on hover", with window buttons, "+N more", and a choice of windows from all Spaces or the current Space. They work with the window switcher on or off. |
+| Dock icon hover previews | "Show an app's windows on hover", with window buttons, "+N more", and a choice of windows from all Spaces or the current Space. They work with the window switcher on or off. A preview shows once every picture in it is fresh, where the fork's could show an old one first. |
 | Per-app windows panel | It is what a Dock hover shows. Nothing else opens it. |
 | Pictures need Screen Recording, which cannot be skipped | AltTab can go without it. Here it is required to start. When it is taken away from the running app, tiles show app icons and the menu bar menu offers to allow it. |
 

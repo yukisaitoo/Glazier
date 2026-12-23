@@ -68,8 +68,20 @@ because the screenshot API fails when their Space is inactive.
   locked, mid-restore). A partial frame that is refused doesn't count; the timeout shows it. A summon right after
   a switch still waits, though the throttle may hold its capture back: the owner prefers the wait to a frame jump.
 - Released before then, the switcher never appears; the focus still happens.
-- Captures landing after the switcher is shown replace the tile's image at once, with no transition. The Dock
-  previews wait the same way (`AppWindowsPanelSpecs.md`).
+- Captures landing after the switcher is shown replace the tile's image at once, with no transition.
+
+## Dock previews
+
+- A Dock preview shows an app's windows only when a fresh picture of every one it has room for has landed. The
+  fork waits 100ms at most, and not at all when the panel moves from one app to the next, so a playing video
+  showed its old picture and then jumped.
+- The first preview is on screen and invisible meanwhile. One that is up goes on showing the app before, and
+  moves over in one step.
+- The wait ends after 750ms whatever is missing. A single picture landed 41 to 54ms after it was asked for, and
+  103ms in a process that had not asked ScreenCaptureKit for its windows yet (`scripts/probe-picture-times.sh`,
+  macOS 27.2.1, 2026-12-22, two apps with one window each). At about 40ms for each further window (see
+  `ActiveWindowCaptures`), that is room for some 17.
+- Enforced by `AppWindowsPresenterTests` and `PictureWaitTests`.
 
 ## Edge cases
 

@@ -98,6 +98,12 @@ enum AppWindowsPanelLayout {
             shownCount: shown, hiddenCount: widths.count - shown)
     }
 
+    /// How many of these windows the panel has room for.
+    static func shownCount(windowSizes: [CGSize?], room: CGSize) -> Int {
+        let widths = windowSizes.map { tileWidth(thumbnailWidth: thumbnailSize(windowSize: $0).width) }
+        return grid(widths: widths, widthMax: room.width, heightMax: room.height).shownCount
+    }
+
     static func widthMax(anchor: AppWindowsPanelAnchor) -> CGFloat {
         anchor.screen.width * maxWidthRatio
     }

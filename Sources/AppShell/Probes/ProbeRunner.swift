@@ -19,7 +19,7 @@ enum ProbeRunner {
             write(await DoctorProbe.run(keyTap: keyTap), to: output)
         case .dragWatch(let seconds, let output):
             write(await DragWatchProbe.run(seconds: seconds), to: output)
-        case .dockHover, .switcherList, .commandTab, .switcherKeys:
+        case .dockHover, .switcherList, .pictureTimes, .commandTab, .switcherKeys:
             await runSwitcherProbe(command)
         case .settingsWindow, .windowCaptures, .windowWatch, .settingsFocus, .spaceNumber, .windowMove, .snap:
             await runWindowProbe(command)
@@ -33,6 +33,8 @@ enum ProbeRunner {
             write(await DockHoverProbe.run(seconds: seconds), to: output)
         case .switcherList(let output):
             write(await SwitcherListProbe.run(), to: output)
+        case .pictureTimes(let output):
+            write(await PictureTimesProbe.run(), to: output)
         case .commandTab(let step, let output):
             await CommandTabProbe.run(step: step) { write($0, to: output) }
         case .switcherKeys(let seconds, let output):

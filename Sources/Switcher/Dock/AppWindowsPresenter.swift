@@ -5,9 +5,11 @@ import DesktopModel
 /// decides nothing about when the panel shows or goes: `DockPreviews` does.
 @MainActor
 final class AppWindowsPresenter {
-    /// How long a panel that is coming on screen waits, invisible, for fresh pictures of its windows. A window
-    /// that changed since it was last captured would otherwise open on the old picture and then jump.
-    static let pictureWait = DispatchTimeInterval.milliseconds(100)
+    /// The longest a preview waits for fresh pictures of all the windows it will show. A window that changed since
+    /// it was last captured, as one that plays a video has, would otherwise show the old picture and then jump.
+    /// One picture lands in about 45 ms, and more take about 40 ms each, so this is only reached by a picture that
+    /// never comes. See docs/research/window-tracking/WindowCaptureSpecs.md "Dock previews".
+    static let longestPictureWait = DispatchTimeInterval.milliseconds(750)
     /// How long changes to the windows are gathered before the panel is laid out again.
     static let refreshDelay = DispatchTimeInterval.milliseconds(50)
 
@@ -23,11 +25,10 @@ final class AppWindowsPresenter {
     private let icons = AppIconCache()
     private var anchor = AppWindowsPanelAnchor.centered(screen: .zero)
     private var shownWindowIDs: Set<CGWindowID> = []
-    private var awaitedPictures: Set<CGWindowID> = []
-    /// True from the panel coming on screen, invisible, until it fades in.
-    private var isWaitingToFadeIn = false
-    /// Counts the times the panel came on screen, so that a wait begun for one leaves the next alone.
-    private var showing = 0
+    private var wait = PictureWait()
+    /// Whether the panel is on screen for the user to see. It is on screen and invisible while the first preview
+    /// waits for its pictures.
+    private(set) var isRevealed = false
     private var refreshIsPending = false
 
     init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
@@ -42,36 +43,38 @@ final class AppWindowsPresenter {
         view.onCommand = { command, windowID in desktop.perform(command, windowID) }
     }
 
-    /// The app whose windows are on screen now.
+    /// The app whose windows are on screen, or will be once their pictures are fresh.
     private(set) var processID: pid_t?
     /// The panel's frame in AppKit's coordinates.
     var frame: CGRect { panel.frame }
 
-    /// Puts the app's windows beside its Dock icon. Does nothing for an app with no window to list. A panel that
-    /// is already up moves over without fading.
+    /// Puts the app's windows beside its Dock icon, once their pictures are fresh. Does nothing for an app with no
+    /// window to list. A panel that is already up goes on showing the app before until then, and moves over without
+    /// fading.
     func show(_ processID: pid_t, anchor: AppWindowsPanelAnchor) {
         let wasShowing = self.processID != nil
         (self.processID, self.anchor) = (processID, anchor)
         // Before anything is captured: a capture asked for by a panel is dropped unless the desktop has been told
         // that one is up.
         if !wasShowing { onShow() }
-        let windows = refresh()
-        guard !windows.isEmpty else { return }
-        let isComingOnScreen = !panel.isVisible || isWaitingToFadeIn
-        if !panel.isVisible { panel.orderFrontInvisible() }
-        let sent = desktop.capturePictures(windows.map(\.id), [])
-        guard isComingOnScreen else { return }
-        showing += 1
-        (isWaitingToFadeIn, awaitedPictures) = (true, sent)
-        guard !sent.isEmpty else { return fadeIn() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pictureWait) { [showing] in
-            MainActor.assumeIsolated { if self.showing == showing { self.fadeIn() } }
+        let windows = listed()
+        guard !windows.isEmpty else { return hide() }
+        if !isRevealed {
+            refresh()
+            if !panel.isVisible { panel.orderFrontInvisible() }
+        }
+        let sent = desktop.capturePictures(windows.prefix(shownCount(of: windows)).map(\.id), [])
+        wait.begin(sent)
+        guard !sent.isEmpty else { return reveal() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestPictureWait) { [number = wait.number] in
+            MainActor.assumeIsolated { if self.wait.isOn, self.wait.number == number { self.reveal() } }
         }
     }
 
     func hide() {
         guard processID != nil else { return }
-        (processID, shownWindowIDs, awaitedPictures, isWaitingToFadeIn) = (nil, [], [], false)
+        (processID, shownWindowIDs, isRevealed) = (nil, [], false)
+        wait.end()
         panel.orderOut(nil)
         view.clear()
         onHide()
@@ -84,7 +87,8 @@ final class AppWindowsPresenter {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.refreshDelay) {
             MainActor.assumeIsolated {
                 self.refreshIsPending = false
-                guard self.processID != nil else { return }
+                // The end of the wait takes up every change made during it.
+                guard self.processID != nil, !self.wait.isOn else { return }
                 let before = self.shownWindowIDs
                 // A window can move into a slot after the panel opened, and is captured then.
                 let moved = self.refresh().map(\.id).filter { !before.contains($0) }
@@ -94,18 +98,35 @@ final class AppWindowsPresenter {
     }
 
     func pictureArrived(of windowID: CGWindowID) {
-        guard processID != nil, shownWindowIDs.contains(windowID) else { return }
-        guard isWaitingToFadeIn else { return requestRefresh() }
-        awaitedPictures.remove(windowID)
-        if awaitedPictures.isEmpty { fadeIn() }
+        guard processID != nil else { return }
+        if wait.isOn {
+            if wait.landed(windowID) { reveal() }
+        } else if shownWindowIDs.contains(windowID) { requestRefresh() }
     }
 
-    /// The pictures that landed during the wait are taken up now, in the same frame as the panel shows.
-    private func fadeIn() {
-        guard isWaitingToFadeIn, processID != nil else { return }
-        (isWaitingToFadeIn, awaitedPictures) = (false, [])
-        refresh()
+    /// The pictures that landed during the wait are taken up now, in the same frame as the panel shows them.
+    private func reveal() {
+        wait.end()
+        guard !refresh().isEmpty, !isRevealed else { return }
+        isRevealed = true
         panel.fadeIn()
+    }
+
+    /// The app's windows, in the order the preview lists them.
+    private func listed() -> [DesktopWindow] {
+        guard let processID else { return [] }
+        return AppWindowsSelection.select(
+            desktop.windows(), processID: processID, currentSpaceOnly: settings.dockPreviewsCurrentSpaceOnly,
+            visibleSpaces: desktop.visibleSpaces())
+    }
+
+    /// The room the panel has beside its icon.
+    private var room: CGSize {
+        CGSize(width: AppWindowsPanelLayout.widthMax(anchor: anchor), height: AppWindowsPanelLayout.heightMax(anchor: anchor))
+    }
+
+    private func shownCount(of windows: [DesktopWindow]) -> Int {
+        AppWindowsPanelLayout.shownCount(windowSizes: windows.map { $0.frame?.size }, room: room)
     }
 
     /// Reads the app's windows again, lays them out and sizes the panel. Returns the windows it shows. The panel
@@ -113,9 +134,7 @@ final class AppWindowsPresenter {
     @discardableResult
     private func refresh() -> [DesktopWindow] {
         guard let processID else { return [] }
-        let windows = AppWindowsSelection.select(
-            desktop.windows(), processID: processID, currentSpaceOnly: settings.dockPreviewsCurrentSpaceOnly,
-            visibleSpaces: desktop.visibleSpaces())
+        let windows = listed()
         guard !windows.isEmpty else {
             hide()
             return []
@@ -133,7 +152,6 @@ final class AppWindowsPresenter {
         }
         icons.keep(only: [processID])
         panel.appearance = NSAppearance(named: isDark ? .vibrantDark : .vibrantLight)
-        let room = CGSize(width: AppWindowsPanelLayout.widthMax(anchor: anchor), height: AppWindowsPanelLayout.heightMax(anchor: anchor))
         let look = TileLook(fontSize: 12, isMedium: false, isDark: isDark, scale: scale)
         let (size, shownCount) = view.show(contents, windowSizes: windows.map { $0.frame?.size }, look: look, room: room)
         let frame = NSRect(origin: AppWindowsPanelLayout.panelOrigin(panelSize: size, anchor: anchor), size: size)
