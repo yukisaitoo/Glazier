@@ -26,21 +26,17 @@ enum HotkeyPlan {
         }
     }
 
-    /// The rows that only show their keys: an action whose shortcut cannot be changed, then the keys that work
-    /// while the switcher is open.
+    /// The rows that only show their keys: the switcher's trigger, then the keys that work while it is open.
+    /// Command Shift Tab has no row of its own: it is the trigger held with Shift, and the list has Shift Tab.
     static var fixedRows: [SettingsModel.ShortcutRow] {
-        let actions = Action.allCases.compactMap { action in
-            action.fixedShortcut.map { shortcut in
-                SettingsModel.ShortcutRow(
-                    id: action.rawValue, title: action.title, group: action.feature?.title, shortcut: nil, fixedKeys: [shortcut])
-            }
-        }
+        let group = Action.Feature.switcher.title
+        let trigger = SettingsModel.ShortcutRow(
+            id: Action.showSwitcher.rawValue, title: Action.showSwitcher.title, group: group, shortcut: nil,
+            fixedKeys: Action.showSwitcher.fixedShortcut.map { [$0] } ?? [])
         let inSwitcher = SwitcherKeyPolicy.listedKeys.map { row in
-            SettingsModel.ShortcutRow(
-                id: "switcher.\(row.title)", title: row.title, group: Action.Feature.switcher.title, shortcut: nil,
-                fixedKeys: row.keyCodes.map { Shortcut(keyCode: $0, modifiers: []) })
+            SettingsModel.ShortcutRow(id: "switcher.\(row.title)", title: row.title, group: group, shortcut: nil, fixedKeys: row.keys)
         }
-        return actions + inSwitcher
+        return [trigger] + inSwitcher
     }
 
     /// The names of the actions whose shortcut cannot be changed, for the advice on a row that asks for one of them.

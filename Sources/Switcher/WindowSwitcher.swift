@@ -119,6 +119,9 @@ public final class WindowSwitcher {
     /// Command Tab went down.
     public func triggerPressed() { handle(.triggerPressed) }
 
+    /// Command Shift Tab went down.
+    public func backTriggerPressed() { handle(.backTriggerPressed) }
+
     /// Tab came up after Command Tab.
     public func triggerReleased() { handle(.triggerReleased) }
 

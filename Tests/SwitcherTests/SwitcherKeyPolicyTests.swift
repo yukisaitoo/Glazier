@@ -92,8 +92,11 @@ import Testing
         var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
         _ = policy.handle(.triggerPressed, commandIsDown: true)
         for modifiers: Shortcut.Modifiers in [[.shift], [.option], [.control], [.command, .shift]] {
-            #expect(policy.handle(.key(code: tab, modifiers: modifiers), commandIsDown: true).isEmpty)
             #expect(policy.handle(.key(code: keyW, modifiers: modifiers), commandIsDown: true).isEmpty)
+        }
+        // Shift Tab is a key of its own: see `shiftTabGoesBackWithCommandHeldAndWithNothingHeld`.
+        for modifiers: Shortcut.Modifiers in [[.option], [.control], [.shift, .option]] {
+            #expect(policy.handle(.key(code: tab, modifiers: modifiers), commandIsDown: true).isEmpty)
         }
     }
 
@@ -129,17 +132,32 @@ import Testing
     @Test func theListOfKeysNamesEveryKeyTheSwitcherAnswersTo() {
         let listed = SwitcherKeyPolicy.listedKeys
         let expected: [[Effect]] = [
-            [.move(.next, isRepeat: false), .move(.next, isRepeat: false)], [.move(.previous, isRepeat: false)],
+            [.move(.next, isRepeat: false), .move(.next, isRepeat: false)],
+            [.move(.previous, isRepeat: false), .move(.previous, isRepeat: false)],
             [.move(.rowAbove, isRepeat: false), .move(.rowBelow, isRepeat: false)], [.pick(.key)], [.close], [.closeWindow],
             [.toggleMinimized], [.toggleFullScreen], [.quitApp(isRepeat: false)]
         ]
-        func press(_ code: UInt32) -> [Effect] {
-            Array(run(staysOpen: true, [(.triggerPressed, true), (.key(code: code), true)]).dropFirst())
+        func press(_ key: Shortcut) -> [Effect] {
+            Array(run(staysOpen: true, [(.triggerPressed, true), (.key(code: key.keyCode, modifiers: key.modifiers), true)]).dropFirst())
         }
-        #expect(listed.map { $0.keyCodes.flatMap(press) } == expected)
+        #expect(listed.map { $0.keys.flatMap(press) } == expected)
         // Enter on the number pad, key code 76, is the one key that works and is not listed.
-        let answered = (UInt32(0)..<128).filter { !press($0).isEmpty }
-        #expect(Set(answered) == Set(listed.flatMap(\.keyCodes) + [76]))
+        let answered = (UInt32(0)..<128).filter { !press(Shortcut(keyCode: $0, modifiers: [])).isEmpty }
+        let plainKeys = listed.flatMap(\.keys).filter { $0.modifiers.isEmpty }.map(\.keyCode)
+        #expect(Set(answered) == Set(plainKeys + [76]))
+    }
+
+    @Test func commandShiftTabOpensAndThenGoesBack() {
+        #expect(run(staysOpen: false, [(.backTriggerPressed, true)]) == [.open])
+        let effects = run(staysOpen: false, [(.triggerPressed, true), (.triggerPressed, true), (.backTriggerPressed, true)])
+        #expect(effects == [.open, .move(.next, isRepeat: false), .move(.previous, isRepeat: false)])
+    }
+
+    @Test func shiftTabGoesBackWithCommandHeldAndWithNothingHeld() {
+        let held = run(staysOpen: true, [(.triggerPressed, true), (.key(code: tab, modifiers: [.command, .shift]), true)])
+        let letGo = run(staysOpen: true, [(.triggerPressed, true), (.key(code: tab, modifiers: [.shift]), false)])
+        #expect(held == [.open, .move(.previous, isRepeat: false)])
+        #expect(letGo == [.open, .move(.previous, isRepeat: false)])
     }
 
     @Test func enterOnTheNumberPadPicksToo() {

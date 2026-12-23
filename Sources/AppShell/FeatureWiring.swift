@@ -29,6 +29,7 @@ extension AppDelegate {
         windowSwitcher = switcher
         switcher.onShortcutOffChanged = { [weak self] in self?.shortcutsChanged() }
         dispatcher.setHandler(for: .showSwitcher) { switcher.triggerPressed() }
+        dispatcher.setHandler(for: .showSwitcherBackward) { switcher.backTriggerPressed() }
         switcherLog.info("window switcher started")
     }
 
@@ -52,6 +53,7 @@ extension AppDelegate {
             windowSwitcher.stop()
             self.windowSwitcher = nil
             dispatcher.removeHandler(for: .showSwitcher)
+            dispatcher.removeHandler(for: .showSwitcherBackward)
         }
         windowSwitcher?.update(switcherSettings)
         let wasRunning = windowSwitcher != nil

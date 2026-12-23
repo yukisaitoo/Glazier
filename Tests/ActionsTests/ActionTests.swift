@@ -50,6 +50,8 @@ import Testing
         #expect(Action.showSwitcher.fixedShortcut == Shortcut(keyCode: 48, modifiers: [.command]))
         #expect(Action.showSwitcher.shortcutKey.defaultValue == nil)
         #expect(Action.showSwitcher.feature == .switcher)
-        #expect(Action.allCases.filter { $0.fixedShortcut != nil } == [.showSwitcher])
+        #expect(Action.showSwitcherBackward.fixedShortcut == Shortcut(keyCode: 48, modifiers: [.command, .shift]))
+        #expect(Action.showSwitcherBackward.feature == .switcher)
+        #expect(Action.allCases.filter { $0.fixedShortcut != nil } == [.showSwitcher, .showSwitcherBackward])
     }
 }

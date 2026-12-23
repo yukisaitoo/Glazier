@@ -86,10 +86,10 @@ Glazier is built from three apps: InstantSpaceSwitcher for Space switching, Rect
 | Feature | How it differs |
 | --- | --- |
 | A switcher with a picture of each window | Lists windows, not apps. |
-| Takes Command Tab from macOS | Always Command Tab: the key cannot be changed. macOS's Command Tab and Command Shift Tab are switched off while the switcher is on, and given back when Glazier quits or the switcher is turned off. After a crash or a force quit, starting Glazier again gives them back. |
+| Takes Command Tab from macOS | Always Command Tab, and Command Shift Tab to go back: the keys cannot be changed. macOS's Command Tab and Command Shift Tab are switched off while the switcher is on, and given back when Glazier quits or the switcher is turned off. After a crash or a force quit, starting Glazier again gives them back. |
 | What letting go of Command does | "Keep the switcher open after releasing Command", on by default: the panel stays, and Return or a click chooses. Off: letting go chooses the selected window. |
 | The panel waits for a fresh picture of the selected window | At most a tenth of a second. |
-| Keys inside the switcher | Tab and the arrow keys move, Return chooses, Escape closes, W closes the window, M minimises or restores it, F enters or exits full screen, and Q quits its app. They work with Command held or let go. They cannot be changed: the Shortcuts page lists them. |
+| Keys inside the switcher | Tab and the arrow keys move, Shift Tab goes back, Return chooses, Escape closes, W closes the window, M minimises or restores it, F enters or exits full screen, and Q quits its app. They work with Command held or let go. They cannot be changed: the Shortcuts page lists them. |
 | A second Q ends the app | A second Q, a second or more after the first, ends an app that is still running without asking it. Finder and the other apps macOS starts again are left alone. |
 | Putting right a lost release of Command | Only a check, at each key, of whether Command is really still down. |
 | The list of windows | Every window: on every Space and screen, minimised, of hidden apps and in full screen. Background tabs are left out. Ordered by app name, then title, then the older window first. |

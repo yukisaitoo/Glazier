@@ -296,7 +296,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dispatcher.dispatch(action, from: .hotkey)
         }
         registry.onRelease = { [weak self] id in
-            if id == Action.showSwitcher.rawValue { self?.windowSwitcher?.triggerReleased() }
+            // Tab coming up means the same after Command Tab and after Command Shift Tab.
+            if Action(rawValue: id)?.feature == .switcher { self?.windowSwitcher?.triggerReleased() }
         }
         registry.table = hotkeyTable
         let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "hotkeys")

@@ -11,6 +11,7 @@ public enum Action: String, CaseIterable, Sendable {
     case bottomHalf
     case fillScreen
     case showSwitcher
+    case showSwitcherBackward
 
     /// A part of the app that can be switched off as a whole. An action that belongs to one only has a hotkey
     /// while that part is on.
@@ -33,7 +34,7 @@ public enum Action: String, CaseIterable, Sendable {
         switch self {
         case .previousSpace, .nextSpace: .spaces
         case .leftHalf, .rightHalf, .topHalf, .bottomHalf, .fillScreen: .snapping
-        case .showSwitcher: .switcher
+        case .showSwitcher, .showSwitcherBackward: .switcher
         default: nil
         }
     }
@@ -64,6 +65,7 @@ public enum Action: String, CaseIterable, Sendable {
         case .bottomHalf: "Move window to the bottom half"
         case .fillScreen: "Fill the screen"
         case .showSwitcher: "Show the window switcher"
+        case .showSwitcherBackward: "Select the previous window"
         }
     }
 
@@ -71,7 +73,11 @@ public enum Action: String, CaseIterable, Sendable {
     /// and what `shortcutKey` stores for it is never read.
     public var fixedShortcut: Shortcut? {
         // Key code 48 is Tab.
-        self == .showSwitcher ? Shortcut(keyCode: 48, modifiers: [.command]) : nil
+        switch self {
+        case .showSwitcher: Shortcut(keyCode: 48, modifiers: [.command])
+        case .showSwitcherBackward: Shortcut(keyCode: 48, modifiers: [.command, .shift])
+        default: nil
+        }
     }
 
     /// Where the user's shortcut for this action is stored, and the shortcut it has until they choose one.
@@ -81,7 +87,7 @@ public enum Action: String, CaseIterable, Sendable {
 
     private var defaultShortcut: Shortcut? {
         switch self {
-        case .openSettings, .showSwitcher: nil
+        case .openSettings, .showSwitcher, .showSwitcherBackward: nil
         // Key codes 123 to 126 are the left, right, down and up arrow keys, and 36 is Return.
         case .previousSpace: Shortcut(keyCode: 123, modifiers: [.control, .command])
         case .nextSpace: Shortcut(keyCode: 124, modifiers: [.control, .command])
