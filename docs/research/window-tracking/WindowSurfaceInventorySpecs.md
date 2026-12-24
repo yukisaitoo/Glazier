@@ -17,6 +17,13 @@ later sequences as they happen. When the full answer lands:
 Downstream discovery and physical reevaluation consume the rows accepted by this inventory, not the original
 snapshot payload. Otherwise a rejected old row could still overwrite the live model after missing the cache.
 
+A targeted query is fenced the other way round. Its answer can land after its window closed, and written back that
+window would be alive again: a query a click or a focus change made would track it and give it a tile. So each query
+is stamped when it is issued, and a row whose window or process was removed since is dropped. Only a removal counts.
+Two answers about a living window are both let in, whichever lands first. The removals are recorded only while a
+query is out, and apart from the fences above, because a full snapshot drops those while an older query may still be
+on its way.
+
 Window numbers are unique for the login session. Removal tombstones exist to protect against outstanding old
 queries, not because numeric reuse is expected.
 
@@ -36,7 +43,8 @@ candidates; their parent and visibility are re-read from the WindowServer when t
 WindowServer parent ids are private and not trusted to form a finite, same-process tree. Traversal follows
 at most 32 same-process, acyclic parent rows and keeps the last trustworthy row when the next edge is
 missing, cyclic, or cross-process. `representativeWid` walks the inventory's own rows with the same stops
-but no depth cap; the cycle stop alone keeps it finite.
+but no depth cap; the cycle stop alone keeps it finite. In a cycle a representative has a representative of its own, so
+it is looked up once and never again on the result.
 
 ## Query guard
 

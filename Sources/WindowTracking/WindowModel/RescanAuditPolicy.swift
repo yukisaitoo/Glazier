@@ -40,6 +40,14 @@ enum RescanAuditPolicy {
     static let arrivalTime = 2.0
     static let mostReported = 5
 
+    /// The windows an event was missed for, of those the rescan asks their apps for (`wanted`), and what to pass as
+    /// `asked` the next time. One an earlier rescan asked for was found by that one, and only its app's answer is late:
+    /// no event was missed. So a missed window whose app needs a second question is never told.
+    static func firstAsked(_ wanted: [CGWindowID], asked: Set<CGWindowID>, listed: Set<CGWindowID>)
+        -> (new: [CGWindowID], asked: Set<CGWindowID>) {
+        (wanted.filter { !asked.contains($0) }, asked.intersection(listed).union(wanted))
+    }
+
     static func differences(_ held: [Held], rows: [CGWindowID: WsRawWindow]) -> [Fault] {
         held.compactMap { window in
             guard !window.isBackgroundTab else { return nil }

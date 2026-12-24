@@ -579,6 +579,7 @@ class Applications {
     /// Physical events and attention signals name specific windows for discovery. Batch their initial query
     /// without a full inventory; `Window.init` seeds the app's per-process focus fact after append.
     private static let discoveryReads = BatchCoalescer<CGWindowID> { wids, finish in
+        let query = WindowSurfaceInventory.beginQuery()
         CgsCallScheduler.run {
             let roots = Dictionary(uniqueKeysWithValues: WindowServerQuery.query(Array(wids)).map { ($0.wid, $0) })
             let chains = wids.map { wid in
@@ -586,7 +587,8 @@ class Applications {
             }
             DispatchQueue.main.async {
                 defer { finish() }
-                for (wid, chain) in chains { applyDiscoveredChain(wid, chain) }
+                for (wid, chain) in chains { applyDiscoveredChain(wid, chain, issuedAt: query) }
+                WindowSurfaceInventory.endQuery(query)
             }
         }
     }
@@ -595,9 +597,10 @@ class Applications {
         discoveryReads.request([wid])
     }
 
-    private static func applyDiscoveredChain(_ wid: CGWindowID, _ chain: WindowParentChain.Resolution) {
-        guard let raw = chain.rows.last else { return }
-        WindowSurfaceInventory.upsert(chain.rows)
+    private static func applyDiscoveredChain(_ wid: CGWindowID, _ chain: WindowParentChain.Resolution, issuedAt: UInt64) {
+        WindowSurfaceInventory.upsert(chain.rows, issuedAt: issuedAt)
+        // Read back, because the inventory refuses a row whose window closed since the question was asked.
+        guard let raw = chain.rows.last.flatMap({ WindowSurfaceInventory.raw($0.wid) }) else { return }
         for parent in chain.rows.dropFirst() { WindowServerEvents.subscribe(parent.wid) }
         if chain.stop != .root {
             Logger.warning { "stopped WindowServer parent chain for #\(wid) at #\(raw.wid): \(chain.stop)" }

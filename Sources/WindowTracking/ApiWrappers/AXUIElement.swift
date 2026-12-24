@@ -249,8 +249,10 @@ extension AXUIElement {
     /// The window elements an app hands us for one batched read, per `PublishedWindows` — `kAXWindows`
     /// (Space-filtered) plus the two window attributes AppKit does NOT put behind that Space filter. Same
     /// single round trip either way, so the other-Space reach costs no IPC. The specs hold the why.
-    func windowsIncludingKeyAndMain() throws -> [AXUIElement] {
+    /// `onMissingList` is called when the app answered and left `kAXWindows` out.
+    func windowsIncludingKeyAndMain(onMissingList: () -> Void = {}) throws -> [AXUIElement] {
         let attributes = try attributes(PublishedWindows.attributes)
+        if attributes.windows == nil { onMissingList() }
         return PublishedWindows.merge(windows: attributes.windows, focused: attributes.focusedWindow,
                                       main: attributes.mainWindow)
     }

@@ -174,9 +174,11 @@ class AttentionEngine {
             return
         }
         representationWaiters[wid] = [waiter]
+        let query = WindowSurfaceInventory.beginQuery()
         CgsCallScheduler.run {
             guard let observed = WindowServerQuery.query([wid]).first else {
                 return DispatchQueue.main.async {
+                    WindowSurfaceInventory.endQuery(query)
                     representationWaiters.removeValue(forKey: wid)?.forEach { $0.failure() }
                 }
             }
@@ -185,9 +187,10 @@ class AttentionEngine {
                 rows.append(parent)
             }
             DispatchQueue.main.async {
+                defer { WindowSurfaceInventory.endQuery(query) }
                 guard let waiters = representationWaiters.removeValue(forKey: wid) else { return }
                 let live = waiters.filter { generations[$0.process.pid] == $0.process.generation }
-                WindowSurfaceInventory.upsert(rows)
+                WindowSurfaceInventory.upsert(rows, issuedAt: query)
                 let matching = live.filter { $0.process.pid == observed.pid }
                 live.filter { $0.process.pid != observed.pid }.forEach { $0.failure() }
                 guard !matching.isEmpty else { return }

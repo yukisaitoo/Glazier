@@ -93,6 +93,11 @@ enum WindowSurfaceInventory {
     private(set) static var lastMutation = [CGWindowID: UInt64]()
     private(set) static var lastProcessRemoval = [pid_t: UInt64]()
     private static var latestAppliedSnapshot: UInt64 = 0
+    /// Targeted queries whose answer is still to come. `replace` cannot say when a removal has outlived its use for
+    /// them, so what is removed while any is out is kept apart from the fences above, until none is.
+    private static var openQueries = Set<UInt64>()
+    private static var removedSinceQuery = [CGWindowID: UInt64]()
+    private static var exitedSinceQuery = [pid_t: UInt64]()
 
     /// Whether a whole-machine sweep has ever landed here. Until it has, this holds only the handful of rows
     /// single-window discoveries happened to upsert, so it cannot answer "what else does this app have on
@@ -150,9 +155,26 @@ enum WindowSurfaceInventory {
         return byWindowId.values.filter { $0.pid == pid && WsWindowState.isVisible($0) }
     }
 
-    static func upsert(_ rows: [WsRawWindow]) {
+    /// Stamp a targeted query when it is issued, before it leaves main. Each needs one `endQuery`, whatever its answer.
+    static func beginQuery() -> UInt64 {
+        mutationSequence += 1
+        openQueries.insert(mutationSequence)
+        return mutationSequence
+    }
+
+    static func endQuery(_ issuedAt: UInt64) {
+        openQueries.remove(issuedAt)
+        guard openQueries.isEmpty else { return }
+        removedSinceQuery = [:]
+        exitedSinceQuery = [:]
+    }
+
+    /// `issuedAt` comes from `beginQuery()`. A row whose window or process was removed after that is dropped: written
+    /// back, a closed window would be tracked again. Nil for rows the inventory itself gave out.
+    static func upsert(_ rows: [WsRawWindow], issuedAt: UInt64?) {
         mutationSequence += 1
         for row in rows {
+            if let issuedAt, max(removedSinceQuery[row.wid] ?? 0, exitedSinceQuery[row.pid] ?? 0) > issuedAt { continue }
             byWindowId[row.wid] = row
             lastMutation[row.wid] = mutationSequence
         }
@@ -161,6 +183,7 @@ enum WindowSurfaceInventory {
     static func remove(pid: pid_t) {
         mutationSequence += 1
         lastProcessRemoval[pid] = mutationSequence
+        if !openQueries.isEmpty { exitedSinceQuery[pid] = mutationSequence }
         for wid in byWindowId.values.filter({ $0.pid == pid }).map({ $0.wid }) {
             byWindowId.removeValue(forKey: wid)
             pendingAcquisitions.remove(wid)
@@ -173,6 +196,7 @@ enum WindowSurfaceInventory {
         byWindowId.removeValue(forKey: wid)
         pendingAcquisitions.remove(wid)
         lastMutation[wid] = mutationSequence
+        if !openQueries.isEmpty { removedSinceQuery[wid] = mutationSequence }
     }
 
     static func raw(_ wid: CGWindowID) -> WsRawWindow? {
@@ -192,5 +216,13 @@ enum WindowSurfaceInventory {
             current = parent
         }
         return current.wid
+    }
+
+    /// The row that stands for `observed`: its own, or its representative's. Looked up once, not until a row stands for
+    /// itself: in a cycle of parent links each row's representative is another one.
+    static func representative(of observed: WsRawWindow) -> WsRawWindow? {
+        let wid = representativeWid(observed.wid)
+        guard wid != observed.wid else { return observed }
+        return byWindowId[wid].flatMap { $0.pid == observed.pid ? $0 : nil }
     }
 }

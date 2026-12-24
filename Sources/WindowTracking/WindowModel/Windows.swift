@@ -126,7 +126,7 @@ class Windows {
     }
 
     static func reevaluatePhysicalEvidence(_ raws: [WsRawWindow]) {
-        WindowSurfaceInventory.upsert(raws)
+        WindowSurfaceInventory.upsert(raws, issuedAt: nil)
         for raw in raws {
             guard let window = byWindowId[raw.wid], let semantic = window.semanticSurface else { continue }
             reevaluateAdmission(window, semantic)
@@ -156,12 +156,8 @@ class Windows {
     /// because an app key-focuses its own HUD exactly as it focuses a window. See
     /// `WindowAdmissionResolver.admissiblePlacement`.
     @discardableResult
-    static func findOrCreateCandidate(_ raw: WsRawWindow, _ app: Application) -> Window? {
-        let representativeWid = WindowSurfaceInventory.representativeWid(raw.wid)
-        if representativeWid != raw.wid {
-            guard let representative = WindowSurfaceInventory.raw(representativeWid), representative.pid == raw.pid else { return nil }
-            return findOrCreateCandidate(representative, app)
-        }
+    static func findOrCreateCandidate(_ observed: WsRawWindow, _ app: Application) -> Window? {
+        guard let raw = WindowSurfaceInventory.representative(of: observed) else { return nil }
         if let existing = byWindowId[raw.wid] {
             existing.admissionEvidence = .attention
             return existing

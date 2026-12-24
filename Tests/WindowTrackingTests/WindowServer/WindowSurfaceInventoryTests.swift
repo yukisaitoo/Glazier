@@ -50,7 +50,7 @@ final class WindowSurfaceInventoryTests: XCTestCase {
         WindowSurfaceInventory.remove(1)
         WindowSurfaceInventory.remove(pid: 20)
         let stale = WindowSurfaceInventory.beginSnapshot()
-        WindowSurfaceInventory.upsert([raw(3, pid: 30)])
+        WindowSurfaceInventory.upsert([raw(3, pid: 30)], issuedAt: nil)
         WindowSurfaceInventory.replace([], issuedAt: stale)
         XCTAssertNotNil(WindowSurfaceInventory.raw(3), "a change made after the snapshot was issued still survives it")
         replace([])
@@ -137,7 +137,7 @@ final class WindowSurfaceInventoryTests: XCTestCase {
 
     func testLateFullSnapshotDoesNotEraseANewerTargetedUpsert() {
         let old = WindowSurfaceInventory.beginSnapshot()
-        WindowSurfaceInventory.upsert([raw(2, parent: 1)])
+        WindowSurfaceInventory.upsert([raw(2, parent: 1)], issuedAt: nil)
         WindowSurfaceInventory.replace([raw(2)], issuedAt: old)
         XCTAssertEqual(WindowSurfaceInventory.raw(2)?.parentWid, 1)
     }
@@ -155,6 +155,56 @@ final class WindowSurfaceInventoryTests: XCTestCase {
         WindowSurfaceInventory.remove(pid: 7)
         WindowSurfaceInventory.replace([raw(1)], issuedAt: old)
         XCTAssertNil(WindowSurfaceInventory.raw(1))
+    }
+
+    func testALateTargetedAnswerDoesNotBringBackAWindowClosedMeanwhile() {
+        replace([raw(1), raw(2, pid: 8)])
+        let query = WindowSurfaceInventory.beginQuery()
+        defer { WindowSurfaceInventory.endQuery(query) }
+        WindowSurfaceInventory.remove(1)
+        WindowSurfaceInventory.remove(pid: 8)
+        WindowSurfaceInventory.upsert([raw(1), raw(2, pid: 8), raw(3)], issuedAt: query)
+        XCTAssertNil(WindowSurfaceInventory.raw(1))
+        XCTAssertNil(WindowSurfaceInventory.raw(2))
+        XCTAssertNotNil(WindowSurfaceInventory.raw(3))
+    }
+
+    /// The snapshot forgets its own fences, and the older query is still out.
+    func testARemovalIsRememberedAcrossASnapshotWhileAQueryIsOut() {
+        replace([raw(1)])
+        let query = WindowSurfaceInventory.beginQuery(), later = WindowSurfaceInventory.beginQuery()
+        WindowSurfaceInventory.remove(1)
+        replace([])
+        WindowSurfaceInventory.endQuery(later)
+        WindowSurfaceInventory.upsert([raw(1)], issuedAt: query)
+        XCTAssertNil(WindowSurfaceInventory.raw(1))
+        WindowSurfaceInventory.endQuery(query)
+    }
+
+    func testAnAnswerToAQuestionAskedAfterTheRemovalCounts() {
+        replace([raw(1)])
+        let open = WindowSurfaceInventory.beginQuery()
+        WindowSurfaceInventory.remove(1)
+        let query = WindowSurfaceInventory.beginQuery()
+        WindowSurfaceInventory.upsert([raw(1)], issuedAt: query)
+        XCTAssertNotNil(WindowSurfaceInventory.raw(1))
+        [open, query].forEach(WindowSurfaceInventory.endQuery)
+    }
+
+    /// Two targeted answers that land out of order are both of live windows.
+    func testANewerUpsertDoesNotRefuseAnOlderQuery() {
+        let query = WindowSurfaceInventory.beginQuery()
+        WindowSurfaceInventory.upsert([raw(1)], issuedAt: nil)
+        WindowSurfaceInventory.upsert([raw(1, parent: 5)], issuedAt: query)
+        XCTAssertEqual(WindowSurfaceInventory.raw(1)?.parentWid, 5)
+        WindowSurfaceInventory.endQuery(query)
+    }
+
+    func testTheRepresentativeIsLookedUpOnceEvenInACycle() {
+        replace([raw(1, parent: 2), raw(2, parent: 1), raw(3), raw(4, parent: 3)])
+        XCTAssertEqual(WindowSurfaceInventory.representative(of: raw(1, parent: 2))?.wid, 2)
+        XCTAssertEqual(WindowSurfaceInventory.representative(of: raw(4, parent: 3))?.wid, 3)
+        XCTAssertEqual(WindowSurfaceInventory.representative(of: raw(9))?.wid, 9)
     }
 
     func testOlderFullSnapshotCannotOverwriteANewerFullSnapshot() {

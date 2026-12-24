@@ -20,6 +20,18 @@ import Testing
         return [window]
     }
 
+    /// The app of window 2 was too slow to describe it the first time, so the next rescan asks again.
+    @Test func aWindowAnEarlierRescanAskedForWasNotMissed() {
+        let first = Policy.firstAsked([2], asked: [], listed: [1, 2])
+        #expect(first.new == [2])
+        let second = Policy.firstAsked([2, 3], asked: first.asked, listed: [1, 2, 3])
+        #expect(second.new == [3])
+        // Asked for no longer, since it has been given up on, and then again once its app has another window.
+        let pause = Policy.firstAsked([], asked: second.asked, listed: [1, 2, 3])
+        #expect(Policy.firstAsked([2], asked: pause.asked, listed: [1, 2, 3]).new.isEmpty)
+        #expect(Policy.firstAsked([], asked: pause.asked, listed: [1]).asked.isEmpty)
+    }
+
     @Test func aModelThatAgreesHasNoFault() {
         #expect(Policy.differences(held(), rows: rows(1, frame)).isEmpty)
         #expect(Policy.differences(held(), rows: rows(1, frame.offsetBy(dx: 0.6, dy: 0))).isEmpty)

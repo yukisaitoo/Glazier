@@ -87,12 +87,12 @@ enum WindowElementAcquisition {
         // The app's own answer first: one batched read resolves the wid with no brute-force — the common case,
         // since most newly-discovered windows are on the active Space. The read THROWS when the app did not
         // answer, which is what separates `.absent` from `.busy` and `.noAnswer`.
-        var unanswered: Outcome?
+        var unanswered: Outcome?, listIsMissing = false
         let published = AXUIElement.onCorrectThread(pid: pid) { () -> AXUIElement? in
             do {
                 // Naming its wid is a call of its own for each window. A timeout there leaves the rest of the list
                 // unread, so it is no answer; any other failure is an element that has no wid.
-                return try app.windowsIncludingKeyAndMain().first {
+                return try app.windowsIncludingKeyAndMain(onMissingList: { listIsMissing = true }).first {
                     do { return try $0.cgWindowId(pid: pid) == wid } catch AxError.appUnresponsive {
                         throw AxError.appUnresponsive
                     } catch { return false }
@@ -109,6 +109,8 @@ enum WindowElementAcquisition {
         // brute-force. Skipped for the current-Space-only route and for our own process (it would run AX on
         // self off main, see `onCorrectThread`), so an other-Space window of our own is never found here.
         guard route == .otherSpaceViaBruteForce, pid != AXUIElement.currentProcessPid else {
+            // Whether an app ever answers and leaves its list out is not known. If one does, this is a wrong absence.
+            if unanswered == nil, listIsMissing { Logger.warning { "window list missing from the answer, read as absent (pid:\(pid) wid:\(wid))" } }
             return unanswered ?? .absent
         }
         if let result = AXUIElement.windowByBruteForce(pid, wid) { return .found(result) }

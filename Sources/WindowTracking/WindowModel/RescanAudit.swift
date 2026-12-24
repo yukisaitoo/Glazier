@@ -9,7 +9,9 @@ enum RescanAudit {
     static var recentInputs = RecentInputs()
     /// Told once each: a fault that stays would be told again at every rescan.
     private static var reported = Set<Fault>()
-    /// The first rescan finds the windows that were open before the app was, and no event was missed. One made behind a
+    /// The windows rescans have asked for that are still listed, answered or not.
+    private static var asked = Set<CGWindowID>()
+    /// The first rescan is not judged: it compares with a model still being filled. One made behind a
     /// locked screen finds none, because apps show none there, so it does not count as the first.
     private static var hasLanded = false
 
@@ -17,12 +19,14 @@ enum RescanAudit {
     /// in the model whose apps are about to be asked for them.
     static func rescanLanded(_ rows: [WsRawWindow], wanted: [CGWindowID]) {
         defer { if !ScreenLockEvents.isScreenLocked { hasLanded = true } }
-        guard hasLanded, canJudge else { return }
         let byWid = Dictionary(rows.map { ($0.wid, $0) }) { first, _ in first }
+        let new: [CGWindowID]
+        (new, asked) = RescanAuditPolicy.firstAsked(wanted, asked: asked, listed: Set(byWid.keys))
+        guard hasLanded, canJudge else { return }
         let suspects = RescanAuditPolicy.differences(held(), rows: byWid)
         if !suspects.isEmpty { lookAgain(at: suspects) }
         let since = ProcessInfo.processInfo.systemUptime - RescanAuditPolicy.arrivalTime
-        let missing = wanted.filter { Windows.byWindowId[$0] == nil && !recentInputs.wasCreated($0, since: since) }
+        let missing = new.filter { Windows.byWindowId[$0] == nil && !recentInputs.wasCreated($0, since: since) }
         guard !missing.isEmpty else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + RescanAuditPolicy.acquisitionTime) {
             report(missing.filter { Windows.byWindowId[$0]?.semanticSurface != nil }.map(Fault.missed))
