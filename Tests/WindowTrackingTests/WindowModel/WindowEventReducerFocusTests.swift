@@ -1,7 +1,7 @@
 import XCTest
 @testable import WindowTracking
 
-/// Pins what may move the window order, and what may not. See WindowEventReducerFocusSpecs.md.
+/// Pins what may move the window order, and what may not. See docs/window-tracking/focus.md.
 final class WindowEventReducerFocusTests: XCTestCase {
 
     private static let reaperPid: pid_t = 15690

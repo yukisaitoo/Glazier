@@ -6,8 +6,8 @@ struct FocusGeneration: RawRepresentable, Hashable {
     let rawValue: UInt64
 }
 
-/// **Whether a switch that reported success left another app's window over its target**. See "Verifying
-/// the result" in FocusIntentPolicySpecs.md.
+/// **Whether a switch that reported success left another app's window over its target**. See
+/// docs/window-tracking/focus.md "Checking that it worked".
 struct FocusOutcomePolicy {
     struct Surface {
         let wid: CGWindowID
@@ -99,7 +99,7 @@ struct FocusIntentPolicy {
     /// Bounded by `repairHorizon`, like a repair and for the same reason: an operation that bailed before its
     /// read never answers at all, and past that horizon what the app says is more likely the user's own doing.
     /// It runs from the operation's last z-order touch or its read (`noteReordered`, `noteAsked`), not the
-    /// request; why is in "What is still awaited" in FocusIntentPolicySpecs.md.
+    /// request; why is in docs/window-tracking/focus.md.
     func awaitedAnswer(now: TimeInterval) -> Intent? {
         guard let awaited, now - awaited.at <= Self.repairHorizon else { return nil }
         return awaited

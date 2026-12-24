@@ -275,7 +275,7 @@ enum WindowEventReducer {
         }
         guard !inSpaceTransition else { return [] }
         // A re-show of a window we do not track YET: the one 815 that can move the order, as a discovery-gap
-        // repair (WindowEventReducerFocusSpecs.md). An app that hides its window instead of
+        // repair (docs/window-tracking/focus.md). An app that hides its window instead of
         // closing it (WeChat to the tray) has that window removed from the model, keeps the CGWindow, and on
         // reopen the OS re-shows the SAME wid: no create event, no 808, just this order-in. Discovery then
         // takes ~80ms, and if the user alt-tabs inside that gap the window lands at the very BACK of the
@@ -371,7 +371,7 @@ enum WindowEventReducer {
     /// belong to a DIFFERENT app than the one still frontmost. macOS never moves focus across apps because a
     /// window closed, so re-front the frontmost app's own next window instead. No later event is sure to correct
     /// it: re-focusing the already-focused window of the frontmost app emits nothing
-    /// (WindowEventReducerFocusSpecs.md, "The removal repair").
+    /// (docs/window-tracking/focus.md "When the first window goes").
     private static func refrontAfterFocusedWindowBecomesUnavailable(_ state: inout TrackedWindowState,
                                                                     wid: CGWindowID) -> [ReducerEffect] {
         guard let window = state.window(wid), window.lastFocusOrder == 0,

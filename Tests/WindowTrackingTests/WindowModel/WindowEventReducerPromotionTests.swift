@@ -3,7 +3,7 @@ import Testing
 @testable import WindowTracking
 
 /// When an untracked window came on screen, kept for the moment its discovery lands.
-/// `WindowEventReducerFocusSpecs.md`, "A promotion held over the discovery gap".
+/// docs/window-tracking/focus.md "Only two things may move a window to the front of the order".
 struct WindowEventReducerPromotionTests {
     private static let pid: pid_t = 4711
     private static let shown: CGWindowID = 5002

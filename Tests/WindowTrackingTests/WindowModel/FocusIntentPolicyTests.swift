@@ -1,7 +1,7 @@
 import XCTest
 @testable import WindowTracking
 
-/// See FocusIntentPolicySpecs.md.
+/// See docs/window-tracking/focus.md.
 final class FocusIntentPolicyTests: XCTestCase {
     private let safari: pid_t = 500
     private let terminal: pid_t = 600

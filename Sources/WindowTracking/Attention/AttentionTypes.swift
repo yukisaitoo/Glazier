@@ -26,7 +26,7 @@ struct IngressSequence: RawRepresentable, Hashable, Comparable {
 }
 
 /// What entitles a call to move the focus order. See `WindowEventReducer.applyFocusAndBump` and
-/// `AttentionOrderSpecs.md`.
+/// docs/window-tracking/focus.md.
 enum AttentionWriteSource: Equatable {
     /// the attention reducer committed a decision — the only source that may claim the user moved
     case attentionReducer

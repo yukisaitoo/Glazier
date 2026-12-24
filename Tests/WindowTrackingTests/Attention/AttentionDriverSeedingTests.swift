@@ -3,7 +3,7 @@ import Testing
 @testable import WindowTracking
 
 /// The front app the driver takes from the world when no activation has told it of one, and the answer of a process
-/// that is gone. `AttentionDriverSpecs.md`, "Seeding the front process".
+/// that is gone. docs/window-tracking/focus.md "Attention is two facts".
 struct AttentionDriverSeedingTests {
     private let pid: pid_t = 10
 

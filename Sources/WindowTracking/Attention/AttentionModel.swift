@@ -11,7 +11,7 @@ import Foundation
 ///     the visible front           == focusedWindow[frontProcess]
 ///
 /// Accessibility is the primary source and 808/815 are not attention inputs; the measurements behind both are
-/// in `AttentionModelSpecs.md`. Physical lifecycle may invalidate a cached wid, but it can never name attention.
+/// in docs/window-tracking/focus.md. Physical lifecycle may invalidate a cached wid, but it can never name attention.
 ///
 /// `AttentionDriver` feeds it, and its `.front` decisions are the only attention-driven writes to the order.
 enum AttentionModel {
@@ -37,12 +37,12 @@ enum AttentionModel {
             let before = state.visibleFront
             state.frontProcess = process
             state.awaitingAnswer.remove(process)
-            // One bounded read, one trigger (`AttentionModelSpecs.md`).
+            // One bounded read, one trigger (docs/window-tracking/focus.md).
             guard let fact = state.focusedWindow[process] else { return .readFocusedWindow(process) }
             guard fact.target != before else { return .none }
             return .front(fact.target)
         case let .frontProcessChangedAwaitingAnswer(process):
-            // An answer already on its way beats the one already here (`AttentionModelSpecs.md`).
+            // An answer already on its way beats the one already here (docs/window-tracking/focus.md).
             guard isLive(state, process) else { return .ignored(.staleGeneration) }
             state.frontProcess = process
             state.awaitingAnswer.insert(process)
@@ -51,7 +51,7 @@ enum AttentionModel {
             guard isLive(state, observed.process) else { return .ignored(.staleGeneration) }
             guard let target = eligible(observed, representative) else { return .ignored(.ineligible) }
             let process = target.process
-            // Per-process monotonicity, and nothing else is compared (`AttentionModelSpecs.md`).
+            // Per-process monotonicity, and nothing else is compared (docs/window-tracking/focus.md).
             if let existing = state.focusedWindow[process], sequence < existing.sequence {
                 return .ignored(.staleSequence)
             }
@@ -63,7 +63,7 @@ enum AttentionModel {
             state.focusedWindow[process] = FocusedWindowFact(observed: observed, target: target,
                 sequence: sequence)
             if namer.carriesTheFrontProcess { state.frontProcess = process }
-            // Every namer writes a fact, never a command (`AttentionModelSpecs.md`).
+            // Every namer writes a fact, never a command (docs/window-tracking/focus.md).
             guard state.frontProcess == process, owesFront || !repeats(before, observed, target) else {
                 return .recorded(target)
             }
@@ -186,7 +186,7 @@ enum AttentionModelDecision: Equatable {
     /// the window that already held the front
     case recorded(WindowIdentity)
     /// this process took the front and nobody has ever named a window for it. Fire exactly one bounded
-    /// `kAXFocusedWindow` read, off-main (`AttentionOrderSpecs.md`, Timing bounds).
+    /// `kAXFocusedWindow` read, off-main (docs/window-tracking/focus.md).
     case readFocusedWindow(ProcessGeneration)
     case ignored(AttentionIgnoreReason)
     case none

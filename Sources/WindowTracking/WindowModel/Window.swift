@@ -329,7 +329,7 @@ class Window {
     /// This queue runs 4 operations at once, and steps 0 and 3 each block for up to the 1s AX messaging
     /// timeout, so a second alt-tab starts a second operation while this one is still inside a step. Each step
     /// is therefore skipped once a newer focus exists, and a superseded operation that already moved the
-    /// z-order re-asserts the newer intent on its way out — see FocusIntentPolicySpecs.md.
+    /// z-order re-asserts the newer intent on its way out — see docs/window-tracking/focus.md "Two switches at once".
     /// The target is captured on main; AX work cannot read state that the main-thread reducer adopts.
     private func applyFocus(_ target: FocusTarget, _ generation: FocusGeneration, _ originSpaceId: CGSSpaceID, _ originFrontPid: pid_t?, _ onFronted: @escaping () -> Void) {
         guard FocusIntents.shared.mayProceed(generation) else { return }
@@ -355,7 +355,7 @@ class Window {
     }
 
     /// Steps 1 to 3 can all report success and still leave another app's window over the target, and nothing
-    /// moves it on its own (FocusIntentPolicySpecs.md, "Verifying the result"). So the on-screen order is read
+    /// moves it on its own (docs/window-tracking/focus.md "Checking that it worked"). So the on-screen order is read
     /// once the switch has settled, and only the raise is repeated: step 1 has landed (the app is front), and
     /// step 2's synthetic click must not be posted twice.
     private func verifyNotCovered(_ target: FocusTarget, _ generation: FocusGeneration) {

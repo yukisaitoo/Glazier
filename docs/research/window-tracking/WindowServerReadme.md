@@ -3,7 +3,7 @@
 This layer tracks the facts the **WindowServer (SkyLight/CGS)** owns. It does not track attention. The split
 is deliberate: the WindowServer remains available when an app is wedged and is authoritative for physical
 window state, while AppKit is the only component that knows which window inside a process is key. The
-attention plane is documented in [`AttentionOrderSpecs.md`](AttentionOrderSpecs.md).
+attention plane is documented in [focus.md](../../window-tracking/focus.md).
 
 ## The boundary (what comes from where)
 

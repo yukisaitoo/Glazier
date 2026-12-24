@@ -14,7 +14,7 @@ import Cocoa
 ///
 /// A decision that arrives outside the reducer's input stream is committed back into the model here, as
 /// `.attentionCommitted`. This owns real-window attention; windowless entries follow confirmed process
-/// activations in `WindowEventReducer`. See `AttentionOrderSpecs.md`.
+/// activations in `WindowEventReducer`. See docs/window-tracking/focus.md.
 ///
 /// Deciding is `AttentionModel`'s, translating is `AttentionDriver`'s; what lives here is the impure part:
 /// which process generation a pid currently has, the settle timer, and the commit.
@@ -95,7 +95,7 @@ class AttentionEngine {
     // MARK: the app's own answer
 
     /// **An app's answers are settled per process, and only the last one commits** — why, and the cost of
-    /// widening the wait, are in `AttentionOrderSpecs.md` (Timing bounds). Each answer arms its own timer;
+    /// widening the wait, are in docs/window-tracking/focus.md "An app is believed once it stops talking". Each answer arms its own timer;
     /// `AttentionDriver.takeSettled` lets only the latest one through.
     ///
     /// A click is NOT settled: it names its target exactly, and it is the user's own action. Cmd+` reaches
@@ -108,7 +108,7 @@ class AttentionEngine {
         }
     }
 
-    /// Shorter right after user input than for a programmatic raise: `AttentionOrderSpecs.md` (Timing bounds).
+    /// Shorter right after user input than for a programmatic raise: docs/window-tracking/focus.md "An app is believed once it stops talking".
     private static func settleDelay() -> TimeInterval {
         let recentInputAge = [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
             .map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }

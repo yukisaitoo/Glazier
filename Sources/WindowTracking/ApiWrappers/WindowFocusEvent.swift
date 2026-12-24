@@ -4,7 +4,7 @@ import CoreGraphics
 /// The callback consumes the buffer synchronously; both edges use the same window and coordinates.
 enum WindowFocusEvent {
     /// The declared record is 0xf8 bytes. WindowServer on macOS 14.7.4+ can read past that length,
-    /// so the trailing bytes stay allocated and zeroed. See WindowFocusEventSpecs.md.
+    /// so the trailing bytes stay allocated and zeroed. See docs/research/window-tracking-facts.md.
     static let bufferSize = 0x100
     private static let offContentPoint = CGPoint(x: 300_000, y: 300_000)
 

@@ -7,7 +7,7 @@ import Cocoa
 /// An AX edge may prompt discovery or reconciliation, but WindowServer evidence still admits and physically retires
 /// surfaces. An AX failure must not remove a window, block another process, or delay the first frame.
 ///
-/// Focus answers go to `AttentionEngine.axSemanticFocus`; see `AttentionOrderSpecs.md` for how they reach the focus
+/// Focus answers go to `AttentionEngine.axSemanticFocus`; see docs/window-tracking/focus.md for how they reach the focus
 /// order.
 ///
 /// Threading: `observers` and `health` belong to `BackgroundWork.axSemanticsThread` and are only touched there.

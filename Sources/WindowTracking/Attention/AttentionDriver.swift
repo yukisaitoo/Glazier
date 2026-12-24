@@ -210,7 +210,7 @@ struct AttentionDriver {
     }
 
     /// Seeds the model's front app from the world before an answer is translated. Why:
-    /// `AttentionDriverSpecs.md` (Seeding the front process).
+    /// docs/window-tracking/focus.md "Attention is two facts".
     private mutating func syncFrontmost(_ context: Context) {
         guard let pid = context.frontmostPid() else { return }
         let process = context.generation(pid)
