@@ -739,9 +739,8 @@ class Applications {
         }
     }
 
-    /// Whether each app has ever exposed an `AXTabGroup`, and when each window's tabs were last read against
-    /// which version of its app's window set. `TabReadPolicy` turns the three into a per-show verdict; see
-    /// its Specs for why the blanket per-show read was the wrong size.
+    /// Whether each app has ever exposed an `AXTabGroup`, and when each window's tabs were last read against which
+    /// version of its app's window set. `TabReadPolicy` turns the three into a per-show verdict.
     private static var appSawTabGroup = [pid_t: Bool]()
     private static var lastTabRead = [CGWindowID: (generation: UInt64, appWindowSetVersion: UInt64)]()
     private static var tabReadGeneration: UInt64 = 0
@@ -752,15 +751,18 @@ class Applications {
         unknownTabReads[wid] = nil
     }
 
-    /// A read that looked for tabs and ended unknown settles nothing, but is remembered so a window that never
-    /// answers moves to the back of the rotation instead of being read on every show (`TabReadPolicy`).
+    /// A read that looked for tabs and ended unknown settles nothing, but is remembered so a window that never answers
+    /// moves to the back of the rotation instead of being read on every show (`TabReadPolicy`). Not called for
+    /// discovery: a brand-new window's tab bar is often not built yet.
     private static func noteUnknownTabRead(wid: CGWindowID, appWindowSetVersion: UInt64) {
         tabReadGeneration &+= 1
         unknownTabReads[wid] = ((unknownTabReads[wid]?.streak ?? 0) + 1, tabReadGeneration, appWindowSetVersion)
     }
 
-    /// Record what a completed tab read learned. Called for every read that actually looked for tabs, so a
-    /// window that answers "no tab group" is as much of an answer as one that answers with tabs.
+    /// Record what a completed tab read learned. Called for every read that actually looked for tabs, so a window that
+    /// answers "no tab group" is as much of an answer as one that answers with tabs. `appWindowSetVersion` is the
+    /// version the read was ISSUED against: the one current when its answer lands would mark a window up to date with
+    /// a window set that changed mid-flight. Discovery and pushed groups pass none and take the current one.
     static func noteTabRead(wid: CGWindowID, pid: pid_t, foundTabGroup: Bool, appWindowSetVersion: UInt64? = nil) {
         // sticky: an app that has shown a tab group once is a tabbing app even while its current windows
         // happen to have no tabs open

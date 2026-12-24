@@ -51,7 +51,7 @@ final class RealWorldScenariosTests: XCTestCase {
     static let terminalApp = ApplicationState(pid: 92832, bundleIdentifier: "com.apple.Terminal",
         localizedName: "Terminal", isHidden: false)
 
-    // MARK: - Corpus (raw captures — do NOT edit values without a fresh live capture; see the Specs)
+    // MARK: - Corpus (raw captures — do NOT edit values without a fresh live capture, see docs/window-tracking/simulator.md "Adding a capture")
 
     /// Terminal, Merge All Windows over 4 windows (macOS 26; positions re-measured live 2026-07-30): one size, a 29px cascade.
     static let terminalMerge4Tabs: [CapturedWindow] = {

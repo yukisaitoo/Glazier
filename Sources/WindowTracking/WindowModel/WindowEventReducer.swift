@@ -650,9 +650,9 @@ enum WindowEventReducer {
 
     /// A wid that is not tracked yet left a Space.
     private static func untrackedWindowLeftSpace(_ state: inout TrackedWindowState, wid: CGWindowID, spaceId: UInt64, now: TimeInterval) -> [ReducerEffect] {
-        // Untracked wid → remember a removal so discovery can honor the empty Space (a rapid-burst
-        // background tab whose remove fires before it's tracked); a later add cancels it. Then
-        // the missed delta no longer strands the tab shown-as-separate until the next show.
+        // Untracked wid → remember a removal so discovery can honor the empty Space (a rapid-burst background tab
+        // whose remove fires before it's tracked); a later add cancels it. Dropped, it would leave the tab shown as a
+        // separate window until the next show.
         state.carried.pendingSpaceRemoval[wid] = spaceId
         // An UNTRACKED window leaving its Space was superseded before discovery ever reached it: in a burst, each
         // Cmd-T's window is created, added, and removed within ~300ms. Its creation flag must die with it, because

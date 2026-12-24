@@ -6,10 +6,12 @@ import Foundation
 ///
 /// Pure kernel over the test-constructible `WindowState` + `ApplicationState` records.
 enum PhantomWindowDetector {
-    /// Synchronous, cheap — evaluated on every read (the derived `Window.isPhantom`). It sees the two exact
-    /// facts, plus the latched CGS verdict fed in through `s.isPhantom` (`TrackedWindow.cgsPhantomLatch`,
-    /// set by `WindowEventReducer` from `cgsVerdict`). The tab exemption is not decided here: its one caller,
-    /// `TrackedWindow.isPhantom`, owns it and passes `storedWindowState`, whose `isTabbed` is always false.
+    /// Synchronous, cheap, evaluated on every read (the derived `Window.isPhantom`). It sees the two exact facts, plus
+    /// the latched CGS verdict fed in through `s.isPhantom` (`TrackedWindow.cgsPhantomLatch`, set by
+    /// `WindowEventReducer` from `cgsVerdict`). It never clears that latch for a window that holds a Space: a hidden
+    /// Electron window keeps its Space, and clearing here would undo `cgsVerdict` on every show. The tab exemption is
+    /// not decided here: its one caller, `TrackedWindow.isPhantom`, owns it and passes `storedWindowState`, whose
+    /// `isTabbed` is always false.
     static func syncVerdict(_ s: WindowState, _ app: ApplicationState,
                             isOrderedIn: Bool, alpha: Float) -> Bool {
         // Exact, and the only signal for this family: AX cannot see an alpha-0 window as anything unusual.

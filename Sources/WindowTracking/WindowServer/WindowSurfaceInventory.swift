@@ -203,8 +203,9 @@ enum WindowSurfaceInventory {
         byWindowId[wid]
     }
 
-    /// Follow WindowServer parent links while they stay inside one process. Cycles and missing/cross-process
-    /// parents stop at the last trustworthy surface instead of inventing a relationship.
+    /// Follow WindowServer parent links while they stay inside one process. Cycles and missing/cross-process parents
+    /// stop at the last trustworthy surface instead of inventing a relationship. Look a window up once and never the
+    /// result again: in a cycle a representative has a representative of its own.
     static func representativeWid(_ wid: CGWindowID) -> CGWindowID {
         guard let first = byWindowId[wid] else { return wid }
         var current = first
