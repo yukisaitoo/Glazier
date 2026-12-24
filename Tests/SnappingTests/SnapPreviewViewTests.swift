@@ -6,7 +6,7 @@ import TestSupport
 @MainActor
 struct SnapPreviewViewTests {
     /// An offscreen render draws the material as a flat fill and leaves its mask out, so this shows only that the
-    /// view draws at the size it is given, with its edge. See docs/research/offscreen-rendering.md.
+    /// view draws at the size it is given, with its edge. See docs/research/testing-facts.md.
     @Test func drawsAtTheSizeItIsGivenWithItsEdge() throws {
         let view = SnapPreviewView()
         let bitmap = try #require(OffscreenRenderer.render(view, size: CGSize(width: 300, height: 200)))

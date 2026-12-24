@@ -5,7 +5,7 @@ import ScreenCaptureKit
 /// Watches one window of another running app for a while and keeps a picture each time what the window draws
 /// changes. The pictures are of the window alone, at full size, whatever is in front of it and wherever Mission
 /// Control has put it, so they show what the app drew and not what the screen showed.
-/// See docs/research/live-testing.md "A window can be captured while it is behind other windows".
+/// See docs/research/testing-facts.md "A window can be captured while it is behind other windows".
 @MainActor
 enum WindowWatchProbe {
     struct Result: Encodable {

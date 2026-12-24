@@ -32,7 +32,7 @@ public final class OnboardingWindow {
 
     /// Puts the window in front of the others and leaves the keyboard where it is: the user is in System Settings,
     /// where they have just allowed a permission.
-    /// See docs/research/live-testing.md "A window opened at the back by a background process stays out of the way".
+    /// See docs/research/testing-facts.md "A window opened at the back by a background process stays out of the way".
     public func showWithoutFocus(accessibility: PermissionStatus, screenRecording: PermissionStatus) {
         let view = view(accessibility: accessibility, screenRecording: screenRecording)
         if let content { content.rootView = view } else { makeWindow(showing: view) }

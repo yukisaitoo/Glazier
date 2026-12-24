@@ -4,7 +4,7 @@ import ScreenCaptureKit
 
 /// Moves and resizes another process's first window through Accessibility, then captures it by window ID,
 /// and records whether any of that changed which app is in front or where the window sits in the stack.
-/// Run through `scripts/probe-window-move.sh`. Findings: docs/research/live-testing.md.
+/// Run through `scripts/probe-window-move.sh`. Findings: docs/research/testing-facts.md.
 @MainActor
 enum WindowMoveProbe {
     struct Capture: Encodable {

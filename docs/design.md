@@ -63,4 +63,4 @@ There is no last page listing the default shortcuts: the window cannot show one,
 
 ## How design is checked
 
-Every pane and panel has an offscreen render (see `docs/testing.md`, tier T3) in light and dark. A UI change is reviewed by looking at those renders before and after, against the principles above. The settings pages and onboarding can also be drawn with increased contrast: `GLAZIER_RENDER_CONTRAST=1 scripts/render.sh <dir>`. There are no renders in larger text: a Mac app's text does not follow a text size setting. Both are in `docs/research/offscreen-rendering.md`.
+Every pane and panel has an offscreen render (see `docs/testing.md`, tier T3) in light and dark. A UI change is reviewed by looking at those renders before and after, against the principles above. The settings pages and onboarding can also be drawn with increased contrast: `GLAZIER_RENDER_CONTRAST=1 scripts/render.sh <dir>`. There are no renders in larger text: a Mac app's text does not follow a text size setting. Both are in `docs/research/testing-facts.md`.

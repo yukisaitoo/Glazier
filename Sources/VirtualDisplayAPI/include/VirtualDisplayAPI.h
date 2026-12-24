@@ -1,6 +1,6 @@
 // The private CoreGraphics classes that create a display with no hardware behind it.
 // Used only by test tooling (GlazierFixture), never by the app.
-// Property names and types match the Objective-C runtime on macOS 27.2: docs/research/virtual-display.md.
+// Property names and types match the Objective-C runtime on macOS 27.2: docs/research/testing-facts.md.
 
 #ifndef GLAZIER_VIRTUAL_DISPLAY_API_H
 #define GLAZIER_VIRTUAL_DISPLAY_API_H

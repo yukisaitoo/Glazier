@@ -17,7 +17,7 @@ import VirtualDisplayAPI
 // Signal USR1 toggles the window in and out of native full screen, which gives it a Space of its own.
 // On a terminate or interrupt signal it leaves full screen first, then exits. A kill signal cannot be
 // caught, so never send one while the window is in full screen on a virtual display:
-// docs/research/virtual-display.md "Killing a full-screen fixture on a virtual display leaves its Space behind".
+// docs/research/testing-facts.md "A full screen window on a virtual display takes the focus, and killing it strands its Space".
 
 /// Tests that capture the window compare against this colour, so it must not follow the system appearance.
 let fixtureColor = NSColor(srgbRed: 0.10, green: 0.60, blue: 0.50, alpha: 1)
@@ -94,7 +94,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     /// A transition that is running is waited for. Killed in full screen, the window can leave its Space behind.
-    /// See docs/research/virtual-display.md "Killing a full-screen fixture on a virtual display leaves its Space behind".
+    /// See docs/research/testing-facts.md "A full screen window on a virtual display takes the focus, and killing it strands its Space".
     func leaveFullScreenThenExit() {
         guard !isStopping else { return }
         isStopping = true
@@ -172,7 +172,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// The fallback for a window that is not on `screen` although the initialiser was given it. One created with global
     /// coordinates alone comes up on the main display:
-    /// docs/research/virtual-display.md "A window must be created for the screen, not just at coordinates on it".
+    /// docs/research/testing-facts.md "A window must be created for the screen, not just at coordinates on it".
     /// The "note" lines say which way of placing it worked, for that research entry.
     private func moveOntoScreenIfNeeded(_ window: NSWindow, _ screen: NSScreen) async {
         try? await Task.sleep(for: .milliseconds(200))

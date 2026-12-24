@@ -4,7 +4,7 @@
 # rest of the desktop. Needs Accessibility and Screen Recording granted to Glazier.
 #
 # While the extra display is attached, about 10 seconds, the built-in screen's resolution can change, and windows
-# move or resize with it: docs/research/virtual-display.md "Attaching it changes the built-in display's resolution".
+# move or resize with it: docs/research/testing-facts.md "Attaching a virtual display changes the built-in display's resolution".
 # The pointer can leave the real screen. The display is removed when the fixture process exits.
 #
 # Usage: probe-virtual-display.sh [--full-screen]
@@ -30,7 +30,7 @@ snapshot before
 "$(swift build --disable-sandbox --show-bin-path)/GlazierFixture" --virtual-display >"$DIR/fixture.out" &
 FIXTURE=$!
 # The fixture leaves full screen before it exits, which takes a few seconds. Waiting for it matters:
-# see docs/research/virtual-display.md "Killing a full-screen fixture on a virtual display leaves its Space behind".
+# see docs/research/testing-facts.md "A full screen window on a virtual display takes the focus, and killing it strands its Space".
 stop_fixture() {
   kill "$FIXTURE" 2>/dev/null || return 0
   for _ in $(seq 1 80); do

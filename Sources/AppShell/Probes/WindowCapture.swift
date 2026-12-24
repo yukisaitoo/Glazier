@@ -6,7 +6,7 @@ import ScreenCaptureKit
 @MainActor
 enum WindowCapture {
     /// A picture of one window, whole, even when other windows cover it. Nil when ScreenCaptureKit lists no
-    /// window that matches. See docs/research/live-testing.md "A window can be captured while it is behind other windows".
+    /// window that matches. See docs/research/testing-facts.md "A window can be captured while it is behind other windows".
     static func image(where matches: (SCWindow) -> Bool) async throws -> NSBitmapImageRep? {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         guard let window = content.windows.first(where: matches) else { return nil }

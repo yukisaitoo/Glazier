@@ -44,7 +44,7 @@ enum SpaceNumberProbe {
         (result.level, result.isOnActiveSpace, result.isKey) = (window.level.rawValue, window.isOnActiveSpace, window.isKeyWindow)
         // The window server takes longer to list a new window than a number stays up, so the box is kept up the way
         // switches made one after another keep it up.
-        // See docs/research/live-testing.md "The window server needs a moment to list a new window".
+        // See docs/research/testing-facts.md "The window server needs a moment to list a new window".
         let keepingUp = Task {
             while !Task.isCancelled, !ProbeRun.current.ownerIsBack {
                 try? await Task.sleep(for: .milliseconds(250))

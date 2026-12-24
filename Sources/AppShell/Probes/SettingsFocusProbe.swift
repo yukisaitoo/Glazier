@@ -96,7 +96,7 @@ enum SettingsFocusProbe {
     /// Makes this process the active app with `window` as its key window, and says what it took.
     /// A process nobody clicked on is not made active for the asking: `NSApp.activate()` leaves the front app in front.
     /// Opening the bundle again through Launch Services does it.
-    /// See docs/research/live-testing.md "A probe becomes the active app by opening its own bundle again".
+    /// See docs/research/testing-facts.md "A probe becomes the active app by opening its own bundle again".
     private static func takeFocus(for window: NSWindow) async -> String {
         if NSApp.isActive { return "showing the window" }
         for (policy, way) in [(NSApplication.ActivationPolicy.accessory, "opening the bundle again"), (.regular, "that and a Dock icon")] {

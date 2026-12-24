@@ -13,7 +13,7 @@ import TestSupport
 /// them in `scenarios.tsv` for `scripts/gallery.sh`. A menu cannot be drawn offscreen, so a menu scenario is
 /// written as `<id>.txt`, one item per line. Run it through `scripts/render.sh <dir>` or `scripts/gallery.sh`.
 /// With GLAZIER_RENDER_CONTRAST set, the settings pages and onboarding
-/// are drawn as SwiftUI draws them with Increase Contrast on: docs/research/offscreen-rendering.md "Increase
+/// are drawn as SwiftUI draws them with Increase Contrast on: docs/research/testing-facts.md "Increase
 /// Contrast draws offscreen only where SwiftUI does the drawing".
 @MainActor
 @Suite struct ScenarioRenderGallery {

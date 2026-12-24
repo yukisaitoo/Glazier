@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// The view is hosted in a window that is never ordered in. Controls that only draw correctly
 /// inside a window (most AppKit-backed SwiftUI controls) still get one, but the user never sees it.
-/// What this can and cannot reproduce: docs/research/offscreen-rendering.md.
+/// What this can and cannot reproduce: docs/research/testing-facts.md.
 @MainActor
 public enum OffscreenRenderer {
     /// `prepare` runs once the view is laid out and before it is drawn, for a state only the live view can be put
@@ -62,7 +62,7 @@ public enum RenderError: Error {
 private final class FrontWindow: NSWindow {
     // AppKit asks the window this before it draws a control, and a window that is never shown answers no.
     // The method is not in the SDK, so this replaces it by name.
-    // See docs/research/offscreen-rendering.md "A window that says it has the key appearance draws active controls".
+    // See docs/research/testing-facts.md "A window that says it has the key appearance draws active controls".
     @objc func hasKeyAppearance() -> Bool { true }
 }
 

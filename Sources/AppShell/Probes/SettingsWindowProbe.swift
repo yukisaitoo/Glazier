@@ -5,7 +5,7 @@ import SettingsUI
 /// Puts the real settings window on screen behind every other window, without making the app active, and
 /// captures it. Shows what offscreen renders cannot: the sidebar, the title bar, the window's shape. The window is
 /// not the one in use, so macOS draws it as a background window: switches that are on are grey and the title is dim.
-/// See docs/research/live-testing.md "A window at the back is drawn as a background window".
+/// See docs/research/testing-facts.md "A window at the back is drawn as a background window".
 @MainActor
 enum SettingsWindowProbe {
     struct Result: Encodable {
@@ -66,7 +66,7 @@ enum SettingsWindowProbe {
             window.model.page = page
             // Right after a page change, a capture shows the row chosen before still in bold. A change of appearance
             // makes the whole window draw again, so the page starts in the appearance that is not captured first.
-            // See docs/research/live-testing.md "A capture right after a change of page can show the old sidebar row in bold".
+            // See docs/research/testing-facts.md "A capture right after a change of page can show the old sidebar row in bold".
             window.window?.appearance = NSAppearance(named: .darkAqua)
             try? await Task.sleep(for: .milliseconds(200))
             for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
@@ -97,7 +97,7 @@ enum SettingsWindowProbe {
     private static func capture(_ number: Int) async throws -> NSBitmapImageRep {
         // SwiftUI needs a moment to finish drawing a page or an appearance: done when two captures are the same. The
         // window server needs one too, to list a new window.
-        // See docs/research/live-testing.md "The window server needs a moment to list a new window".
+        // See docs/research/testing-facts.md "The window server needs a moment to list a new window".
         var last: NSBitmapImageRep?
         for _ in 0..<12 where !ProbeRun.current.ownerIsBack {
             try? await Task.sleep(for: .milliseconds(120))
