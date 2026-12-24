@@ -1,65 +1,56 @@
 # Research notes
 
-Facts about macOS that the code depends on and that the code itself cannot show: private API behaviour, Accessibility quirks, measured timings, differences between OS versions. They live here so the code can carry one-line comments instead of paragraphs.
+Facts about macOS that the code depends on and cannot show by itself: how private calls behave, what Accessibility does to a window, measured times. They live here so that the code can carry one line in place of a paragraph.
 
-A code comment states the rule in one line and names the entry, for example `See docs/research/input.md "Carbon hotkeys share one ID space"`. The comment must make sense without opening the doc. The doc holds the proof.
+A comment in the code states the rule and names the entry: `See docs/research/input.md "Carbon hotkeys share one ID space"`. It must make sense to someone who does not open the file. `scripts/check-docs.py` fails when a file or a title named that way does not exist.
 
-## Entry template
+## How an entry looks
 
 ```markdown
-## <Rule as a short present-tense sentence>
+## <The rule, as a short sentence in the present tense>
 
-- **Rule:** the fact, in present tense.
-- **Evidence:** where it came from. A source app file and line, Apple documentation, or an experiment.
-- **How verified:** the exact command, or the name of the automated test that enforces it.
-- **Verified on:** macOS version and date.
-- **Recheck when:** what would make it stale. Usually a macOS update.
-- **Relied on by:** the modules that depend on it.
+The rule in full, and what follows from it for the code: do this, or don't do that, because.
+
+- **Checked:** <a status from the table>, <macOS version>, <date>: how to check it again, and what was seen. Not checked: what is still a guess.
+- **Used by:** the types that rely on it.
+- **Recheck when:** <what a user or the log would show if the rule stopped holding>
 ```
 
-## Verification status
+The last line is only there when there is such a sign. Every rule here can change with a macOS update, so no entry says that. Write down what lets someone repeat or judge the check, not how the finding came about. An attempt that failed is worth a sentence when somebody might try it again.
 
-An entry's "How verified" line starts with one of these, so they can be searched. An entry without the line has the status given at the top of its file.
+## Status
+
+Each is written the same way everywhere, so that it can be searched for.
 
 | Status | Meaning |
 | --- | --- |
-| `UNVERIFIED (read in source)` | Taken from reading one of the three source apps. Nobody has checked it in this project yet. Treat as a strong lead, not a fact. |
-| `UNVERIFIED (inferred)` | A conclusion drawn from the source, not stated by it. Weakest kind. |
-| `VERIFIED (test: <name>)` | An automated test in this repo fails if the rule stops holding. Best kind. |
-| `VERIFIED (command)` | Checked by hand with the command given. Goes stale silently, so the date matters. |
+| `By test (test: <Suite>.<name>)` | A test in this repo fails when macOS stops behaving this way. The best kind. |
+| `By hand` | Somebody saw it once. It goes stale without a sound, so the date matters. |
+| `Not checked` | Read in a source app or in Apple's documentation, or worked out from something else. A strong lead, not a fact. |
+| `Our code only` | A test holds our side of the rule and would stay green if macOS changed. |
 
-An entry moves up this table as the project touches it.
+## Names of the source apps' files
 
-## The builds an entry names
+`AltTab:`, `ISS:` (InstantSpaceSwitcher) and `Rectangle:` stand before a path in those projects, at the commits listed in `docs/upstream.md`.
 
-Entries dated up to 2026-12-21 speak of two builds. "The release build" is the app. "The dev build" or "Glazier Dev" was a debug build with its own bundle ID, `com.yukisaitoo.Glazier.dev`, and so its own settings, permissions and log. It is gone. What ran in it runs in the test copy, `scripts/build.sh --test`, which has the app's bundle ID.
-
-## Source references
-
-Evidence lines name files in the three source apps. Paths are relative to each app's repo root, at the commits listed in `docs/upstream.md`:
-
-- `AltTab:` the fork of alt-tab-macos
-- `ISS:` the fork of InstantSpaceSwitcher
-- `Rectangle:` upstream Rectangle
-
-## Index
+## Files
 
 | File | Covers |
 | --- | --- |
-| [private-api-inventory.md](private-api-inventory.md) | Every private symbol the three apps use, and how each is declared. |
-| [spaces.md](spaces.md) | How Spaces are listed, how the instant switch works, Mission Control detection. |
-| [window-server.md](window-server.md) | Window server notifications and queries. The one-owner rules. |
-| [accessibility.md](accessibility.md) | Reading and setting window frames, observers, timeouts, apps that resist. |
-| [input.md](input.md) | Hotkeys, event taps, the system's own shortcuts. |
-| [permissions.md](permissions.md) | Accessibility and Screen Recording grants, signing, how a grant is judged. |
+| [spaces.md](spaces.md) | How Spaces are listed and switched, and how to tell that Mission Control is open. |
+| [input.md](input.md) | Hotkeys, event taps, macOS's own shortcuts, and what ends a process. |
+| [accessibility.md](accessibility.md) | Reading and setting window frames, and apps that resist. |
+| [window-server.md](window-server.md) | Window server notifications and queries, and pictures of windows. |
+| [panels.md](panels.md) | Panels shown by an app that is not the active one. |
+| [permissions.md](permissions.md) | Accessibility and Screen Recording: how they are granted, checked and lost. |
+| [main-thread.md](main-thread.md) | What blocks the main thread, and when a frame is sent. |
+| [dock.md](dock.md) | The Dock's row of icons, as Accessibility shows it. |
+| [private-api-inventory.md](private-api-inventory.md) | Every private symbol Glazier calls. |
 | [swiftui.md](swiftui.md) | SwiftUI views that had to be worked around. |
-| [app-icon.md](app-icon.md) | The layered icon format, rendering and compiling it from the command line, and the margin in any app's icon. |
-| [preferences.md](preferences.md) | Where settings are stored, and what a test must do to leave none behind. |
-| [logging.md](logging.md) | How long macOS keeps the app's log lines, by level. |
-| [main-thread.md](main-thread.md) | What blocks the main thread and why it matters to event taps. |
+| [app-icon.md](app-icon.md) | The icon format, and compiling it from the command line. |
+| [preferences.md](preferences.md) | Where macOS stores settings. |
+| [logging.md](logging.md) | How long macOS keeps log lines. |
+| [live-testing.md](live-testing.md) | What a check can do to a real window without disturbing anyone. |
 | [offscreen-rendering.md](offscreen-rendering.md) | Drawing views to an image with no window on screen. |
-| [panels.md](panels.md) | Panels the app shows without becoming the active app: the Space number box, the switcher, the Dock previews and the snap preview. |
-| [dock.md](dock.md) | The Dock's row of icons as Accessibility shows it: which icon the pointer is on, and the unread count. |
-| [live-testing.md](live-testing.md) | What a test can do to a real window without disturbing the person using the Mac. |
-| [virtual-display.md](virtual-display.md) | A display with no hardware behind it, as a place for tests. Not yet usable. |
-| [window-tracking/](window-tracking/) | The `*Specs.md` files carried over from the AltTab fork with the code they describe. `WindowTracking`'s comments name them by file name. With them `WindowServerReadme.md`, the engine's own overview, and `main-thread-ipc.md`. They keep AltTab's wording, its names for its own switcher, and its own way of stating evidence, not the template above. Two specs that the carried text names are only in the fork, in `AltTab: src/window-model/`, because Glazier wrote its own list code (`SwitcherListResolver`) in place of the code they describe: `WindowFilterResolverSpecs.md` and `WindowOrderResolverSpecs.md`. The specs of `NativeLook` and `DockPreviewsPolicy` are only there too: `AltTab: src/kit/NativeLookSpecs.md` and `AltTab: src/dock-previews/DockPreviewsPolicySpecs.md`. |
+| [virtual-display.md](virtual-display.md) | A display with no hardware behind it. |
+| [window-tracking/](window-tracking/) | The notes that came with AltTab's window tracking. They keep AltTab's wording and its own way of stating evidence. A `*Specs.md` that they name and the folder lacks is only in the fork. |
