@@ -244,15 +244,15 @@ final class WindowEventReducerHandoverTests: XCTestCase {
         XCTAssertTrue(asked, "the minted tab's frame was never re-read from the WindowServer")
     }
 
-    /// **The handover names a representative; it must not shrink the group.** When the app's AXTabGroup
-    /// titles land in the same `discoveryLanded` as the mint, they group the incoming tab with every tab of
-    /// the window — and `formGroup` is exact-set, so re-forming from the inherited set alone would evict the
-    /// rest. Measured live (2026-09-04) with a tab opened while the cold scan is still running: `axTitles` forms
-    /// [900, 100, 101, 102], and a handover that re-forms a smaller set leaves one window with two tiles.
+    /// The handover names the tab to show and must not shrink the group. The tab bar read in the same discovery can
+    /// group the new tab with more tabs than the outgoing one had, as measured with a tab opened while the first scan
+    /// still ran, and `formGroup` takes a set exactly. 102 kept the height it had before the tab bar, so only its token
+    /// links it, and no geometry pass would put it back.
     func testMintedTabSwitchKeepsTheTabsTheTitlesAlreadyGrouped() {
         var s = terminalState(windows: [terminalTab(100, title: "t", spaceIds: [30], lastFocusOrder: 0),
                                 terminalTab(101, title: "t", spaceIds: [], lastFocusOrder: 1),
-                                terminalTab(102, title: "t", spaceIds: [], lastFocusOrder: 2)])
+                                terminalTab(102, title: "t", size: CGSize(width: 757, height: 543), lastFocusOrder: 2)])
+        s.groups.recordToken(5031, for: 102)
         s.formGroup([100, 101], representative: 100, reason: "test")
         s.visibleSpaces = [3]
         let harness = TestReducerRunner(initial: s)
@@ -268,11 +268,7 @@ final class WindowEventReducerHandoverTests: XCTestCase {
                                     tabTitles: ["t", "t", "t", "t"], tabGroupToken: 5031)),
         ])
         XCTAssertEqual(harness.state.groups.siblingWids(of: 900)?.sorted(), [100, 101, 102, 900])
-        // Asserted on the trace, not just the settled state: a later geometry pass re-forms the full group
-        // whenever the evicted tab shares the frame, so the settled state alone would not show the eviction.
-        let formed = harness.trace.filter { $0.contains("group form") && $0.contains("reason=mintedTabSwitch") }
-        XCTAssertTrue(formed.allSatisfy { $0.contains("102") }, "the handover re-formed the group as an exact set and dropped #102, which the AXTabGroup titles "
-            + "had just put in it: \(harness.trace)")
+        XCTAssertFalse(harness.state.groups.isTabbed(900))
     }
 
     /// Window 100 with background tab 101; a switch mints 900, then a new tab 901 supersedes it before discovery
