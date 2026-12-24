@@ -267,7 +267,7 @@ final class TestReducerRunner {
         return "G[\(groups)] W[\(windows)]"
     }
 
-    /// Invariant 7, convergence (the rule is in TestReducerRunnerSpecs.md). No per-frame invariant can see a
+    /// Invariant 7, convergence (docs/window-tracking/simulator.md "What must hold after every step"). No per-frame invariant can see a
     /// reducer that never settles, since each frame is valid, so this fingerprints the state, runs one more
     /// `reconcile` on a copy, and requires the fingerprint to be unchanged.
     private func checkReconcileHasConverged(_ context: String) {
@@ -295,7 +295,7 @@ final class TestReducerRunner {
         }
     }
 
-    /// Invariant 2, frame agreement (the rules and their measured reasons are in TestReducerRunnerSpecs.md):
+    /// Invariant 2, frame agreement (why: docs/window-tracking/simulator.md "What must hold after every step"):
     /// the FULL frame for a guessed group, only the WIDTH for one the OS proved (`tabCount > 1`). Skipped: a
     /// held member, a pending drag-out or standalone-tab verdict, an unrenderable frame (the OS publishes a new
     /// tab at 0×0 and sizes it later), and the whole group when any member is GENUINELY fullscreen, because a

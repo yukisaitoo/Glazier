@@ -536,8 +536,8 @@ enum WindowEventReducer {
     /// Recording either order is not handling it: both consumers of an untracked joiner's edge
     /// (`exactUntrackedSuccessor` in the hold branch, `armInheritanceAfterJoin`) also need the outgoing tab
     /// HELD, and leave-first that hold arms only when an 811 create came first (a new tab). Minted switches are
-    /// measured join-first; one delivered leave-first would lose its group (known gap in
-    /// `TestScenarioSimulatorSpecs.md`; `[newWindow, openTab(0), switchTab(0, tab: 0), show]` with duplicate
+    /// measured join-first; one delivered leave-first would lose its group (a known gap, see
+    /// docs/window-tracking/simulator.md "What it does not cover"; `[newWindow, openTab(0), switchTab(0, tab: 0), show]` with duplicate
     /// titles and no reused tab windows fails if `.swapped` reorders it).
     ///
     /// Deliberately narrow, because a wrong edge is worse than no edge — it would hide a real window rather

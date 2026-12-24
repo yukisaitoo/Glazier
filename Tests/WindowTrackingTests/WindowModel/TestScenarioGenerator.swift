@@ -190,7 +190,7 @@ struct TestScenarioGenerator {
     /// Seeds whose scenarios currently FAIL, so the sweep can stay green while they are triaged one at a
     /// time. Never add to it to make a red build pass without first reading the repro and writing down what it
     /// is: `TestScenarioGenerator.scenario(seed:)` then `shrink`. When to recompute it:
-    /// TestScenarioSimulatorSpecs.md, "The generator".
+    /// docs/window-tracking/simulator.md "Random scenarios".
     ///
     /// The committed sweep is kept small (`testGeneratedScenariosStayCorrect`) because each scenario runs
     /// under every interleaving, and the time is better spent on orderings than on seeds.

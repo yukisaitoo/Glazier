@@ -10,7 +10,7 @@ import XCTest
 /// `CapturedWindow` holds only the RAW facts each API handed us (nothing derived like `isTabbed`). Each test
 /// projects it onto whatever record a kernel needs (`TabWindow` / `WindowState`), supplying the algorithm
 /// state for the step under test. So when a kernel's inputs or logic change, the captures stay valid and
-/// only the projections/expectations move. See `RealWorldScenariosSpecs.md` for provenance and how to add one.
+/// only the projections/expectations move. See docs/window-tracking/simulator.md "Adding a capture".
 ///
 /// A Space the engine LENT a window is not one of those facts: such a capture reads Space-less here, and its test
 /// lends the Space with `TabWindow.lent`.

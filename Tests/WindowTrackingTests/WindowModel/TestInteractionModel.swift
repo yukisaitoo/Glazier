@@ -28,7 +28,7 @@ enum TestUserAction: Equatable {
 /// performs NOTHING itself: `TestScenarioSimulator` drives the steps through the reducer, which lets the
 /// same action be replayed under different event ORDERINGS (the interleaving fuzz).
 ///
-/// Faithfulness is grounded in live captures (see `TestScenarioSimulatorSpecs.md`): a tabbed window shows
+/// Faithfulness is grounded in live captures (see docs/window-tracking/simulator.md): a tabbed window shows
 /// ONE tile; its active tab holds the window's Space, background tabs are Space-less; switching tabs normally
 /// reuses the incoming tab's own wid (a pure representative move), and with `reusesTabWindows` off, or for an
 /// untracked tab, it MINTS a fresh wid and the prior wid LINGERS alive + AX-reachable (they accumulate); a
@@ -523,8 +523,8 @@ struct TestInteractionModel {
                 now: tick(), inSpaceTransition: false)),
             .setSpaces(visible: [space])]
             + appSteps(world[wi].pid)
-        // moving to a Space focuses the window there: an 808, which moves no MRU rank (see "Holes in
-        // coverage" in TestScenarioSimulatorSpecs.md)
+        // moving to a Space focuses the window there: an 808, which moves no MRU rank (see
+        // docs/window-tracking/simulator.md "What it does not cover")
         e.ordered.append(.input(.windowFocused(wid: activeWid, now: tick())))
         e.settlingWindow = world[wi].identity
         return e

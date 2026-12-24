@@ -41,7 +41,7 @@ final class TestScenarioSimulator {
     /// DIFFERENT wid from the SAME Space**; the join MOVES to right after its leave, so every wid keeps its own
     /// events in order. A MINTED switch stays join-first (pinned by
     /// `testSwappedHandoverKeepsAMintedSwitchJoinFirst`). Why nothing pins the order, and which shapes are
-    /// left alone, is in `TestScenarioSimulatorSpecs.md` §"The interleaving fuzz".
+    /// left alone, is in docs/window-tracking/simulator.md "The orders events can arrive in".
     enum HandoverOrder: CaseIterable {
         case asEmitted
         case swapped
@@ -87,7 +87,7 @@ final class TestScenarioSimulator {
 
     /// The THIRD axis: an ordinary AX read landing LATE — after the user has already done the next thing —
     /// where treating the reader as the current active would eject the REAL active from its own group.
-    /// BOUNDED to the TITLES read, one action deep (`TestScenarioSimulatorSpecs.md` says why).
+    /// BOUNDED to the TITLES read, one action deep (docs/window-tracking/simulator.md says why).
     enum LateRead: CaseIterable {
         case prompt
         case titlesOneActionLate
@@ -183,7 +183,7 @@ final class TestScenarioSimulator {
     }
 
     /// **A tile may never vanish or double**, checked after every UNIT (why per unit, and why it is weaker
-    /// than the end-of-run property, is in `TestScenarioSimulatorSpecs.md`): SOME tile must stand for each
+    /// than the end-of-run property, is in docs/window-tracking/simulator.md): SOME tile must stand for each
     /// window, not necessarily its active tab. A window AltTab has never tracked doesn't count, nor does one
     /// the OS is currently moving between Spaces.
     private func checkNothingVanished() {

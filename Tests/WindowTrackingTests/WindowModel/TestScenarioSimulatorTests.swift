@@ -185,7 +185,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// tab. `inferTabGroupsByGeometry`'s membership union can then bridge in the rest, which is the shape of
     /// the 14-member group seen live.
     ///
-    /// Separated by `lastLeftSpaceId` (TestScenarioSimulatorSpecs.md, "Design facts the generator forced (don't re-simplify)").
+    /// Separated by `lastLeftSpaceId` (docs/research/window-tracking/TabGroupResolverSpecs.md).
     /// Disabling the `settledOnAnotherWindowsSpace` clause also fails
     /// `testNewFullscreenTabInheritsTheTileFromTheTabItReplaced`.
     func testFullscreenTabBackgroundingIsNotStolenByAnotherFullscreenWindow() {
@@ -322,8 +322,8 @@ final class TestScenarioSimulatorTests: XCTestCase {
 
     /// A window already fullscreen at launch exposes no tab titles, by design (`AXUIElement.tabGroupObservation`),
     /// and the scan for background tabs starts from titles, so nothing finds its background tabs. **ACCEPTED**: the
-    /// window still shows its one tile. Why the gap stays, and what closing it would take: "Holes in coverage" in
-    /// TestScenarioSimulatorSpecs.md.
+    /// window still shows its one tile. Why the gap stays, and what closing it would take:
+    /// docs/window-tracking/simulator.md "What it does not cover".
     func testTabsOfAWindowFullscreenAtLaunchStayUnknownAndItShowsOneTile() {
         for frozen in [false, true] {
             let windows: [TestInteractionModel.PreexistingWindow] = [
@@ -499,7 +499,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     }
 
     /// A MINTED switch's handover stays join-first under `.swapped`: every capture is join-first, and the
-    /// reducer cannot inherit the group leave-first (`TestScenarioSimulatorSpecs.md`, holes in coverage).
+    /// reducer cannot inherit the group leave-first (docs/window-tracking/simulator.md "What it does not cover").
     func testSwappedHandoverKeepsAMintedSwitchJoinFirst() {
         var model = TestInteractionModel(reusesTabWindows: false)
         _ = model.apply(.newWindow(pid: 1))
