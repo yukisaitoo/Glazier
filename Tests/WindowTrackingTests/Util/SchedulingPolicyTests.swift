@@ -61,8 +61,20 @@ final class SchedulingPolicyTests: XCTestCase {
         XCTAssertNil(slot.takeTail(nowNs: 510, generation: lateTail))
     }
 
-    /// The retired tail fires after newer work is already waiting for its own tail: running it then would run
-    /// that work early, inside the window the leading edge or the reset started.
+    /// The same after a newer leading edge, with newer work already waiting for a tail of its own: running the
+    /// retired tail then would run that work early, inside the window that edge started.
+    func testThrottleSlotTailRetiredByALeadingEdgeDoesNotRunTheNextWindowsWorkEarly() {
+        var slot = ThrottleSlot<String>()
+        _ = slot.offer("A", nowNs: 0, delayNs: 200)
+        _ = slot.offer("B", nowNs: 30, delayNs: 200)
+        let retired = slot.tailGeneration
+        XCTAssertEqual(slot.offer("C", nowNs: 500, delayNs: 200), .runNow)
+        XCTAssertEqual(slot.offer("D", nowNs: 530, delayNs: 200), .scheduleTail(remainingNs: 170))
+        XCTAssertNil(slot.takeTail(nowNs: 540, generation: retired))
+        XCTAssertEqual(slot.takeTail(nowNs: 700, generation: slot.tailGeneration), "D")
+    }
+
+    /// And after a reset.
     func testThrottleSlotRetiredTailDoesNotRunTheNextWindowsWorkEarly() {
         var slot = ThrottleSlot<String>()
         _ = slot.offer("A", nowNs: 0, delayNs: 200)

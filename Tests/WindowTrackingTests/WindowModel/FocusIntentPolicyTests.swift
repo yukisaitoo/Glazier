@@ -136,13 +136,15 @@ final class FocusIntentPolicyTests: XCTestCase {
         XCTAssertNil(policy.finish(second, wid: 2, now: 0.6), "the intent was re-asserted twice for one clobber")
     }
 
-    /// An operation reports its outcome once: a second `finish` for the same generation owes nothing.
+    /// An operation reports its outcome once: a second `finish` for the same generation owes nothing, not even to a
+    /// switch asked for since, which no repair has covered yet.
     func testAnOperationReportsItsOutcomeOnce() {
         var policy = FocusIntentPolicy()
         let first = policy.request(wid: 1, pid: safari, now: 0)
         policy.noteReordered(first, now: 0.01)
         _ = policy.request(wid: 2, pid: terminal, now: 0.2)
         XCTAssertNotNil(policy.finish(first, wid: 1, now: 0.5))
+        _ = policy.request(wid: 3, pid: finder, now: 0.55)
         XCTAssertNil(policy.finish(first, wid: 1, now: 0.6))
     }
 

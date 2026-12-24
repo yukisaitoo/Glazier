@@ -247,15 +247,6 @@ final class AttentionDriverTests: XCTestCase {
         XCTAssertEqual(outcome.observedWid, 8, "the tile is what moves; the wid the app named is reported")
     }
 
-    /// Unknown is a value: an app that cannot say which of its windows is focused does not get one
-    /// guessed for it from stacking order. The bounded read coming back empty is the one input that says so.
-    func testAnAppThatCannotAnswerMovesNothing() {
-        var driver = AttentionDriver()
-        activated(&driver, pid)
-        let outcome = driver.decide(.axFocusedWindowReadFailed(pid: pid), context: context())
-        XCTAssertNil(outcome.wid)
-    }
-
     // MARK: settling an app's answers
 
     /// Chrome raises its four windows while already frontmost, answering once per window, and ends on

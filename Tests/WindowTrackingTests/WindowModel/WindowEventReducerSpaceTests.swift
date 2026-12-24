@@ -80,15 +80,17 @@ final class WindowEventReducerSpaceTests: XCTestCase {
 
     // MARK: - C. Scope and completion are separate facts: silence is skipped, an answer is applied
 
-    /// A window outside `queried` keeps its Space and phantom state, because the map cannot place it. The pass
-    /// captures its wid list on main, queries off-main, and lands later, so a window discovered in that gap is
-    /// in the model but was never asked about.
-    func testAnAnswerDoesNotWipeAWindowItNeverAskedAbout() {
-        var s = state()
-        _ = WindowEventReducer.reduce(&s, .spacesSynced(windowToSpaces: [Self.widA: [1]],
-            queried: [Self.widA], answered: [Self.widA], placedByWindowServer: [], topologyChanged: false))
-        XCTAssertEqual(s.window(Self.widB)?.spaceIds, [2], "widB was never queried, so nothing was learnt")
-        XCTAssertFalse(s.isPhantom(s.windows[1]))
+    /// An empty Space list counts only for a window the pass both asked about and got an answer for. Outside that it
+    /// is silence, and the window keeps its Space: it may have been discovered while the pass was out, or its own query
+    /// may have failed.
+    func testAnEmptyEntryOutsideWhatWasAskedAndAnsweredWipesNothing() {
+        for (queried, answered) in [([Self.widA], [Self.widA, Self.widB]), ([Self.widA, Self.widB], [Self.widA])] {
+            var s = state()
+            _ = WindowEventReducer.reduce(&s, .spacesSynced(windowToSpaces: [Self.widA: [1], Self.widB: []],
+                queried: Set(queried), answered: Set(answered), placedByWindowServer: [], topologyChanged: false))
+            XCTAssertEqual(s.window(Self.widB)?.spaceIds, [2], "queried \(queried), answered \(answered)")
+            XCTAssertFalse(s.isPhantom(s.windows[1]))
+        }
     }
 
     /// Skipping is for SILENCE only. `Spaces.query` enumerates every Space and keeps whatever CGS lists, so
@@ -101,17 +103,6 @@ final class WindowEventReducerSpaceTests: XCTestCase {
             queried: [Self.widA], answered: [Self.widA, Self.widB],
             placedByWindowServer: [], topologyChanged: false))
         XCTAssertEqual(s.window(Self.widB)?.spaceIds, [1])
-    }
-
-    /// A wid the pass asked about whose direct query FAILED: attempted is not answered, so this is silence
-    /// and the window keeps its last membership.
-    func testAQueriedWindowWhoseDirectQueryFailedKeepsItsLastMembership() {
-        var s = state()
-        _ = WindowEventReducer.reduce(&s, .spacesSynced(windowToSpaces: [Self.widA: [1]],
-            queried: [Self.widA, Self.widB], answered: [Self.widA],
-            placedByWindowServer: [], topologyChanged: false))
-        XCTAssertEqual(s.window(Self.widB)?.spaceIds, [2])
-        XCTAssertFalse(s.isPhantom(s.windows[1]))
     }
 
     /// The other half, which must keep working: a wid the pass DID ask about, answered `[]`, and the
