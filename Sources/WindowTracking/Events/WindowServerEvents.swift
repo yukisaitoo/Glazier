@@ -27,6 +27,9 @@ class WindowServerEvents {
     /// destroy is never muted.
     private static var spaceTransition = SpaceTransitionPolicy()
     static var inSpaceTransition: Bool { spaceTransition.isInTransition(at: ProcessInfo.processInfo.systemUptime) }
+    static func spaceHeldStill(since start: TimeInterval) -> Bool {
+        spaceTransition.heldStill(since: start, at: ProcessInfo.processInfo.systemUptime)
+    }
 
     static func observe() {
         // Register our notify procs on the (AppKit-shared) main connection. The per-window opt-in is NOT seeded

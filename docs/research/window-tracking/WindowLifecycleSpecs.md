@@ -18,6 +18,13 @@ Space the group was on still carrying the group's `AXTabGroup` (a whole-group cl
 last surface). Every sibling is asked whether it is still published, even for a tab with no count of its own,
 and a live sibling rules out the whole-group close.
 
+An absence from the app's list is weighed when it lands (`MissingWindowPolicy`, for this path and for the liveness
+probe). It is void while the screen is locked, when every app publishes zero windows, and when a Space changed since
+the app was asked, because nobody knows then which Spaces the list is about. A void absence condemns nothing: the
+window is probed again after the unlock or once the Space has settled. The probe never judges a tab by its absence
+either: it hands the tab to this reconciliation. No other event is coming then, so two more facts count: a group
+with every member on no Space is covered, and fewer tabs than the group has members is a shrink.
+
 While the join runs, a window whose surface was also ordered out is left out of the switcher: to the user it
 is closed already, and an alt-tab right after closing an Electron window must not draw it. One still on screen
 stays. A hidden app also keeps its window: WeChat ends its accessibility element on hide without closing

@@ -99,5 +99,5 @@ catches it only by messaging that element (`WindowCloseConfirmation.confirmClose
 app only the windows elected here are messaged, so such a corpse keeps its tile, and its stale frame keeps
 rejecting real tabs in `BruteForceWindowMatch.isPlausibleInactiveTab`, until the rolling backstop reaches it:
 about `windowCount / 5` shows. Messaging every window on every show is not the cure: it costs a main-thread
-apply per window while the switcher is open, and the no-answer path has no tab guard, so it could remove a
-live background tab whose element merely went stale.
+apply per window while the switcher is open. A background tab whose element merely went stale is not taken for a
+corpse: its app lists no background tab, so the other tabs of its group are asked (`MissingWindowPolicy`).

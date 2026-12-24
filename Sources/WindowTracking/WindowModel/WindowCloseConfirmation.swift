@@ -16,11 +16,13 @@ enum WindowCloseConfirmation {
         let isTabbed: Bool
         let groupWids: [CGWindowID]
         let previousTabCount: Int?
-        let axQueryCoversWindow: Bool
-        /// the group's `AXTabGroup` identities, and whether a member is on a visible Space so the current-Space
-        /// AX read would list the group's active tab if the group still existed
+        /// `MissingWindowPolicy.listCoversGroup`
+        let isBackstop: Bool
         let groupTokens: Set<TabGroupToken>
-        let axQueryCoversGroup: Bool
+        /// When the app was asked, and whether its list covers the window and its group with the Spaces in front then.
+        var askedAt: TimeInterval = 0
+        var axQueryCoversWindow = false
+        var axQueryCoversGroup = false
         var ax: AxElementEndAvailability?
         var freshElement: AXUIElement?
         var groupShrank = false
@@ -33,6 +35,8 @@ enum WindowCloseConfirmation {
     /// reads still outstanding (`timeoutAxElementEnd`). No measurement is recorded for either value.
     private static let axEndQueryDelay: TimeInterval = 0.15
     private static let axEndAnswerBudget: TimeInterval = 2
+    /// Windows found missing from their app's list while the screen was locked.
+    private static var awaitingUnlock = Set<CGWindowID>()
 
     static func prune(listed: Set<CGWindowID>, visible: Set<CGWindowID>) {
         confirmedClosed.formIntersection(listed)
@@ -41,6 +45,28 @@ enum WindowCloseConfirmation {
 
     static func forget(pid: pid_t) {
         pendingAxEnds = pendingAxEnds.filter { $0.value.pid != pid }
+    }
+
+    static func screenUnlocked() {
+        let wids = awaitingUnlock
+        awaitingUnlock = []
+        for wid in wids { Windows.byWindowId[wid].map(removeIfClosed) }
+    }
+
+    /// Whether an absence that lands now, for an app asked at `askedAt`, counts. If not, the window is asked about
+    /// again at the time it can count.
+    private static func absenceCounts(_ wid: CGWindowID, askedAt: TimeInterval, sessionIsLocked: Bool = false) -> Bool {
+        switch MissingWindowPolicy.weight(isScreenLocked: sessionIsLocked || ScreenLockEvents.isScreenLocked,
+                                          spaceHeldStill: WindowServerEvents.spaceHeldStill(since: askedAt)) {
+        case .counts: return true
+        case .askAgainOnUnlock: awaitingUnlock.insert(wid)
+        case .askAgainOnceTheSpaceSettles:
+            DispatchQueue.main.asyncAfter(deadline: .now() + SpaceTransitionPolicy.quietTime) {
+                Windows.byWindowId[wid].map(removeIfClosed)
+            }
+        }
+        Logger.debug { "absence #\(wid) void: the screen locked or the Space changed — asking again" }
+        return false
     }
 
     /// A tracked window just ordered out (left the screen): it was either CLOSED, or merely minimized / hidden
@@ -96,28 +122,21 @@ enum WindowCloseConfirmation {
     /// when AX positively omits a non-tab, current-Space window. Tabs and other-Space AX absences remain
     /// pending unless a positive group shrink, or the group's disappearance from every published window,
     /// corroborates them (`AxElementEndPolicy`).
-    static func reconcileAxElementEnd(_ wid: CGWindowID) {
+    /// `isBackstop`: asked for a tab whose element stopped answering, by the liveness probe.
+    static func reconcileAxElementEnd(_ wid: CGWindowID, isBackstop: Bool = false) {
         guard let window = Windows.byWindowId[wid] else { return }
         axEndSequence += 1
         let token = axEndSequence
         let groupWids = TabGroups.siblingWids(of: wid) ?? [wid]
         let previousTabCount = window.tabGroupObservation.titles?.count
             ?? (window.tabCount > 1 ? window.tabCount : nil)
-        let axQueryCoversWindow: Bool
-        switch window.spaceMembershipObservation {
-        case .unavailable: axQueryCoversWindow = false
-        case .known(let ids):
-            axQueryCoversWindow = ids.isEmpty || ids.contains { Spaces.visibleSpaces.contains($0) }
-        }
-        let axQueryCoversGroup = groupWids.contains { memberWid in
-            guard case .known(let ids) = Windows.byWindowId[memberWid]?.spaceMembershipObservation else { return false }
-            return ids.contains { Spaces.visibleSpaces.contains($0) }
-        }
+            // A tab that was never selected has no count of its own. As the backstop, fewer tabs than the group has
+            // members means one of them is gone, and this one no longer answers.
+            ?? (isBackstop ? groupWids.count : nil)
         pendingAxEnds[wid] = PendingAxEndReconciliation(token: token, pid: window.application.pid,
             isTabbed: groupWids.count > 1, groupWids: groupWids,
-            previousTabCount: previousTabCount, axQueryCoversWindow: axQueryCoversWindow,
-            groupTokens: Set(groupWids.compactMap { TabGroups.table.tokenByWid[$0] }),
-            axQueryCoversGroup: axQueryCoversGroup)
+            previousTabCount: previousTabCount, isBackstop: isBackstop,
+            groupTokens: Set(groupWids.compactMap { TabGroups.table.tokenByWid[$0] }))
         DispatchQueue.main.asyncAfter(deadline: .now() + axEndQueryDelay) {
             guard pendingAxEnds[wid]?.token == token else { return }
             queryAxElementEnd(wid: wid, token: token)
@@ -129,8 +148,15 @@ enum WindowCloseConfirmation {
     }
 
     private static func queryAxElementEnd(wid: CGWindowID, token: UInt64) {
-        guard let pending = pendingAxEnds[wid] else { return }
-        AxCallScheduler.shared.schedule(key: "wid-\(wid)-ax-end", pid: pending.pid) {
+        guard var pending = pendingAxEnds[wid], let window = Windows.byWindowId[wid] else { return }
+        pending.askedAt = ProcessInfo.processInfo.systemUptime
+        pending.axQueryCoversWindow = MissingWindowPolicy.listCovers(window.spaceMembershipObservation,
+                                                                     visibleSpaces: Spaces.visibleSpaces)
+        pending.axQueryCoversGroup = MissingWindowPolicy.listCoversGroup(
+            pending.groupWids.compactMap { Windows.byWindowId[$0]?.spaceMembershipObservation },
+            visibleSpaces: Spaces.visibleSpaces, isBackstop: pending.isBackstop)
+        pendingAxEnds[wid] = pending
+        AxCallScheduler.shared.schedule(key: "wid-\(wid)-ax-end", pid: pending.pid) { [pending] in
             let outcome = WindowElementAcquisition.outcome(for: wid, pid: pending.pid,
                 route: .currentSpaceViaApplicationWindows)
             let siblings = outcome == .absent ? pending.groupWids.filter { $0 != wid } : []
@@ -148,17 +174,19 @@ enum WindowCloseConfirmation {
             // active tab before discovery lands, and it is the only member the app publishes. So ask the app
             // whether any window it publishes still carries the group's identity.
             let groupGone = outcome == .absent && pending.isTabbed && !siblingMayLive && pending.axQueryCoversGroup
-                && !pending.groupTokens.isEmpty && !appHostsTabGroup(pid: pending.pid, tokens: pending.groupTokens)
+                && (pending.isBackstop || !pending.groupTokens.isEmpty)
+                && !appHostsTabGroup(pid: pending.pid, tokens: pending.groupTokens)
+            let sessionIsLocked = outcome == .absent && ScreenLockEvents.sessionIsLocked()
             DispatchQueue.main.async {
-                receiveAxElementEnd(wid: wid, token: token, outcome: outcome, groupShrank: groupShrank,
-                                    groupGone: groupGone)
+                receiveAxElementEnd(wid: wid, token: token, outcome: outcome, sessionIsLocked: sessionIsLocked,
+                                    groupShrank: groupShrank, groupGone: groupGone)
             }
         }
     }
 
     /// Whether a window the app publishes (`kAXWindows` on the current Space, plus its key and main window on
-    /// any Space) still names one of these `AXTabGroup` elements. Silence from the app counts as "still hosted":
-    /// only a positive answer may condemn.
+    /// any Space) still names one of these `AXTabGroup` elements, or has any tab bar at all when none is known.
+    /// Silence from the app counts as "still hosted": only a positive answer may condemn.
     private static func appHostsTabGroup(pid: pid_t, tokens: Set<TabGroupToken>) -> Bool {
         let app = AXUIElementCreateApplication(pid)
         guard let published = AXUIElement.onCorrectThread(pid: pid, { try? app.windowsIncludingKeyAndMain() }) else {
@@ -169,7 +197,7 @@ enum WindowCloseConfirmation {
                 case .unknown: return true
                 case .standalone: continue
                 case .group(_, let token):
-                    if let token, tokens.contains(token) { return true }
+                    if tokens.isEmpty || token.map(tokens.contains) == true { return true }
             }
         }
         return false
@@ -183,18 +211,21 @@ enum WindowCloseConfirmation {
     }
 
     private static func receiveAxElementEnd(wid: CGWindowID, token: UInt64,
-                                            outcome: WindowElementAcquisition.Outcome,
+                                            outcome: WindowElementAcquisition.Outcome, sessionIsLocked: Bool,
                                             groupShrank: Bool, groupGone: Bool) {
         guard var pending = pendingAxEnds[wid], pending.token == token else { return }
         switch outcome {
         case .found(let element):
             pending.ax = .foundReplacement
             pending.freshElement = element
-        case .absent: pending.ax = .absent
+        case .absent where !absenceCounts(wid, askedAt: pending.askedAt, sessionIsLocked: sessionIsLocked):
+            pending.ax = .noAnswer
+        case .absent:
+            pending.ax = .absent
+            pending.groupShrank = groupShrank
+            pending.groupGone = groupGone
         case .busy, .noAnswer: pending.ax = .noAnswer
         }
-        pending.groupShrank = groupShrank
-        pending.groupGone = groupGone
         pendingAxEnds[wid] = pending
         finishAxElementEnd(wid: wid, token: token)
     }
@@ -259,11 +290,12 @@ enum WindowCloseConfirmation {
     /// AXUIElementIDs it can time out on a window that IS there and hand back the same false "closed" this
     /// guard exists to prevent.
     private static func confirmAbsentFromApp(wid: CGWindowID, pid: pid_t) throws {
+        let askedAt = ProcessInfo.processInfo.systemUptime
         // A locked screen makes every app publish zero windows, so `.absent` here says "the screen is
         // locked", not "the window is gone" (measured on macOS 26: locking condemned every tracked window
         // 0.7s later, and they stayed gone until the next WindowServer rescan, which reads as the
         // switcher listing only the frontmost window after a wake). Nothing can be learned in the dark, so
-        // throw and let the scheduler re-ask once the screen is back. Only this app-side route is void; the
+        // throw and let the scheduler re-ask once the screen is back. Only the app-side route is void; the
         // WindowServer half of `reconcileAxElementEnd` keeps answering while locked.
         guard !ScreenLockEvents.isScreenLocked else { throw AxError.retryLater }
         let outcome = WindowElementAcquisition.outcome(for: wid, pid: pid, route: .currentSpaceViaApplicationWindows)
@@ -280,21 +312,18 @@ enum WindowCloseConfirmation {
         // window listed for seconds or for good (Finder keeps its CGWindow, so no WindowServer destroy comes).
         guard outcome != .busy else { throw AxError.appUnresponsive }
         guard outcome != .noAnswer else { throw AxError.retryLater }
+        // The screen can lock while the app is asked, and the flag above can be late.
+        if outcome == .absent, ScreenLockEvents.sessionIsLocked() { throw AxError.retryLater }
         DispatchQueue.main.async {
             guard case let .found(fresh) = outcome else {
-                // The route reaches the current Space plus the app's key/main window, so it does not cover
-                // an arbitrary other-Space window. It may condemn only when a completed membership
-                // observation puts the window inside that scope; a display value borrowed from a tab or
-                // guessed at initialization is not evidence that the query covered it. Nor does a hidden
-                // app's list cover its windows (`AxElementEndPolicy`).
-                let axQueryCoversWindow = Windows.byWindowId[wid].map { window -> Bool in
-                    guard !window.application.isHidden,
-                          case let .known(ids) = window.spaceMembershipObservation else { return false }
-                    return ids.isEmpty || ids.contains { Spaces.visibleSpaces.contains($0) }
-                } ?? false
-                if !axQueryCoversWindow {
+                guard let window = Windows.byWindowId[wid], absenceCounts(wid, askedAt: askedAt) else { return }
+                switch MissingWindowPolicy.verdict(window.spaceMembershipObservation, visibleSpaces: Spaces.visibleSpaces,
+                    appHidden: window.application.isHidden, isTabbed: TabGroups.siblingWids(of: wid) != nil) {
+                case .closed: break
+                case .keep:
                     Logger.debug { "liveness #\(wid) verdict=absentButOutOfScope — kept" }
                     return
+                case .askTheTabGroup: return reconcileAxElementEnd(wid, isBackstop: true)
                 }
                 // Remember the verdict, or the inventory sweep re-acquires this very wid a beat later:
                 // CGS keeps listing it and the app can still hand back an element for it (see

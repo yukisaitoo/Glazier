@@ -27,12 +27,19 @@ struct SpaceTransitionPolicy: Equatable {
     static let postedSwitchTimeout: TimeInterval = 1
 
     private var quietUntil: TimeInterval = 0
+    private var lastChangeAt = -TimeInterval.infinity
     private var settleAt: TimeInterval?
     private var owesEnd = false
 
     func isInTransition(at now: TimeInterval) -> Bool { now < quietUntil }
 
+    /// Whether the same Spaces were in front from `start` until now, a switch there and back included.
+    func heldStill(since start: TimeInterval, at now: TimeInterval) -> Bool {
+        !isInTransition(at: now) && lastChangeAt < start
+    }
+
     mutating func spaceChanged(at now: TimeInterval) -> Reaction {
+        lastChangeAt = now
         quietUntil = now + Self.quietTime
         settleAt = now + Self.settleDelay
         owesEnd = true
@@ -43,6 +50,7 @@ struct SpaceTransitionPolicy: Equatable {
     /// the marking starts here. The Spaces are not read: until the switch lands they are the old ones.
     /// Returns the time to wake at, in case no announcement ever comes.
     mutating func switchPosted(at now: TimeInterval) -> TimeInterval {
+        lastChangeAt = now
         quietUntil = now + Self.postedSwitchTimeout
         owesEnd = true
         return quietUntil

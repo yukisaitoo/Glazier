@@ -3,8 +3,8 @@ import Cocoa
 class ScreenLockEvents {
     // Written on main (notifications + startup). Read off main by the capture guards on the concurrent
     // screenshotsQueue, a benign Bool read like `WindowThumbnails.isUiOpen` in those closures, and by
-    // `WindowCloseConfirmation.confirmAbsentFromApp` on the AX pool. The second one matters: an app asked while
-    // the screen is locked publishes no windows, so a late `false` there can judge a live window closed.
+    // `WindowCloseConfirmation.confirmAbsentFromApp` on the AX pool. An app asked while the screen is locked
+    // publishes no windows, so before a missing window is judged closed the session itself is asked too.
     static var isScreenLocked = false
 
     static func observe() {
@@ -15,7 +15,9 @@ class ScreenLockEvents {
         isScreenLocked = sessionIsLocked()
     }
 
-    private static func sessionIsLocked() -> Bool {
+    /// Asks the session, which knows of a lock before the notification that sets `isScreenLocked` arrives or is
+    /// confirmed. One call to the window server.
+    static func sessionIsLocked() -> Bool {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
     }
 
@@ -38,6 +40,7 @@ class ScreenLockEvents {
         Logger.info { "" }
         isScreenLocked = false
         AxObserverRegistry.shared.recoverAll(.unlock)
+        WindowCloseConfirmation.screenUnlocked()
         // Whatever the OS reported while the screen was dark was measured on apps publishing zero windows;
         // re-enumerate now that they answer again, instead of waiting for the next summon's throttled pass.
         // Cheap: the same four passes a show already runs, behind the same throttle.

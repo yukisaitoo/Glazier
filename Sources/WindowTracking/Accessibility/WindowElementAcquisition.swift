@@ -86,7 +86,13 @@ enum WindowElementAcquisition {
         var unanswered: Outcome?
         let published = AXUIElement.onCorrectThread(pid: pid) { () -> AXUIElement? in
             do {
-                return try app.windowsIncludingKeyAndMain().first { (try? $0.cgWindowId(pid: pid)) == wid }
+                // Naming its wid is a call of its own for each window. A timeout there leaves the rest of the list
+                // unread, so it is no answer; any other failure is an element that has no wid.
+                return try app.windowsIncludingKeyAndMain().first {
+                    do { return try $0.cgWindowId(pid: pid) == wid } catch AxError.appUnresponsive {
+                        throw AxError.appUnresponsive
+                    } catch { return false }
+                }
             } catch AxError.appUnresponsive {
                 unanswered = .busy
             } catch {

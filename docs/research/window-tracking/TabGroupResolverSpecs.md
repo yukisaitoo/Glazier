@@ -147,7 +147,7 @@ Several independent signals locate tabs, used at different times:
     claiming it now groups the pair atomically so it doesn't flash as a 2nd tile. Safe because a genuinely
     separate new window carries its OWN AXTabGroup as the active element and never reaches this path; still
     title-gated (coexisting same-app groups keep distinct titles). ONE at most: a new tab replaces one tab, while
-    titles routinely outnumber windows (above), so a claim per free title took a separate same-title window too. It is
+    titles routinely outnumber windows (Finder destroys a background tab's window), so a claim per free title took a separate same-title window too. It is
     the wid the handover edge names, or without an edge the most recently focused candidate, and nobody when the
     title pass already took a tab focused later than that. The previous
     active is on the new tab's Space by construction, so a candidate genuinely settled on another Space is

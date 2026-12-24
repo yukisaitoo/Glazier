@@ -23,6 +23,18 @@ struct SpaceTransitionPolicyTests {
         #expect(policy.due(atWakeUp: 10).isEmpty)
     }
 
+    @Test func theSpaceHeldStillOnlyWithNoChangeSinceTheStartAndNoneStillRunning() {
+        var policy = SpaceTransitionPolicy()
+        #expect(policy.heldStill(since: 9, at: 10))
+        _ = policy.spaceChanged(at: 10)
+        #expect(!policy.heldStill(since: 10.1, at: 10.4))
+        #expect(!policy.heldStill(since: 9.9, at: 12))
+        #expect(policy.heldStill(since: 10.1, at: 10.6))
+        _ = policy.switchPosted(at: 20)
+        #expect(!policy.heldStill(since: 19.9, at: 20.01))
+        #expect(!policy.heldStill(since: 19.9, at: 22))
+    }
+
     @Test func tenSwitchesInARowSettleOnce() {
         var policy = SpaceTransitionPolicy()
         var wakeUps = [TimeInterval]()
