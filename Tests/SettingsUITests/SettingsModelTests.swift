@@ -31,6 +31,16 @@ import Testing
         #expect(model.page == .permissions)
     }
 
+    @Test func aboutChosenLaterStaysOpen() {
+        let model = SettingsModel()
+        model.page = .shortcuts
+        model.showAbout()
+        model.page = .general
+        model.page = .about
+        model.leaveAbout()
+        #expect(model.page == .about)
+    }
+
     @Test func aPageChosenAfterAboutStays() {
         let model = SettingsModel()
         model.showAbout()

@@ -14,7 +14,13 @@ public enum ShortcutLabel {
         if let name = namedKeys[Int(keyCode)] { return name }
         guard let character = character(for: keyCode) else { return nil }
         // The keycap mark keeps a keypad key apart from the key with the same character in the main rows.
-        return keypadKeys.contains(Int(keyCode)) ? character + "\u{20E3}" : character.uppercased()
+        return keypadKeys.contains(Int(keyCode)) ? character + "\u{20E3}" : keycap(character)
+    }
+
+    /// Letters are capitals on a key. "ß" stays as it is: its capital is "SS", which reads as two keys.
+    static func keycap(_ character: String) -> String {
+        let capital = character.uppercased()
+        return capital.count == 1 ? capital : character
     }
 
     public static func symbols(for modifiers: Shortcut.Modifiers) -> String {

@@ -9,7 +9,8 @@ import Testing
         let watch = MainThreadWatch { turns.append($0) }
         try await Task.sleep(for: .milliseconds(50))
         DispatchQueue.main.async { Thread.sleep(forTimeInterval: 0.15) }
-        for _ in 0..<40 where turns.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        // Other tests share the main thread, and a shorter long turn of theirs is told of too.
+        for _ in 0..<40 where !turns.contains(where: { $0 >= 0.15 }) { try await Task.sleep(for: .milliseconds(50)) }
         withExtendedLifetime(watch) {}
         #expect(turns.contains { $0 >= 0.15 })
     }

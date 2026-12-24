@@ -1,5 +1,5 @@
 import Carbon.HIToolbox
-import Input
+@testable import Input
 import Settings
 import Testing
 
@@ -19,6 +19,11 @@ import Testing
 
     @Test func aKeypadKeyLooksDifferentFromTheSameKeyInTheMainRows() {
         #expect(ShortcutLabel.keyName(UInt32(kVK_ANSI_Keypad1)) != ShortcutLabel.keyName(UInt32(kVK_ANSI_1)))
+    }
+
+    @Test func aKeyIsWrittenWithTheOneCharacterItHas() {
+        #expect(ShortcutLabel.keycap("a") == "A" && ShortcutLabel.keycap("ü") == "Ü" && ShortcutLabel.keycap("1") == "1")
+        #expect(ShortcutLabel.keycap("ß") == "ß")
     }
 
     @Test func aKeyWithNoNameIsWrittenByItsNumber() {

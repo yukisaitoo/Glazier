@@ -192,13 +192,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The shortcuts to register: those of the features that are on and can run. Space switching and the switcher only
-    /// count once they have started, and the switcher not while an app the exceptions leave Command Tab to is in front.
+    /// count once they have started. Command Tab is only reserved while an app the exceptions leave it to is in front.
     var hotkeyTable: HotkeyTable {
         var features = enabledFeatures
         if spaceSwitcher == nil { features.remove(.spaces) }
         if !tracksWindows { features.remove(.snapping) }
-        if windowSwitcher?.isShortcutOff ?? true { features.remove(.switcher) }
-        return HotkeyPlan.table(features: features) { settings.value($0.shortcutKey) }
+        if windowSwitcher == nil { features.remove(.switcher) }
+        var table = HotkeyPlan.table(features: features) { settings.value($0.shortcutKey) }
+        table.registersFixed = windowSwitcher?.isShortcutOff != true
+        return table
     }
 
     private func registerHotkeys() -> HotkeyRegistry {
@@ -213,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         registry.table = hotkeyTable
         let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "hotkeys")
-        let wanted = registry.table.shortcuts.count + registry.table.fixed.count
+        let wanted = registry.table.shortcuts.count + (registry.table.registersFixed ? registry.table.fixed.count : 0)
         log.info("registered \(registry.table.registrable.count - registry.failures.count) of \(wanted) hotkeys")
         return registry
     }

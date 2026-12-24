@@ -29,6 +29,9 @@ public struct HotkeyTable: Equatable, Sendable {
     /// The hotkeys the app holds itself. They are registered whatever `shortcuts` holds, and nothing is ever
     /// reported against them: one of `shortcuts` on the same keys is the one with the problem.
     public var fixed: [String: Shortcut]
+    /// Whether `fixed` is registered now. While it is not, its keys are still reserved: a user's shortcut on them would
+    /// otherwise start to work just when the keys are left to the app in front.
+    public var registersFixed = true
 
     public init(_ shortcuts: [String: Shortcut] = [:], fixed: [String: Shortcut] = [:]) {
         self.shortcuts = shortcuts
@@ -52,7 +55,8 @@ public struct HotkeyTable: Equatable, Sendable {
     /// The hotkeys that may be registered with macOS.
     public var registrable: [String: Shortcut] {
         let blocked = problems().filter { $0.value.contains(where: \.blocksRegistration) }
-        return shortcuts.filter { blocked[$0.key] == nil }.merging(fixed) { _, fixed in fixed }
+        let free = shortcuts.filter { blocked[$0.key] == nil }
+        return registersFixed ? free.merging(fixed) { _, fixed in fixed } : free
     }
 
     /// What to unregister and then register to get from `old` to this table. A hotkey whose shortcut changed is in both.

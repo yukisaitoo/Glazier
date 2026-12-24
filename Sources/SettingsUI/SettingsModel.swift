@@ -87,7 +87,10 @@ public final class SettingsModel {
         case needsApproval
     }
 
-    public var page = SettingsPage.general
+    public var page = SettingsPage.general {
+        // Whoever has moved on from About is not to be taken back to the page before it.
+        didSet { if page != .about { pageBeforeAbout = nil } }
+    }
     /// The page `showAbout` took the place of.
     private var pageBeforeAbout: SettingsPage?
     public var loginItem = LoginItem.off

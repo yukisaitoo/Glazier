@@ -57,6 +57,17 @@ import Testing
         #expect(table.registrable == ["a": shortcut([.control]), "switcher": tab])
     }
 
+    /// An app that gets Command Tab itself is in front. It must not set off a snap the user once put on those keys.
+    @Test func aFixedHotkeyThatIsNotRegisteredNowKeepsItsKeys() {
+        let tab = shortcut([.command], key: kVK_Tab)
+        let all = HotkeyTable(["a": tab, "b": shortcut([.control])], fixed: ["switcher": tab])
+        var left = all
+        left.registersFixed = false
+        #expect(left.registrable == ["b": shortcut([.control])])
+        #expect(left.problems() == ["a": [.reservedFor("switcher")]])
+        #expect(left.changes(from: all) == HotkeyTable.Changes(removed: ["switcher"]))
+    }
+
     @Test func aShortcutTheUserGivesAnotherHotkeyMustNotBeAFixedOne() {
         let tab = shortcut([.command], key: kVK_Tab)
         let table = HotkeyTable(["a": tab, "b": shortcut([.control])], fixed: ["switcher": tab])

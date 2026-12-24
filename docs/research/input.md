@@ -24,9 +24,10 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 ## macOS lists its own shortcuts through `CopySymbolicHotKeys`
 
-- **Rule:** `CopySymbolicHotKeys` returns one dictionary per system shortcut with an enabled flag, a key code and a modifier mask. The mask uses Carbon's values. Arrow, function and navigation keys are reported with the Fn flag (`0x20000`) set as well, so Control Left Arrow is `0x21000`.
-- **Evidence:** `ISS: HotkeyConfiguration.swift:62-83`. Called here through `SystemShortcuts.enabled()`: it returned 127 enabled entries. Many have no modifier at all (key codes 0, 1, 3 and others). What those stand for is not known. They cannot match a Glazier shortcut, which always has Command or Control or is a function key.
-- **How verified:** `VERIFIED (command)` for the call working and returning enabled entries: a throwaway test printed the result of `SystemShortcuts.enabled()`. `UNVERIFIED (read in source)` for the Fn flag. `SystemShortcutsTests.theFnFlagIsDropped` checks our handling of `0x21000`, not that macOS reports it.
+- **Rule:** `CopySymbolicHotKeys` returns one dictionary per system shortcut with an enabled flag, a key code and a modifier mask. The mask uses Carbon's values. Arrow, function and navigation keys are reported with the Fn flag (`0x20000`) set as well, so Control Left Arrow is `0x21000`. On a key one types with, the same flag stands for the Globe key, held as part of the shortcut. For an arrow key the two cannot be told apart.
+- **Evidence:** `ISS: HotkeyConfiguration.swift:62-83`. Called here through `SystemShortcuts.enabled()`: it returned 127 enabled entries. Many have no modifier at all (key codes 0, 1, 3 and others). What those stand for is not known. They cannot match a Glazier shortcut, which always has Command or Control or is a function key. macOS's own table of defaults (`DefaultShortcutsTable.xml` in `KeyboardSettings.appex`) has Fill, Center and Return to Previous Size on F, C and R with Globe and Control.
+- **How verified:** `VERIFIED (command)` for the call working and returning enabled entries: a throwaway test printed the result of `SystemShortcuts.enabled()`. `UNVERIFIED (read in source)` for the Fn flag. `SystemShortcutsTests.theFnFlagIsDropped` checks our handling of `0x21000`, not that macOS reports it. That the three window shortcuts come back as `0x21000` is inferred from the table and has not been read.
+- **Not known:** whether pressing Globe Control F also fires a Carbon hotkey registered on Control F.
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Relied on by:** `Input` (`SystemShortcuts`, `HotkeyTable.Problem.usedBySystem`).
 
