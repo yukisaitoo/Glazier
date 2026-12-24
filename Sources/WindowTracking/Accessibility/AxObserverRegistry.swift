@@ -1,23 +1,18 @@
 import Cocoa
 
-/// **One `AXObserver` per live process generation, and nothing per window.**
+/// **One `AXObserver` per live process generation, and nothing per window.** An observer subscribed on the APPLICATION
+/// element receives the notifications of every window in it. Its runloop source is removed explicitly when it is
+/// released: a source still installed keeps delivering into a generation that no longer exists.
 ///
-/// An observer created for a pid and subscribed on the APPLICATION element receives the descendant window
-/// notifications this needs. Per-window observers are therefore redundant: the observer count here is one per
-/// eligible process and is independent of how many windows that process has. An observer's runloop source is
-/// removed explicitly when it is released, rather than left to the observer's deallocation: a source still
-/// installed keeps delivering into a generation that no longer exists.
-///
-/// This provider contributes the app-side story: focus, titles, tab groups, and AX-node creation/end. An AX
-/// edge may prompt discovery or reconciliation, but WindowServer evidence still admits and physically retires
+/// An AX edge may prompt discovery or reconciliation, but WindowServer evidence still admits and physically retires
 /// surfaces. An AX failure must not remove a window, block another process, or delay the first frame.
 ///
-/// Focus answers go to `AttentionEngine.axSemanticFocus`; see `AttentionOrderSpecs.md` for how they reach the
-/// focus order.
+/// Focus answers go to `AttentionEngine.axSemanticFocus`; see `AttentionOrderSpecs.md` for how they reach the focus
+/// order.
 ///
-/// Threading: `observers` and `health` belong to `BackgroundWork.axSemanticsThread` and are only touched
-/// there. Callbacks arrive on that thread and hand any IPC to `AxCallScheduler`, so a wedged app stalls its
-/// own bounded call and not the runloop every other app's notifications arrive on.
+/// Threading: `observers` and `health` belong to `BackgroundWork.axSemanticsThread` and are only touched there.
+/// Callbacks arrive on that thread and hand any IPC to `AxCallScheduler`, so a wedged app stalls its own bounded call
+/// and not the runloop every other app's notifications arrive on.
 class AxObserverRegistry {
     static let shared = AxObserverRegistry()
 
@@ -375,25 +370,18 @@ class AxObserverRegistry {
         resolveWid(entry.process, element, capability: capability, order: focusNotifications)
     }
 
-    /// **The title, straight from the app that changed it.** Reads the wid and the title in one scheduled
-    /// block and hands both to the model, which is what lets `Applications.refreshWindowTitleAndTabs` stop
-    /// asking for a title the app has already told us.
+    /// **The title, straight from the app that changed it.** Only a window's own element speaks for the window
+    /// (`AxTitleNotificationPolicy`).
     ///
-    /// Every read goes through `withoutRetry`. A retry would re-ask a question that has moved on (the title
-    /// changed again, or the window is gone), and `TabReadPolicy`'s rolling cursor re-reads the title for
-    /// anything this missed. The per-key hold in
-    /// `AxCallScheduler` plus the per-wid throttle on the apply side are what bound an app that renames its
-    /// window continuously.
+    /// Every read goes through `withoutRetry`: a retry would re-ask a question that has moved on, and
+    /// `TabReadPolicy`'s rolling cursor re-reads the title for anything this missed. The per-key hold in
+    /// `AxCallScheduler` plus the per-wid throttle on the apply side bound an app that renames its window
+    /// continuously.
     ///
-    /// **The role decides whether the title counts.** A delivery names any element of the app, and only a
-    /// window's own element speaks for the window: `AxTitleNotificationPolicy` says why, and
-    /// docs/window-tracking/discovery.md "Titles" what it costs to skip.
-    ///
-    /// Two local `CFEqual` scans run before any IPC, on the observer thread. An element cached as a window's
-    /// root (`trackedElements`) IS the window, so its wid is known and only the title is read. Any other element
-    /// already seen to be a descendant (`nonWindowElements`) is dropped outright. Anything else pays one read
-    /// for role and title together, and the wid only once the role says window, so a descendant's first
-    /// delivery costs one round trip rather than two and its later ones cost none.
+    /// Two local `CFEqual` scans run before any IPC, on the observer thread. An element cached as a window's root
+    /// (`trackedElements`) IS the window, so only the title is read. One already seen to be a descendant
+    /// (`nonWindowElements`) is dropped outright. Anything else pays one read for role and title together, and the wid
+    /// only once the role says window, so a descendant's first delivery costs one round trip and its later ones none.
     private func refreshTitle(_ process: ProcessGeneration, _ element: AXUIElement) {
         let trackedWid = Self.trackedWid(of: element, pid: process.pid)
         guard trackedWid != nil || !Self.isKnownNonWindow(element, pid: process.pid) else { return }

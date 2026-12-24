@@ -246,10 +246,9 @@ extension AXUIElement {
         }
     }
 
-    /// The window elements an app hands us for one batched read, per `PublishedWindows` — `kAXWindows`
-    /// (Space-filtered) plus the two window attributes AppKit does NOT put behind that Space filter. Same
-    /// single round trip either way, so the other-Space reach costs no IPC. The specs hold the why.
-    /// `onMissingList` is called when the app answered and left `kAXWindows` out.
+    /// The window elements an app hands us for one batched read, per `PublishedWindows`: `kAXWindows` plus its key and
+    /// main window, which may be on another Space. `onMissingList` is called when the app answered and left
+    /// `kAXWindows` out.
     func windowsIncludingKeyAndMain(onMissingList: () -> Void = {}) throws -> [AXUIElement] {
         let attributes = try attributes(PublishedWindows.attributes)
         if attributes.windows == nil { onMissingList() }
@@ -257,17 +256,13 @@ extension AXUIElement {
                                       main: attributes.mainWindow)
     }
 
-    /// Build an element per AXUIElementID for `pid` from a remote token (`_AXUIElementCreateWithRemoteToken` —
-    /// the only way to reach elements the app omits from `kAXWindows`, including other-Space windows and
-    /// inactive OS tabs) and hand it to `inspect`, until `inspect` returns true or the budget elapses.
-    /// IPC per id — off the main thread only.
+    /// Build an element per AXUIElementID for `pid` from a remote token (`_AXUIElementCreateWithRemoteToken`: the only
+    /// way to reach elements the app omits from `kAXWindows`, including other-Space windows and inactive OS tabs) and
+    /// hand it to `inspect`, until `inspect` returns true or the budget elapses. IPC per id, off the main thread only.
     ///
-    /// The AXUIElementID space is `UInt64` and a long-lived app's windows can have high, sparse ids, so a
-    /// wall-clock budget (`AxTraversalPolicy`, monotonic `LightweightTimer`), not an id ceiling, is the bound.
-    /// A scan therefore covers a window of ids, not the space: it returns the id it stopped at so a caller that
-    /// can be RETRIED resumes instead of re-walking the same dead prefix. Measured live: restarting at 0, the
-    /// inactive-tab scan ran 31 times and adopted nothing, because a long-lived Finder keeps its window
-    /// elements at ids the first 250ms never reaches.
+    /// A wall-clock budget is the bound, not an id ceiling, so a scan covers a window of ids and never the space. It
+    /// returns the id it stopped at, for a retry to resume from. See docs/window-tracking/calls.md "Searching an app's
+    /// elements by number".
     private static func bruteForceElements(_ pid: pid_t, from startId: AXUIElementID,
                                            _ inspect: (AXUIElement, () -> Bool) -> Bool) -> AXUIElementID {
         // The token layout is on `_AXUIElementCreateWithRemoteToken`. ONE mutable CFData for the whole sweep,
@@ -293,14 +288,12 @@ extension AXUIElement {
         }, inspect: inspect)
     }
 
-    /// Resolve every requested other-Space wid in ONE AXUIElementID traversal. The inventory knows all of a
-    /// process's missing wids at once, and a scan per wid would repeat the same id prefix and spend a separate
-    /// 250ms budget on every non-window surface. This shares one budget and stops when every requested root is
-    /// found. It starts at `from` (`SurfaceAcquisitionPolicy.traversalStart`) and returns the id it stopped at.
+    /// Resolve every requested other-Space wid in ONE AXUIElementID traversal with one budget, stopping when every
+    /// requested root is found: a scan per wid would repeat the same id prefix. It starts at `from`
+    /// (`SurfaceAcquisitionPolicy.traversalStart`) and returns the id it stopped at.
     ///
-    /// `_AXUIElementGetWindow` on a descendant returns its CONTAINING window's wid too, so a wid match is not
-    /// enough. Read the role only for descendants of a requested wid and keep scanning until the `AXWindow`
-    /// root.
+    /// A descendant answers with its CONTAINING window's wid, so a wid match is not enough. Read the role only for
+    /// elements of a requested wid and keep scanning until the `AXWindow` root.
     static func windowsByBruteForce(_ pid: pid_t, _ wids: Set<CGWindowID>, from startId: AXUIElementID)
         -> (found: [CGWindowID: AXUIElement], nextId: AXUIElementID) {
         guard !wids.isEmpty else { return ([:], startId) }

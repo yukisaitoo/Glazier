@@ -73,37 +73,25 @@ enum WindowCloseConfirmation {
         return false
     }
 
-    /// A tracked window just ordered out (left the screen): it was either CLOSED, or merely minimized / hidden
-    /// / moved to another Space. WindowServer can't disambiguate promptly — its destroy event (804) lags a real
-    /// close by seconds, or never fires at all, for apps that retain the CGWindow after closing the window
-    /// (Finder does). The window's AX element, by contrast, dies within ~20ms of a real close. So probe AX off
-    /// -main: a live element means it's just off-screen → leave it. `.cannotComplete` (app busy) throws so the
+    /// A tracked window just ordered out: it was either CLOSED, or merely minimized / hidden / moved to another Space.
+    /// The WindowServer can't tell promptly, but the window's AX element dies within ~20ms of a real close. So probe
+    /// AX off-main: a live element means it's just off-screen, leave it. `.cannotComplete` (app busy) throws so the
     /// scheduler retries with backoff instead of wrongly concluding the window closed.
     ///
-    /// A dead element (`.invalidUIElement`) is NOT proof of a close on its own: some apps silently rebuild a
-    /// window's a11y node, which kills our cached ref while the window lives on (the same rebind is why
-    /// `Window.focus` retries a raise). So take a second opinion before condemning — ask the app for the
-    /// wid again, exactly as discovery would. Measured on macOS 26 (TextEdit): closing a window drops its wid
-    /// from `kAXWindows` at once (CGS keeps listing it for seconds), while minimize and app-hide both keep it
-    /// there with a still-valid ref. Not found ⇒ really closed ⇒ remove now (prompt, OS-confirmed, NOT
-    /// optimistic); found ⇒ our ref was merely stale ⇒ heal it and keep the window.
+    /// A dead element (`.invalidUIElement`) is NOT proof of a close: some apps silently rebuild a window's a11y node.
+    /// So ask the app for the wid again, exactly as discovery would. Measured on macOS 26 (TextEdit): closing a window
+    /// drops its wid from `kAXWindows` at once (CGS keeps listing it for seconds), while minimize and app-hide both
+    /// keep it there with a still-valid ref. Not found ⇒ remove now; found ⇒ our ref was stale ⇒ heal it and keep the
+    /// window. The condemn test must be as strong as the one that re-adds the window, or a live window disappears and
+    /// comes back seconds later with no MRU history.
     ///
-    /// The condemn test must be as strong as the one that re-adds the window: condemning on a weaker one
-    /// makes a live window (e.g. QQ) disappear and come back seconds later as a "new" window with no MRU history.
-    ///
-    /// The ordered-out edge is not the only way in, because it is not the only way a window dies. A window
-    /// CLOSED while it was already ordered out — parked on another Space, or behind an app-hide — emits no
-    /// second order-out, so nothing here is armed for it, and Finder's retained surface keeps the corpse
-    /// alive in every list we ask: the WindowServer orders the dead surface back IN when the app comes back,
-    /// so it is not even phantom, and the switcher would draw a tile for a window that no longer exists for
-    /// the rest of the session (measured on macOS 26: hide Finder, close its window, unhide).
-    /// It costs more than one bad tile — the corpse's stale frame stands in as "another window of this app"
-    /// in `BruteForceWindowMatch.isPlausibleInactiveTab`, so every tab the app opens over it is rejected
-    /// as that window's tab and tab groups stop being adopted at all (measured live, four separate scenarios). So
-    /// `Applications.refreshWindowTitleAndTabs` probes the same way (`confirmClosedAfterNoAnswer`), on the one symptom a
-    /// corpse cheaply has: the app not answering for its element in the per-show review. That review messages
-    /// every window of an app that does not push titles, but of a title-pushing app only the windows
-    /// `TabReadPolicy` elects, so such a corpse waits for the rolling backstop (`TabReadPolicySpecs.md`).
+    /// A window CLOSED while it was already ordered out emits no second order-out, so nothing here is armed for it,
+    /// and Finder's retained surface is even ordered back IN when the app comes back (measured on macOS 26: hide
+    /// Finder, close its window, unhide). Such a corpse draws a tile for the rest of the session, and its stale frame
+    /// makes `BruteForceWindowMatch.isPlausibleInactiveTab` reject every tab the app opens over it.
+    /// `Applications.refreshWindowTitleAndTabs` probes it the same way (`confirmClosedAfterNoAnswer`) when the app
+    /// does not answer for its element in the per-show review. Of a title-pushing app, that review messages only the
+    /// windows `TabReadPolicy` elects.
     static func removeIfClosedAfterOrderOut(_ window: Window) {
         // An AX destroy usually leads this surface's order-out, so consume that one correlated duplicate.
         // Delivery for another window — or an old delivery for this one — cannot disable the fallback.
@@ -302,12 +290,10 @@ enum WindowCloseConfirmation {
     /// guard exists to prevent.
     private static func confirmAbsentFromApp(wid: CGWindowID, pid: pid_t) throws {
         let askedAt = ProcessInfo.processInfo.systemUptime
-        // A locked screen makes every app publish zero windows, so `.absent` here says "the screen is
-        // locked", not "the window is gone" (measured on macOS 26: locking condemned every tracked window
-        // 0.7s later, and they stayed gone until the next WindowServer rescan, which reads as the
-        // switcher listing only the frontmost window after a wake). Nothing can be learned in the dark, so
-        // throw and let the scheduler re-ask once the screen is back. Only the app-side route is void; the
-        // WindowServer half of `reconcileAxElementEnd` keeps answering while locked.
+        // A locked screen makes every app publish zero windows, so `.absent` here says "the screen is locked", not
+        // "the window is gone" (measured on macOS 26: every tracked window was condemned 0.7s after locking). Throw
+        // and let the scheduler re-ask once the screen is back. Only the app-side route is void; the WindowServer half
+        // of `reconcileAxElementEnd` keeps answering while locked.
         guard !ScreenLockEvents.isScreenLocked else { throw AxError.retryLater }
         let outcome = WindowElementAcquisition.outcome(for: wid, pid: pid, route: .currentSpaceViaApplicationWindows)
         // Log every verdict: a capture where a window vanished needs to show whether this probe ran

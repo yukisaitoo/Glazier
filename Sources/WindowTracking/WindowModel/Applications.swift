@@ -504,25 +504,18 @@ class Applications {
         applyObservedTabGroup(wid: wid, pid: pid, observation: tabGroup, source: "axCreated")
     }
 
-    /// **The element every OTHER notification arrives holding, offered to a window that has none.** A
-    /// notification is a push: nothing in AppKit's posting path consults a Space, so an app announcing a
-    /// window on another Space hands over that window's element even though `kAXWindows` omits it and
-    /// `kAXFocusedWindow` / `kAXMainWindow` name a different one. Measured cross-process on macOS 26.6.2:
-    /// the element carries the right wid, reads its attributes, and accepts writes for as long as the
-    /// window lives. For such a wid this is a free
-    /// acquisition on a channel already open, where the alternative is the brute-force sweep.
+    /// **The element every OTHER notification arrives holding, offered to a window that has none.** Nothing in
+    /// AppKit's posting path consults a Space, so an app announcing a window on another Space hands over that window's
+    /// element (measured cross-process on macOS 26.6.2: it carries the right wid, reads its attributes, and accepts
+    /// writes for as long as the window lives). The alternative is the brute-force sweep.
     ///
-    /// **Only for a window with no element**, deliberately. Adopting on every focus change would rebind a
-    /// perfectly good element on the hot path and pay the role read below every time, for nothing: a window
-    /// Glazier already resolved keeps its element when it moves to another Space. Staleness has its own repair
-    /// (`Window.raiseHealingStaleElement`).
+    /// **Only for a window with no element**, deliberately. Adopting on every focus change would pay the role read
+    /// below on the hot path for nothing: a window Glazier already resolved keeps its element when it moves to another
+    /// Space. Staleness has its own repair (`Window.raiseHealingStaleElement`).
     ///
-    /// **The role read is not optional.** `_AXUIElementGetWindow` answers with the CONTAINING window's id for
-    /// a descendant too, and apps do name descendants: Chrome posts `AXTitleChanged` with an `AXStaticText`
-    /// whose wid is its window's. Binding that as the window's element would send every later read and AX
-    /// action to a text node. `BruteForceWindowMatch.isTargetWindowRoot` is the same root check the
-    /// sweep applies to its candidates; the wid half is already proven by the caller, the role half is what
-    /// this pays one round trip for, and only for windows that have no element at all.
+    /// **The role read is not optional.** A descendant answers with its window's wid too: Chrome posts
+    /// `AXTitleChanged` with an `AXStaticText`, and binding that would send every later read and AX action to a text
+    /// node.
     static func applyObservedElement(wid: CGWindowID, pid: pid_t, element: AXUIElement, source: String) {
         guard let window = Windows.byWindowId[wid], window.application.pid == pid,
               window.axUiElement == nil else { return }
@@ -664,18 +657,13 @@ class Applications {
         // Snapshotted HERE, on main, at issue time. Recording the version the answer lands against instead
         // would mark a window up to date with a window set that changed while its read was in flight.
         let appWindowSetVersionAtRead = Windows.appWindowSetVersion[app.pid] ?? 0
-        // A read with no tabs to reconcile exists ONLY to refresh the title, and an app whose observer holds
-        // a live `AXTitleChanged` subscription has already pushed it (`applyObservedTitle`). So this is the
-        // whole call skipped, not a shortened one: order-in and order-out fire on every minimize, every
-        // Space move and every raise, which made them the most frequent AX calls the app issued.
-        // Nothing waits on the `.titleAndTabsRead` this skips — it would reconcile no tabs and report no
-        // change. The per-show pass takes this same skip, so for an app that pushes titles the title
-        // backstop is `TabReadPolicy`'s rolling cursor: the windows it elects for a tab read get their title
-        // re-read too, and the rest ride on the push. Narrow on purpose — the gaps a push leaves are an
-        // observer rebuild and an element adopted after the fact, both rare, both corrected within a few
-        // summons, against a read that would otherwise cost one round trip per window per summon. The same
-        // skip leaves those windows' corpse probe (the `noAnswer` catch below) to that cursor too.
-        // A window whose AX title is empty gets no push to ride on, so it is read every time.
+        // A read with no tabs to reconcile exists ONLY to refresh the title, and an app with a live `AXTitleChanged`
+        // subscription has already pushed it (`applyObservedTitle`). So the whole call is skipped: order-in and
+        // order-out fire on every minimize, every Space move and every raise. Nothing waits on the `.titleAndTabsRead`
+        // this skips. For an app that pushes titles, the backstop is `TabReadPolicy`'s rolling cursor: the windows it
+        // elects get their title and their corpse probe (the `noAnswer` catch below) too, and the rest ride on the
+        // push. The gaps a push leaves are an observer rebuild and an element adopted after the fact, both corrected
+        // within a few summons. A window whose AX title is empty gets no push to ride on, so it is read every time.
         guard reconcileTabs || !AxTitleNotificationPolicy.pushCoversTitle(
             appDeliversTitles: AxObserverRegistry.deliversTitles(app.pid),
             axTitleIsEmpty: Windows.byWindowId[wid]?.axTitleIsEmpty ?? false) else { return }
@@ -736,11 +724,9 @@ class Applications {
         }
     }
 
-    /// A title an app PUSHED through its own AX observer (`AxObserverRegistry.refreshTitle`), applied on the
-    /// same path a read would take. Without it the title is only as fresh as the last order event or switcher
-    /// show — the staleness `matchSiblings` sees when it compares fresh AX tab titles against model window
-    /// titles.
-    /// Throttled separately because its rate is chosen by the observed app, not by Glazier's own reads.
+    /// A title an app PUSHED through its own AX observer (`AxObserverRegistry.refreshTitle`), applied on the same path
+    /// a read would take. Throttled separately because its rate is chosen by the observed app, not by Glazier's own
+    /// reads.
     static func applyObservedTitle(wid: CGWindowID, title: String?, axTitleIsEmpty: Bool) {
         titleThrottler.throttleOrProceed(key: "\(wid)-title") {
             guard let window = Windows.byWindowId[wid] else { return }

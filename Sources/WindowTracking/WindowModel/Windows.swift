@@ -138,23 +138,17 @@ class Windows {
         Logger.debug { "surface \(decision.isDestination ? "accepted" : "not admitted") \(app.debugId) wid:\(raw.wid) level:\(raw.level) parent:\(raw.parentWid) reason:\(decision.reason.rawValue)" }
     }
 
-    /// **A window exact attention evidence named before ordinary discovery completed.** The WindowServer row
-    /// supplies physical state while AX acquisition catches up.
+    /// **A window exact attention evidence named before ordinary discovery completed.** The WindowServer row supplies
+    /// physical state while AX acquisition catches up.
     ///
-    /// **Only for a window a click, Glazier, or an app focus notification named.** Not for every unresolved
-    /// WindowServer row: a healthy app fails to resolve a wid constantly, because a background native tab
-    /// exposes no AX window element at all, and tracking those makes them look already-tracked to the
-    /// inactive-tab brute force, which then never goes looking for them (a tab group comes back with one
-    /// member instead of two). Gating on "is the app unresponsive" doesn't help: at cold start apps
-    /// legitimately answer `cannotComplete` for a moment.
+    /// **Only for a window a click, Glazier, or an app focus notification named**, never for every unresolved
+    /// WindowServer row: a background native tab exposes no AX window element at all, and tracking it would hide it
+    /// from the inactive-tab brute force, which goes looking only for untracked windows. Gating on "is the app
+    /// unresponsive" doesn't help: at cold start apps legitimately answer `cannotComplete` for a moment.
     ///
-    /// Exact attention is different. It names one wid and its pid, so representing that one row does not let
-    /// an unrelated background tab claim itself.
-    ///
-    /// Parentage is resolved first; the parentless surface is admitted because exact attention itself is the
-    /// behavioral evidence. Size cannot veto an interaction the user actually performed; placement does,
-    /// because an app key-focuses its own HUD exactly as it focuses a window. See
-    /// `WindowAdmissionResolver.admissiblePlacement`.
+    /// Parentage is resolved first. Size cannot veto an interaction the user actually performed; placement does,
+    /// because an app key-focuses its own HUD exactly as it focuses a window
+    /// (`WindowAdmissionResolver.admissiblePlacement`).
     @discardableResult
     static func findOrCreateCandidate(_ observed: WsRawWindow, _ app: Application) -> Window? {
         guard let raw = WindowSurfaceInventory.representative(of: observed) else { return nil }
@@ -206,18 +200,13 @@ class Windows {
         !window.isMinimized && !window.isHidden && window.spaceIds.contains { Spaces.visibleSpaces.contains($0) }
     }
 
-    /// **Attention buys time for accessibility to catch up. This is where the loan is called in.**
+    /// **Attention buys time for accessibility to catch up. This is where the loan is called in**: a window held on
+    /// attention alone, which the sweep has failed to acquire `SurfaceAcquisitionPolicy.maxAttemptsPerSituation` times
+    /// at one unchanged app window set.
     ///
-    /// A window held on attention alone has never once been described, and the sweep has now failed to
-    /// acquire it `SurfaceAcquisitionPolicy.maxAttemptsPerSituation` times at one unchanged app window set,
-    /// which is the point it stops paying for the surface. Without this, "focus went there" would stand for
-    /// the life of the wid with nothing able to contradict it.
-    ///
-    /// **Only an admission with no element is dropped.** A window described even once is not held on
-    /// attention, so an app that wedges LATER keeps every window it had.
-    ///
-    /// Not permanent either. The failure record is keyed to the app's window set, so any window or tab change
-    /// asks again, and the app's own focus notification re-admits the surface the moment it can speak.
+    /// **Only an admission with no element is dropped.** A window described even once is not held on attention, so an
+    /// app that wedges LATER keeps every window it had. Not permanent either: any window or tab change of the app asks
+    /// again, and the app's own focus notification re-admits the surface.
     static func dropUndescribedAttentionAdmission(_ wid: CGWindowID) {
         guard let window = byWindowId[wid], window.axUiElement == nil,
               window.admissionEvidence == .attention, window.axStatus == .attentionCandidate else { return }

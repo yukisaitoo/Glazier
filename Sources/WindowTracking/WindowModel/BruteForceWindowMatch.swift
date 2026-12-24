@@ -1,25 +1,16 @@
 import Cocoa
 
-/// Pure decision kernel for `AXUIElement.windowsByBruteForce`: given one remote AX element found during the
-/// brute-force scan, is it the ROOT window element for its requested wid — or merely one of that window's
-/// descendants that happens to resolve to the same wid?
+/// Pure decision kernel for the searches by element id. `_AXUIElementGetWindow` returns the CONTAINING window's id for
+/// a window's descendants too, and those often sit at a LOWER AXUIElementID than the window itself, so a scan that
+/// stops at the first wid match hands admission a button or an outline, and the window vanishes from the switcher.
 ///
-/// `_AXUIElementGetWindow` returns the CONTAINING window's id for a window's descendants too, so every
-/// button, outline, tab bar, and menu of the target window also matches its wid. Those descendants often sit
-/// at a LOWER AXUIElementID than the window element itself, so a scan that stops at the first wid match
-/// hands admission a descendant (role `AXOutline` / `AXGroup` / `AXTabGroup` / `AXMenuButton`,
-/// subrole nil), which is rightly rejected — and the window vanishes from the switcher entirely.
-///
-/// Hence a root check: the target's root window element is the one whose role is `AXWindow`. Subrole is
-/// judged downstream by `WindowAdmissionResolver` (a real window can be `AXStandardWindow` or `AXDialog`), so we
-/// gate on ROLE here, not subrole — filtering by standard subrole alone would drop apps with nonstandard
-/// trees. `windowsByBruteForce` is the thin impure adapter: it keeps the cheap requested-wid gate first (so
-/// the role read costs IPC only on target windows' descendants) and routes each verdict through this kernel.
+/// Gate on ROLE, not subrole: a real window's subrole is judged downstream by `WindowAdmissionResolver`, and filtering
+/// by it here would drop apps with nonstandard trees. The caller reads the wid first, which is cheap, so the role read
+/// costs IPC only on the elements of a requested window.
 enum BruteForceWindowMatch {
-    /// True iff `candidate` is the target's root window element: it owns the target wid AND its role is
-    /// `AXWindow`. A descendant sharing the wid (any non-`AXWindow` role) returns false, so the scan keeps
-    /// going until it reaches the real window element. Both production callers have already matched the wid
-    /// and pass it as `candidateWid` and `targetWid` alike, so for them the role half is the whole check.
+    /// True iff `candidate` is the target's root window element: it owns the target wid AND its role is `AXWindow`.
+    /// Both production callers have already matched the wid and pass it twice, so for them the role half is the whole
+    /// check.
     static func isTargetWindowRoot(candidateWid: CGWindowID?, candidateRole: String?, targetWid: CGWindowID) -> Bool {
         candidateWid == targetWid && candidateRole == kAXWindowRole
     }

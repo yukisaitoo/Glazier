@@ -1,13 +1,12 @@
 import Cocoa
 
-/// Pure kernel for `AXUIElement.windowsIncludingKeyAndMain`: which attributes one batched AX read on an
-/// application element must ask for, and how to fold the three answers into one list of window elements.
+/// Pure kernel for `AXUIElement.windowsIncludingKeyAndMain`: which attributes one batched AX read on an application
+/// element must ask for, and how to fold the three answers into one list of window elements.
 /// `WindowElementAcquisition` matches that list by wid and brute-forces only what is left.
 ///
-/// **Why three attributes and not just `kAXWindows`:** AppKit filters `kAXWindows` by Space, but not
-/// `kAXFocusedWindow` / `kAXMainWindow`, so a background app whose windows all sit on another Space still
-/// hands back its last key window (measured on macOS 26.6.2). That is one other-Space window per app the
-/// brute-force sweep never has to search for. The evidence is in docs/research/window-tracking-facts.md.
+/// Three attributes, because AppKit filters `kAXWindows` by Space, but not the other two:
+/// docs/research/window-tracking-facts.md "An app lists the windows of the Spaces in front, and its key and main
+/// window".
 enum PublishedWindows {
     /// Asked for together, because `AXUIElementCopyMultipleAttributeValues` batches them into ONE round trip:
     /// the two unfiltered attributes cost no IPC over reading `kAXWindows` alone. Dropping either back out of

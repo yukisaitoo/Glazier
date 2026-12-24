@@ -132,50 +132,33 @@ enum WindowAdmissionResolver {
         subrole == kAXFloatingWindowSubrole || subrole == kAXSystemDialogSubrole
     }
 
-    /// **Above the ordinary window level, a subrole is not authority; `kAXMain` is.** A surface an app places
-    /// over its own document windows is a HUD, a panel, an overlay or a presentation, and only the last of
-    /// those is somewhere to switch to. AppKit reserves `kAXMain` for the one window an app would restore the
-    /// user to, and it survives the app going to the background (measured across Chrome, TextEdit and
-    /// ChatGPT, all reporting `AXMain` true for a background window), so it is a fact about the surface
-    /// rather than about who is in front.
+    /// **Above the ordinary window level, a subrole is not authority; `kAXMain` is.** AppKit reserves it for the one
+    /// window an app would restore the user to, and it survives the app going to the background (measured across
+    /// Chrome, TextEdit and ChatGPT), so it is a fact about the surface rather than about who is in front. The subrole
+    /// cannot do this job: ChatGPT's dictation strip, a 720x84 bar at level 3, is a titled `AXDialog`, and its
+    /// floating sidebar an `AXStandardWindow`.
     ///
-    /// The subrole cannot do this job. ChatGPT's dictation strip is a 720x84 bar at level 3 that Chromium
-    /// describes as a titled `AXDialog`, and its floating sidebar as `AXStandardWindow`; the same two
-    /// subroles name the ordinary windows of every AppKit app. Gating them by placement is what separates
-    /// them, and it is why this is one rule over every subrole.
+    /// Covering the screen is the other positive vouch: a fullscreen surface is where the user already is, whatever
+    /// level the WindowServer parks it at.
     ///
-    /// Covering the screen is the other positive vouch: a fullscreen surface is where the user already is,
-    /// whatever level the WindowServer parks it at.
-    ///
-    /// **Below the ordinary level, nothing vouches.** That is the desktop's layer: the wallpaper and the
-    /// desktop icons. QSpace Pro 7.0.4 draws its own desktop there, a screen-sized `AXWindow` with subrole
-    /// `AXUnknown` and no title at the desktop level, and once an icon on it is selected and no other
-    /// QSpace window is open, AppKit makes it the app's main window: `AXMain` true (measured on macOS 27).
-    /// A replacement desktop is not somewhere to switch to.
+    /// **Below the ordinary level, nothing vouches.** That is the desktop's layer. QSpace Pro 7.0.4 draws its own
+    /// desktop there, a screen-sized `AXWindow` with subrole `AXUnknown` and no title, and once an icon on it is
+    /// selected and no other QSpace window is open, AppKit makes it the app's main window (measured on macOS 27).
     private static func admissiblePlacement(_ physical: PhysicalSurface, _ semantic: SemanticSurface?) -> Bool {
         guard !physical.isInDesktopLayer else { return false }
         return physical.level == normalLevel || physical.isFullscreen || semantic?.isMain == true
     }
 
-    /// **Exact attention fills a silence; it does not overrule an answer.** Every attention channel names a
-    /// wid, which says where the user's attention went, never what the surface IS. The focus-based channels
-    /// (the app's own focus notification and the activation read) read `kAXFocusedWindow`, and that attribute
-    /// names floating panels and borderless HUDs where `kAXMain` names neither, measured across ~100 installed
-    /// apps.
+    /// **Exact attention fills a silence; it does not overrule an answer.** Every attention channel names a wid, which
+    /// says where the user's attention went, never what the surface IS: `kAXFocusedWindow` names floating panels and
+    /// borderless HUDs where `kAXMain` names neither (measured across ~100 installed apps). So `admissiblePlacement`
+    /// binds here too, or an app that key-focuses its own HUD would only delay it by one focus event.
     ///
-    /// Which is why `admissiblePlacement` binds here too, and it is the whole reason the gate holds. An app
-    /// that key-focuses its own HUD reaches attention exactly as a real window does — ChatGPT's dictation
-    /// strip takes focus the moment it appears — so a placement rule that discovery applied and attention did
-    /// not would only delay the surface by one focus event.
+    /// What attention does buy is the benefit of the doubt on meaning. A role that is not a window still refuses it. A
+    /// role it FAILED to read is not that refusal: a nil role is the absence of an answer.
     ///
-    /// What attention does buy is the benefit of the doubt on meaning. A role that is not a window still
-    /// refuses it: that is the flattest refusal accessibility can make, and a surface the app calls a group is
-    /// not a switch destination however the focus got there. A role it FAILED to read is not that refusal — a
-    /// nil role is the absence of an answer, and reading absence as a verdict is the mistake
-    /// `WindowElementAcquisition` exists to prevent.
-    ///
-    /// Attention never refuses what discovery admits. Emacs 29.4 (emacsformacosx.com) reports its frames as
-    /// role `AXTextField`, subrole `AXStandardWindow`, and discovery accepts them on the subrole
+    /// Attention never refuses what discovery admits. Emacs 29.4 (emacsformacosx.com) reports its frames as role
+    /// `AXTextField`, subrole `AXStandardWindow`, and discovery accepts them on the subrole
     /// (`testExactAttentionKeepsAStandardWindowWithATextFieldRole`).
     private static func attentionDecision(_ physical: PhysicalSurface, _ semantic: SemanticSurface?,
                                           _ describedSiblings: [PhysicalSurface]) -> SwitchDestinationDecision {
