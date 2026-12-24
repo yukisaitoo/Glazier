@@ -21,6 +21,19 @@ final class BruteForceWindowMatchTests: XCTestCase {
             candidateWid: Self.targetWid, candidateRole: kAXWindowRole, targetWid: Self.targetWid))
     }
 
+    func testOnlyTheWindowElementOfTheWantedWidIsTheRoot() {
+        func isRoot(_ wid: CGWindowID?, _ role: String?) -> Bool {
+            BruteForceWindowMatch.isTargetWindowRoot(candidateWid: wid, candidateRole: role, targetWid: Self.targetWid)
+        }
+        XCTAssertTrue(isRoot(Self.targetWid, kAXWindowRole))
+        // Read in Finder, Telegram and Slack, in that order.
+        for role in [kAXOutlineRole, kAXMenuButtonRole, kAXGroupRole, nil] {
+            XCTAssertFalse(isRoot(Self.targetWid, role), role ?? "no role")
+        }
+        XCTAssertFalse(isRoot(Self.otherWid, kAXWindowRole))
+        XCTAssertFalse(isRoot(nil, kAXWindowRole))
+    }
+
     // MARK: - B. Descendants sharing the wid are skipped
 
     func testSkipsAxOutlineDescendant() {
@@ -71,6 +84,17 @@ final class BruteForceWindowMatchTests: XCTestCase {
         XCTAssertTrue(BruteForceWindowMatch.isPlausibleInactiveTab(
             candidateWid: Self.candidateWid, candidate: Self.requester, requester: Self.requester,
             otherWindowsOfApp: [(Self.otherWid, Self.otherWindow)]))
+    }
+
+    /// Apps stack their windows at one origin, so another window can sit where the requester does. The size of a tab
+    /// may differ from its parent's: the tab bar resizes them apart.
+    func testATabAtTheRequestersOriginIsItsOwnWhateverElseSitsThere() {
+        for height: CGFloat in [440, 412] {
+            let candidate = CGRect(origin: Self.requester.origin, size: CGSize(width: 1000, height: height))
+            XCTAssertTrue(BruteForceWindowMatch.isPlausibleInactiveTab(
+                candidateWid: Self.candidateWid, candidate: candidate, requester: Self.requester,
+                otherWindowsOfApp: [(Self.otherWid, Self.requester)]), "height \(height)")
+        }
     }
 
     /// The captured failure: the scan run for the window at y=80 found a candidate sitting exactly on the

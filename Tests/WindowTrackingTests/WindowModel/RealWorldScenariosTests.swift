@@ -969,7 +969,7 @@ final class RealWorldScenariosTests: XCTestCase {
             let (active, old, settled) = Self.terminalNewTab(oldActive: oldActive)
             let m = TabGroupResolver.matchSiblings(active: active, axTitles: titles,
                 sameAppWindows: [active, old] + settled, activeIsNewlyDiscovered: true)
-            XCTAssertTrue(m.matchedWids.contains(67085), "\(world): the old active must be claimed")
+            XCTAssertEqual(Set(m.matchedWids), [67085, 67081, 67075], "\(world): the old active must be claimed")
             XCTAssertEqual(m.untrackedTitles, [], "\(world): every tab accounted for")
         }
     }
@@ -986,7 +986,7 @@ final class RealWorldScenariosTests: XCTestCase {
                 [newTab, oldActive.tabWindow(tabbedSiblingWids: group)] + settled)
             XCTAssertEqual(groups.count, 1, "\(world): exactly one group")
             XCTAssertEqual(groups.first?.visibleWid, 70294, "\(world): the new tab is the visible")
-            XCTAssertTrue(groups.first?.backgroundWids.contains(70291) ?? false,
+            XCTAssertEqual(Set(groups.first?.backgroundWids ?? []), [70291, 70288, 70220],
                 "\(world): the old active must be background, not a 2nd tile")
         }
     }
@@ -1323,6 +1323,17 @@ final class RealWorldScenariosTests: XCTestCase {
         let group: [CGWindowID] = [30170, 30162, 30163, 30168]
         let visible = Self.terminalFullscreenActive.tabWindow(tabbedSiblingWids: group)
         let background = Self.terminalFullscreenBackgroundTabs.map { $0.tabWindow(isTabbed: true, tabbedSiblingWids: group) }
+        XCTAssertEqual(TabGroupResolver.membersThatLeftGroup(visible: visible, members: [visible] + background), [])
+    }
+
+    func testAWindowedTabOnAnOldSpaceHasNotLeftItsFullscreenGroup() {
+        // The background tabs of a fullscreen window stay windowed, and one can still wear the Space the window had
+        // before. Only a member that is fullscreen itself, on another Space, is a window of its own.
+        let group: [CGWindowID] = [30170, 30162, 30163, 30168]
+        let visible = Self.terminalFullscreenActive.tabWindow(tabbedSiblingWids: group)
+        let background = Self.terminalFullscreenBackgroundTabs.map {
+            $0.tabWindow(isTabbed: true, tabbedSiblingWids: group).lent(1)
+        }
         XCTAssertEqual(TabGroupResolver.membersThatLeftGroup(visible: visible, members: [visible] + background), [])
     }
 

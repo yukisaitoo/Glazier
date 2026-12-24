@@ -771,6 +771,54 @@ final class TestReducerRunnerTests: XCTestCase {
         XCTAssertTrue(harness.trace.contains { $0.contains("standalone split confirmed #20") })
     }
 
+    /// Dragging the selected Finder tab out leaves two windows on screen on one Space, and the dragged one reads
+    /// standalone. Two settled, distinct frames tell it from a tab switch, so it gets its own tile.
+    ///
+    /// The second state is a real one, captured live. A tab displaced before it was dragged out is recorded standalone
+    /// already, so the read is no group to standalone edge. And it may still wear a lent Space, because every pass
+    /// that keeps a group coherent lends one, while CGS places the window on a Space in its own right.
+    func testATabTornIntoItsOwnWindowLeavesTheGroupOnceItsFrameSettles() {
+        for wasRecordedStandalone in [false, true] {
+            var initial = activeTabTornIntoWindowState()
+            if wasRecordedStandalone, let i = initial.windowIndex(20) {
+                initial.windows[i].tabGroupObservation = .standalone
+                initial.windows[i].spaceIsBorrowed = true
+            }
+            let harness = TestReducerRunner(initial: initial)
+            harness.run([.input(.titleAndTabsRead(wid: 20, tabGroup: .standalone, reconcileTabs: true, changedSoFar: false))])
+            for attempt in 0...1 {
+                XCTAssertEqual(harness.pendingTimers, [.scheduleStandaloneTabCheck(wid: 20, siblingWid: 21, attempt: attempt)],
+                               "recorded before: \(wasRecordedStandalone)")
+                harness.run([.input(.standaloneTabCheck(wid: 20, siblingWid: 21, attempt: attempt))])
+            }
+            XCTAssertEqual(harness.pendingTimers, [])
+            XCTAssertEqual(harness.violations, [], "convergence: \(harness.trace)")
+            XCTAssertNil(harness.state.groups.groupId(of: 20), "the torn-out window needs its own tile")
+            XCTAssertEqual(harness.state.groups.siblingWids(of: 21)?.sorted(), [21, 22])
+            XCTAssertEqual(harness.state.window(20)?.tabCount, 0)
+        }
+    }
+
+    /// Two Finder windows at one frame share the tab title "lwouis", captured at launch. Every window is newly tracked
+    /// then and none was created, so the tab bar of the first must not claim the second.
+    func testAWindowFoundAtLaunchDoesNotClaimAnotherWindowAtItsFrame() {
+        func finderWindow(_ wid: CGWindowID, _ title: String) -> TrackedWindow {
+            window(wid, title: title, size: CGSize(width: 920, height: 436), position: CGPoint(x: 220, y: 176), spaceIds: [3])
+        }
+        for wasCreated in [false, true] {
+            let harness = TestReducerRunner(initial: state(windows: [finderWindow(73977, "lwouis")]))
+            if wasCreated { harness.run([.input(.windowCreated(wid: 73888, now: 10, inSpaceTransition: false))]) }
+            harness.run([
+                .track(finderWindow(73888, "Applications")),
+                .input(.discoveryLanded(wid: 73888, accepted: true, newlyTracked: true, adoptedAsInactiveTab: false,
+                                        queriedSpaceIds: [3], isOrderedIn: true, tabTitles: ["lwouis", "Applications"],
+                                        tabGroupToken: nil)),
+            ])
+            XCTAssertEqual(harness.state.groups.siblingWids(of: 73977) != nil, wasCreated,
+                           "a new tab does claim the one it replaced")
+        }
+    }
+
     /// An INACTIVE tab answers standalone on every read and must never arm the split: it is ordered out,
     /// which is the physical fact that separates it from a window that escaped its group.
     func testStandaloneAnswerFromAnOrderedOutTabArmsNothing() {
@@ -1363,9 +1411,8 @@ final class TestReducerRunnerTests: XCTestCase {
         XCTAssertEqual(harness.state.groups.siblingWids(of: 900)?.sorted(), [100, 101, 102, 900])
         // Asserted on the trace, not just the settled state: a later geometry pass re-forms the full group
         // whenever the evicted tab shares the frame, so the settled state alone would not show the eviction.
-        XCTAssertFalse(harness.trace.contains {
-            $0.contains("group form") && $0.contains("reason=mintedTabSwitch") && !$0.contains("102")
-        }, "the handover re-formed the group as an exact set and dropped #102, which the AXTabGroup titles "
+        let formed = harness.trace.filter { $0.contains("group form") && $0.contains("reason=mintedTabSwitch") }
+        XCTAssertTrue(formed.allSatisfy { $0.contains("102") }, "the handover re-formed the group as an exact set and dropped #102, which the AXTabGroup titles "
             + "had just put in it: \(harness.trace)")
     }
 

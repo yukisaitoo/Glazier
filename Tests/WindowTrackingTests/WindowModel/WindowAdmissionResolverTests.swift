@@ -174,6 +174,35 @@ final class WindowAdmissionResolverTests: XCTestCase {
             .destination(.conventionalWindow))
     }
 
+    /// Above the ordinary level only `kAXMain` vouches, whatever the subrole. The first is ChatGPT's dictation strip as
+    /// it arrives (measured): nothing in the answer says HUD, only where the app put it does.
+    func testAFloatingSurfaceThatIsNotMainIsNoDestinationWhateverItsSubrole() {
+        let strip = physical(width: 720, height: 84, level: 3)
+        for (surface, meaning) in [(strip, semantic(title: "ChatGPT", subrole: kAXDialogSubrole)),
+                                   (physical(level: 3), semantic()),
+                                   (physical(level: 3), semantic(subrole: kAXUnknownSubrole)),
+                                   (physical(level: 3), semantic(subrole: kAXUnknownSubrole, isMain: nil))] {
+            XCTAssertEqual(WindowAdmissionResolver.resolve(surface, meaning), .reject(.unplaceableSurface), "\(meaning)")
+        }
+    }
+
+    /// Little Arc's window reports `AXSystemDialog`. Neither being main nor attention overrules the subrole.
+    func testAnAuxiliarySubroleIsRejectedWhateverElseSpeaksForIt() {
+        for subrole in [kAXFloatingWindowSubrole, kAXSystemDialogSubrole] {
+            for isMain in [false, true] {
+                for evidence: AdmissionEvidence in [.discovery, .attention] {
+                    XCTAssertEqual(WindowAdmissionResolver.resolve(physical(), semantic(subrole: subrole, isMain: isMain),
+                        evidence: evidence), .reject(.auxiliarySurface), "\(subrole) main \(isMain) \(evidence)")
+                }
+            }
+        }
+    }
+
+    func testAnUntitledCustomRootRemainsLatent() {
+        XCTAssertEqual(WindowAdmissionResolver.resolve(physical(), semantic(title: nil, subrole: kAXUnknownSubrole)),
+            .latent(.unsupportedSemantics))
+    }
+
     /// ChatGPT's dictation strip once accessibility describes it, which is how it actually arrives: wid at
     /// level 3, 720x84 at the bottom of the screen, `AXWindow`/`AXDialog`, titled "ChatGPT", `AXMain` false
     /// (measured). Nothing in that answer says HUD; only where the app put it does.

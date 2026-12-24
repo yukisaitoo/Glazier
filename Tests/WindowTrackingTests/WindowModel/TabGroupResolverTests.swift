@@ -220,7 +220,8 @@ final class TabGroupResolverTests: XCTestCase {
     }
 
     func testSizelessExcluded() {
-        let visible = tw(wid: 1, spaceIds: [1])
+        // Two windows of unknown size do not share a size. The tab count would confirm them.
+        let visible = tw(wid: 1, size: nil, spaceIds: [1], tabCount: 2)
         let sizeless = tw(wid: 2, size: nil, spaceIds: [])
         XCTAssertEqual(TabGroupResolver.geometryGroups([visible, sizeless]), [])
     }
@@ -341,11 +342,10 @@ final class TabGroupResolverTests: XCTestCase {
     }
 
     func testOnScreenWindowNeverClaimedAsTab() {
-        // An on-Space, non-tabbed window is by definition NOT an inactive tab — even with a matching title
-        // and close position (Finder cmd-N: new window, same name, cascaded ~28px). Claimed to fill a title
-        // whose real tab has no window, the new window would vanish from the switcher.
+        // An on-Space, non-tabbed window is by definition NOT an inactive tab, even with a matching title at the
+        // same frame. Claimed to fill a title whose real tab has no window, it would vanish from the switcher.
         let active = tw(wid: 1, title: "lwouis")
-        let newWindow = tw(wid: 2, position: CGPoint(x: 128, y: 128), spaceIds: [1], title: "lwouis")
+        let newWindow = tw(wid: 2, spaceIds: [1], title: "lwouis")
         let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["lwouis", "lwouis"],
             sameAppWindows: [active, newWindow])
         XCTAssertEqual(m, SiblingMatch(siblingWids: [1], matchedWids: [], untrackedTitles: ["lwouis"], toUntabWids: []))
@@ -965,6 +965,32 @@ final class TabGroupResolverTests: XCTestCase {
         let other = tw(wid: 74820, spaceIds: [3628], isTabbed: true, tabbedSiblingWids: [74626, 74820], lastFocusOrder: 3)
         XCTAssertEqual(TabGroupResolver.groupRepresentative([other, focused]), 74626,
                        "the window the user just focused is the group's active tab")
+    }
+
+    // MARK: - isShownElsewhere
+
+    func testOnlyAWindowOnScreenAtAnotherFrameIsShownElsewhere() {
+        let visible = tw(wid: 1, isOrderedIn: true)
+        let elsewhere = CGPoint(x: 500, y: 500)
+        func isElsewhere(_ member: TabWindow, than visible: TabWindow? = nil) -> Bool {
+            TabGroupResolver.isShownElsewhere(member, than: visible ?? tw(wid: 1, isOrderedIn: true))
+        }
+        XCTAssertTrue(isElsewhere(tw(wid: 2, position: elsewhere, isOrderedIn: true)))
+        XCTAssertFalse(isElsewhere(tw(wid: 2, isOrderedIn: true)), "same frame")
+        XCTAssertFalse(isElsewhere(tw(wid: 2, position: elsewhere)), "ordered out")
+        XCTAssertFalse(isElsewhere(tw(wid: 2, position: elsewhere, spaceIds: [], isOrderedIn: true)), "on no Space")
+        var lent = tw(wid: 2, position: elsewhere, isOrderedIn: true)
+        lent.spaceIsBorrowed = true
+        XCTAssertFalse(isElsewhere(lent), "the Space is lent")
+        // Frames say nothing in full screen, nor while one is unknown.
+        XCTAssertFalse(isElsewhere(tw(wid: 2, position: elsewhere, isFullscreen: true, isOrderedIn: true)))
+        var fullscreen = visible
+        fullscreen.isFullscreen = true
+        XCTAssertFalse(isElsewhere(tw(wid: 2, position: elsewhere, isOrderedIn: true), than: fullscreen))
+        XCTAssertFalse(isElsewhere(tw(wid: 2, position: nil, isOrderedIn: true)))
+        var unplaced = visible
+        unplaced.position = nil
+        XCTAssertFalse(isElsewhere(tw(wid: 2, position: elsewhere, isOrderedIn: true), than: unplaced))
     }
 
     // MARK: - A2. geometryGroups: Split View (two real windows sharing ONE fullscreen Space)
