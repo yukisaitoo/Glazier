@@ -63,7 +63,7 @@ Accessibility lists the transparent kind as an ordinary window.
 - **All windows macOS has a record of.** One that is missing there is gone, whatever else says otherwise.
 - **All visible windows.** This list can only clear a window, never condemn one. The on-screen bit is kept from events, and a window whose Space becomes current again need not send any. Without the list, a full screen window lost its tile when the switcher was opened right after going back to its Space.
 
-The order of the questions is in `PhantomWindowDetector`. The verdict of the full check is kept (the latch) until something better is known: the window comes on screen, gets focus, or is on a Space again. A verdict from Spaces alone is worked out on every read and never kept, so it goes the moment the Spaces are right.
+The order of the questions is in `PhantomWindowDetector`. The verdict of the full check is kept (the latch) until something better is known: the window comes on screen, gets focus, or is on a Space again after having been on none. That it has a Space is no reason: a hidden Electron window keeps its own. A verdict from Spaces alone is worked out on every read and never kept, so it goes the moment the Spaces are right.
 
 - **Being focused proves a window real,** and clears the latch at once. The full check runs only when the switcher opens, and its answer lands after the panel is up. Without this, the window just focused could be missing.
 - **A transparent window on screen is looked at again,** up to four times. That is how a window looks while it fades: Finder fades the window a tab is dragged out of, and no event says when the fade is over.

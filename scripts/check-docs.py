@@ -40,7 +40,7 @@ def headings(path):
 
 def find_doc(name, source):
     """A doc is named by its path in the repo, in docs, or beside the file that names it."""
-    for folder in (ROOT, ROOT / "docs", ROOT / "docs/research", ROOT / "docs/research/window-tracking", ROOT / "docs/window-tracking", source.parent):
+    for folder in (ROOT, ROOT / "docs", ROOT / "docs/research", ROOT / "docs/window-tracking", source.parent):
         if (folder / name).is_file():
             return folder / name
     return None
@@ -54,7 +54,7 @@ def problems(path, tests):
     for name, title in DOC_REFERENCE.findall(flat):
         doc = find_doc(name, path)
         if doc is None:
-            if path.suffix == ".md" and OF_A_SOURCE_APP.search(name):
+            if where.is_relative_to("docs/research") and OF_A_SOURCE_APP.search(name):
                 continue
             yield f"{where}: no doc {name}"
         elif title and plain(title) not in headings(doc):

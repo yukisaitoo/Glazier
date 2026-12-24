@@ -104,3 +104,33 @@ When a click activates a window, AppKit posts an event of type 13 that carries t
 
 - **Checked:** `UNVERIFIED (read in source)`: AltTab. The read past the end is from its commit `782f1fe2`, which cites issue 123 of `karinushka/paneru`.
 - **Used by:** `WindowFocusEvent`. `WindowFocusEventTests` holds the layout.
+
+## Which AppKit calls may be made off the main thread
+
+**Only on the main thread:** everything that descends from `NSResponder` (`NSWindow`, `NSView`, `NSApplication`) or `NSCell`, and `NSTextInputContext`. Each breaks in its own way:
+
+- Setting a text field's string from another thread locks up both. AppKit's own lock for text and the main thread's drawing wait for each other.
+- `makeFirstResponder` raises an exception.
+- `orderOut` ends the process.
+
+**Allowed elsewhere:** `NSRunningApplication`, whose header promises it, and `NSWorkspace.runningApplications`. So reading an app's icon belongs off the main thread. Moving it back would be the mistake.
+
+What some of them cost, in milliseconds:
+
+| Call | Time |
+| --- | --- |
+| `NSWorkspace.frontmostApplication` | 0.6 |
+| `NSWorkspace.runningApplications` | 0.1 |
+| `NSRunningApplication(processIdentifier:)` | 0.1 |
+| The first `bundleURL`, `isHidden` and `icon` of an app | 56 |
+| `activate(options:)` | 8.5 |
+| `makeFirstResponder(nil)` while a text field has the keyboard | 63 |
+| `makeKeyAndOrderFront` of the switcher's panel | 14 the first time, then 7 |
+| `orderOut` of it | 3 to 9 |
+| `CGEvent.tapEnable` | under 1, and up to 8 while the panel closes |
+| `CGWindowListCopyWindowInfo` | 0.25 |
+
+The first opening of a switcher after a launch cost about 60 ms more than later ones. Laying out its tiles in advance did not help.
+
+- **Checked:** AltTab, macOS 26.6.2, 2026-09-02, with a small program for each call, and by timing single statements in its own switcher. Glazier's switcher has not been timed this way.
+- **Used by:** `DesktopModel`, `Switcher`. What follows from it is in `docs/research/main-thread.md`.

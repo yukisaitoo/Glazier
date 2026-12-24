@@ -4,6 +4,8 @@ Most faults in window tracking are races. A tab goes away 5 ms before its succes
 
 So the tests also have a make-believe Mac. It knows the truth: which windows are real, which tabs they have, which tab is in front. It turns "the user opens a tab" into the events macOS would send, in several orders, and feeds them to the real reducer. Then it checks what must always hold: **as many tiles as windows, and no tile ever vanishes or doubles.**
 
+The words hold, borrowed Space, mint and handover are explained in docs/window-tracking/README.md "Words".
+
 ## The parts
 
 | Type in `Tests/WindowTrackingTests/WindowModel` | Does |
