@@ -374,6 +374,8 @@ struct TrackedWindowState: Equatable {
         /// Drops what is remembered for a window that left the model. `offScreen` and `orderedInUntracked` stay:
         /// they mirror the WindowServer's own state, which outlives our record of the window.
         mutating func dropRemovedWindow(_ wid: CGWindowID) {
+            // Only the name: the time says that something was created lately, which the hold decisions read by itself.
+            if lastWindowCreatedWid == wid { lastWindowCreatedWid = nil }
             recentlyCreated.remove(wid)
             pendingSpaceRemoval.removeValue(forKey: wid)
             pendingFocusPromotion.removeValue(forKey: wid)
@@ -526,6 +528,8 @@ struct TrackedWindowState: Equatable {
     struct RetiredSurface {
         let wid: CGWindowID
         let focusedAt: TimeInterval
+        /// Its place in the focus order, which is all a window never focused has (`focusedAt` 0).
+        let focusRank: Int
         let creationOrder: Int
         let groupMembers: [CGWindowID]
         let groupRepresentative: CGWindowID?
@@ -540,6 +544,7 @@ struct TrackedWindowState: Equatable {
         guard let i = windowIndex(newWid) else { return (false, []) }
         windows[i].focusedAt = retired.focusedAt
         windows[i].creationOrder = retired.creationOrder
+        if retired.focusedAt == 0 { move(i, toFocusRank: min(retired.focusRank, windows.count - 1)) }
         let restoresFocus = mayRestoreFocus
             && !windows.contains { $0.wid != newWid && $0.focusedAt > retired.focusedAt }
         _ = recomputeFocusRanks(preferring: restoresFocus ? newWid : nil)
@@ -547,6 +552,12 @@ struct TrackedWindowState: Equatable {
         guard members.count > 1 else { return (restoresFocus, []) }
         let shown = retired.groupRepresentative.flatMap { members.contains($0) ? $0 : nil } ?? newWid
         return (restoresFocus, formGroup(members, representative: shown, reason: "surfaceReplacement").logs)
+    }
+
+    private mutating func move(_ index: Int, toFocusRank rank: Int) {
+        let old = windows[index].lastFocusOrder
+        for i in windows.indices where windows[i].lastFocusOrder >= rank && windows[i].lastFocusOrder < old { windows[i].lastFocusOrder += 1 }
+        windows[index].lastFocusOrder = min(rank, old)
     }
 
     /// Record that the OS brought `wid` forward at time `at`, then re-derive the ranks. Usually `at` is the
@@ -669,7 +680,8 @@ struct TrackedWindowState: Equatable {
 
     /// Apply one 1325/1326 delta: mutate `spaceIds` directly
     /// from the payload, with no CGS re-query. A 1325 is genuine
-    /// CGS evidence, so it replaces a borrowed membership and clears the marker; a 1326 on a borrowed window is
+    /// CGS evidence, so it replaces a borrowed membership and clears the marker, and replaces the current Space a
+    /// new window is assumed to be on until something answers; a 1326 on a borrowed window is
     /// a no-op, because the lent Space was never in its genuine membership. A latch taken while the window was
     /// briefly Space-less is dropped once membership recovers. Returns whether the membership or its provenance
     /// changed (a borrowed Space replaced by the same Space reported genuinely counts, since the kernels read the
@@ -684,6 +696,7 @@ struct TrackedWindowState: Equatable {
         // § "A borrowed membership is never merged with an event".
         var ids = windows[i].spaceIsBorrowed ? [] : windows[i].spaceIds
         if added {
+            if windows[i].spaceMembershipObservation != .known(ids), !ids.contains(spaceId) { ids = [] }
             guard !ids.contains(spaceId) else { return (false, false) }
             ids.append(spaceId)
         } else {

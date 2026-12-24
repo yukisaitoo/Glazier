@@ -431,6 +431,13 @@ final class TestScenarioSimulatorTests: XCTestCase {
         XCTAssertEqual(sim.runner.state.held, [])
     }
 
+    /// A new tab that supersedes a minted one before its discovery ends the hold the minted one left.
+    func testANewTabReleasesTheHoldOfTheMintItSuperseded() {
+        let sim = TestScenarioSimulator(reusesTabWindows: false)
+        sim.run([.newWindow(pid: 1), .openTab(window: 0), .switchTab(window: 0, tab: 0), .openTab(window: 0), .show])
+        XCTAssertEqual(sim.runner.state.held, [])
+    }
+
     /// The grouping and phantom rules read these facts, so a switch that left them stale would test the rules
     /// against a desktop the app never sees.
     func testAReusedSwitchLeavesTheActiveTabOnScreenAtItsWindowsFrame() throws {

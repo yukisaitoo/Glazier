@@ -380,6 +380,58 @@ final class TestReducerRunnerTests: XCTestCase {
         XCTAssertEqual(harness.state.window(75934)?.spaceIds, [4594])
     }
 
+    /// Two windows of one app fill the screen. A new tab opens in one of them, and its discovery takes longer than the
+    /// first look at the hold. The other window is at the same frame and is not the replacement.
+    func testASameFrameNeighbourDoesNotEndTheHoldWhileTheNewTabIsStillComing() {
+        let size = CGSize(width: 1440, height: 900)
+        var s = TrackedWindowState()
+        finderApp(&s)
+        s.windows = [win(1, size: size, spaceIds: [1], focus: 0), win(2, size: size, spaceIds: [1], focus: 1)]
+        for i in s.windows.indices { s.windows[i].isOrderedIn = true }
+        s.visibleSpaces = [1]
+        let harness = TestReducerRunner(initial: s)
+        harness.run([
+            .input(.windowCreated(wid: 3, now: 10, inSpaceTransition: false)),
+            .input(.spaceMembershipChanged(wid: 3, spaceId: 1, added: true, now: 10.01, inSpaceTransition: false)),
+            .input(.windowOrderedOut(wid: 1, inSpaceTransition: false)),
+            .input(.spaceMembershipChanged(wid: 1, spaceId: 1, added: false, now: 10.02, inSpaceTransition: false)),
+            .input(.holdReleaseCheck(wid: 1, attempt: 0)),
+        ])
+        XCTAssertTrue(harness.state.held.contains(1), "\(harness.trace)")
+        XCTAssertFalse(harness.state.isPhantom(harness.state.window(1)!))
+        harness.run([
+            .track(win(3, size: size, spaceIds: [1])),
+            .input(.discoveryLanded(wid: 3, accepted: true, newlyTracked: true, adoptedAsInactiveTab: false,
+                                    queriedSpaceIds: [1], isOrderedIn: true, tabTitles: ["lwouis", "lwouis"], tabGroupToken: 7)),
+            .input(.holdReleaseCheck(wid: 1, attempt: 1)),
+        ])
+        XCTAssertEqual(harness.state.held, [])
+        XCTAssertEqual(harness.state.groups.siblingWids(of: 3).map(Set.init), [1, 3])
+    }
+
+    /// The user clicks a background tab while it is being adopted. The join says that it is the active tab now.
+    func testABackgroundTabClickedWhileItIsAdoptedIsOnItsSpace() {
+        let size = CGSize(width: 900, height: 600)
+        let join = TestReducerRunner.Step.input(.spaceMembershipChanged(wid: 2, spaceId: 1, added: true, now: 10,
+                                                                        inSpaceTransition: false))
+        let leave = TestReducerRunner.Step.input(.spaceMembershipChanged(wid: 2, spaceId: 1, added: false, now: 10.1,
+                                                                         inSpaceTransition: false))
+        for (steps, spaces) in [([join], [UInt64(1)]), ([join, leave], [])] {
+            var s = TrackedWindowState()
+            finderApp(&s)
+            s.windows = [win(5, size: size, position: CGPoint(x: 400, y: 300), spaceIds: [1])]
+            s.visibleSpaces = [1]
+            let harness = TestReducerRunner(initial: s)
+            harness.run(steps + [
+                .track(win(2, size: size, spaceIds: [])),
+                .input(.discoveryLanded(wid: 2, accepted: true, newlyTracked: true, adoptedAsInactiveTab: true,
+                                        queriedSpaceIds: [], isOrderedIn: false, tabTitles: nil, tabGroupToken: nil)),
+            ])
+            XCTAssertEqual(harness.state.window(2)?.spaceIds, spaces)
+            XCTAssertEqual(harness.state.window(2)?.isOrderedIn, !spaces.isEmpty)
+        }
+    }
+
     /// Adopting an inactive tab never wipes the fullscreen active's Space. The scan starts while the window is still
     /// windowed, and its answer lands after the window has gone fullscreen, for a tab at the fullscreen frame.
     /// Announced to geometry as `newlyDiscovered`, the contract for "the brand-new ACTIVE tab that just took over",

@@ -378,6 +378,8 @@ struct TestInteractionModel {
         let space = world[wi].space
         let wid = newWid()
         let identity = world[wi].identity
+        // The tabs that earlier minted switches left held are covered by this one's discovery too.
+        let displaced = (pendingHoldReleaseWids.removeValue(forKey: identity) ?? []) + [oldWid]
         // The tab bar appears with the SECOND tab, growing the window. The existing tab keeps its own stored
         // frame (it is about to be background, and background tabs get no geometry event), so the pair now
         // disagrees on size — see `tabBarResizesWindow`.
@@ -408,9 +410,9 @@ struct TestInteractionModel {
                         .input(.discoveryLanded(wid: wid, accepted: true, newlyTracked: true,
                             adoptedAsInactiveTab: false, queriedSpaceIds: [space],
                             isOrderedIn: true, tabTitles: world[wi].tabs.map { $0.title },
-                            tabGroupToken: tabGroupToken(world[wi]))),
+                            tabGroupToken: tabGroupToken(world[wi])))]
                         // the replacement landed, so the hold on the tab it displaced ends
-                        .input(.holdReleaseCheck(wid: oldWid, attempt: 0))]]
+                        + displaced.map { .input(.holdReleaseCheck(wid: $0, attempt: 0)) }]
         return e
     }
 

@@ -34,7 +34,7 @@ struct TrackedWindowStateTests {
     }
 
     private static func retired(members: [CGWindowID] = [1], shown: CGWindowID? = nil) -> TrackedWindowState.RetiredSurface {
-        .init(wid: 1, focusedAt: 10, creationOrder: 4, groupMembers: members, groupRepresentative: shown)
+        .init(wid: 1, focusedAt: 10, focusRank: 0, creationOrder: 4, groupMembers: members, groupRepresentative: shown)
     }
 
     private static func window(_ wid: CGWindowID, _ pid: pid_t = app, order: Int, focusedAt: Double) -> TrackedWindow {
@@ -96,5 +96,35 @@ struct TrackedWindowStateTests {
         var alone = Self.afterReplacement(others: [])
         _ = alone.inheritRetiredSurface(9, from: Self.retired(members: [1, 3], shown: 1), mayRestoreFocus: false)
         #expect(alone.groups.groupId(of: 9) == nil)
+    }
+
+    /// Before the first focus the order is a guess from the stacking of windows, and lives in the rank alone.
+    @Test func aReplacedWindowThatWasNeverFocusedKeepsItsPlaceInTheGuessedOrder() {
+        var state = Self.afterReplacement(others: [
+            Self.window(2, otherApp, order: 0, focusedAt: 0), Self.window(3, otherApp, order: 1, focusedAt: 0)
+        ])
+        let retired = TrackedWindowState.RetiredSurface(
+            wid: 1, focusedAt: 0, focusRank: 1, creationOrder: 4, groupMembers: [1], groupRepresentative: nil)
+        _ = state.inheritRetiredSurface(9, from: retired, mayRestoreFocus: false)
+        #expect(state.windows.sorted { $0.lastFocusOrder < $1.lastFocusOrder }.map(\.wid) == [2, 9, 3])
+    }
+
+    /// A new window is assumed to be on the current Space until something answers.
+    @Test func aSpaceEventReplacesAnAssumedSpaceAndAddsToAKnownOne() {
+        var state = TrackedWindowState()
+        state.windows = [trackedWindow(1, 7, order: 0, spaceIds: [1]), trackedWindow(2, 7, order: 1, spaceIds: [1])]
+        state.windows[1].spaceMembershipObservation = .known([1])
+        for wid: CGWindowID in [1, 2] { _ = state.applySpaceMembershipDelta(wid, spaceId: 5, added: true) }
+        #expect(state.window(1)?.spaceIds == [5])
+        #expect(state.window(2)?.spaceIds == [1, 5])
+    }
+
+    @Test func aDestroyedWindowCanNoLongerBeTheSuccessorOfATab() {
+        var carried = TrackedWindowState.Carried()
+        (carried.lastWindowCreatedWid, carried.lastWindowCreatedAt) = (4, 10)
+        carried.dropRemovedWindow(5)
+        #expect(carried.lastWindowCreatedWid == 4)
+        carried.dropRemovedWindow(4)
+        #expect(carried.lastWindowCreatedWid == nil && carried.lastWindowCreatedAt == 10)
     }
 }

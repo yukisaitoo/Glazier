@@ -363,6 +363,22 @@ final class TabGroupResolverTests: XCTestCase {
         XCTAssertEqual(m, SiblingMatch(siblingWids: [1], matchedWids: [], untrackedTitles: ["lwouis"], toUntabWids: []))
     }
 
+    func testATabReplacedInAStackedWindowIsNotClaimedByTitle() {
+        // Two windows stacked at one frame with the same titles. Tab 2 has just been replaced by tab 3 in the other
+        // window, so the title names it and it is not this window's.
+        let active = tw(wid: 1, title: "~", isOrderedIn: true)
+        var backgrounded = tw(wid: 2, spaceIds: [], title: "~")
+        backgrounded.replacedByWid = 3
+        var successor = tw(wid: 3, title: "~", isOrderedIn: true)
+        let read = { TabGroupResolver.matchSiblings(active: active, axTitles: ["~", "~"],
+                                                    sameAppWindows: [active, backgrounded, successor]).matchedWids }
+        XCTAssertEqual(read(), [])
+        // A successor that is itself a background tab by now says nothing about whose tab 2 is.
+        successor.isTabbed = true
+        successor.spaceIds = []
+        XCTAssertTrue(read().contains(2))
+    }
+
     func testUntrackedTitleReported() {
         let active = tw(wid: 1, title: "git")
         let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["git", "lwouis"],

@@ -272,4 +272,24 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
                                                      inSpaceTransition: false))
         }, false)
     }
+
+    /// A tab of a quick run of new ones left its Space before attention admitted it. Its landing still names that Space.
+    func testABackgroundTabAdmittedOnAttentionDoesNotGetBackTheSpaceItLeft() {
+        func landing(rejoins: Bool) -> TrackedWindow? {
+            var state = TrackedWindowState()
+            state.visibleSpaces = [1]
+            reduce(&state, 1, .spaceMembershipChanged(wid: Self.incoming, spaceId: 1, added: true, now: 1, inSpaceTransition: false))
+            reduce(&state, 1.1, .spaceMembershipChanged(wid: Self.incoming, spaceId: 1, added: false, now: 1.1,
+                                                        inSpaceTransition: false))
+            state.windows = [trackedWindow(Self.incoming, Self.finderPid, order: 0, spaceIds: [])]
+            if rejoins {
+                reduce(&state, 1.2, .spaceMembershipChanged(wid: Self.incoming, spaceId: 1, added: true, now: 1.2,
+                                                            inSpaceTransition: false))
+            }
+            landed(&state, 1.5)
+            return state.window(Self.incoming)
+        }
+        XCTAssertEqual(landing(rejoins: false)?.spaceIds, [])
+        XCTAssertEqual(landing(rejoins: true)?.spaceIds, [1])
+    }
 }

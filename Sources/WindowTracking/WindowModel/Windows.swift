@@ -281,6 +281,7 @@ class Windows {
         let members = TabGroups.siblingWids(of: wid) ?? [wid]
         let representative = TabGroups.groupId(of: wid).flatMap { TabGroups.representativeByGroup[$0] }
         let surface = TrackedWindowState.RetiredSurface(wid: wid, focusedAt: window.focusedAt,
+            focusRank: window.lastFocusOrder,
             creationOrder: window.creationOrder, groupMembers: members, groupRepresentative: representative)
         surfaceRetirements.append(SurfaceRetirement(surface: surface, pid: window.application.pid, element: element,
             expiresAt: now + surfaceRetirementLifetime, thumbnail: window.thumbnail, capturedArea: window.capturedArea,

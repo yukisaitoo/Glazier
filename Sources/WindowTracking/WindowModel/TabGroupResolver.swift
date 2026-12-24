@@ -522,6 +522,15 @@ enum TabGroupResolver {
         return members.contains { $0.wid == successor }
     }
 
+    /// The same handover on the title path, for windows stacked at one frame with the same titles. The successor counts
+    /// only while it is the tab its window shows: `replacedByWid` stays until the tab joins a Space again, so after
+    /// a further switch it can name another background tab of the active's own window. A link to the active outranks it.
+    private static func wasReplacedInAnotherWindow(_ candidate: TabWindow, _ active: TabWindow, _ windows: [TabWindow]) -> Bool {
+        guard let successor = candidate.replacedByWid, successor != active.wid,
+              candidate.tabbedSiblingWids?.contains(active.wid) != true else { return false }
+        return windows.contains { $0.wid == successor && !$0.isTabbed && hasGenuineSpace($0) }
+    }
+
     /// Another un-tabbed member genuinely settled on a different Space than the visible: a second window at
     /// the same frame, which a cluster cannot tell apart from the visible's by geometry.
     private static func hasTwinOnAnotherSpace(_ visible: TabWindow, among members: [TabWindow]) -> Bool {
@@ -669,6 +678,7 @@ enum TabGroupResolver {
                     // same `lastLeftSpaceId` history the geometry path reads in `settledOnAnotherWindowsSpace`.
                     && !belongsToAWindowOnAnotherSpace(s, activeOn: active)
                     && !belongsToAnotherVisibleGroup(s, active, sameAppWindows)
+                    && !wasReplacedInAnotherWindow(s, active, sameAppWindows)
                     && (positionsCompatible(active, s) || zeroSizedMergeWids.contains(s.wid))
                     && !(twinElsewhere && s.tabbedSiblingWids == nil && ambiguousTitles.contains(title))
             }
@@ -986,7 +996,7 @@ enum TabGroupResolver {
 
     /// Can this window be drawn as a tile? A window with no size, or a degenerate one, has no thumbnail to
     /// show, and the OS genuinely publishes a new tab at 0×0 before sizing it.
-    private static func isPresentable(_ window: TabWindow) -> Bool {
+    static func isPresentable(_ window: TabWindow) -> Bool {
         guard let size = window.size else { return false }
         return size.width > 0 && size.height > 0
     }

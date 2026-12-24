@@ -962,13 +962,14 @@ enum WindowEventReducer {
     /// `.unavailable`, a close the app confirms is read as out of the query's scope and the window is kept
     /// until the WindowServer retires its surface, which a macOS 26 Finder delays past 30s
     /// (`testAWindowAdmittedOnAttentionLearnsItsSpaceWhenDiscoveryLands`).
+    /// `hasLeft`: the window left the Space the landing names before attention admitted it, so it is a background tab.
     private static func recordFirstSpaceMembership(_ state: inout TrackedWindowState, wid: CGWindowID, pid: pid_t,
-                                                   spaceMembership: SpaceMembershipObservation,
+                                                   spaceMembership: SpaceMembershipObservation, hasLeft: Bool,
                                                    isOrderedIn: Bool) -> [ReducerEffect] {
         guard let i = state.windowIndex(wid), state.windows[i].spaceMembershipObservation == .unavailable,
-              let queried = spaceMembership.spaceIds else { return [] }
-        state.windows[i].spaceMembershipObservation = spaceMembership
-        guard !queried.isEmpty || !isOrderedIn else { return [] }
+              let queried = hasLeft ? [] : spaceMembership.spaceIds else { return [] }
+        state.windows[i].spaceMembershipObservation = .known(queried)
+        guard !queried.isEmpty || hasLeft || !isOrderedIn else { return [] }
         let r = state.applyWindowSpaces(wid, spaceIds: queried)
         return [.updateScreenId(wid)] + (r.unphantomedRealWindow ? [.removeWindowlessPlaceholder(pid: pid)] : [])
     }
@@ -995,6 +996,12 @@ enum WindowEventReducer {
                                         spaceMembership: SpaceMembershipObservation, isOrderedIn: Bool,
                                         tabGroup: TabGroupObservation) -> [ReducerEffect] {
         if accepted { state.carried.moveDiscoveryAt.removeValue(forKey: wid) }
+        // A background tab the user clicked while it was being adopted: it joined a Space and has not left it since, so
+        // it is the active tab, and neither its stated empty membership nor its old row holds.
+        if newlyTracked, adoptedAsInactiveTab, let joined = state.carried.untrackedJoinedSpace[wid] {
+            return discoveryLanded(&state, wid: wid, accepted: accepted, newlyTracked: true, adoptedAsInactiveTab: false,
+                spaceMembership: .known([joined]), isOrderedIn: true, tabGroup: tabGroup)
+        }
         let queriedSpaceIds = spaceMembership.spaceIds
         let tabTitles = tabGroup.titles
         let tabGroupToken = tabGroup.token
@@ -1100,7 +1107,7 @@ enum WindowEventReducer {
                 into: &effects)
         } else if !adoptedAsInactiveTab {
             effects.append(contentsOf: recordFirstSpaceMembership(&state, wid: wid, pid: window.pid,
-                spaceMembership: spaceMembership, isOrderedIn: isOrderedIn))
+                spaceMembership: spaceMembership, hasLeft: wasRemovedFromSpaceWhileUntracked, isOrderedIn: isOrderedIn))
         }
         // A window created at 0x0 and sized a millisecond later: the resize reached us while the wid was still
         // untracked, and no later event re-reads the frame, so the window kept 0x0 and its capture never
@@ -1669,7 +1676,7 @@ enum WindowEventReducer {
         }
         let sameApp = state.windows.filter { $0.pid == window.pid && $0.wid != nil }
         guard TabGroupResolver.shouldReleaseHold(isTabbed: state.isTabbed(window),
-                hasPresentableReplacement: TabGroupResolver.hasPresentableReplacement(
+                hasPresentableReplacement: !awaitsKnownSuccessor(state, window) && TabGroupResolver.hasPresentableReplacement(
                     for: state.tabWindow(window), among: sameApp.map { state.tabWindow($0) }),
                 attemptsExhausted: attempt >= holdReleaseMaxAttempts) else {
             return [.scheduleHoldReleaseCheck(wid: wid, attempt: attempt + 1)]
@@ -1678,6 +1685,15 @@ enum WindowEventReducer {
         // Claimed by the incoming tab ⇒ already a hidden background tab, nothing to redraw.
         guard !state.isTabbed(window) else { return [] }
         return [.refreshUi(wids: [wid], onlyWhileSwitcherOpen: true)]
+    }
+
+    /// The handover names the tab that took the held one's place, and that tab is not tracked or not drawable yet. A
+    /// window at the same frame is another window then, whatever the frame says (two windows filling the screen:
+    /// `testASameFrameNeighbourDoesNotEndTheHoldWhileTheNewTabIsStillComing`).
+    private static func awaitsKnownSuccessor(_ state: TrackedWindowState, _ held: TrackedWindow) -> Bool {
+        if let wid = held.wid, exactUntrackedSuccessor(of: wid, in: state) != nil { return true }
+        guard let successor = held.replacedByWid.flatMap({ state.window($0) }), !state.isTabbed(successor) else { return false }
+        return !TabGroupResolver.isPresentable(state.tabWindow(successor))
     }
 
     /// A group member that joined a Space is optimistically its group's new active tab (see
