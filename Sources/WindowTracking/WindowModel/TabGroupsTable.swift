@@ -25,12 +25,9 @@ struct TabGroupsTable: Equatable {
     /// must not stand in for AX confirmation on a later geometry pass (`TabWindow.groupFormedByTabCountOnly`).
     private(set) var countOnlyGroups = Set<Int>()
 
-    /// What a mutation did: whether anything changed, which wids left membership, and the log lines to emit,
-    /// in order.
+    /// What a mutation did: whether anything changed, and the log lines to emit, in order.
     struct Mutation {
         var changed = false
-        /// Test-facing: nothing in production reads it; the dissolution tests assert on it.
-        var ungroupedWids = [CGWindowID]()
         var logs = [String]()
     }
 
@@ -116,7 +113,6 @@ struct TabGroupsTable: Equatable {
         var result = Mutation(changed: true)
         groupByWid[wid] = nil
         tokenByWid[wid] = nil
-        result.ungroupedWids.append(wid)
         shrinkAfterDetach(gid, reason: "\(reason) -#\(wid)", repPicker: repPicker, into: &result)
         return result
     }
@@ -137,7 +133,6 @@ struct TabGroupsTable: Equatable {
             for w in remaining {
                 groupByWid[w] = nil
                 tokenByWid[w] = nil
-                result.ungroupedWids.append(w)
             }
             membersByGroup[gid] = nil
             representativeByGroup[gid] = nil
