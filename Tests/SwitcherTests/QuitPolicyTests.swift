@@ -1,5 +1,5 @@
-import XCTest
 @testable import Switcher
+import XCTest
 
 final class QuitPolicyTests: XCTestCase {
     private func action(isForced: Bool = false, isOwnProcess: Bool = false, isFinder: Bool = false,

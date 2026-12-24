@@ -1,11 +1,6 @@
 @testable import Switcher
 import XCTest
 
-/// Pins the switcher's grid arithmetic: where each tile goes, when a row wraps, the two totals the panel is
-/// sized from, and how a short row is centered. Pure numbers in, numbers out — no AppKit, no screen, no
-/// `Appearance`.
-///
-/// Groups: A one row · B wrapping · D tile size · E centering.
 final class TileGridLayoutTests: XCTestCase {
     private let padding = CGFloat(5)
     private let tileHeight = CGFloat(100)
@@ -15,7 +10,7 @@ final class TileGridLayoutTests: XCTestCase {
             widthMax: widthMax, padding: padding))
     }
 
-    // MARK: - A. One row
+    // MARK: - One row
 
     func testTilesAdvanceByTheirOwnWidthPlusPadding() {
         let result = layout([40, 40], widthMax: 100)
@@ -39,7 +34,7 @@ final class TileGridLayoutTests: XCTestCase {
         XCTAssertEqual(result.maxX, 100)
     }
 
-    // MARK: - B. Wrapping
+    // MARK: - Wrapping
 
     func testATileThatWouldCrossTheEdgeStartsANewRow() {
         let result = layout([40, 40, 40], widthMax: 100)
@@ -67,10 +62,9 @@ final class TileGridLayoutTests: XCTestCase {
         XCTAssertEqual(layout([100, 950], widthMax: 1000).maxX, 960)
     }
 
-    // MARK: - D. Tile size
+    // MARK: - Tile size
 
-    /// A taller tile moves row n down by n times the height difference (38pt here, two line heights at the medium
-    /// appearance), and keeps every tile on its row.
+    /// A taller tile moves row n down by n times the height difference (38pt here), and keeps every tile on its row.
     func testATallerTileMovesEveryRowDownByTheDifference() {
         let normal = layout([40, 40, 40], widthMax: 100)
         let inflated = layout([40, 40, 40], widthMax: 100, tileHeight: tileHeight + 38)
@@ -91,7 +85,7 @@ final class TileGridLayoutTests: XCTestCase {
         XCTAssertEqual(layout([45, 45, 45, 45], widthMax: 120).rows, [[0, 1], [2, 3]])
     }
 
-    // MARK: - E. Centering
+    // MARK: - Centering
 
     func testAFullRowIsNotMoved() {
         let offsets = TileGridLayout.centeringOffsets(rowWidths: [[40, 40]], padding: padding, within: 95)

@@ -98,7 +98,7 @@ Use the lowest tier that can prove the claim.
 
 ## What came with the source apps
 
-- **AltTab:** about 1,160 pure tests and a scenario simulator (`TestInteractionModel`, `TestScenarioSimulator`, `RealWorldScenariosTests`) that replays event orderings, including traces captured from a real Mac. None touch the session. The ones for the code Glazier carries are in `Tests/WindowTrackingTests` and `Tests/SwitcherTests/Carried`. Its snapshot mode is the hands-off tool this project replaces with T3.
+- **AltTab:** about 1,160 pure tests and a scenario simulator (`TestInteractionModel`, `TestScenarioSimulator`, `RealWorldScenariosTests`) that replays event orderings, including traces captured from a real Mac. None touch the session. The ones for the code Glazier carries are in `Tests/WindowTrackingTests` and, for the panels' layout, Dock previews and quitting, in `Tests/SwitcherTests`. Its snapshot mode is the hands-off tool this project replaces with T3.
 - **Rectangle:** about 817 tests, but they run inside the app and read real settings and real screens. The maths Glazier has is ported so it takes settings and displays as values, with tests written against that.
 - **ISS:** four small pure suites. What Glazier carries of them is in `Tests/SpaceSwitchCoreTests`.
 
