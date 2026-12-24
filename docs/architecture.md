@@ -4,7 +4,7 @@ Glazier is one menu bar app that does three jobs on one shared model of the desk
 
 ## Modules
 
-All code lives in one Swift package. A module may use the ones below it in this list, never one above. `Package.swift` has the exact dependencies.
+All code lives in one Swift package. Of the app's own modules, each may use the ones below it in this list and none above. `Package.swift` has the exact dependencies.
 
 **The app**
 

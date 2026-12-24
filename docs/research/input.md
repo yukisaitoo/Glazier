@@ -136,7 +136,7 @@ Glazier writes `SyntheticEvent.tag` into the source user data field of every swi
 
 With Accessibility granted, macOS makes a listen-only session tap for keys, and one for the left mouse button and drags, without an entry in the Input Monitoring list. Carbon hotkeys need no permission at all. So setup asks for Accessibility and Screen Recording only. Drag events come about 45 times a second.
 
-- **Checked:** By hand, 27.2.1, 2026-12-17 for keys: `scripts/doctor.sh --key-tap`, which needs the owner's go-ahead, then look at the Input Monitoring list. 2026-12-21 for the mouse, with a probe that is gone: drag to snap working shows the same. Not checked: an app without Accessibility.
+- **Checked:** By hand, 27.2.1, 2026-12-17 for keys: `scripts/doctor.sh --key-tap`, which needs the owner's go-ahead, then look at the Input Monitoring list. 2026-12-21 for the mouse, only that the tap is made and works. Not checked: the list and a prompt for the mouse, and an app without Accessibility.
 - **Used by:** `EventTapService`, `DragSnapper`, `WindowSwitcher`.
 
 ## A mouse event names its window only at the annotated session tap

@@ -6,7 +6,7 @@ The main thread is one budget shared by all three features. Event taps do not ru
 
 A call that changes the first responder, orders a window or resizes one may wait on another process. AltTab measured a text field that gave up first responder freezing the main thread for 3.0 seconds. Keep such calls off the path between a key press and what the user sees.
 
-- **Checked:** Not checked here, `AltTab: AGENTS.md` and `src/main-thread-ipc.md`, which has the measurements and the calls it looked at.
+- **Checked:** Not checked here, `AltTab: AGENTS.md` and `src/main-thread-ipc.md`. What single calls cost is under "Which AppKit calls may be made off the main thread".
 - **Used by:** `SwitcherPresenter`, `SwitcherPanel`.
 
 ## Visible work first, bookkeeping after
@@ -30,12 +30,35 @@ An app that quits with 34 windows sends all 34 notifications within 14 ms. A lis
 - **Checked:** Not checked here, `AltTab: src/util/SchedulingPolicy.swift` (`RepaintCoalescingPolicy`).
 - **Used by:** `SwitcherRefreshPolicy`, which gathers for 50 ms. That figure is Glazier's own and was not part of the measurement.
 
-## Some AppKit types are main-thread only, some are not
+## Which AppKit calls may be made off the main thread
 
-`NSResponder` and `NSCell` subclasses, so every window and view, and `NSTextInputContext` stay on the main thread: AppKit asserts it. `NSWorkspace` and `NSRunningApplication` are documented as safe on any thread, so there is no reason to move them back to main.
+**Only on the main thread:** everything that descends from `NSResponder` (`NSWindow`, `NSView`, `NSApplication`) or `NSCell`, and `NSTextInputContext`. Each breaks in its own way:
 
-- **Checked:** Not checked here, `AltTab: AGENTS.md`.
-- **Used by:** `WindowTracking`.
+- Setting a text field's string from another thread locks up both. AppKit's own lock for text and the main thread's drawing wait for each other.
+- `makeFirstResponder` raises an exception.
+- `orderOut` ends the process.
+
+**Allowed elsewhere:** `NSRunningApplication`, whose header promises it, and `NSWorkspace.runningApplications`. So reading an app's icon belongs off the main thread. Moving it back would be the mistake.
+
+What some of them cost, in milliseconds:
+
+| Call | Time |
+| --- | --- |
+| `NSWorkspace.frontmostApplication` | 0.6 |
+| `NSWorkspace.runningApplications` | 0.1 |
+| `NSRunningApplication(processIdentifier:)` | 0.1 |
+| The first `bundleURL`, `isHidden` and `icon` of an app | 56 |
+| `activate(options:)` | 8.5 |
+| `makeFirstResponder(nil)` while a text field has the keyboard | 63 |
+| `makeKeyAndOrderFront` of the switcher's panel | 14 the first time, then 7 |
+| `orderOut` of it | 3 to 9 |
+| `CGEvent.tapEnable` | under 1, and up to 8 while the panel closes |
+| `CGWindowListCopyWindowInfo` | 0.25 |
+
+The first opening of a switcher after a launch cost about 60 ms more than later ones. Laying out its tiles in advance did not help.
+
+- **Checked:** Not checked here. AltTab measured it on macOS 26.6.2, 2026-09-02, with a small program for each call, and by timing single statements in its own switcher. Glazier's switcher has not been timed this way.
+- **Used by:** `WindowTracking`, `DesktopModel`, `Switcher`.
 
 ## Thread count is a budget too
 

@@ -139,7 +139,7 @@ SwiftUI on macOS draws text at one size whatever `dynamicTypeSize` it is given. 
 
 ## A virtual display
 
-Private CoreGraphics classes (`CGVirtualDisplay` and three beside it, declared in `Sources/VirtualDisplayAPI`) make a display with no hardware behind it, with no permission. The hope was a place for test windows and Spaces that nobody sees. A window can be put there, moved and captured, and the display gets its own list of Spaces and goes away with its process. It is not used all the same, because of the next two entries.
+Private CoreGraphics classes (`CGVirtualDisplay` and three beside it, declared in `Sources/VirtualDisplayAPI`) make a display with no hardware behind it, with no permission. The hope was a place for test windows and Spaces that nobody sees. A window can be put there, moved and captured, and the display gets its own list of Spaces and goes away with its process. It is not used all the same, because of the next two entries. Nor would it make a Space switch a polite check: a second Space there takes a full screen window, and nobody knows whether a switch can be aimed at that display, since it goes to the one the pointer is on.
 
 All of it was seen by hand on 27.2, 2026-12-17, on a MacBook with only its built-in display, with `scripts/probe-virtual-display.sh`. Never run that without the owner's go-ahead.
 
