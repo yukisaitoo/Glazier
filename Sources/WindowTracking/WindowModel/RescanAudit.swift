@@ -9,13 +9,14 @@ enum RescanAudit {
     static var recentInputs = RecentInputs()
     /// Told once each: a fault that stays would be told again at every rescan.
     private static var reported = Set<Fault>()
-    /// The first rescan finds the windows that were open before the app was, and no event was missed.
+    /// The first rescan finds the windows that were open before the app was, and no event was missed. One made behind a
+    /// locked screen finds none, because apps show none there, so it does not count as the first.
     private static var hasLanded = false
 
     /// `rows` are what the window server just answered. `wanted` are the windows not
     /// in the model whose apps are about to be asked for them.
     static func rescanLanded(_ rows: [WsRawWindow], wanted: [CGWindowID]) {
-        defer { hasLanded = true }
+        defer { if !ScreenLockEvents.isScreenLocked { hasLanded = true } }
         guard hasLanded, canJudge else { return }
         let byWid = Dictionary(rows.map { ($0.wid, $0) }) { first, _ in first }
         let suspects = RescanAuditPolicy.differences(held(), rows: byWid)
