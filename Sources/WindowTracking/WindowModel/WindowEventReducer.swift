@@ -500,9 +500,9 @@ enum WindowEventReducer {
     /// The captures run with the switcher closed too:
     /// - `wid`, because a tab can only be captured while it is the active one (docs/window-tracking/captures.md), and
     ///   it must have a thumbnail by the time a new tab takes its place and its tile is held visible;
-    /// - the window that held the front, when this call moved it: the next summon waits for the selected
-    ///   tile's capture only (`SwitcherPresenter.revealOnceThePictureIsFresh`), so without a capture now this
-    ///   window's tile opens on pixels from before the user worked in it and swaps once its own capture lands.
+    /// - the window that held the front, when this call moved it: the next summon waits for fresh pictures only
+    ///   for a while (docs/window-tracking/captures.md "Opening the switcher"), and without a capture now this
+    ///   window's tile could open on pixels from before the user worked in it.
     /// Every other window whose rank moved kept its pixels, and a new rank changes no picture, so they are not
     /// captured: a new window starts at the back, and promoting it moves the rank of every window there is (the
     /// cost of a capture: `widsOnVisibleSpaces`).
@@ -931,13 +931,13 @@ enum WindowEventReducer {
                 .refreshUi(wids: widsOnVisibleSpaces(state), onlyWhileSwitcherOpen: false)]
     }
 
-    /// The windows a Space switch gives a reason to recapture: the ones on a Space now on screen. Every
-    /// capture costs the OS three signature validations in its permission service (~39ms of its CPU per
-    /// capture, measured on macOS 27), and recapturing every window on every switch is enough on a busy
-    /// desktop to exhaust that service and make macOS ask for Screen Recording again. Windows
-    /// elsewhere keep their thumbnail until they are focused or the switcher opens, which recaptures them all.
-    /// `visibleSpaces` is already current (the leading edge re-read it); membership is read before this pass's
-    /// own sync lands, which is fine since a Space switch does not move windows between Spaces.
+    /// The windows a Space switch gives a reason to recapture: the ones on a Space now on screen. Every capture costs
+    /// the OS ~39ms of CPU in its permission service (measured on macOS 27), and recapturing every window on every
+    /// switch can exhaust it, see docs/window-tracking/captures.md "Which call takes the picture". Windows elsewhere
+    /// keep their thumbnail until they are focused or the switcher opens, which recaptures them all.
+    ///
+    /// `visibleSpaces` is already current (the leading edge re-read it); membership is read before this pass's own
+    /// sync lands, which is fine since a Space switch does not move windows between Spaces.
     private static func widsOnVisibleSpaces(_ state: TrackedWindowState) -> [CGWindowID] {
         state.windows.filter { $0.spaceIds.contains { state.visibleSpaces.contains($0) } }.compactMap { $0.wid }
     }

@@ -56,21 +56,17 @@ enum WindowThumbnails {
     }
 
     private static var restoreHolds = RestoreHolds()
-    /// How long the OS takes to draw a window back out of the Dock. Measured on macOS 26
-    /// (`WindowEventReducerMinimizeSpecs.md`): the WindowServer's minimized tag clears ~644ms after the order-in
-    /// that starts the animation. Rounded up, since capturing a beat late costs nothing and capturing a beat
-    /// early costs the frame.
+    /// How long the OS takes to draw a window back out of the Dock: the WindowServer's minimized tag clears ~644ms
+    /// after the order-in that starts the animation (measured on macOS 26). Rounded up, since capturing a beat late
+    /// costs nothing and capturing a beat early costs the frame.
     private static let restoreAnimationDuration = 0.7
     /// Seconds to the second look, at a window the first one found minimized.
     private static let secondLookDelay = 0.25
 
-    /// Hold this window's captures until its restore animation is over, then take one.
-    /// A window being un-minimized is drawn scaled down for the whole animation, so a capture taken inside it
-    /// is a mini window in a transparent frame — and the un-minimize is exactly what triggers a re-capture
-    /// (the WindowServer geometry query that follows the order-in), so without this the switcher reliably
-    /// replaces a correct thumbnail with that one. `refreshAsync` skips a window while it is in here, which
-    /// covers the captures the un-minimize itself sets off AND anything else asking meanwhile (a show, a
-    /// neighbouring event); the one capture below stands in for all of them.
+    /// Hold this window's captures until its restore animation is over, then take one: a capture taken inside it is a
+    /// mini window in a transparent frame. `refreshAsync` skips a window while it is in here, which covers the
+    /// captures the un-minimize itself sets off and anything else asking meanwhile. See
+    /// docs/window-tracking/captures.md "Coming back from the Dock".
     static func deferCaptureUntilRestoreEnds(_ window: Window) {
         guard let wid = window.cgWindowId else { return }
         captureIfRestored(window, wid, restoreHolds.begin(wid), after: restoreAnimationDuration, isLastLook: false)
@@ -107,11 +103,9 @@ enum WindowThumbnails {
     /// captures land a pixel or two off the size we asked for; only a materially smaller frame is partial
     private static let partialFrameRatio = 0.9
 
-    /// The OS can hand us a frame drawn much smaller than the window it is of, because it was still animating
-    /// when it drew: un-minimizing is the reported case, where the restore animation is still running when the
-    /// capture it triggered is taken, and the tile turns into a mini window floating in transparent pixels.
-    /// Compare what came back against what a capture of this window should measure now (`isPartial`).
-    /// Main-thread only (it reads live `Window` state).
+    /// Whether the OS handed us a frame drawn smaller than the window, because it was still animating (a restore out
+    /// of the Dock is the known case). Compares it with what a capture of this window should measure now
+    /// (`isPartial`). Main-thread only (it reads live `Window` state).
     private static func isPartialFrame(_ window: Window, _ contents: CALayerContents, _ area: CGRect?) -> Bool {
         guard let size = window.size, let actual = contents.size() else { return false }
         let partial = isPartial(actual, windowSize: size, area: area?.size, captureScaleFactor(window),

@@ -227,11 +227,9 @@ class WindowCaptureScreenshots {
                     finish()
                     return
                 }
-                // captureSampleBuffer spins up a short-lived capture stream per call; on some macOS 26 machines that
-                // churn leaks WindowServer memory until the session is force-logged-out, and the per-call
-                // replayd attribution work can wedge screenshots machine-wide under bursts. captureScreenshot
-                // avoids the churn but fails (SCStreamError -3811) on fullscreen windows whose Space is inactive, so
-                // that one case stays on captureSampleBuffer.
+                // `captureScreenshot` fails (-3811) for a fullscreen window whose Space is not showing.
+                // `captureSampleBuffer` makes a capture stream per call, which can leak WindowServer memory, so only
+                // that case uses it. See docs/window-tracking/captures.md "Which call takes the picture".
                 if !request.isFullscreen {
                     captureScreenshot(filter, config, window, source, area, finish)
                 } else {
@@ -250,9 +248,9 @@ class WindowCaptureScreenshots {
         SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: config) { [weak window] output, error in
             finish()
             guard let window else { return }
-            // no captureSampleBuffer fallback: the only known failure is a stale isFullscreen snapshot during a
-            // fullscreen transition, and the next refresh re-routes it. Retrying here would silently reintroduce
-            // the stream churn this path exists to avoid, and would hide new failure modes from the logs.
+            // No fallback to `captureSampleBuffer`: the only known failure is a stale `isFullscreen` during a
+            // fullscreen transition, and the next refresh re-routes it. A retry here would bring the stream churn back
+            // and hide new failures from the logs.
             guard let cgImage = output?.sdrImage, error == nil else {
                 Logger.error { "\(window.debugId) noImage:\(output == nil) error:\(error)" }
                 return noPicture([window.cgWindowId].compactMap { $0 })
