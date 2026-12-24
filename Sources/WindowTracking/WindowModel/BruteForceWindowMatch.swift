@@ -91,7 +91,7 @@ enum BruteForceWindowMatch {
     }
 
     /// Ordered out, not minimized and on no Space: what the WindowServer says of a background tab
-    /// (BruteForceWindowMatchSpecs.md), and not of a window on another Space or in the Dock.
+    /// (docs/window-tracking/tabs.md), and not of a window on another Space or in the Dock.
     static func isInTheStateOfAnInactiveTab(_ row: WsRawWindow) -> Bool {
         !WsWindowState.isVisible(row) && !WsWindowState.isMinimized(row) && row.spaceTypeMask == 0
     }

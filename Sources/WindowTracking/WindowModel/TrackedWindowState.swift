@@ -692,8 +692,8 @@ struct TrackedWindowState: Equatable {
         guard let i = windowIndex(wid) else { return (false, false) }
         let wasEmpty = windows[i].spaceIds.isEmpty
         let wasPhantom = isPhantom(windows[i])
-        // The event replaces a borrowed membership, never merges with it. See TabGroupResolverSpecs.md
-        // § "A borrowed membership is never merged with an event".
+        // The event replaces a borrowed membership, never merges with it. See
+        // docs/window-tracking/tabs.md "Facts of ours are not facts of macOS".
         var ids = windows[i].spaceIsBorrowed ? [] : windows[i].spaceIds
         if added {
             if windows[i].spaceMembershipObservation != .known(ids), !ids.contains(spaceId) { ids = [] }

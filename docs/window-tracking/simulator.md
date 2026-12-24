@@ -106,7 +106,7 @@ Watching a window from its birth is the one case in which a rule built on histor
 
 **Never change the numbers to make a test pass.** If the behaviour changed, change what is expected. If the capture shows a race, it shows one side of it: write down which order is certain, and test every order that is not.
 
-`frameCorpus` exists because every theft captured so far was one fault: a window at one frame grouped with a window at another. The corpus is run through both ways a group is made, so a third way would have to pass too. Its one exception is Merge All Windows, and only for the way that looks at frames.
+`frameCorpus` exists because every theft captured so far was one fault: a window at one frame grouped with a window at another. The corpus is run through both ways a group is made, so a third way would have to pass too. Its one exception is Merge All Windows, and only for the way that looks at frames. See docs/window-tracking/tabs.md "Merge All Windows".
 
 ## What it does not cover
 

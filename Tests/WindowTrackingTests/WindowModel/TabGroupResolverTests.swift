@@ -4,7 +4,7 @@ import XCTest
 /// Pins the OS-tab grouping decisions (`TabGroupResolver`) against canonical `TabWindow` snapshots, without
 /// the `Window` graph: `geometryGroups`, `matchSiblings` and its group token, `positionsCompatible`,
 /// `groupRepresentative`, `dragOutVerdict`, the hold and its release, and `TabGroupsTable`'s `remove` and
-/// `recordToken`. See TabGroupResolverSpecs.md.
+/// `recordToken`. See docs/window-tracking/tabs.md.
 final class TabGroupResolverTests: XCTestCase {
 
     private func tw(pid: pid_t = 1, wid: CGWindowID, size: CGSize? = CGSize(width: 800, height: 600),

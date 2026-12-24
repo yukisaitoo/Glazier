@@ -341,7 +341,7 @@ class Applications {
     /// `.discoveryLanded`.
     /// `adoptedAsInactiveTab`: this window was found by the inactive-tab brute-force (`InactiveTabDiscovery.scan`)
     /// — we already KNOW it's a background tab, and a background tab is on no Space (measured:
-    /// TabGroupResolverSpecs.md, "An on-screen window is nobody's background tab"), so its membership is stated
+    /// docs/window-tracking/tabs.md "An on-screen window is nobody's background tab"), so its membership is stated
     /// rather than queried. With a Space, a cold-start adoption flood would look like on-screen windows the tab
     /// matcher may not claim: ghost tiles until the next show's re-query. Forced Space-less, it arrives hidden
     /// like any unclaimed background tab, and the group converges below.

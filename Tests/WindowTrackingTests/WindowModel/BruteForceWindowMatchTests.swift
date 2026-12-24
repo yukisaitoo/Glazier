@@ -112,7 +112,7 @@ final class BruteForceWindowMatchTests: XCTestCase {
     }
 
     /// Nothing known about the requester's frame (no surface row yet): the gate adopts, even a candidate parked
-    /// on another window. This is a known gap, not a goal: see "Known gap" in BruteForceWindowMatchSpecs.md.
+    /// on another window. This is a known gap, not a goal: see docs/window-tracking/tabs.md "Finding background tabs".
     func testAdoptsWhenTheRequestersFrameIsUnknown() {
         XCTAssertTrue(BruteForceWindowMatch.isPlausibleInactiveTab(
             candidateWid: Self.candidateWid, candidate: Self.otherWindow, requester: nil,

@@ -1361,7 +1361,7 @@ enum WindowEventReducer {
             // ...or the COUNT moved, even when nothing else did. The count is a fact only this read supplies
             // and only geometry consumes (`TabGroupResolver.tabCountAccountsForEveryMember`). It lands after the
             // events that last ran geometry, and no later event asks again, so a count that moved has to
-            // reconcile here even when no title matched (TabGroupResolverSpecs.md, "Merge All Windows").
+            // reconcile here even when no title matched (docs/window-tracking/tabs.md "Merge All Windows").
             if r.changed || tabCountMoved {
                 changed = true
                 // Membership moved, so the DERIVED per-member facts must be re-derived — above all the
@@ -1406,7 +1406,7 @@ enum WindowEventReducer {
     /// annotation, and every pass that keeps a group coherent re-applies it to the members
     /// (`inferTabGroupsByGeometry`, `normalizeGroupVisibility`, `updateTabState`, `applyWindowSpaces`), so a
     /// window that has just escaped a group still wears the flag while CGS places it on a Space in its own
-    /// right (TabGroupResolverSpecs.md, "A torn-out window still wears its group's marks"). An inactive tab is
+    /// right (docs/window-tracking/tabs.md "Facts of ours are not facts of macOS"). An inactive tab is
     /// still excluded, by the two facts that are really its own: it is ordered OUT, and it is on no Space at all.
     private static func standaloneSplitSibling(_ state: TrackedWindowState, wid: CGWindowID) -> CGWindowID? {
         guard let window = state.window(wid), window.isOrderedIn,
@@ -1837,8 +1837,8 @@ enum WindowEventReducer {
             effects.append(contentsOf: state.setGroupRepresentative(repWid, reason: "normalize").map { .log($0) })
             showAsGroupRepresentative(&state, repWid: repWid, memberWids: remaining, into: &effects)
             // Members linked by AX titles or the handover get the representative's Space too, marked borrowed
-            // (`testClickingAnotherWindowWhileATabIsHeldKeepsItSeparate`). See TabGroupResolverSpecs.md
-            // § "Every member of a group carries its Space".
+            // (`testClickingAnotherWindowWhileATabIsHeldKeepsItSeparate`). See
+            // docs/window-tracking/tabs.md "Facts of ours are not facts of macOS".
             if let shown = state.window(repWid), !shown.spaceIds.isEmpty {
                 for wid in remaining where wid != repWid {
                     guard let i = state.windowIndex(wid), state.windows[i].spaceIds.isEmpty else { continue }

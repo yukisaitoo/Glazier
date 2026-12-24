@@ -36,8 +36,8 @@ struct TabWindow: Equatable {
     var spaceIsBorrowed: Bool = false
     /// The WindowServer says this window is ON SCREEN right now (its ordered-in bit). Genuine OS evidence,
     /// forwarded rather than masked. It is the one fact that separates a background TAB from a window that
-    /// merely lost its Space membership (TabGroupResolverSpecs.md, "An on-screen window is nobody's background
-    /// tab"). Defaults to false, "not known to be on screen". That is not neutral: false lets a window be
+    /// merely lost its Space membership (docs/window-tracking/tabs.md "An on-screen window is
+    /// nobody's background tab"). Defaults to false, "not known to be on screen". That is not neutral: false lets a window be
     /// claimed as a background tab, so a fixture of an on-screen window must set it.
     var isOrderedIn = false
     /// MRU position (0 = most recently focused). The AUTHORITATIVE signal for which member of a group is its
@@ -106,7 +106,7 @@ struct SiblingMatch: Equatable {
 /// geometry inference and the AX-title sibling matching (the documented "match tabs to windows by title"
 /// limitation) — are unit-testable without the `Window`
 /// graph. `WindowEventReducer` owns the model reads/writes; this kernel only decides. See
-/// `TabGroupResolverSpecs.md`.
+/// docs/window-tracking/tabs.md.
 ///
 /// **Two claim paths, one rule set.** A group can be claimed by TITLES (`matchSiblings`) or by GEOMETRY
 /// (`resolveGroup`). They are separate code paths over the same facts, so a rule fixed on one is still
@@ -245,7 +245,7 @@ enum TabGroupResolver {
     /// (`testCascadedWindowTabsAreNotClaimedAcrossWindows`), so the collision is settled with the fact that
     /// isn't position: when the visible's AXTabGroup COUNT equals the cluster size, AX has accounted for every
     /// member. Each guard closes a measured way for that count to be a coincidence; the rule and its evidence
-    /// are in `TabGroupResolverSpecs.md` ("Merge All Windows"):
+    /// are in docs/window-tracking/tabs.md "Merge All Windows":
     /// - EXACT equality, never a bound (`testAnUnaccountedForMemberRestoresThePositionSplit`);
     /// - the count is the one genuinely on-screen member's: a background tab's count is stale by construction,
     ///   and a second genuine holder is a second window (`testADraggedOutWindowIsNotFoldedBackByAStaleTabCount`);
@@ -337,7 +337,7 @@ enum TabGroupResolver {
         }
         // Never absorb a member of ANOTHER established group: geometry is a guess and must not overrule the
         // link that built it. The exception is the takeover by the cluster's most recently FOCUSED member.
-        // See TabGroupResolverSpecs.md § "Geometry never merges two established groups".
+        // See docs/window-tracking/tabs.md "A standing group is not to be broken by looks".
         let visibleJustFocused = !members.contains { $0.lastFocusOrder < visible.lastFocusOrder }
         if !visibleJustFocused {
             background = background.filter { mayBeAbsorbed($0, by: visible) }
@@ -458,7 +458,7 @@ enum TabGroupResolver {
 
     /// A member genuinely holding the fold Space at a different origin than the visible is the other half of
     /// a Split View, a separate window: a lagging outgoing tab wears the visible's own frame. Unknown positions
-    /// decide nothing. See TabGroupResolverSpecs.md § "Split View".
+    /// decide nothing. See docs/window-tracking/tabs.md "Full screen".
     private static func isSplitViewPartner(_ m: TabWindow, visible: TabWindow) -> Bool {
         guard hasGenuineSpace(m), let pm = m.position, let pv = visible.position else { return false }
         return !samePosition(pm, pv)
@@ -899,8 +899,8 @@ enum TabGroupResolver {
     /// pre-merge positions) — that bypass is what lets this test be exact rather than tolerant.
     ///
     /// **No position tolerance here, ever**: macOS cascades new windows by 29px, so a tolerance is where a
-    /// second window lives (`testNearbyButNotIdenticalPositionsIncompatible`). See TabGroupResolverSpecs.md
-    /// § "Functions", `positionsCompatible`.
+    /// second window lives (`testNearbyButNotIdenticalPositionsIncompatible`). See docs/window-tracking/tabs.md
+    /// "Positions must match exactly".
     ///
     /// The link test looks one way only (does `b` list `a`?), which is sufficient, not sloppy:
     /// `tabbedSiblingWids` is projected from the group REGISTRY, where `siblingWids(of:)` returns the same

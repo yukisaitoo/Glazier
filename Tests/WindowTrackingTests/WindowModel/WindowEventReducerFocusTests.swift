@@ -427,8 +427,8 @@ final class WindowEventReducerFocusTests: XCTestCase {
     }
 
     /// **A held window carrying NO group is not a handover**: a window entering fullscreen is held by accident
-    /// (mechanism at `inheritHeldGroupAtAttention`, measurement in TabGroupResolverSpecs.md, "A hold is not tab
-    /// evidence").
+    /// (mechanism at `inheritHeldGroupAtAttention`, measurement in docs/window-tracking/tabs.md "Facts
+    /// of ours are not facts of macOS").
     func testSemanticFocusDoesNotCarryAHeldWindowThatCarriesNoGroup() {
         let incomingWid: CGWindowID = 900
         var s = state([trackedWindow(Self.reaperMainWid, Self.reaperPid, "Window 1", order: 0),
