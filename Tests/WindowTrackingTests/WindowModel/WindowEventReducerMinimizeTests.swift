@@ -2,7 +2,7 @@ import XCTest
 @testable import WindowTracking
 
 /// Pins what a WindowServer order-in means for a window the model believes is MINIMIZED: the flag clears,
-/// and the MRU does not move. See WindowEventReducerMinimizeSpecs.md.
+/// and the MRU does not move. See docs/window-tracking/spaces-and-visibility.md.
 final class WindowEventReducerMinimizeTests: XCTestCase {
 
     private static let chromePid: pid_t = 638

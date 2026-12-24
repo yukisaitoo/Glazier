@@ -4,7 +4,7 @@ import XCTest
 /// Pins the split between the two Space-switch reactions: the leading edge reads the topology and nothing
 /// else, the trailing edge keeps the work that has to wait for the transition's storm to be over. Drives
 /// `WindowEventReducer.reduce` directly to assert each branch's exact effect list. See
-/// WindowEventReducerSpaceSpecs.md.
+/// docs/window-tracking/spaces-and-visibility.md.
 final class WindowEventReducerSpaceTests: XCTestCase {
 
     private static let pid: pid_t = 4711

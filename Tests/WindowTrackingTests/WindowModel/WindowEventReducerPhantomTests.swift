@@ -5,7 +5,7 @@ import XCTest
 /// attention, and the transparent re-read. Drives `WindowEventReducer.reduce` directly and inspects the
 /// returned effects, because
 /// `.removeWindowlessPlaceholder` is display-side: the replay harness deliberately swallows it, so a
-/// scenario replay cannot observe it. See WindowEventReducerPhantomSpecs.md.
+/// scenario replay cannot observe it. See docs/window-tracking/spaces-and-visibility.md.
 final class WindowEventReducerPhantomTests: XCTestCase {
 
     private static let slackPid: pid_t = 89789

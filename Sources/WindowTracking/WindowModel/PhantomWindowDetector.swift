@@ -9,7 +9,7 @@ import Foundation
 /// WindowServer query states each one as an exact fact: the ordered-in bit and the alpha. Those two facts
 /// are the primary signals. The Space-based inference ("absent from every Space") remains only as a fallback
 /// for windows that are ordered out, and the ordered-in bit overrides it. Families, producers and the
-/// disambiguation order are in `PhantomWindowDetectorSpecs.md`.
+/// disambiguation order are in docs/window-tracking/spaces-and-visibility.md "Phantom windows".
 ///
 /// Pure kernel over the test-constructible `WindowState` + `ApplicationState` records (no SkyLight, no
 /// `@testable`).
@@ -31,7 +31,7 @@ enum PhantomWindowDetector {
     /// Authoritative: the reducer's `.cgsWindowListsRead` runs it with the two CGS lists that
     /// `Applications.refreshWindowsViaWindowServer` fetches over every Space, and latches the answer. Owns the
     /// full verdict, including clearing. Disambiguation order is in
-    /// `PhantomWindowDetectorSpecs.md`.
+    /// docs/window-tracking/spaces-and-visibility.md "Phantom windows".
     ///
     /// The two CGS lists stay, and are NOT redundant with the WindowServer bits. `inAllList` answers the one
     /// question the query cannot: whether CGS has any record of the wid at all. `inVisibleList` is kept as a

@@ -34,7 +34,7 @@ final class WsWindowStateTests: XCTestCase {
         XCTAssertFalse(WsWindowState.isFullscreen(raw(spaceTypeMask: 0x1))) // observed: normal Space
     }
 
-    // MARK: - C. Minimized (the observed `tags` values — see WsWindowStateSpecs.md for the full matrix)
+    // MARK: - C. Minimized (the observed `tags` values — see docs/research/window-tracking-facts.md for all states)
 
     func testMinimizedWhenTagBitSet() {
         XCTAssertTrue(WsWindowState.isMinimized(raw(tags: 0x1300000100480001)))

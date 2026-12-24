@@ -2,7 +2,7 @@ import Cocoa
 
 /// The WindowServer connection notifications Glazier acts on, by raw id. The id→meaning map was established
 /// empirically on macOS 26 (registering a wide id range, then driving window lifecycle/focus/space changes) — see
-/// `WsNotificationSpecs.md`. `WindowServerEvents.route` turns each into a reducer input.
+/// docs/research/window-tracking-facts.md. `WindowServerEvents.route` turns each into a reducer input.
 enum WsNotification: UInt32, CaseIterable {
     case windowCreated = 811
     case windowDestroyed = 804

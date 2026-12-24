@@ -668,7 +668,7 @@ struct TrackedWindowState: Equatable {
         windows[i].setSpaces(queried, activeTabSpaces: activeTabSibling(of: windows[i])?.spaceIds)
         // A CGS verdict latched while this window's Spaces were briefly empty (mid Space-transition, e.g.
         // going fullscreen) is dropped once the window holds a Space again, a borrowed one included (see
-        // WindowEventReducerPhantomSpecs.md); the live strong signal un-latches by
+        // docs/window-tracking/spaces-and-visibility.md); the live strong signal un-latches by
         // itself (isPhantom is derived). Safe: a weak-signal phantom always keeps a non-empty Space, so it
         // never recovers here.
         if wasEmpty, !windows[i].spaceIds.isEmpty { windows[i].cgsPhantomLatch = false }

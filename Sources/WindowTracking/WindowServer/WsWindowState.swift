@@ -24,7 +24,7 @@ struct WsRawWindow: Equatable {
 }
 
 /// Pure decode of a `WsRawWindow` into the booleans Glazier's model needs. The bit/mask constants were
-/// reverse-engineered live (diffing windows across states) — see `WsWindowStateSpecs.md` for the evidence.
+/// reverse-engineered live (diffing windows across states) — see docs/research/window-tracking-facts.md for the evidence.
 enum WsWindowState {
     /// `attributes` bit set while the window is on-screen / ordered-in; cleared when the window is ordered
     /// OUT — which happens for minimize, app-hide, moving to another Space, AND a closing window mid-teardown.
@@ -36,7 +36,7 @@ enum WsWindowState {
     /// Preferred over AX `kAXMinimized`, which is a call INTO the window's own app and stalls for as long as
     /// that app is busy. This is a field of the batched WindowServer query we already issue, so it costs
     /// nothing extra and cannot be blocked by an app. The state matrix and timings are in
-    /// `WsWindowStateSpecs.md`.
+    /// docs/research/window-tracking-facts.md.
     static let minimizedTag: UInt64 = 1 << 60
     /// `tags` bit set while the window's APP is hidden (Cmd+H), and also on a fullscreen window whose app isn't,
     /// so it is no app-hidden signal by itself. Not read today — `ApplicationState.isHidden`
@@ -51,7 +51,7 @@ enum WsWindowState {
     }
 
     /// Minimized, straight from the WindowServer. Prompt on the way in, but late to clear on a Dock restore,
-    /// so a `true` is believed only through the reducer's guard (`WindowEventReducerMinimizeSpecs.md`).
+    /// so a `true` is believed only through the reducer's guard (docs/window-tracking/spaces-and-visibility.md).
     static func isMinimized(_ w: WsRawWindow) -> Bool {
         w.tags & minimizedTag != 0
     }

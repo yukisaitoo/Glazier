@@ -5,7 +5,7 @@ import XCTest
 /// `ApplicationState` snapshots, so the per-app real-user scenarios and the "never clears a
 /// phantom" invariant are regression-proof. Group A covers the synchronous path (`Window.isPhantom`);
 /// group B the authoritative CGS path; group C the two EXACT WindowServer facts, each paired with the case
-/// an inference gets wrong. See PhantomWindowDetectorSpecs.md.
+/// an inference gets wrong. See docs/window-tracking/spaces-and-visibility.md.
 final class PhantomWindowDetectorTests: XCTestCase {
 
     private func ws(isPhantom: Bool = false, isMinimized: Bool = false, isTabbed: Bool = false,
