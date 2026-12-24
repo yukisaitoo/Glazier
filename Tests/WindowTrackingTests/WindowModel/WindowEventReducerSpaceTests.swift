@@ -54,9 +54,9 @@ final class WindowEventReducerSpaceTests: XCTestCase {
                        + "would re-read the topology twice for nothing")
     }
 
-    /// Every capture costs the OS's permission service three signature validations, and recapturing every
-    /// window on every Space switch was enough to exhaust it on a busy desktop. Only the arriving
-    /// Space's windows are recaptured; a window on a Space that is not on screen keeps its thumbnail.
+    /// Every capture costs the OS's permission service three signature validations, and recapturing every window on
+    /// every Space switch can exhaust it on a busy desktop. Only the arriving Space's windows are recaptured; a
+    /// window on a Space that is not on screen keeps its thumbnail.
     func testSpaceChangeSettledRecapturesOnlyWindowsOnVisibleSpaces() {
         var s = state()
         let effects = WindowEventReducer.reduce(&s, .spaceChangeSettled)
@@ -192,8 +192,8 @@ final class WindowEventReducerSpaceTests: XCTestCase {
 
     // MARK: - G. A window discovered with no frame asks the WindowServer for one
 
-    /// A window created at 0x0 and sized a millisecond later: the resize arrived while it was untracked,
-    /// nothing re-read the frame, and the tile kept a 0x0 window whose capture never matched it.
+    /// A window created at 0x0 and sized a millisecond later: the resize arrives while it is untracked, and nothing
+    /// else re-reads the frame, so the tile would keep a 0x0 window whose capture never matches it.
     func testADiscoveryWithNoFrameAsksTheWindowServerForOne() {
         var s = state()
         s.windows[0].size = CGSize(width: 0, height: 0)

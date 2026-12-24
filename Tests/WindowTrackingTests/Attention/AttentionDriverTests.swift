@@ -185,7 +185,7 @@ final class AttentionDriverTests: XCTestCase {
         XCTAssertEqual(driver.decide(named, context: context()).wid, 1)
     }
 
-    /// Picking another window of an app AltTab has just asked to switch: the activation arrives before the
+    /// Picking another window of an app Glazier has just asked to switch: the activation arrives before the
     /// app has answered, and its cached answer is the window the user is leaving. Fronting that one would
     /// leave it at the top of the order until the real answer lands, and one tile from the next default pick.
     func testAnActivationWeAreStillWaitingOnDoesNotFrontTheCachedWindow() {

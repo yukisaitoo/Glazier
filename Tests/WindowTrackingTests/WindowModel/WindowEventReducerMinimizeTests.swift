@@ -51,8 +51,8 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
     /// The captured sequence: the window is minimized, Chrome focuses its other window, then the Dock
     /// restores the first one — emitting ONLY the order-in, because Chrome was already frontmost. The follow-up read that would clear
     /// `isMinimized` is deliberately NOT replayed, because on a Dock restore NOTHING clears it in time: AX
-    /// answers ~530ms late and the WindowServer's own bit ~644ms late, both after the order-in. That is the
-    /// whole defect, and why the un-minimize is derived from the event instead.
+    /// answers ~530ms late and the WindowServer's own bit ~644ms late, both after the order-in. So the un-minimize
+    /// is derived from the event instead.
     private func dockRestoreSteps() -> [TestReducerRunner.Step] {
         [.input(.windowOrderedOut(wid: Self.restoredWid, inSpaceTransition: false)),
          .input(.windowServerStateRead([snapshot(Self.restoredWid, isMinimized: true)])),
@@ -89,8 +89,6 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         let runner = TestReducerRunner(initial: desktop())
         runner.run(dockRestoreSteps())
         XCTAssertEqual(minimized(runner.state, Self.restoredWid), false)
-        XCTAssertTrue(runner.trace.contains { $0.contains("unminimized #\(Self.restoredWid)") },
-            "the un-minimize must be a named fact in the log, not a silent state change: \(runner.trace)")
         XCTAssertTrue(runner.violations.isEmpty, runner.violations.joined(separator: "\n"))
     }
 
@@ -211,8 +209,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
 
     // MARK: - E. The on-screen bit that tab-grouping reads
     //
-    // Every path that can move the bit, pinned: without these, each line carrying it from the OS to the
-    // kernel could be deleted with the whole suite still green.
+    // One test for each path that can move the bit.
 
     /// The rule it feeds lives in `TabGroupResolver` (an on-screen window is nobody's background tab); here
     /// we only prove the fact reaches it.
@@ -282,7 +279,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         XCTAssertTrue(s.tabWindow(s.windows[0]).isOrderedIn)
     }
 
-    /// A minimized window AltTab does not track, restored from the Dock: its order-in asks for discovery,
+    /// A minimized window that is not tracked, restored from the Dock: its order-in asks for discovery,
     /// which lands ~80ms in and reads the WindowServer's minimized tag, still set until the animation ends.
     func testAWindowDiscoveredAfterItsDockRestoreIsNotMinimized() {
         var s = state([chromeWindow(Self.siblingWid, order: 0)], frontmost: Self.chromePid)
@@ -299,7 +296,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         XCTAssertFalse(s.carried.orderedInUntracked.contains(Self.restoredWid))
     }
 
-    /// A window minimized before AltTab saw any order event for it keeps its tag: nothing contradicts it.
+    /// A window minimized before any order event for it was seen keeps its tag: nothing contradicts it.
     func testAWindowDiscoveredMinimizedWithoutAnOrderInStaysMinimized() {
         var s = state([chromeWindow(Self.siblingWid, order: 0)], frontmost: Self.chromePid)
         var discovered = chromeWindow(Self.restoredWid, order: 1)

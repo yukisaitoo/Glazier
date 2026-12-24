@@ -18,7 +18,7 @@ final class FocusIntentPolicyTests: XCTestCase {
             current: true, now: 10.2, deadline: 11))
     }
 
-    func testDeferredRaiseStopsAfterTheDeadlineOrANewerAltTab() {
+    func testDeferredRaiseStopsAfterTheDeadlineOrANewerSwitch() {
         XCTAssertFalse(FocusOutcomePolicy.mayRaise(1, safari, frontPid: safari, focusedWid: 1,
             current: true, now: 11.01, deadline: 11))
         XCTAssertFalse(FocusOutcomePolicy.mayRaise(1, safari, frontPid: safari, focusedWid: 1,
@@ -176,7 +176,7 @@ final class FocusIntentPolicyTests: XCTestCase {
                        "the raise landed after the repair that was supposed to cover it, and nothing re-asserted")
     }
 
-    /// AltTab's own window and a windowless app: `Window.focus()` gets there with no target wid, so pending
+    /// Glazier's own window and a windowless app: `Window.focus()` gets there with no target wid, so pending
     /// operations must stop even though there is nothing to re-assert them to.
     func testSupersedingWithoutATargetStopsPendingOpsAndOwesNoRepair() {
         var policy = FocusIntentPolicy()

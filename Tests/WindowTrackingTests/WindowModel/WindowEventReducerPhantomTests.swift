@@ -169,9 +169,10 @@ final class WindowEventReducerPhantomTests: XCTestCase {
         XCTAssertFalse(dropsPlaceholder(effects))
     }
 
-    // MARK: - D. An attention commit on a latched window fronts it
 
-    /// An attention commit on a latched window clears the latch and leaves the window at slot 0.
+    /// The CGS pass runs only when a list is shown, a beat after it appears, so a window the user has just focused
+    /// could still be hidden by a stale latch. Attention is proof: it clears the latch at once, and drops the
+    /// placeholder its app grew while it looked windowless.
     func testTheReopenedWindowsLatchIsCleared() {
         // Another app's window in front gives the MRU somewhere to shift the bump to.
         var s = state([slackWindow(latchedPhantom: true, lastFocusOrder: 1),
@@ -186,10 +187,9 @@ final class WindowEventReducerPhantomTests: XCTestCase {
 
     // MARK: - E. An app whose last window turns phantom gets its placeholder in the SAME pass
 
-    /// The other half of the placeholder's lifecycle: the app is now windowless, so the icon tile must appear
-    /// with this verdict. The shell's per-app sweep runs BEFORE the verdicts are applied and judges the
-    /// previous latch — left to it, closing Slack's window gave three different switchers in three
-    /// consecutive summons (open window / nothing at all / closed-app icon).
+    /// The other half of the placeholder's lifecycle: the app is now windowless, so its placeholder comes with this
+    /// verdict. The shell's per-app sweep runs BEFORE the verdicts are applied and judges the previous latch, so left
+    /// to it the app has no place in the focus order until the next sweep.
     func testLastWindowTurningPhantomEmitsAddWindowlessPlaceholder() {
         var s = state([slackWindow(latchedPhantom: false)])
         let effects = WindowEventReducer.reduce(&s, .cgsWindowListsRead(
@@ -226,8 +226,8 @@ final class WindowEventReducerPhantomTests: XCTestCase {
         effects.contains(.queryWindowServerStateLater(wids: [Self.slackWid]))
     }
 
-    /// Finder fades the window a tab is dragged out of. Read mid-fade and never again, the torn-out window
-    /// kept alpha 0 and was hidden as a phantom (macOS 27.0.1).
+    /// Finder fades the window a tab is dragged out of (macOS 27.0.1). Read mid-fade and never again, the torn-out
+    /// window would keep alpha 0 and be hidden as a phantom.
     func testAWindowOnScreenAndFullyTransparentIsReadAgain() {
         var s = state([slackWindow(latchedPhantom: false, isOrderedIn: true)])
         XCTAssertTrue(rereads(WindowEventReducer.reduce(&s, snapshot(alpha: 0))))
