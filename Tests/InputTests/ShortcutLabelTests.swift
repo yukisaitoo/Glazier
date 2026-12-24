@@ -17,8 +17,9 @@ import Testing
         #expect(ShortcutLabel.text(for: Shortcut(keyCode: UInt32(kVK_Escape), modifiers: [])) == "⎋")
     }
 
-    @Test func aKeypadKeyLooksDifferentFromTheSameKeyInTheMainRows() {
-        #expect(ShortcutLabel.keyName(UInt32(kVK_ANSI_Keypad1)) != ShortcutLabel.keyName(UInt32(kVK_ANSI_1)))
+    @Test func aKeypadKeyHasAKeycapMarkThatTheMainRowsHaveNot() {
+        #expect(ShortcutLabel.keyName(UInt32(kVK_ANSI_Keypad1)) == "1\u{20E3}")
+        #expect(ShortcutLabel.keyName(UInt32(kVK_ANSI_1))?.contains("\u{20E3}") == false)
     }
 
     @Test func aKeyIsWrittenWithTheOneCharacterItHas() {

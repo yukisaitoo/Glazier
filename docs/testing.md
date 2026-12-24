@@ -65,7 +65,7 @@ Use the lowest tier that can prove the claim.
 | **T0 Compiler** | Strict concurrency, lint, warnings as errors. | No |
 | **T1 Pure logic** | Snap geometry on fake displays, repeat-press cycling, switcher ordering and filtering, space index maths, hotkey matching and conflict detection, settings saved and read back, with a value of the wrong type reading as the default, permission flow. | No |
 | **T2 Simulated desktop** | A fake desktop replays scripted and recorded event traces in every ordering: a window appears, an app hangs, the Space changes mid-action. Proves the trackers and coordinators. | No |
-| **T3 Offscreen render** | Settings panes, switcher panel, snap preview and space number box drawn to PNG with no window on screen. Light and dark. The settings pages and onboarding also with increased contrast. | No |
+| **T3 Offscreen render** | Settings panes, switcher panel, snap preview and space number box drawn to PNG with no window on screen. Light and dark. `AppWindowsPresenterTests` puts its panel on screen for real, far outside every display. The settings pages and onboarding also with increased contrast. | No |
 | **T4 Live but polite** | Real window server, touching only what the test owns: a fixture app with its own windows, moved by a probe through the same calls a feature makes. Results are read back through Accessibility and capture by window ID. Includes `doctor`, which checks every private API and changes nothing. | Windows may appear, while nobody is using the Mac. Keyboard and pointer are untouched. |
 | **T5 Hands-on** | Real key presses through the tap, real focus changes, Mission Control, trackpad gestures, Dock hover. | Yes |
 

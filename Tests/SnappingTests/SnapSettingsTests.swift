@@ -4,18 +4,13 @@ import Testing
 import TestSupport
 
 struct SnapSettingsTests {
-    @Test func aRepeatedShortcutCyclesSizesUntilTurnedOff() throws {
-        let store = SettingsStore(defaults: try TemporaryDefaults.empty("SnapSettingsTests.aRepeatedShortcutCyclesSizesUntilTurnedOff"))
-        #expect(SnapSettings(from: store).cyclesSizes)
-    }
-
-    @Test func draggingToAnEdgeSnapsUntilTurnedOff() throws {
-        let store = SettingsStore(defaults: try TemporaryDefaults.empty("SnapSettingsTests.draggingToAnEdgeSnaps"))
-        #expect(SnapSettings(from: store).snapsOnDrag)
+    @Test func aNewUserHasEverythingOn() throws {
+        let store = SettingsStore(defaults: try TemporaryDefaults.empty())
+        #expect(SnapSettings(from: store) == SnapSettings(isEnabled: true, cyclesSizes: true, snapsOnDrag: true))
     }
 
     @Test func everySettingIsReadBackAsWritten() throws {
-        let defaults = try TemporaryDefaults.empty("SnapSettingsTests.everySettingIsReadBackAsWritten")
+        let defaults = try TemporaryDefaults.empty()
         let both = [
             SnapSettings(isEnabled: true, cyclesSizes: false, snapsOnDrag: true),
             SnapSettings(isEnabled: false, cyclesSizes: true, snapsOnDrag: false)

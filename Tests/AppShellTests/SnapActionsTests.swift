@@ -12,4 +12,9 @@ struct SnapActionsTests {
         #expect(Action.fillScreen.snapLayout == .fill)
         for action in Action.allCases { #expect((action.snapLayout != nil) == (action.feature == .snapping)) }
     }
+
+    @Test func aLayoutGoesByItsActionsName() {
+        #expect(SnapLayout.bottomHalf.actionName == "bottomHalf")
+        #expect(SnapLayout.fill.actionName == "fillScreen")
+    }
 }

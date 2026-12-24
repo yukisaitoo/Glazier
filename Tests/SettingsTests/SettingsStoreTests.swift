@@ -81,7 +81,7 @@ import TestSupport
         }
     }
 
-    private func withTemporaryDefaults(_ name: String = #function, _ body: (UserDefaults) -> Void) throws {
-        body(try TemporaryDefaults.empty("SettingsStore.\(name)"))
+    private func withTemporaryDefaults(for test: String = #function, _ body: (UserDefaults) -> Void) throws {
+        body(try TemporaryDefaults.empty(for: test))
     }
 }

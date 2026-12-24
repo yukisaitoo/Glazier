@@ -5,12 +5,12 @@ import TestSupport
 
 @Suite struct SwitcherSettingsTests {
     @Test func aNewUserHasTheBuiltInExceptions() throws {
-        let store = SettingsStore(defaults: try TemporaryDefaults.empty("SwitcherSettingsTests.aNewUserHasTheBuiltInExceptions"))
+        let store = SettingsStore(defaults: try TemporaryDefaults.empty())
         #expect(SwitcherSettings(from: store).exceptions == AppException.builtIn)
     }
 
     @Test func everySettingIsReadBackAsWritten() throws {
-        let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.everySettingIsReadBackAsWritten")
+        let defaults = try TemporaryDefaults.empty()
         var both = [
             SwitcherSettings(
                 isEnabled: true, staysOpenOnRelease: false, size: .large, showOn: .screenWithPointer,
@@ -26,13 +26,13 @@ import TestSupport
     }
 
     @Test func aNewUsersSwitcherIsOnAndStaysOpenWhenCommandComesUp() throws {
-        let store = SettingsStore(defaults: try TemporaryDefaults.empty("SwitcherSettingsTests.aNewUsersSwitcherIsOn"))
+        let store = SettingsStore(defaults: try TemporaryDefaults.empty())
         #expect(SwitcherSettings(from: store).isEnabled)
         #expect(SwitcherSettings(from: store).staysOpenOnRelease)
     }
 
     @Test func aSizeOrScreenNameThisVersionDoesNotKnowReadsAsTheDefault() throws {
-        let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.anUnknownNameReadsAsTheDefault")
+        let defaults = try TemporaryDefaults.empty()
         defaults.set("enormous", forKey: SwitcherSettings.sizeKey.name)
         defaults.set("everyScreen", forKey: SwitcherSettings.showOnKey.name)
         let settings = SwitcherSettings(from: SettingsStore(defaults: defaults))
@@ -41,7 +41,7 @@ import TestSupport
     }
 
     @Test func theBuiltInListIsNotStoredSoALaterVersionsListApplies() throws {
-        let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.theBuiltInListIsNotStored")
+        let defaults = try TemporaryDefaults.empty()
         let store = SettingsStore(defaults: defaults)
         SwitcherSettings(isEnabled: true, exceptions: [AppException(bundleIdentifier: "com.foo")]).write(to: store)
         #expect(defaults.object(forKey: SwitcherSettings.exceptionsKey.name) != nil)
@@ -51,7 +51,7 @@ import TestSupport
     }
 
     @Test func aListTheUserEmptiedStaysEmpty() throws {
-        let defaults = try TemporaryDefaults.empty("SwitcherSettingsTests.aListTheUserEmptiedStaysEmpty")
+        let defaults = try TemporaryDefaults.empty()
         SwitcherSettings(isEnabled: true, exceptions: []).write(to: SettingsStore(defaults: defaults))
         #expect(SwitcherSettings(from: SettingsStore(defaults: defaults)).exceptions.isEmpty)
     }

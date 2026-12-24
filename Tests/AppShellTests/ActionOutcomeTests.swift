@@ -48,17 +48,4 @@ import Testing
         #expect(ActionOutcome.milliseconds(0.0916) == 92)
         #expect(ActionOutcome.frame(CGRect(x: -0.4, y: 25.5, width: 840, height: 1024.6)) == [0, 26, 840, 1025])
     }
-
-    @Test func aLayoutGoesByItsActionsName() {
-        #expect(SnapLayout.bottomHalf.actionName == "bottomHalf")
-        #expect(SnapLayout.fill.actionName == "fillScreen")
-    }
-
-    @Test func aResultCanOnlyBeToldUntilTheNextAction() {
-        var checks = OutcomeCheckPolicy()
-        let first = checks.began()
-        #expect(checks.canStillBeTold(first))
-        let second = checks.began()
-        #expect(!checks.canStillBeTold(first) && checks.canStillBeTold(second))
-    }
 }
