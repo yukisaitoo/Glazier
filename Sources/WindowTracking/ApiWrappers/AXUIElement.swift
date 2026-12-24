@@ -153,12 +153,22 @@ extension AXUIElement {
         try Self.onCorrectThread(pid: pid) { try attributes(keys) }
     }
 
-    /// Whether the app would accept a write of `key`; true when it can't say (busy, or no answer), so a stalled
-    /// app is not taken at its silence.
+    /// Whether the app would accept a write of `key`.
     func isSettable(_ key: String, pid: pid_t) -> Bool {
         Self.onCorrectThread(pid: pid) {
             var settable = DarwinBoolean(false)
-            return AXUIElementIsAttributeSettable(self, key as CFString, &settable) != .success || settable.boolValue
+            let answer = AXUIElementIsAttributeSettable(self, key as CFString, &settable)
+            return Self.isSettable(answer, settable.boolValue)
+        }
+    }
+
+    /// An element without the attribute takes no write of it. True for any other failure, so that a busy app is not
+    /// taken at its silence.
+    static func isSettable(_ answer: AXError, _ settable: Bool) -> Bool {
+        switch answer {
+        case .success: settable
+        case .attributeUnsupported: false
+        default: true
         }
     }
 

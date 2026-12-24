@@ -42,7 +42,8 @@ public struct WindowReading: Equatable, Sendable {
 public final class WindowAccess: @unchecked Sendable {
     private let window: any WindowCalls
     /// Whether the app failed to answer a call in time.
-    public private(set) var appIsBusy = false
+    public var appIsBusy: Bool { contact == .timedOut }
+    private(set) var contact = TrackingEngine.Contact.notAsked
 
     init(_ window: any WindowCalls) {
         self.window = window
@@ -99,11 +100,20 @@ public final class WindowAccess: @unchecked Sendable {
 
     private func value<Value>(of answer: TrackingEngine.Answer<Value>) -> Value? {
         switch answer {
-        case .value(let value): return value
+        case .value(let value):
+            noteAnswer()
+            return value
         case .busy:
-            appIsBusy = true
+            contact = .timedOut
             return nil
-        case .refused: return nil
+        case .refused:
+            noteAnswer()
+            return nil
         }
+    }
+
+    /// A timeout stands: the one call still sent after it is no proof that the app is well.
+    private func noteAnswer() {
+        if contact == .notAsked { contact = .answered }
     }
 }

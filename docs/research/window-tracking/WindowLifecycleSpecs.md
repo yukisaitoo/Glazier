@@ -11,9 +11,11 @@ the same wid heals it to `alive`. Independent WindowServer absence, a scoped non
 surface, a positive tab-count shrink, or a tab group no published window hosts any more may confirm closure.
 Unknown, other-Space, and incomplete answers remain `replacementPending`. The join is time-bounded and late
 results cannot revive a completed verdict: a found replacement or physical absence can decide from partial
-evidence; any other partial result stays inconclusive.
+evidence; any other partial result stays inconclusive. When it was the app that gave no answer, a window that is no
+tab goes to the liveness probe, which asks for up to a minute (`AxElementEndPolicy.asksAgain`): an app that is busy
+right after a close and keeps the surface sends nothing more. Tabs stay out, because the probe hands them back here.
 
-A tab needs positive evidence: a still-published sibling whose tab bar lost a tab, or no published window on a
+A tab needs positive evidence: a still-published sibling whose tab bar lost a tab and does not still name this one, or no published window on a
 Space the group was on still carrying the group's `AXTabGroup` (a whole-group close, where Finder keeps the
 last surface). Every sibling is asked whether it is still published, even for a tab with no count of its own,
 and a live sibling rules out the whole-group close.

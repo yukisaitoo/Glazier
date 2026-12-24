@@ -70,18 +70,58 @@ final class WindowLifecycleTests: XCTestCase {
     /// so no published window names the old group token. A live sibling must still be asked and keep it,
     /// or `groupGone` alone condemns a live tab.
     func testATabWithoutItsOwnCountStillAsksItsSiblings() {
-        let evidence = AxElementEndPolicy.siblingEvidence(siblings: [2, 3], previousTabCount: nil) { wid in
-            (present: wid == 3, tabCount: nil)
+        let evidence = AxElementEndPolicy.siblingEvidence(siblings: [2, 3], previousTabCount: nil, endedTitle: "a",
+            siblingTitles: ["b", "c"]) { wid in
+            (present: wid == 3, tabTitles: nil)
         }
         XCTAssertTrue(evidence.mayLive)
         XCTAssertFalse(evidence.shrank)
     }
 
     func testAShrinkIsJudgedAgainstTheTabsOwnCount() {
-        XCTAssertTrue(AxElementEndPolicy.siblingEvidence(siblings: [2], previousTabCount: 3) { _ in (true, 2) }.shrank)
-        XCTAssertFalse(AxElementEndPolicy.siblingEvidence(siblings: [2], previousTabCount: 3) { _ in (true, 3) }.shrank)
-        XCTAssertFalse(AxElementEndPolicy.siblingEvidence(siblings: [2], previousTabCount: nil) { _ in (true, 1) }.shrank)
-        XCTAssertFalse(AxElementEndPolicy.siblingEvidence(siblings: [2], previousTabCount: 3) { _ in (false, nil) }.mayLive)
+        XCTAssertTrue(evidence(count: 3, bar: ["b", "c"]).shrank)
+        XCTAssertFalse(evidence(count: 3, bar: ["b", "c", "d"]).shrank)
+        XCTAssertFalse(evidence(count: nil, bar: ["b"]).shrank)
+        XCTAssertFalse(AxElementEndPolicy.siblingEvidence(siblings: [2], previousTabCount: 3, endedTitle: "a",
+            siblingTitles: ["b"]) { _ in (false, nil) }.mayLive)
+    }
+
+    /// Tab "a" was last in front when there were three tabs. The third has closed since, and then the app rebuilds
+    /// "a"'s element. The smaller bar is about the third tab.
+    func testAShorterBarThatStillNamesTheTabIsNoShrink() {
+        XCTAssertFalse(evidence(count: 3, bar: ["a", "b"]).shrank)
+        XCTAssertTrue(evidence(count: 3, bar: ["b"]).shrank)
+    }
+
+    func testATabOfTheSameNameDoesNotStandInForAClosedOne() {
+        XCTAssertTrue(evidence(count: 3, bar: ["a", "b"], siblingTitles: ["a", "b"]).shrank)
+        XCTAssertFalse(evidence(count: 4, bar: ["a", "a", "b"], siblingTitles: ["a", "b"]).shrank)
+        XCTAssertTrue(evidence(ended: "", count: 3, bar: ["", "b"]).shrank)
+    }
+
+    private func evidence(ended: String = "a", count: Int?, bar: [String],
+                          siblingTitles: [String] = ["b"]) -> (mayLive: Bool, shrank: Bool) {
+        AxElementEndPolicy.siblingEvidence(siblings: [2], previousTabCount: count, endedTitle: ended,
+                                           siblingTitles: siblingTitles) { _ in (true, bar) }
+    }
+
+    /// The app was busy when asked once whether the window still exists, and its surface is one the app keeps.
+    func testAnUnansweredEndIsAskedAgain() {
+        XCTAssertTrue(asksAgain(.inconclusive, .noAnswer))
+        XCTAssertTrue(asksAgain(.inconclusive, nil))
+        XCTAssertFalse(asksAgain(.inconclusive, .absent))
+        XCTAssertFalse(asksAgain(.confirmedClosed, .noAnswer))
+        XCTAssertFalse(asksAgain(.replacementFound, nil))
+    }
+
+    func testATabOrAWindowAlreadyAskedAboutIsNotAskedAgain() {
+        XCTAssertFalse(asksAgain(.inconclusive, .noAnswer, isTabbed: true))
+        XCTAssertFalse(asksAgain(.inconclusive, .noAnswer, isAskedAgainAlready: true))
+    }
+
+    private func asksAgain(_ verdict: AxElementEndVerdict, _ ax: AxElementEndAvailability?, isTabbed: Bool = false,
+                           isAskedAgainAlready: Bool = false) -> Bool {
+        AxElementEndPolicy.asksAgain(verdict, ax: ax, isTabbed: isTabbed, isAskedAgainAlready: isAskedAgainAlready)
     }
 
     /// A tab is judged on its group's evidence before AX coverage is consulted: coverage governs non-tab windows.

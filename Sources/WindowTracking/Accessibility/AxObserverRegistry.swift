@@ -392,13 +392,13 @@ class AxObserverRegistry {
     /// `AxTitleNotificationPolicySpecs.md` what it costs to skip.
     ///
     /// Two local `CFEqual` scans run before any IPC, on the observer thread. An element cached as a window's
-    /// root (`trackedElements`) IS the window, so its wid is known and only the title is read. An element
+    /// root (`trackedElements`) IS the window, so its wid is known and only the title is read. Any other element
     /// already seen to be a descendant (`nonWindowElements`) is dropped outright. Anything else pays one read
     /// for role and title together, and the wid only once the role says window, so a descendant's first
     /// delivery costs one round trip rather than two and its later ones cost none.
     private func refreshTitle(_ process: ProcessGeneration, _ element: AXUIElement) {
-        guard !Self.isKnownNonWindow(element, pid: process.pid) else { return }
         let trackedWid = Self.trackedWid(of: element, pid: process.pid)
+        guard trackedWid != nil || !Self.isKnownNonWindow(element, pid: process.pid) else { return }
         AxCallScheduler.shared.schedule(key: Self.perElementKey("axobs-title", process.pid, element),
                                         context: "axSemantics", pid: process.pid) {
             if let wid = trackedWid {
@@ -411,7 +411,9 @@ class AxObserverRegistry {
             }
             switch AxTitleNotificationPolicy.verdict(role: attributes.role, title: attributes.title) {
                 case .ignoreNotTheWindow:
-                    Self.noteNonWindow(element, pid: process.pid)
+                    // An app can leave the role out of an answer. Remembered as no window, a real one would never
+                    // have its title changes read again.
+                    if attributes.role != nil { Self.noteNonWindow(element, pid: process.pid) }
                     Logger.debug { "axTitle pid=\(process.pid) named role=\(attributes.role ?? "nil"); ignored" }
                 case .ignoreNoTitle: break
                 case .apply(let axTitle):

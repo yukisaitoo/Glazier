@@ -80,9 +80,12 @@ class DockEvents {
         guard let dockPid else { return }
         let subscribed = list
         AxCallScheduler.shared.schedule(key: "dock-hover-check", context: "dock", pid: dockPid) {
-            let current = try? currentList(dockPid)
+            var current: AXUIElement?, isBusy = false
+            do { current = try currentList(dockPid) } catch AxError.appUnresponsive { isBusy = true } catch {}
             if let current, let subscribed, CFEqual(current, subscribed) { return }
             DispatchQueue.main.async { subscribeHover() }
+            // The subscription asks again by itself.
+            if isBusy { throw AxError.appUnresponsiveDoNotRetry }
         }
     }
 

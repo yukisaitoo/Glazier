@@ -23,7 +23,8 @@ lists a live Chromium window as "Chromium" instead of the page it shows.
 ## The rules, in order
 
 1. **The element is not `AXWindow`** → ignore. Not the window renaming itself. This covers static texts,
-   the `AXGroup` shape Slack and Electron shells present, and an element that would not say its role.
+   the `AXGroup` shape Slack and Electron shells present, and an element that would not say its role. One that
+   said it is remembered and not asked again; one that would not may be a window, and is asked the next time.
 2. **The window answered no title** (`kAXTitle` absent) → ignore. An absent attribute is not an answer.
 3. **Otherwise** → apply the string, empty included.
 

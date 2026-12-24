@@ -134,6 +134,8 @@ enum InactiveTabDiscovery {
                     let sweptTo = nextId ?? startId
                     Logger.debug { "inactive-tab scan for #\(requesterWid) found nothing (attempt \(attempts)/\(InactiveTabScanPolicy.maxAttemptsPerSituation), ids \(startId)..<\(sweptTo))" }
                 }
+                // A scan that found nothing cannot tell a hung app from one with no such tab, so it says neither.
+                if adopted == 0 { throw AxError.noAnswer }
             }
         }
     }

@@ -16,4 +16,11 @@ struct AXUIElementTests {
         let element = try #require(_AXUIElementCreateWithRemoteToken(token as CFData))
         #expect(element.id() == id)
     }
+
+    @Test func onlyAnElementWithoutTheAttributeRefusesAWriteWithoutSayingSo() {
+        #expect(AXUIElement.isSettable(.success, true))
+        #expect(!AXUIElement.isSettable(.success, false))
+        #expect(!AXUIElement.isSettable(.attributeUnsupported, false))
+        #expect(AXUIElement.isSettable(.cannotComplete, false))
+    }
 }

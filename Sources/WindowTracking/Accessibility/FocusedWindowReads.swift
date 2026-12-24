@@ -19,8 +19,8 @@ enum FocusedWindowReads {
         read(pid, key: "pid-\(pid)-post-focus", viaActivationRead: false, attempt: attempt)
     }
 
-    /// A read the 250ms cap of `AXUIElement.focusedWindow` cut short is asked again rather than answered empty
-    /// (`FocusIntentPolicy.focusedWindowAnswer`).
+    /// Two calls, the window and then its id. One cut short by its timeout has both asked again, rather than
+    /// answered empty (`FocusIntentPolicy.focusedWindowAnswer`).
     ///
     /// **An activation read reports on every exit**, including a refused process and a read that gives up
     /// after the retry budget: `AttentionDriver` issues no further activation read for a process while one is
@@ -35,7 +35,9 @@ enum FocusedWindowReads {
             // Our own windows (e.g. Preferences) are tracked like any app's; both reads use the pid-aware
             // wrappers so an own-process query runs AppKit on main.
             let focused = try FocusIntentPolicy.focusedWindowAnswer { try AXUIElement.focusedWindow(pid: pid) }
-            let wid = focused.flatMap { try? $0.cgWindowId(pid: pid) }
+            let wid = try focused.flatMap { window in
+                try FocusIntentPolicy.focusedWindowAnswer { try window.cgWindowId(pid: pid) }
+            }
             DispatchQueue.main.async { answered(pid, wid, viaActivationRead, attempt) }
         }
     }

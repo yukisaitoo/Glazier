@@ -100,6 +100,20 @@ struct WindowAccessTests {
         #expect(access.reading() == WindowReading(frame: .zero, role: "AXWindow", subrole: nil))
     }
 
+    /// The scheduler keeps a hung app's calls apart until one is answered, so a block has to say which it was.
+    @Test func itTellsWhetherTheAppAnswered() {
+        let untouched = WindowAccess(ScriptedWindow([]))
+        #expect(untouched.contact == .notAsked)
+        let refused = WindowAccess(ScriptedWindow([.refused]))
+        _ = refused.frame()
+        #expect(refused.contact == .answered)
+        let busy = WindowAccess(ScriptedWindow([.done, .busy, .done]))
+        _ = busy.frame()
+        busy.setSize(.zero)
+        busy.setEnhancedUserInterface(true)
+        #expect(busy.contact == .timedOut)
+    }
+
     @Test func aRefusedCallDoesNotStopTheNext() {
         let window = ScriptedWindow([.refused])
         let access = WindowAccess(window)

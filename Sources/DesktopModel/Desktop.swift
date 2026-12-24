@@ -233,7 +233,11 @@ public enum Desktop {
     /// False, with `body` never run, when the window is not tracked or its app has not yet answered for it.
     @discardableResult
     public static func act(on id: CGWindowID, _ body: @escaping @Sendable (WindowAccess) -> Void) -> Bool {
-        TrackingEngine.act(on: id) { body(WindowAccess($0)) }
+        TrackingEngine.act(on: id) { window in
+            let access = WindowAccess(window)
+            body(access)
+            return access.contact
+        }
     }
 
     /// Brings a tracked window forward and gives it the keyboard, going to its Space if it is on another.

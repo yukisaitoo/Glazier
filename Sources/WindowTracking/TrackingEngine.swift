@@ -308,14 +308,29 @@ public enum TrackingEngine {
         }
     }
 
-    /// At most three blocks run per app. A block runs once: `AxCallScheduler` only runs one again when it throws, and
-    /// `body` cannot.
+    /// What a block given to `act` learned of the app. The scheduler keeps a hung app's calls off the lanes every app
+    /// shares, and lets them back on the first call that succeeds.
+    public enum Contact: Sendable {
+        case answered
+        /// The app did not answer a call within the messaging timeout.
+        case timedOut
+        /// The block made no call.
+        case notAsked
+    }
+
+    /// At most three blocks run per app. A block runs once: neither error thrown here is retried.
     @discardableResult
-    public static func act(on windowID: CGWindowID, _ body: @escaping @Sendable (WindowElement) -> Void) -> Bool {
+    public static func act(on windowID: CGWindowID, _ body: @escaping @Sendable (WindowElement) -> Contact) -> Bool {
         guard let window = Windows.byWindowId[windowID], let element = window.axUiElement else { return false }
         let target = WindowElement(element: element, processID: window.application.pid)
         // The `wid-<id>-` prefix is the one `Windows` clears when the window goes.
-        AxCallScheduler.shared.schedule(key: "wid-\(windowID)-act", pid: target.processID) { body(target) }
+        AxCallScheduler.shared.schedule(key: "wid-\(windowID)-act", pid: target.processID) {
+            switch body(target) {
+            case .answered: break
+            case .timedOut: throw AxError.appUnresponsiveDoNotRetry
+            case .notAsked: throw AxError.noAnswer
+            }
+        }
         return true
     }
 

@@ -16,6 +16,8 @@ enum WindowCloseConfirmation {
         let isTabbed: Bool
         let groupWids: [CGWindowID]
         let previousTabCount: Int?
+        let title: String
+        let siblingTitles: [String]
         /// `MissingWindowPolicy.listCoversGroup`
         let isBackstop: Bool
         let groupTokens: Set<TabGroupToken>
@@ -24,6 +26,8 @@ enum WindowCloseConfirmation {
         var axQueryCoversWindow = false
         var axQueryCoversGroup = false
         var ax: AxElementEndAvailability?
+        /// The app's answer was void, and `absenceCounts` has arranged the next question.
+        var isAskedAgainAlready = false
         var freshElement: AXUIElement?
         var groupShrank = false
         var groupGone = false
@@ -135,7 +139,8 @@ enum WindowCloseConfirmation {
             ?? (isBackstop ? groupWids.count : nil)
         pendingAxEnds[wid] = PendingAxEndReconciliation(token: token, pid: window.application.pid,
             isTabbed: groupWids.count > 1, groupWids: groupWids,
-            previousTabCount: previousTabCount, isBackstop: isBackstop,
+            previousTabCount: previousTabCount, title: window.title,
+            siblingTitles: groupWids.filter { $0 != wid }.compactMap { Windows.byWindowId[$0]?.title }, isBackstop: isBackstop,
             groupTokens: Set(groupWids.compactMap { TabGroups.table.tokenByWid[$0] }))
         DispatchQueue.main.asyncAfter(deadline: .now() + axEndQueryDelay) {
             guard pendingAxEnds[wid]?.token == token else { return }
@@ -161,14 +166,15 @@ enum WindowCloseConfirmation {
                 route: .currentSpaceViaApplicationWindows)
             let siblings = outcome == .absent ? pending.groupWids.filter { $0 != wid } : []
             let (siblingMayLive, groupShrank) = AxElementEndPolicy.siblingEvidence(siblings: siblings,
-                previousTabCount: pending.previousTabCount) { siblingWid in
+                previousTabCount: pending.previousTabCount, endedTitle: pending.title,
+                siblingTitles: pending.siblingTitles) { siblingWid in
                 let sibling = WindowElementAcquisition.outcome(for: siblingWid, pid: pending.pid,
                                                                 route: .currentSpaceViaApplicationWindows)
                 guard pending.previousTabCount != nil, case let .found(element) = sibling,
                       case .group(let titles, _) = element.tabGroupObservation(pid: pending.pid) else {
                     return (sibling != .absent, nil)
                 }
-                return (true, titles.count)
+                return (true, titles)
             }
             // Every tracked member absent is not yet a close: a tab created a moment ago can be the group's
             // active tab before discovery lands, and it is the only member the app publishes. So ask the app
@@ -222,6 +228,7 @@ enum WindowCloseConfirmation {
             pending.freshElement = element
         case .absent where !absenceCounts(wid, askedAt: pending.askedAt, sessionIsLocked: sessionIsLocked):
             pending.ax = .noAnswer
+            pending.isAskedAgainAlready = true
         case .absent:
             pending.ax = .absent
             pending.groupShrank = groupShrank
@@ -268,13 +275,15 @@ enum WindowCloseConfirmation {
         if let fresh = pending.freshElement { Windows.byWindowId[wid]?.rebindAxElement(fresh) }
         if verdict == .confirmedClosed { confirmedClosed.insert(wid) }
         TrackedWindowStateBridge.dispatch(.axElementReconciled(wid: wid, verdict: verdict))
+        guard AxElementEndPolicy.asksAgain(verdict, ax: pending.ax, isTabbed: pending.isTabbed,
+            isAskedAgainAlready: pending.isAskedAgainAlready) else { return }
+        Windows.byWindowId[wid].map(removeIfClosed)
     }
 
     private static func removeIfClosed(_ window: Window) {
         guard let axWindow = window.axUiElement, let wid = window.cgWindowId else { return }
         let pid = window.application.pid
-        // Same key for both entry points (the order-out and the no-answer review), so they collapse into one
-        // read rather than two, and an app that rebuilds elements in a burst pays once.
+        // One key for every entry point, so that they collapse into one read, and an app that rebuilds elements in a burst pays once.
         AxCallScheduler.shared.schedule(key: "wid-\(wid)-liveness", pid: pid) {
             let result = axWindow.liveness(pid: pid)
             if result == .cannotComplete { throw AxError.appUnresponsive }

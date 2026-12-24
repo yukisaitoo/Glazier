@@ -42,17 +42,32 @@ enum AxElementEndPolicy {
         return .confirmedClosed
     }
 
+    /// Whether a window is handed to the liveness probe, which keeps asking a busy app for a minute. The join's one
+    /// question went unanswered, and no other event is sure to come for a surface its app keeps. Never a tab: the
+    /// probe hands tabs back to the join, and the two would go round for as long as the app is silent.
+    /// `isAskedAgainAlready`: the answer was void, and the next question is arranged (`MissingWindowPolicy.weight`).
+    static func asksAgain(_ verdict: AxElementEndVerdict, ax: AxElementEndAvailability?, isTabbed: Bool,
+                          isAskedAgainAlready: Bool) -> Bool {
+        verdict == .inconclusive && (ax == nil || ax == .noAnswer) && !isTabbed && !isAskedAgainAlready
+    }
+
     /// What an absent tab's siblings say: whether any may still live, and whether one's tab bar shrank below
     /// `previousTabCount`, the tab's own last count. Liveness is asked whatever that count is: a tab adopted
     /// by inactive-tab discovery and never selected has none, and leaving its live siblings unasked condemned
     /// it whenever the app had just rebuilt its `AXTabGroup` (`testATabWithoutItsOwnCountStillAsksItsSiblings`).
-    static func siblingEvidence(siblings: [CGWindowID], previousTabCount: Int?,
-                                probe: (CGWindowID) -> (present: Bool, tabCount: Int?)) -> (mayLive: Bool, shrank: Bool) {
+    ///
+    /// The count is as old as the tab's last turn in front, so a smaller bar can be the loss of another tab. It is no
+    /// shrink while the bar holds more tabs named `endedTitle` than `siblingTitles` accounts for. Counted, not just
+    /// looked for: tabs can share a name.
+    static func siblingEvidence(siblings: [CGWindowID], previousTabCount: Int?, endedTitle: String, siblingTitles: [String],
+                                probe: (CGWindowID) -> (present: Bool, tabTitles: [String]?)) -> (mayLive: Bool, shrank: Bool) {
+        let named = { (titles: [String]) in titles.count { $0 == endedTitle } }
         var mayLive = false
         for sibling in siblings {
             let answer = probe(sibling)
             mayLive = mayLive || answer.present
-            if let previousTabCount, let tabCount = answer.tabCount, tabCount < previousTabCount { return (mayLive, true) }
+            if let previousTabCount, let titles = answer.tabTitles, titles.count < previousTabCount,
+               endedTitle.isEmpty || named(titles) <= named(siblingTitles) { return (mayLive, true) }
             if mayLive && previousTabCount == nil { break }
         }
         return (mayLive, false)
