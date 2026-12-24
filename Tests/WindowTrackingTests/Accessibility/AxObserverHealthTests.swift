@@ -252,6 +252,25 @@ final class AxObserverHealthTests: XCTestCase {
                        "a subscription since the last rebuild makes the next one immediate again")
     }
 
+    /// Past the timed tiers such an app gets no timer either: the observer is let go, and the next trigger may make one.
+    func testAnObserverThatKeepsTurningOutInvalidIsLetGoUntilATrigger() {
+        var state = state([process])
+        var at: UInt64 = 0
+        var decisions = [AxObserverHealthDecision]()
+        while decisions.last != .observerReleasedUntilTrigger, decisions.count < 10 {
+            let generation = begin(&state, process)
+            let decision = complete(&state, process, generation, .focusedWindowChanged, .invalidObserver, at)
+            decisions.append(decision)
+            if case let .observerRebuildDeferred(until) = decision { at = until.rawValue }
+            var created = generation + 1
+            if case let .observerCreationStarted(next) = reduce(&state, .beginObserverCreation(process, at: time(at))) { created = next }
+            XCTAssertEqual(reduce(&state, .observerCreationResult(process, observerGeneration: created, succeeded: true, at: time(at))),
+                           .observerReady, "a new observer was refused after \(decision)")
+        }
+        XCTAssertEqual(decisions, [.observerRebuildRequired(observerGeneration: 2), .observerRebuildDeferred(until: time(25)),
+                                   .observerRebuildDeferred(until: time(75)), .observerReleasedUntilTrigger])
+    }
+
     func testACallbackThatBeatsItsSubscriptionResultIsAccepted() {
         var state = state([process])
         let generation = begin(&state, process, .titleChanged)

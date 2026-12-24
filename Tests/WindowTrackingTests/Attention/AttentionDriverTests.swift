@@ -304,13 +304,15 @@ final class AttentionDriverTests: XCTestCase {
     /// Destroying the cached target clears the per-app fact. The next plain activation asks the app again
     /// instead of emitting attention for a wid the reducer can no longer apply.
     func testDestroyedCachedWindowMakesTheNextActivationReadAgain() {
-        var driver = AttentionDriver()
-        _ = driver.decide(.appActivated(pid: pid, now: 0), context: context())
-        _ = driver.decide(.axFocusedWindowRead(pid: pid, wid: 3, viaActivationRead: true), context: context())
-        _ = driver.decide(.windowDestroyed(wid: 3), context: context())
-        let next = driver.decide(.appActivated(pid: pid, now: 1), context: context())
-        XCTAssertNil(next.wid)
-        XCTAssertEqual(next.readPid, pid)
+        for end in [ReducerInput.windowDestroyed(wid: 3), .livenessConfirmedDead(wid: 3)] {
+            var driver = AttentionDriver()
+            _ = driver.decide(.appActivated(pid: pid, now: 0), context: context())
+            _ = driver.decide(.axFocusedWindowRead(pid: pid, wid: 3, viaActivationRead: true), context: context())
+            _ = driver.decide(end, context: context())
+            let next = driver.decide(.appActivated(pid: pid, now: 1), context: context())
+            XCTAssertNil(next.wid, "\(end)")
+            XCTAssertEqual(next.readPid, pid, "\(end)")
+        }
     }
 
     /// The answer is attributed to the pid the observer reported, not to the app in front.
