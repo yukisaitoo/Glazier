@@ -174,36 +174,46 @@ enum TabGroupResolver {
         let clusters = Dictionary(grouping: candidates, by: { sizeKey($0) }).values.flatMap { framePartitions($0) }
         for cluster in clusters where cluster.count > 1 {
             let spaces = spacesSpanned(cluster)
+            // With no Space settled nothing is attributable (mid Space-transition), so the plain Space-less rule
+            // applies and existing links are left alone, rather than folding separate windows together.
+            guard cluster.contains(where: { $0.isFullscreen }), !spaces.isEmpty else {
+                if let g = resolveGroup(cluster, newlyDiscovered: newlyDiscovered, foldEveryMember: false) { groups.append(g) }
+                continue
+            }
             // EVERY fullscreen window is screen-sized, so one size-cluster can hold SEVERAL fullscreen windows
-            // (plus all their tabs). The invariant is about each SPACE, not the cluster: resolve each Space on
-            // its own — one window and its tabs. Without this partition a cluster spanning two Spaces does not
-            // fold, and the second window's tabs each get their own tile.
+            // (plus all their tabs), and a desktop's windows too when they fill a screen of that size. The
+            // invariant is about each SPACE, not the cluster: resolve each Space on its own. Without this
+            // partition a cluster spanning two Spaces does not fold, and the second window's tabs each get their
+            // own tile.
             // A Space-less member goes to the Space it just LEFT (`lastLeftSpaceId`: the 1326 named it).
             // Dropped from every partition instead, it costs the handover: opening a tab in one of two
             // fullscreen windows leaves the outgoing tab Space-less, the incoming tab forms no group, inherits
             // no thumbnail, and the tile flashes the app ICON before its own capture lands
             // (`testNewFullscreenTabInheritsTheTileFromTheTabItReplaced`).
-            if cluster.contains(where: { $0.isFullscreen }) && spaces.count > 1 {
-                for space in spaces.sorted() {
-                    if let g = resolveGroup(cluster.filter {
-                                                settledSpace($0) == space
-                                                    || ($0.spaceIds.isEmpty && $0.lastLeftSpaceId == space)
-                                            },
-                                            newlyDiscovered: newlyDiscovered, foldEveryMember: true) {
-                        groups.append(g)
-                    }
+            for space in spaces.sorted() {
+                let onSpace = spaces.count == 1 ? cluster : cluster.filter {
+                    settledSpace($0) == space || ($0.spaceIds.isEmpty && $0.lastLeftSpaceId == space)
                 }
-                continue
-            }
-            // Fold only when exactly ONE Space is settled — that names the one window. With none settled
-            // nothing is attributable (mid Space-transition), so fall back to the plain Space-less rule and
-            // leave existing links alone rather than folding separate windows together.
-            if let g = resolveGroup(cluster, newlyDiscovered: newlyDiscovered,
-                                    foldEveryMember: cluster.contains { $0.isFullscreen } && spaces.count == 1) {
-                groups.append(g)
+                // "One Space, one window" is a fact about a FULLSCREEN Space. A desktop beside it is resolved as if
+                // the fullscreen window were not in the cluster
+                // (`testAFullscreenWindowElsewhereDoesNotMergeTheDesktopsWindows`).
+                let isFullscreenSpace = holdsAFullscreenWindow(onSpace, on: space)
+                let parts = isFullscreenSpace ? [onSpace] : framePartitions(onSpace.filter { !$0.isFullscreen })
+                groups += parts.compactMap {
+                    resolveGroup($0, newlyDiscovered: newlyDiscovered, foldEveryMember: isFullscreenSpace)
+                }
             }
         }
         return groups.sorted { $0.visibleWid < $1.visibleWid }
+    }
+
+    /// Is one of these windows fullscreen on `space`? One on no Space counts where it last was, or anywhere when
+    /// nothing says where. One between two Spaces does not: it is entering or leaving fullscreen, and the desktop
+    /// is one of the two.
+    private static func holdsAFullscreenWindow(_ members: [TabWindow], on space: UInt64) -> Bool {
+        members.contains {
+            $0.isFullscreen && (settledSpace($0) == space || ($0.spaceIds.isEmpty && ($0.lastLeftSpaceId ?? space) == space))
+        }
     }
 
     /// Split a same-app, same-SIZE cluster by POSITION, so two windows that merely share a size stay apart.
@@ -678,36 +688,41 @@ enum TabGroupResolver {
     /// tab group as the active element and never reaches this path (that's the `testOnScreenWindowNeverClaimedAsTab`
     /// case, which runs with `activeIsNewlyDiscovered == false`). Claiming them makes the group atomic
     /// from its first render. Still title-gated, so two coexisting same-app groups (distinct titles) don't
-    /// bleed into each other; still bounded to the AX tab count (one claim per unmatched title).
+    /// bleed into each other.
+    ///
+    /// **One claim at most**: a new tab replaces one tab. The AX list can name more tabs than there are windows (Finder
+    /// destroys a background tab's window), so a claim per free title would take a separate same-title window as well.
+    /// The handover edge names the replaced tab when it was seen. Otherwise it is the most recently focused candidate,
+    /// unless the title pass has already taken a tab focused later than that.
     private static func matchOutgoingTab(_ active: TabWindow, _ remainingTitles: [String], _ sameAppWindows: [TabWindow],
                                          _ matchedWids: inout [CGWindowID], _ matchedTitles: inout [String]) {
         var unfilledTitles = remainingTitles
         for t in matchedTitles { if let i = unfilledTitles.firstIndex(of: t) { unfilledTitles.remove(at: i) } }
         let activeSpace = settledSpace(active)
-        for title in unfilledTitles {
-            let candidates = sameAppWindows.filter { s in
-                s.wid != active.wid && s.title == title && !matchedWids.contains(s.wid)
-                    // Same fullscreen Space invariant as `matchByTitle`. The size gate is NOT a
-                    // substitute for it: that argument assumes the ACTIVE is windowed, and it isn't when
-                    // the new tab belongs to a FULLSCREEN window — then active and candidate are both
-                    // screen-sized, the size gate passes, and this pass would claim a whole separate
-                    // fullscreen window as a tab.
-                    && !s.isFullscreen
-                    // The outgoing tab is on the new tab's Space by construction, so a candidate
-                    // genuinely settled on ANOTHER Space is a separate window: two maximized same-title
-                    // windows on two Spaces pass size, position and title alike
-                    // (`testNewlyDiscoveredActiveDoesNotClaimASameFrameWindowOnAnotherSpace`). Same
-                    // Space rules as `matchByTitle`; silence on either side decides nothing.
-                    && (activeSpace == nil || genuineSettledSpace(s).map { $0 == activeSpace } ?? true)
-                    && !belongsToAWindowOnAnotherSpace(s, activeOn: active)
-                    && !belongsToAnotherVisibleGroup(s, active, sameAppWindows)
-                    && sizesMatch(active, s) && positionsCompatible(active, s)
-            }
-            if let sibling = preferredExistingMember(candidates, active) {
-                matchedWids.append(sibling.wid)
-                matchedTitles.append(sibling.title)
-            }
+        let candidates = sameAppWindows.filter { s in
+            s.wid != active.wid && unfilledTitles.contains(s.title) && !matchedWids.contains(s.wid)
+                && (active.replacedWid == nil || active.replacedWid == s.wid)
+                // Same fullscreen Space invariant as `matchByTitle`. The size gate is NOT a
+                // substitute for it: that argument assumes the ACTIVE is windowed, and it isn't when
+                // the new tab belongs to a FULLSCREEN window — then active and candidate are both
+                // screen-sized, the size gate passes, and this pass would claim a whole separate
+                // fullscreen window as a tab.
+                && !s.isFullscreen
+                // The outgoing tab is on the new tab's Space by construction, so a candidate
+                // genuinely settled on ANOTHER Space is a separate window: two maximized same-title
+                // windows on two Spaces pass size, position and title alike
+                // (`testNewlyDiscoveredActiveDoesNotClaimASameFrameWindowOnAnotherSpace`). Same
+                // Space rules as `matchByTitle`; silence on either side decides nothing.
+                && (activeSpace == nil || genuineSettledSpace(s).map { $0 == activeSpace } ?? true)
+                && !belongsToAWindowOnAnotherSpace(s, activeOn: active)
+                && !belongsToAnotherVisibleGroup(s, active, sameAppWindows)
+                && sizesMatch(active, s) && positionsCompatible(active, s)
         }
+        guard let outgoing = candidates.min(by: { $0.lastFocusOrder < $1.lastFocusOrder }),
+              !sameAppWindows.contains(where: { matchedWids.contains($0.wid) && $0.lastFocusOrder < outgoing.lastFocusOrder })
+        else { return }
+        matchedWids.append(outgoing.wid)
+        matchedTitles.append(outgoing.title)
     }
 
     /// Windows the OS itself puts in this group: they named the SAME `AXTabGroup` element as the active
@@ -743,13 +758,24 @@ enum TabGroupResolver {
     /// An on-screen representative is protected on this indirect claim too: it may be a detached window
     /// whose old background tabs still carry the group's token. A new-tab creation keeps the outgoing
     /// representative through the handover, as on the direct token claim (`tokenClaims`).
+    /// And not a group whose shown tab was read in ANOTHER tab group: it is another window's, with a tab of this one
+    /// misfiled in it, and following that link would merge the two windows. Asked of the shown tab because its token is
+    /// the group's latest; an unselected tab keeps the element from before a merge or a fullscreen transition.
     private static func tokenGroupClaims(_ active: TabWindow, _ sameAppWindows: [TabWindow], excluding matchedWids: [CGWindowID],
                                          tokenWids: [CGWindowID], activeIsNewlyDiscovered: Bool) -> [CGWindowID] {
         sameAppWindows.filter { s in
             s.wid != active.wid && !matchedWids.contains(s.wid)
                 && s.tabbedSiblingWids?.contains(where: { tokenWids.contains($0) }) == true
                 && (activeIsNewlyDiscovered || s.isTabbed || !s.isOrderedIn)
+                && !isInAnotherWindowsGroup(s, active, sameAppWindows)
         }.map { $0.wid }
+    }
+
+    private static func isInAnotherWindowsGroup(_ member: TabWindow, _ active: TabWindow, _ windows: [TabWindow]) -> Bool {
+        windows.contains { shown in
+            shown.wid != active.wid && !shown.isTabbed && member.tabbedSiblingWids?.contains(shown.wid) == true
+                && wasReadInAnotherTabGroup(shown, active)
+        }
     }
 
     /// Stability: a window already in THIS group and still tabbed stays in it even when the AX

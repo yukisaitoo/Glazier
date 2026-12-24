@@ -404,6 +404,34 @@ final class TestReducerRunnerTests: XCTestCase {
         XCTAssertTrue(harness.state.isTabbed(harness.state.window(2)!), "\(harness.trace)")
     }
 
+    /// A background tab dragged out of a window starts at its parent's frame, so only the missing leave tells it from
+    /// a tab switch, and that needs the Space it joined to count as its own. The parent's queued tab read lands
+    /// before the check and still finds the dragged-out tab in the group: it must not mark that Space as lent.
+    func testAParentsTabReadDoesNotHideADragOut() {
+        let size = CGSize(width: 900, height: 600)
+        var s = TrackedWindowState()
+        finderApp(&s)
+        s.windows = [win(1, size: size, spaceIds: [1], focus: 0, title: "a"),
+                     win(2, size: size, spaceIds: [1], borrowed: true, focus: 1, title: "b"),
+                     win(3, size: size, spaceIds: [1], borrowed: true, focus: 2, title: "c")]
+        s.windows[0].isOrderedIn = true
+        s.visibleSpaces = [1]
+        s.formGroup([1, 2, 3], representative: 1, reason: "fixture")
+        let harness = TestReducerRunner(initial: s)
+        harness.run([
+            .input(.spaceMembershipChanged(wid: 2, spaceId: 1, added: true, now: 10.0, inSpaceTransition: false)),
+            .input(.windowOrderedIn(wid: 2, now: 10.0, inSpaceTransition: false)),
+            .input(.titleAndTabsRead(wid: 1, tabTitles: ["a", "c"], tabGroupToken: 7, reconcileTabs: true,
+                                     changedSoFar: false)),
+            .input(.dragOutCheck(wid: 2, previousRepWid: 1, attempt: 0)),
+            .input(.dragOutCheck(wid: 2, previousRepWid: 1, attempt: 1)),
+        ])
+        XCTAssertNil(harness.state.groups.siblingWids(of: 2), "\(harness.trace)")
+        XCTAssertEqual(harness.state.groups.siblingWids(of: 1).map(Set.init), [1, 3])
+        XCTAssertFalse(harness.state.isTabbed(harness.state.window(1)!))
+        XCTAssertFalse(harness.state.isPhantom(harness.state.window(2)!))
+    }
+
     private func finderApp(_ s: inout TrackedWindowState, pid: pid_t = 779) {
         s.apps[pid] = TrackedApp(state: ApplicationState(pid: pid, bundleIdentifier: "com.apple.finder",
             localizedName: "Finder", isHidden: false), isActive: true)

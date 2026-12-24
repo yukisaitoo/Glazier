@@ -250,6 +250,34 @@ final class TabGroupResolverTests: XCTestCase {
         }
     }
 
+    func testAFullscreenWindowElsewhereDoesNotMergeTheDesktopsWindows() {
+        // Two tabbed windows fill a desktop at the frame of the app's fullscreen window, which is in front, so both
+        // are ordered out. "One Space, one window" holds for the fullscreen Space, not for the desktop. The second
+        // case is the same with the fullscreen window between two Spaces, so that only the desktop is settled.
+        for fullscreenSpaces: [UInt64] in [[5], [1, 5]] {
+            let fullscreen = tw(wid: 9, spaceIds: fullscreenSpaces, isFullscreen: true, isOrderedIn: true)
+            let first = tw(wid: 1, tabbedSiblingWids: [1, 2], lastFocusOrder: 1)
+            let firstsTab = tw(wid: 2, spaceIds: [], isTabbed: true, tabbedSiblingWids: [1, 2], lastFocusOrder: 3)
+            let second = tw(wid: 3, tabbedSiblingWids: [3, 4], lastFocusOrder: 2)
+            let secondsTab = tw(wid: 4, spaceIds: [], isTabbed: true, tabbedSiblingWids: [3, 4], lastFocusOrder: 4)
+            let groups = TabGroupResolver.geometryGroups([fullscreen, first, second, firstsTab, secondsTab])
+            let members = groups.map { Set([$0.visibleWid] + $0.backgroundWids) }
+            XCTAssertFalse(members.contains { $0.isSuperset(of: [1, 3]) || $0.contains(9) },
+                           "fullscreen on \(fullscreenSpaces): \(groups)")
+        }
+    }
+
+    func testAFullscreenWindowElsewhereDoesNotGroupPlainWindowsAtDifferentPositions() {
+        // The fullscreen window neither confirms a tab group on the desktop nor waives the position split there.
+        for fullscreenSpaces: [UInt64] in [[5], [1, 5]] {
+            let fullscreen = tw(wid: 9, spaceIds: fullscreenSpaces, isFullscreen: true, isOrderedIn: true)
+            let first = tw(wid: 1, lastFocusOrder: 1)
+            var second = tw(wid: 2, position: CGPoint(x: 129, y: 129), spaceIds: [], lastFocusOrder: 2)
+            second.lastLeftSpaceId = 1
+            XCTAssertEqual(TabGroupResolver.geometryGroups([fullscreen, first, second]), [], "\(fullscreenSpaces)")
+        }
+    }
+
     func testTwoSeparateFullscreenWindowsNotMerged() {
         // Two SEPARATE fullscreen windows of one app, same size: each holds its OWN fullscreen Space, so
         // neither the same-Space fold nor a Space-less background links them — they stay two tiles.
@@ -494,6 +522,39 @@ final class TabGroupResolverTests: XCTestCase {
         XCTAssertEqual(m, SiblingMatch(siblingWids: [1, 3], matchedWids: [3], untrackedTitles: [], toUntabWids: []))
     }
 
+    func testANewTabClaimsOnlyTheTabItReplaced() {
+        // Two same-frame "Downloads" windows on one Space, and Cmd+T in one of them. Its tab bar lists a third
+        // "Downloads" whose tab has no window (Finder destroys a background tab's window), which leaves a title free
+        // for the other window. Only one tab can be the outgoing one: the one the new tab is known to have replaced,
+        // or else the most recently focused.
+        var active = tw(wid: 1, title: "Downloads", isOrderedIn: true)
+        let outgoing = tw(wid: 2, title: "Downloads", isOrderedIn: true, lastFocusOrder: 1)
+        let separate = tw(wid: 3, title: "Downloads", isOrderedIn: true, lastFocusOrder: 2)
+        for replaced: CGWindowID? in [nil, 2] {
+            active.replacedWid = replaced
+            let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["Downloads", "Downloads", "Downloads"],
+                sameAppWindows: [active, outgoing, separate], activeIsNewlyDiscovered: true)
+            XCTAssertEqual(m.matchedWids, [2], "replaced: \(String(describing: replaced))")
+            XCTAssertEqual(m.untrackedTitles, ["Downloads"])
+        }
+        active.replacedWid = 3
+        XCTAssertEqual(TabGroupResolver.matchSiblings(active: active, axTitles: ["Downloads", "Downloads", "Downloads"],
+            sameAppWindows: [active, outgoing, separate], activeIsNewlyDiscovered: true).matchedWids, [3])
+    }
+
+    func testANewTabClaimsNoOneElseOnceTheOutgoingTabIsMatched() {
+        // The outgoing tab's leave has landed, so the title pass took it. The other window is not it.
+        for replaced: CGWindowID? in [nil, 2] {
+            var active = tw(wid: 1, title: "Downloads", isOrderedIn: true)
+            active.replacedWid = replaced
+            let outgoing = tw(wid: 2, spaceIds: [], title: "Downloads", lastFocusOrder: 1)
+            let separate = tw(wid: 3, title: "Downloads", isOrderedIn: true, lastFocusOrder: 2)
+            let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["Downloads", "Downloads", "Downloads"],
+                sameAppWindows: [active, outgoing, separate], activeIsNewlyDiscovered: true)
+            XCTAssertEqual(m.matchedWids, [2], "replaced: \(String(describing: replaced))")
+        }
+    }
+
     func testNewlyDiscoveredActiveKeepsTheInheritedPresentableRepresentative() {
         let active = tw(wid: 3, size: .zero, position: .zero, title: "~",
                         tabbedSiblingWids: [3, 2, 1], tabCount: 5)
@@ -646,6 +707,31 @@ final class TabGroupResolverTests: XCTestCase {
             sameAppWindows: [active, sibling, detached])
         XCTAssertEqual(match.siblingWids, [1, 2], "a stale group must not import the detached window indirectly")
         XCTAssertEqual(match.matchedWids, [2])
+    }
+
+    func testTokenClaimDoesNotFollowAMisfiledTabIntoAnotherWindow() {
+        // Tab 2 of this window is filed under another window (3 and its tab 4), which is off screen on another Space.
+        // The other window's shown tab was read in its own tab group, so only tab 2 is this window's.
+        let active = tw(wid: 1, title: "a", isOrderedIn: true, tabGroupToken: 77)
+        let misfiled = tw(wid: 2, title: "b", isTabbed: true, tabbedSiblingWids: [2, 3, 4], tabGroupToken: 77)
+        let otherWindow = tw(wid: 3, spaceIds: [2], title: "c", tabbedSiblingWids: [2, 3, 4], tabGroupToken: 88)
+        let otherTab = tw(wid: 4, spaceIds: [2], title: "d", isTabbed: true, tabbedSiblingWids: [2, 3, 4])
+        for isNew in [false, true] {
+            let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["nothing", "matches"],
+                sameAppWindows: [active, misfiled, otherWindow, otherTab], activeIsNewlyDiscovered: isNew)
+            XCTAssertEqual(m.matchedWids, [2], "new: \(isNew)")
+        }
+    }
+
+    func testTokenClaimFollowsATabWithAnOldTokenIntoItsOwnWindow() {
+        // Merge All Windows replaced the tab group's element, and tab 3 has not been selected since. The tab the
+        // group shows names the new element, so tab 3 comes along.
+        let active = tw(wid: 1, title: "a", isOrderedIn: true, tabGroupToken: 77)
+        let shown = tw(wid: 2, spaceIds: [], title: "b", tabbedSiblingWids: [2, 3], tabGroupToken: 77)
+        let unselected = tw(wid: 3, spaceIds: [], title: "c", isTabbed: true, tabbedSiblingWids: [2, 3], tabGroupToken: 55)
+        let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["nothing", "matches", "either"],
+            sameAppWindows: [active, shown, unselected])
+        XCTAssertEqual(m.matchedWids, [2, 3])
     }
 
     func testNewTokenClaimIncludesTheOutgoingGroupsOnScreenRepresentative() {

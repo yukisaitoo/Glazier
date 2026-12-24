@@ -104,7 +104,10 @@ Several independent signals locate tabs, used at different times:
   - **Fullscreen: resolve per SPACE.** Every fullscreen window is SCREEN-sized, so one size-cluster can hold
     several fullscreen windows *plus all their tabs*. The invariant is about each Space, not the cluster: when
     a cluster is fullscreen and spans **several** Spaces it is partitioned, and each Space resolved on its own
-    — one window and its tabs. A Space-less member goes to the partition of the Space it just LEFT
+    — one window and its tabs. That holds only for a Space with a fullscreen window of its own: a desktop whose
+    windows fill a screen of the same size is in the cluster too, and is resolved as if the fullscreen window were
+    not (the position split applies, and nothing is folded for sharing the Space). A fullscreen window between two
+    Spaces is on neither. A Space-less member goes to the partition of the Space it just LEFT
     (`lastLeftSpaceId`); dropping it instead costs the handover its thumbnail inheritance and flashes the app
     icon. The partition is skipped when the cluster spans ≤1 Space (a brand-new visible is momentarily
     Space-less and must still fold its old active in). Known gap: a brand-new tab that is Space-less and has
@@ -138,12 +141,15 @@ Several independent signals locate tabs, used at different times:
     bridges into a mega-group hiding real windows.
   - **Second pass**, only when `activeIsNewlyDiscovered` (this active is a window the user JUST CREATED — a
     new tab that took over its group; newly CREATED, not merely newly tracked: at launch every window is newly
-    tracked, and firing there would let two real windows sharing a tab title swallow each other): fill any
-    still-unmatched title with a same-app, same-**size** on-screen sibling too. That sibling is the previous
+    tracked, and firing there would let two real windows sharing a tab title swallow each other): claim one
+    same-app, same-**size** on-screen sibling with a still-unmatched title too. That sibling is the previous
     active tab, backgrounding as this new tab takes over, whose "removed from Space" event hasn't landed yet —
     claiming it now groups the pair atomically so it doesn't flash as a 2nd tile. Safe because a genuinely
     separate new window carries its OWN AXTabGroup as the active element and never reaches this path; still
-    title-gated (coexisting same-app groups keep distinct titles) and bounded by the tab count. The previous
+    title-gated (coexisting same-app groups keep distinct titles). ONE at most: a new tab replaces one tab, while
+    titles routinely outnumber windows (above), so a claim per free title took a separate same-title window too. It is
+    the wid the handover edge names, or without an edge the most recently focused candidate, and nobody when the
+    title pass already took a tab focused later than that. The previous
     active is on the new tab's Space by construction, so a candidate genuinely settled on another Space is
     refused (two maximized same-title windows on two Spaces pass size, position and title alike), and so is
     a tabbed one whose group is on another Space (`belongsToAWindowOnAnotherSpace`), as on the first pass.
@@ -170,7 +176,10 @@ Several independent signals locate tabs, used at different times:
     never token-claimed.
   - **Token-group expansion.** Each token-claimed window brings the rest of the group it is already in, since
     `form` is exact-set and naming one sibling would eject the others. An on-screen untabbed member is left out
-    (`activeIsNewlyDiscovered || isTabbed || !isOrderedIn`).
+    (`activeIsNewlyDiscovered || isTabbed || !isOrderedIn`). So is a whole group whose SHOWN tab was read in another
+    tab group: it is another window's, with one of this window's tabs misfiled in it. The shown tab is asked because
+    its token is the group's latest; an unselected tab keeps the element from before a merge or a fullscreen
+    transition, so its own token cannot decide.
   - Returns the group's wids (active first), the matched+kept wids, `untrackedTitles` (titles with no window →
     inactive tabs to discover; each kept, token or token-group match cancels one title, its own when listed),
     and `toUntabWids` (windows that were in this group but are no longer tabbed).
@@ -379,8 +388,10 @@ second tile until the last one is discovered (250 ms during five quick Cmd+T in 
 
 ## A torn-out window still wears its group's marks
 
-After a tab is dragged out, every pass that keeps the group coherent goes on lending the escaped window a Space,
-so `spaceIsBorrowed` stays set while CGS places it on that Space in its own right. Measured 2026-09-17 in Finder:
+After a tab is dragged out, the passes that keep the group coherent can lend the escaped window a Space, so
+`spaceIsBorrowed` can be set while CGS places it on that Space in its own right. A tab read never does it to the tab
+the group shows: `dragOutVerdict` reads the mark, and would take the drag-out for a switch
+(`testAParentsTabReadDoesNotHideADragOut`). Measured 2026-09-17 in Finder:
 the torn-out window read ordered in, borrowed, with an observed membership of `[1]`. A tab displaced before it is
 dragged out has also been recorded standalone already. `standaloneSplitSibling` therefore reads
 `spaceMembershipObservation` and the ordered-in bit, never the borrowed mark, and every completed standalone

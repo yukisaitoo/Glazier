@@ -2035,8 +2035,13 @@ enum WindowEventReducer {
             changed = true
         }
         let activeNow = state.window(activeWid) ?? active
+        // The tab the group shows keeps a Space of its own. The read can come from a tab that is no longer the active
+        // one, and marking the shown tab's Space as lent would make `dragOutVerdict` take a dragged-out tab for a switch
+        // (`testAParentsTabReadDoesNotHideADragOut`).
+        let shown = state.groups.groupId(of: activeWid).flatMap { state.groups.representativeByGroup[$0] }
         for wid in match.matchedWids {
             guard let i = state.windowIndex(wid) else { continue }
+            if wid == shown, !state.windows[i].spaceIds.isEmpty, !state.windows[i].spaceIsBorrowed { continue }
             if state.windows[i].spaceIds != activeNow.spaceIds { changed = true }
             state.windows[i].borrowSpaces(of: activeNow)
         }
