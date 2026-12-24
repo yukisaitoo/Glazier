@@ -6,7 +6,6 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 
 | Decision | Why |
 | --- | --- |
-| Accessibility in the panels Glazier draws itself (the switcher, Dock previews, the snap preview, the Space number) goes no further than it does now. | The settings and setup windows are standard controls, which macOS handles by itself. More VoiceOver, Increase Contrast or Reduce Motion work in the drawn panels is work nobody here has asked for. |
 | A fresh repo that carries proven code over, not a rewrite and not a fork grown further. | AltTab's window tracking has years of fixes and more than a thousand tests. The forks carry limits a new app should not have. |
 | GPL-3.0. | The code from AltTab requires it. |
 | macOS 27 on Apple Silicon only. | One version of macOS means one set of facts about its private interfaces. |
@@ -38,7 +37,7 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | The Shortcuts page lists the switcher's keys as plain text. | They cannot be changed, and a list is how a user learns them. |
 | Opening Settings has no shortcut. | It is in the menu, and opening the app again opens it too. |
 | The sidebar has plain system symbols, and nothing on a page is drawn by hand where a standard control exists. | It should read as part of macOS. |
-| Accessibility is left to the standard controls. | macOS adapts them by itself. Only their look with increased contrast is checked. |
+| Accessibility (VoiceOver, Increase Contrast, Reduce Motion) is left to the standard controls. The panels Glazier draws itself (the switcher, Dock previews, the snap preview, the Space number) go no further than they do now. | macOS adapts standard controls by itself, and only their look with increased contrast is checked. More work in the drawn panels is work nobody here has asked for. |
 
 ## Spaces
 

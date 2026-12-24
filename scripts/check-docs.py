@@ -70,7 +70,7 @@ def problems(path, tests):
 
 
 def main():
-    tests = set()
+    tests = {folder.name for folder in (ROOT / "Tests").iterdir()}
     for path in text_files("Tests"):
         tests.update(re.findall(r"\b(?:func|struct|class|enum|extension) (\w+)", path.read_text()))
     files = [*text_files("Sources", "Tests", "scripts", "docs"), *(ROOT / name for name in ("CLAUDE.md", "README.md", "NOTICES.md"))]

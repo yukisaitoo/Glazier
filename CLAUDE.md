@@ -4,26 +4,32 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 
 ## Commands
 
-- `scripts/check.sh`: build, lint, test. Run before every commit.
-- `scripts/build.sh`: build and sign the app at `build/Glazier.app`. Start it with `open`, never by running the binary. With `--test` it builds the test copy at `build/test/Glazier.app`: the app with the probes and the preview compiled in, under the app's bundle ID, settings and permissions. The test copy only runs with `--probe` or `--preview`, and the scripts that need it build it.
-- `scripts/report.py`: how the installed app has done in everyday use: each snap, switcher opening, Space switch and Dock preview with how it ended, stalls, what window tracking had wrong, warnings, crashes. Starts nothing and shows nothing. Read it first in any investigation, before a probe.
-- `scripts/render.sh <dir>`: write offscreen UI renders as PNGs for review.
-- `scripts/gallery.sh`: draw every preview scenario offscreen and write `build/gallery/index.html`. With `--captures` it also captures the real settings window, which sits behind the other windows: the rule for probes that show a window holds.
-- `scripts/build.sh --test`, then `open -n "build/test/Glazier.app" --args --preview`: the real windows on made-up data, with a scenario picker. It brings windows forward, so the owner starts it. A new state worth looking at is a new entry in `PreviewScenario.all`.
-- `scripts/icon.sh Resources`: draw the app icon to PNGs in `build/icon` as macOS shows it. The icon is `Resources/AppIcon.icon`: edit its SVG layers and `icon.json` by hand.
-- `scripts/doctor.sh`: read-only report on permissions, private APIs, event taps and whether window tracking agrees with macOS. Run it after a macOS update. Never add `--key-tap` without the owner's go-ahead: macOS may show a permission prompt.
-- `scripts/probe-*.sh`: live checks run by the test copy (`--probe`), beside the app in use. A probe may read the app's settings and never writes them. Every result says which commit and macOS it is from and what changed on the desktop meanwhile. A probe that puts a window on screen waits until nobody has used the Mac for 20 seconds and stops when somebody comes back. It needs no go-ahead, but say in chat which one will run, what will show and for how long, before it runs, and say when it is over. `probe-virtual-display.sh` changes the screen resolution while it runs: never run it without the owner's go-ahead for that run. The same holds for `probe-command-tab.sh` and `probe-switcher-keys.sh`, which switch macOS's Command Tab off while they run.
-- Don't open Xcode to develop. There is no Xcode project. Xcode must be installed all the same: `scripts/build.sh` and `scripts/icon.sh` use tools that ship inside it.
+- `scripts/check.sh`: build, lint, check the docs, test. Run before every commit. A failure in `ToolingTests` only warns, but fix it.
+- `scripts/build.sh`: build and sign the app at `build/Glazier.app`. Start it with `open`, never by running the binary. `--test` builds the test copy, which only runs with `--probe` or `--preview`.
+- `scripts/report.py`: how the installed app has done in everyday use. Starts nothing and shows nothing. Read it first in any investigation, before a probe.
+- `scripts/render.sh <dir>` and `scripts/gallery.sh`: draw the UI offscreen, for review. A new state worth looking at is a new entry in `PreviewScenario.all`.
+- `scripts/doctor.sh`: read-only report on permissions, private APIs, event taps and window tracking. Run it after a macOS update.
+- `scripts/probe-*.sh`: live checks by the test copy, beside the app in use. `docs/testing.md` lists them. Read the comment at a script's top before running it.
+- The app icon is `Resources/AppIcon.icon`: edit its SVG layers and `icon.json` by hand, and look at it with `scripts/icon.sh Resources`.
+- There is no Xcode project: don't open Xcode to develop. It must be installed all the same, for the tools inside it.
+
+### What may touch the owner's screen
+
+- Never take over the keyboard, pointer or screen without saying so first and letting the owner start it. The preview brings windows forward, so the owner starts it too.
+- A probe that puts a window on screen waits until nobody has used the Mac for 20 seconds and stops when somebody comes back. It needs no go-ahead, but say in chat which one will run, what will show and for how long, before it runs, and say when it is over. `gallery.sh --captures` counts as one.
+- Never without the owner's go-ahead for that run: `probe-virtual-display.sh`, which changes the screen resolution, `probe-command-tab.sh` and `probe-switcher-keys.sh`, which switch macOS's Command Tab off while they run, and `doctor.sh --key-tap`, which may bring up a permission prompt.
+- A probe may read the app's settings and never writes them.
 
 ## Where things are
 
-- `docs/architecture.md`: modules and the two rules (pure decisions, one owner for shared things).
-- `docs/testing.md`: the test tiers. Use the lowest tier that proves the claim. Never take over the keyboard, pointer or screen without saying so first and letting the owner start it.
+- `docs/architecture.md`: the modules and the two rules (pure decisions, one owner for shared things).
+- `docs/testing.md`: the test tiers, what a failure means, and every script. Use the lowest tier that proves the claim.
+- `docs/window-tracking/`: how the engine tells windows, tabs, focus and Spaces apart. Read the topic's file before you change `WindowTracking`.
 - `docs/research/`: facts about macOS the code depends on. Read the relevant file before touching a private API, Accessibility or an event tap.
-- `docs/design.md`: how the UI should look and read.
-- `docs/upstream.md`: where code came from.
-- `docs/parity.md`: which features of the three source apps are in Glazier and which are not.
 - `docs/decisions.md`: the choices that are not obvious from the code, each with its reason.
+- `docs/design.md`: how the UI should look and read.
+- `docs/parity.md`: which features of the three source apps are in Glazier and which are not.
+- `docs/upstream.md`: where code came from.
 
 ## Code
 
@@ -43,22 +49,25 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - Apple's types keep Apple's spelling (`AXUIElement`, `CGSSpaceID`). Our own types write the abbreviation as a word: `Ax`, `Ws`, `Cgs`.
 - "Focus" means bringing a window forward. The highlighted tile is "selected". "Space" with a capital is Apple's virtual desktop.
 
-## Comments and research notes
+## Comments and docs
 
-The general comment rules are in the user-level instructions. In this repo:
+The general comment rules are in the user-level instructions. In this repo each rule has one home:
 
-- A fact about macOS gets a one-line comment stating the rule, plus the name of its entry in `docs/research/`. The comment must make sense alone. The entry holds the evidence and how it was verified.
-- When you learn such a fact, write the entry in the same commit. Use the template in `docs/research/README.md`. Be exact about its status: do not write `VERIFIED` unless a named test or a stated command showed it.
-- Prefer measured evidence over recollection.
+- **About one function:** a comment there, however long it has to be. No doc repeats it.
+- **Across functions, a measurement, or something that was tried and does not work:** a doc. The code has one line that states the rule and names the section, as `docs/research/input.md "Carbon hotkeys share one ID space"`. The line must make sense alone. `scripts/check-docs.py` checks that the section exists.
+
+A fact about macOS goes in `docs/research/`, in the same commit as the code that needs it and in the form `docs/research/README.md` gives. Be exact about how it was checked: `By test` only when that test fails once the fact stops being true, `By hand` only with the command or the steps. Prefer measured evidence over recollection.
 
 ## Tests
 
 - New tests use Swift Testing. Tests carried over from AltTab stay XCTest.
-- A UI change comes with an offscreen render test, and the renders are looked at before and after.
+- A new test must fail when the rule it is named for is broken. Break the rule once to see it.
+- Tests of the probes, the preview and the renders go in `Tests/ToolingTests`.
+- A UI change comes with an offscreen render, and the renders are looked at before and after.
 - Tests never read or write real settings.
 
 ## Identity
 
 - Bundle ID `com.yukisaitoo.Glazier`. Signed with the `Local Self-Signed` certificate, hardened runtime, no sandbox, not notarized.
-- Code carried over from AltTab stays inside `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher` and `Permissions`. Code carried over from Rectangle stays inside `Snapping`. Code written fresh after an upstream's behaviour may sit in another module, and code from InstantSpaceSwitcher has no one home: the rule under the table in `docs/upstream.md` names the modules. Record every port in `docs/upstream.md` and keep `NOTICES.md` current.
+- Code carried over from another project stays in the modules `docs/upstream.md` names for it. Record every port there and keep `NOTICES.md` current.
 - No file in the repo holds an absolute path.
