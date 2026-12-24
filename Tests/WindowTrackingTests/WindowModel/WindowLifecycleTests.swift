@@ -2,7 +2,7 @@ import XCTest
 @testable import WindowTracking
 
 /// Pins the window lifecycle: the AX element end policy and the reducer's lifecycle transitions. See
-/// WindowLifecycleSpecs.md.
+/// docs/window-tracking/discovery.md.
 final class WindowLifecycleTests: XCTestCase {
     private static let reaperPid: pid_t = 15690
     private static let finderPid: pid_t = 681

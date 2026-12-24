@@ -12,10 +12,10 @@ enum AxTitleVerdict: Equatable {
 
 /// **Whose name is in an `AXTitleChanged`.** A delivery can name any element of the app, and its wid only
 /// says which window the element sits in, so the element's role decides whether the title is the window's.
-/// Why, and the bug it prevents: `AxTitleNotificationPolicySpecs.md`.
+/// Why, and the bug it prevents: docs/window-tracking/discovery.md "Titles".
 enum AxTitleNotificationPolicy {
     /// The role decides before the string does, and an empty title from the window itself is applied
-    /// (`AxTitleNotificationPolicySpecs.md`, The rules, in order).
+    /// (docs/window-tracking/discovery.md "Titles").
     static func verdict(role: String?, title: String?) -> AxTitleVerdict {
         guard role == kAXWindowRole else { return .ignoreNotTheWindow }
         guard let title else { return .ignoreNoTitle }

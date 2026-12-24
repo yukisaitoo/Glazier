@@ -15,7 +15,7 @@ So the tests also have a make-believe Mac. It knows the truth: which windows are
 | `TestScenarioGenerator` | Makes random scenarios from a number, and shrinks a failing one to a few actions. |
 | `RealWorldScenariosTests` | Values captured from real windows, given to a single decision. |
 
-The runner differs from the app in two known ways. The placeholder for an app without windows is missing, so after an app's last window goes, focus ranks are not the ones the app has. And a window whose surface was replaced arrives as a stranger, where the app hands it the old one's place.
+The runner differs from the app in two known ways. The placeholder for an app without windows is missing, so after an app's last window goes, focus ranks are not the ones the app has. And a window whose surface was replaced (docs/window-tracking/discovery.md "When a window is gone") arrives as a stranger, where the app hands it the old one's place.
 
 It sorts the windows by last focus before every input, as the app does. That is not cosmetic: matching a tab title takes the first window that fits. One difference remains: a focus change made while another event is handled is reduced in the app without sorting again.
 

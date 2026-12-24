@@ -387,7 +387,7 @@ class AxObserverRegistry {
     ///
     /// **The role decides whether the title counts.** A delivery names any element of the app, and only a
     /// window's own element speaks for the window: `AxTitleNotificationPolicy` says why, and
-    /// `AxTitleNotificationPolicySpecs.md` what it costs to skip.
+    /// docs/window-tracking/discovery.md "Titles" what it costs to skip.
     ///
     /// Two local `CFEqual` scans run before any IPC, on the observer thread. An element cached as a window's
     /// root (`trackedElements`) IS the window, so its wid is known and only the title is read. Any other element

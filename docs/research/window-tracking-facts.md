@@ -57,3 +57,26 @@ A row has two sets of bits. In `attributes`, `0x2` means on screen. In `tags`, b
 
 - **Checked:** AltTab, macOS 26.
 - **Used by:** `Applications.syncSpacesState`.
+
+## An app lists the windows of the Spaces in front, and its key and main window
+
+AppKit answers a request for an app's windows (`kAXWindows`) by asking the window server which of the app's windows are on the Spaces in front, and adds every minimised window. For a hidden app it lists all of them, whatever their Space. Nothing in the request can change that.
+
+`kAXFocusedWindow` and `kAXMainWindow` do not take that way. They read a field of the app object, with no question about Spaces. So they name a window on another Space, also for an app in the background, where `NSApplication.keyWindow` itself says nil. Usually both name the same window. A list can hold a window twice: Mail does so while it starts at login.
+
+- **Checked:** AltTab, macOS 26.6.2, in the disassembly of `-[NSApplication accessibilityWindowsAttribute]`, and with a test app whose window was moved to another Space: missing from the list, and named by the other two with its number and title.
+- **Used by:** `PublishedWindows`, `WindowElementAcquisition`.
+
+## An element's window number is that of the window it is in
+
+`_AXUIElementGetWindow` on a button, an outline or a tab bar gives the number of the window around it. Such parts often have lower element numbers than the window. Notifications name parts too: Chrome sends title changes with a text element inside the window.
+
+- **Checked:** AltTab, macOS 26, in Finder, Telegram, Slack and Chrome.
+- **Used by:** `BruteForceWindowMatch.isTargetWindowRoot`, `Applications.applyObservedElement`, `AxTitleNotificationPolicy`.
+
+## An app that has quit is off the list when its removal is announced
+
+The change of `NSWorkspace.runningApplications` was heard by key-value observing 9 to 12 ms after the signal that ended the app, on the main thread. `NSRunningApplication.runningApplications(withBundleIdentifier:)` no longer had it at that moment. `NSWorkspace.didTerminateApplicationNotification` did not come within 1.5 seconds. `isTerminated` still says false for 1 to 3 seconds, so whether a process lives is asked of the kernel.
+
+- **Checked:** macOS 27.2.1 (26B131), 2026-12-24, with a throwaway app without a Dock icon, started and ended six times, by SIGTERM and SIGKILL in turn. The lag of `isTerminated` was measured by AltTab on macOS 27.
+- **Used by:** `AppDelegate.waitForTheOtherCopyToGo`, where a second copy of Glazier starts its switcher once the first one goes. `pid_t.isAlive`.

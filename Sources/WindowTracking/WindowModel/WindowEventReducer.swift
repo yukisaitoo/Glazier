@@ -1952,7 +1952,7 @@ enum WindowEventReducer {
     /// Returns whether the stored count actually MOVED — a fact geometry has never seen, and the only thing
     /// that can open its tab-count confirmation (`TabGroupResolver.tabCountAccountsForEveryMember`). Callers
     /// reconcile on it (see `titleAndTabsRead` for the merge that formed no group because of the 11ms gap),
-    /// except a discovery landing that consumes no untracked state (WindowEventReducerDiscoverySpecs.md).
+    /// except a discovery landing that consumes no untracked state: that waits for the next WindowServer event.
     @discardableResult
     private static func recordTabObservation(_ state: inout TrackedWindowState, wid: CGWindowID,
                                              observation: TabGroupObservation) -> Bool {

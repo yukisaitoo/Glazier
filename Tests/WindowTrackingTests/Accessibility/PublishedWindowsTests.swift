@@ -1,7 +1,7 @@
 import XCTest
 @testable import WindowTracking
 
-/// Pins `PublishedWindows` (`PublishedWindowsSpecs.md`). Pure data in, list out: no AX, no IPC, no globals,
+/// Pins `PublishedWindows` (docs/window-tracking/discovery.md). Pure data in, list out: no AX, no IPC, no globals,
 /// so `AXUIElement` is stood in for by `String`.
 final class PublishedWindowsTests: XCTestCase {
 

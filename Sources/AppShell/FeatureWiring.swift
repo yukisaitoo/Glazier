@@ -75,7 +75,8 @@ extension AppDelegate {
     private func waitForTheOtherCopyToGo() {
         guard otherCopyWait == nil, !isRelaunching else { return }
         // Not the workspace's notification of an app that quit: it is not posted for an app without a Dock icon.
-        // See docs/research/window-tracking/ProcessLivenessSpecs.md.
+        // See docs/research/window-tracking-facts.md "An app that has quit is off the list when
+        // its removal is announced".
         otherCopyWait = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
             Task { @MainActor in self?.startAfterTheOtherCopy() }
         }

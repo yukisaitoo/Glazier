@@ -536,7 +536,7 @@ struct TrackedWindowState: Equatable {
     }
 
     /// Hands `retired`'s focus time, creation order and tab group to its replacement, already in `windows`
-    /// (WindowLifecycleSpecs.md, "WindowServer surface end"). `mayRestoreFocus` is the shell's half of the
+    /// (docs/window-tracking/discovery.md "When a window is gone"). `mayRestoreFocus` is the shell's half of the
     /// answer to whether the replacement is its app's focused window again: a window focused more recently, in
     /// any app, a placeholder row included, keeps it from being that.
     mutating func inheritRetiredSurface(_ newWid: CGWindowID, from retired: RetiredSurface,

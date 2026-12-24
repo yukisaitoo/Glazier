@@ -1,6 +1,6 @@
 import Foundation
 
-/// Flattens multi-line window titles to one line where the model records them. See WindowTitleSpecs.md.
+/// Flattens multi-line window titles to one line where the model records them. See docs/window-tracking/discovery.md "Titles".
 enum WindowTitle {
     /// Every scalar AppKit lays out as the start of a new line: LF, VT, FF, CR, NEL (U+0085), and the
     /// Unicode line/paragraph separators (U+2028/U+2029). `CharacterSet.newlines` is the same set, but a
