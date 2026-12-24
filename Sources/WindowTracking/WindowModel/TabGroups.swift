@@ -1,24 +1,18 @@
 import Cocoa
 
-/// THE single owner of tab-group membership — the write funnel every grouping mutation goes through.
+/// THE single owner of tab-group membership: the write funnel every grouping mutation goes through.
 ///
-/// Membership is NORMALIZED here, and `Window.isTabbed` / `tabbedSiblingWids` are DERIVED reads over it —
-/// never storage, and never written from anywhere else. A wid belongs to AT MOST one group, a group always
-/// has ≥ 2 members and exactly ONE representative (the member it shows). Storing membership per-window
-/// instead makes a whole bug class REPRESENTABLE rather than merely detected-and-repaired: two groups
-/// claiming one window, members disagreeing on their links, the focused window flagged tabbed and hidden
-/// with nothing to correct it. Every mutation logs one line, so "who tabbed this window?" is one
-/// grep. Main-thread only, like the `Windows` model it annotates.
+/// A wid belongs to AT MOST one group, a group always has ≥ 2 members and exactly ONE representative (the member it
+/// shows). `Window.isTabbed` / `tabbedSiblingWids` are DERIVED reads over it, never storage: stored per window, two
+/// groups could claim one window and members disagree on their links. Every mutation logs one line, so "who tabbed
+/// this window?" is one grep. Main-thread only.
 ///
-/// The tables and mutation semantics live in the pure `TabGroupsTable` (shared with `TrackedWindowState`, so the
-/// event-replay reducer and the live model run ONE implementation); this class binds them to the live
-/// world — `TabGroupResolver` re-picks over live snapshots, the log lines.
-///
-/// Nearly every mutation comes from a reducer pass as a whole table (`replace`). Two shell paths change groups
-/// outside the reducer: `remove`, from `Windows.removeWindows` (the reducer asks the shell to drop a window and
-/// never sees the shortened list until the next snapshot, so the group shrink has to happen live), and
-/// `Windows.restoreSurfaceContinuity`, which re-forms a replaced surface's group on the new wid through
-/// snapshot/apply when discovery admits it.
+/// The tables and mutation semantics live in the pure `TabGroupsTable`, shared with `TrackedWindowState`; this class
+/// binds them to the live world. Nearly every mutation comes from a reducer pass as a whole table (`replace`). Two
+/// shell paths change groups outside the reducer: `remove`, from `Windows.removeWindows` (the reducer never sees the
+/// shortened list until the next snapshot, so the group shrink has to happen live), and
+/// `Windows.restoreSurfaceContinuity`, which re-forms a replaced surface's group on the new wid when discovery admits
+/// it.
 class TabGroups {
     private(set) static var table = TabGroupsTable()
 

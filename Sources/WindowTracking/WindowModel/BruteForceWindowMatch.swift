@@ -15,33 +15,18 @@ enum BruteForceWindowMatch {
         candidateWid == targetWid && candidateRole == kAXWindowRole
     }
 
-    /// WHOSE tab is this? The inactive-tab scan is run for ONE window's missing tabs and matches candidates on
-    /// TITLE alone, which cannot tell two windows apart at all: two Finder windows browsing the same folders
-    /// each have a tab called "lwouis". Captured live (2026-08-01) — the scan run for window A adopted a tab
-    /// of window B, and when the user later switched to that tab it became the REPRESENTATIVE of A's group, so
-    /// every real member of A stopped being drawn and A vanished from the switcher entirely.
+    /// WHOSE tab is this? The inactive-tab scan is run for ONE window's missing tabs and matches candidates on TITLE
+    /// alone, which cannot tell two Finder windows browsing the same folders apart. The separating fact is where the
+    /// candidate SITS: one parked exactly on another of this app's windows is that window's tab. Position only, not
+    /// size, as in `TabGroupResolver.framePartitions`. See docs/window-tracking/tabs.md "Finding background tabs".
     ///
-    /// The on-screen gate in `InactiveTabDiscovery.scan` does not reach this: an inactive tab of another
-    /// window is not on screen either, so it looks exactly like one of ours.
+    /// Deliberately one-sided rather than "it must match the requester": after Merge All Windows the tabs keep their
+    /// own cascade positions, which sit on top of nothing, so this rule waves them through.
     ///
-    /// The separating fact is where the candidate SITS. A tab is positioned by its parent window, so a candidate
-    /// parked exactly on another of this app's windows (as the WindowServer lists them, tracked or not) is that
-    /// window's tab, not the requester's. Deliberately one-sided rather than "it must match the requester": Merge All
-    /// Windows never converges the absorbed windows' frames — they keep their own cascade positions, frozen — so
-    /// demanding a match would make a merged group's tabs permanently un-adoptable. Those frozen frames sit on top of
-    /// nothing, so this rule waves them through.
-    ///
-    /// Position only, not size: a tabbed window's members diverge in size as the tab bar resizes them, which is
-    /// the same reason `TabGroupResolver.framePartitions` keys on position.
-    ///
-    /// **A candidate is never its own blocker**, which is why the frames carry wids rather than being bare
-    /// rectangles. The caller reads `otherWindowsOfApp` from the surface inventory, whose rows go stale in
-    /// exactly the situation this gate runs in: Merge All Windows orders the absorbed windows out, the
-    /// inventory keeps their last-known `visible` bit until a full sweep refreshes it, and the candidate's
-    /// own stale row then sits at the candidate's own frozen frame. Without the wid the rule reads "parked on
-    /// another window" off the candidate itself and defers it to a window that no longer exists, so the
-    /// tab is never adopted and its row never refreshed — a deadlock (measured live 2026-09-17: a 6-tab
-    /// merge lost two tabs from the group for good).
+    /// **A candidate is never its own blocker**, which is why the frames carry wids. The inventory's rows go stale in
+    /// exactly the situation this gate runs in: a merge orders the absorbed windows out, and their rows keep the
+    /// last-known `visible` bit until a full sweep. The candidate would be deferred to a window that no longer exists,
+    /// never adopted, and its row never refreshed (measured live 2026-09-17: a 6-tab merge lost two tabs for good).
     static func isPlausibleInactiveTab(candidateWid: CGWindowID, candidate: CGRect, requester: CGRect?,
                                        otherWindowsOfApp: [(wid: CGWindowID, frame: CGRect)]) -> Bool {
         guard let requester else { return true }
@@ -49,34 +34,28 @@ enum BruteForceWindowMatch {
         return !otherWindowsOfApp.contains { $0.wid != candidateWid && samePosition(candidate, $0.frame) }
     }
 
-    /// The tab bar's count when the inactive-tab scan has to match by window id, nil when titles work. Titles
-    /// fail when the active window's own title is missing from its own tab bar: the app composes window titles
-    /// from parts its tab titles lack (stock Terminal), so no window title equals any tab title. Finder and
-    /// TextEdit list the active's title and keep the title scan. An empty title is no evidence either way: a
-    /// window's title is briefly empty while it is created. A title that differs for another reason (Finder set
-    /// to show the full path) also lands here, which `inactiveTabsByWindowId`'s exact count keeps safe.
+    /// The tab bar's count when the inactive-tab scan has to match by window id, nil when titles work. Titles fail
+    /// when the active window's own title is missing from its own tab bar: the app composes window titles from parts
+    /// its tab titles lack (stock Terminal). An empty title is no evidence either way: a window's title is briefly
+    /// empty while it is created. A title that differs for another reason (Finder set to show the full path) also
+    /// lands here, which `inactiveTabsByWindowId`'s exact count keeps safe.
     static func windowIdTabCount(activeTitle: String, axTitles: [String]) -> Int? {
         axTitles.count > 1 && !activeTitle.isEmpty && !axTitles.contains(activeTitle) ? axTitles.count : nil
     }
 
-    /// The untracked windows to adopt as `requester`'s inactive tabs, matched by window id from WindowServer
-    /// rows of the requester's app (`appWindows`, tracked ones included). A background tab, measured on
-    /// macOS 27 in Finder, TextEdit and Terminal, is ordered out, has Space-type mask 0, is not minimized, is a
-    /// top-level window at the requester's level, and sits at its visible tab's position with its size.
-    /// Minimized windows and a hidden app's windows keep their Space, and a window on another Space has one, so
-    /// the mask rules them out. The size rule is for the ordered-out, Space-less screen-wide strips these apps
-    /// keep at (0, 0), where a maximized window also sits; its height allows for the tab bar (`sizeFits`).
+    /// The untracked windows to adopt as `requester`'s inactive tabs, matched by window id from WindowServer rows of
+    /// the requester's app (`appWindows`, tracked ones included). A background tab, measured on macOS 27 in Finder,
+    /// TextEdit and Terminal, is ordered out, has Space-type mask 0, is not minimized, is a top-level window at the
+    /// requester's level, and sits at its visible tab's position with its size. The mask rules out minimized windows,
+    /// a hidden app's windows and windows on another Space. The size rule is for the screen-wide strips these apps
+    /// keep at (0, 0).
     ///
-    /// Look-alikes still exist: a window an app keeps after closing it, and the tabs of another tabbed window
-    /// whose frozen frame is this one's (a same-frame window on another Space, a fullscreen window's tabs). So
-    /// the windows of that shape, tracked or not, must be exactly the tab bar's other `tabCount - 1` tabs, and
-    /// any other same-frame window that holds a Space means some of them may be its tabs. Otherwise none is
-    /// adopted, because which one is the intruder is undecidable. Exactly, not at most: a tab of this window that
-    /// sits elsewhere (Merge All Windows leaves them on a cascade) would otherwise leave a slot an intruder fills.
-    /// A wrongly adopted window is hidden from the switcher, while a missed tab only waits until it is selected.
+    /// Look-alikes still exist, so the windows of that shape must be EXACTLY the tab bar's other `tabCount - 1` tabs,
+    /// and no same-frame window may hold a Space. Otherwise none is adopted. Who they are, and why not "at most":
+    /// docs/window-tracking/tabs.md "Finding background tabs".
     ///
-    /// The requester must be on screen, windowed and not minimized. A hidden app's windows are all ordered
-    /// out, and a fullscreen window's background tabs keep their old windowed frame.
+    /// The requester must be on screen, windowed and not minimized. A hidden app's windows are all ordered out, and a
+    /// fullscreen window's background tabs keep their old windowed frame.
     static func inactiveTabsByWindowId(requester: WsRawWindow, appWindows: [WsRawWindow], tracked: Set<CGWindowID>,
                                        tabCount: Int) -> [CGWindowID] {
         guard WsWindowState.isVisible(requester), !WsWindowState.isMinimized(requester),

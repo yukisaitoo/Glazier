@@ -24,7 +24,8 @@ struct WsRawWindow: Equatable {
 }
 
 /// Pure decode of a `WsRawWindow` into the booleans Glazier's model needs. The bit/mask constants were
-/// reverse-engineered live (diffing windows across states) — see docs/research/window-tracking-facts.md for the evidence.
+/// reverse-engineered live: docs/research/window-tracking-facts.md "Minimised is one bit of the window server's row,
+/// and no other state sets it".
 enum WsWindowState {
     /// `attributes` bit set while the window is on-screen / ordered-in; cleared when the window is ordered
     /// OUT — which happens for minimize, app-hide, moving to another Space, AND a closing window mid-teardown.

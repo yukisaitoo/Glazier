@@ -26,10 +26,10 @@ struct TabReadCandidate: Equatable {
     var appWindowsChangedSinceLastUnknown = false
 }
 
-/// **Which windows pay for a tab read on a given switcher show.** The tab read is the most expensive thing
-/// Glazier asks of other processes, and everything that changes a tab group already announces itself, so the
-/// per-show read is a backstop: owed when something structural happened, when nothing is known yet, or by a
-/// slow rolling sweep. The cost, the rules and what is deliberately not a rule are in docs/window-tracking/tabs.md "When a tab bar is read".
+/// **Which windows pay for a tab read on a given switcher show.** Everything that changes a tab group already
+/// announces itself, so the per-show read is a backstop: owed when something structural happened, when nothing is
+/// known yet, or by a slow rolling sweep. The cost, the rules and what is deliberately not a rule:
+/// docs/window-tracking/tabs.md "When a tab bar is read".
 enum TabReadPolicy {
     /// How many otherwise-skipped windows are re-read per pass, oldest first. Small on purpose: it exists so
     /// a notification that never arrived is corrected within a few summons, not so the sweep stays cheap by

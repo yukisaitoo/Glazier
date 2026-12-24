@@ -1,8 +1,9 @@
 import Cocoa
 
 /// Resolve an `AXUIElement` for a WindowServer-discovered wid: one batched read of the app's published windows
-/// (`windowsIncludingKeyAndMain`), then the remote-token brute-force for the rest. docs/window-tracking/discovery.md says why
-/// there is no shortcut. Mach IPC; call off the main thread. Impure, so verified at runtime rather than by a triad.
+/// (`windowsIncludingKeyAndMain`), then the remote-token brute-force for the rest. There is no shortcut:
+/// docs/research/window-tracking-facts.md "No call turns a window number into an element". Mach IPC; call off the main
+/// thread.
 enum WindowElementAcquisition {
     enum Route: Equatable {
         /// cheap: one batched read of the app's published windows, matched by wid

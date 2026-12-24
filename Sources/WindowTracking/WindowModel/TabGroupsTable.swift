@@ -41,18 +41,13 @@ struct TabGroupsTable: Equatable {
 
     func groupId(of wid: CGWindowID) -> Int? { groupByWid[wid] }
 
-    /// Remember which group element `wid` named on its last read as the selected tab.
-    ///
-    /// Three rules, each of them measured on Finder, Terminal and TextEdit:
-    /// - **A nil read never clears.** Only the SELECTED tab exposes a tab bar at all, and Terminal's and
-    ///   TextEdit's fullscreen bars are in a separate window no downward walk reaches — so "no token now" is
-    ///   routine for a window that is still very much a tab. Same doctrine as nil titles: a group shrinks on
-    ///   a positive signal, never on an absence.
-    /// - **A DIFFERENT token overwrites.** That is a real move: a tab dragged into another window's bar
-    ///   reports the destination's element from then on (its wid and element never change, only the group).
-    ///   Overwriting is what stops the old group claiming it.
-    /// - **Leaving or dissolving a group clears it.** A window that has never been grouped may still hold the
-    ///   token of the bar it last read, which is how membership accrues (`matchSiblings` claims by it).
+    /// Remember which group element `wid` named on its last read as the selected tab. Measured on Finder, Terminal and
+    /// TextEdit:
+    /// - **A nil read never clears.** "No token now" is routine for a window that is still very much a tab.
+    /// - **A DIFFERENT token overwrites.** A tab dragged into another window's bar reports the destination's element
+    ///   from then on, and overwriting is what stops the old group claiming it.
+    /// - **Leaving or dissolving a group clears it.** A window that has never been grouped may still hold the token of
+    ///   the bar it last read, which is how membership accrues (`matchSiblings` claims by it).
     mutating func recordToken(_ token: TabGroupToken?, for wid: CGWindowID) {
         guard let token else { return }
         tokenByWid[wid] = token

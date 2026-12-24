@@ -348,27 +348,19 @@ extension AXUIElement {
     private static let tabButtonPageSize = 128
     private static let tabGroupTraversalBudgetMs: Double = 250
 
-    /// Query the window's AXTabGroup child to detect OS-level tabs. Foreign AX arrays use bounded pages;
-    /// an incomplete page, failed child read, or expired traversal is `.unknown`, never `.standalone`, because
-    /// silence from a partial tree must not dissolve a group the app did not actually deny.
+    /// Query the window's AXTabGroup child to detect OS-level tabs. Foreign AX arrays use bounded pages; an incomplete
+    /// page, failed child read, or expired traversal is `.unknown`, never `.standalone`, because silence from a
+    /// partial tree must not dissolve a group the app did not actually deny.
     ///
-    /// **DIRECT children only, deliberately, and fullscreen windows are therefore not read here.** A
-    /// fullscreen window's tab bar is reachable — probed at length — but only unevenly: Finder and Script
-    /// Editor list the containing AXGroup as a child, Terminal and TextEdit do not (their tab bar lives in a
-    /// separate NSToolbarFullScreenWindow that no downward walk reaches, only a coordinate hit-test).
+    /// **DIRECT children only, deliberately, and fullscreen windows are therefore not read here.** Finder and Script
+    /// Editor list a fullscreen tab bar's AXGroup as a child, Terminal and TextEdit do not (it lives in a separate
+    /// NSToolbarFullScreenWindow that no downward walk reaches, only a coordinate hit-test). Do not descend one level:
+    /// a fullscreen active that can suddenly read its tabs reaches `matchSiblings`, where nothing stops it claiming a
+    /// windowed window's tab. Fullscreen grouping is the geometry path's job. See docs/window-tracking/tabs.md "Full
+    /// screen".
     ///
-    /// Do not descend one level: it buys tab reading for SOME apps and not others, and a fullscreen active that
-    /// can suddenly read its tabs reaches `matchSiblings`, where nothing stops it claiming a windowed window's
-    /// tab (the title matches under Finder's duplicate titles, and `positionsCompatible` waives the frame test
-    /// for fullscreen) — a real window hidden. Fullscreen grouping is the geometry path's job: a fullscreen
-    /// Space holds one window and its tabs, so the Space invariant plus Space-less-ness already identifies them.
-    ///
-    /// Returns the tab TITLES and the group's own identity (`TabGroupToken`), which is the `AXTabGroup`
-    /// element's `AXUIElementID`. Every window of a group hands out the same one while it is the selected
-    /// tab, so the token is a membership fact the titles can only guess at. The BUTTONS are deliberately not kept: they are rebuilt by ordinary tab
-    /// operations (Finder rebuilds all of them on one Cmd+T) and each reports the SELECTED window's wid
-    /// rather than its own, so a button is neither stable nor self-naming. Measured on Finder, Terminal and
-    /// TextEdit.
+    /// Returns the tab TITLES and the group's own identity (`TabGroupToken`). The BUTTONS are deliberately not kept:
+    /// they are rebuilt by ordinary tab operations and each reports the SELECTED window's wid rather than its own.
     func tabGroupObservation(pid: pid_t) -> TabGroupObservation {
         let timer = LightweightTimer()
         let mayRead = { !timer.hasElapsed(milliseconds: Self.tabGroupTraversalBudgetMs) }

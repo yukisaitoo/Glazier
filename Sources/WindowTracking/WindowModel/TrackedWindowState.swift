@@ -1,16 +1,15 @@
 import CoreGraphics
 import Foundation
 
-/// One window as the reducer sees it: who writes and clears each fact. How tab grouping reads one is on
-/// `TabWindow`.
+/// One window as the reducer sees it: who writes and clears each fact. How tab grouping reads one is on `TabWindow`.
 ///
-/// **The synthetic-fact rule lives here.** Facts the adapter writes that aren't raw OS reports — the hold
-/// (`held`), a borrowed Space (`spaceIsBorrowed`), the mirrored fullscreen flag (`isFullscreenMirrored`) —
-/// are first-class fields, so no kernel can read a synthetic fact as OS evidence. `genuineIsFullscreen` masks the
-/// mirrored copy for the projections that must see only OS evidence (`tabWindow` and `Windows.describedSurfaces`);
-/// `storedWindowState` keeps the mirrored value, so the phantom checks treat a fullscreen window's background tabs
-/// as fullscreen. `TrackedWindowState.tabWindow` is the only projection to the tab kernels' `TabWindow`, forwarding
-/// the hold and the borrow: the live `TabGroups` re-pick goes through it too, and a second copy would drift.
+/// **The synthetic-fact rule lives here.** Facts the adapter writes that aren't raw OS reports, the hold (`held`), a
+/// borrowed Space (`spaceIsBorrowed`) and the mirrored fullscreen flag (`isFullscreenMirrored`), are first-class
+/// fields, so no kernel can read a synthetic fact as OS evidence (docs/window-tracking/tabs.md "Facts of ours are not
+/// facts of macOS"). `genuineIsFullscreen` masks the mirrored copy for the projections that must see only OS evidence;
+/// `storedWindowState` keeps the mirrored value, so the phantom checks treat a fullscreen window's background tabs as
+/// fullscreen. `TrackedWindowState.tabWindow` is the only projection to the tab kernels' `TabWindow`: a second copy
+/// would drift.
 struct TrackedWindow: Equatable {
     /// stable identity: "wid-N" for tracked windows, "pid-N" for an app's
     /// windowless placeholder (placeholders hold MRU slots, so they must exist here for the shifts to match)
@@ -21,19 +20,16 @@ struct TrackedWindow: Equatable {
     var size: CGSize?
     var position: CGPoint?
     var spaceIds = [UInt64]()               // CGSSpaceID === UInt64
-    /// SYNTHETIC marker: `spaceIds` was COPIED from a tab sibling (the backfill onto background tabs; the
-    /// borrow onto a representative that just backgrounded) rather than reported by CGS/WindowServer. A
-    /// borrowed Space is OUR annotation, not evidence: rules that read "holds a Space" as "genuinely
-    /// on-screen" must see this flag, or the annotation defeats them (see `TabGroupResolver`'s annotated-Space
-    /// rule). Cleared whenever genuine Space evidence arrives (a CGS map hit, a 1325 delta).
+    /// SYNTHETIC marker: `spaceIds` was COPIED from a tab sibling (the backfill onto background tabs; the borrow onto
+    /// a representative that just backgrounded) rather than reported by CGS/WindowServer. Cleared whenever genuine
+    /// Space evidence arrives (a CGS map hit, a 1325 delta).
     ///
-    /// Leaving the group does NOT clear it, and does not strip the Space either: stripping writes a fact
-    /// nobody told us — "CGS places this window nowhere" — which is precisely the strong phantom signal, so an
-    /// ungrouped live window would be HIDDEN on our own guess
-    /// (`testLeavingAGroupKeepsTheLentSpaceSoALiveWindowIsNotHidden`). The flag alone keeps an orphaned
-    /// ex-member claimable (`testExRepresentativeWithABorrowedSpaceIsClaimable`), and an ex-member that is
-    /// genuinely gone is not left standing: a completed empty Space answer turns it phantom and hands it to the
-    /// dead-window sweep. A failed query stays unknown and preserves this value until another provider answers.
+    /// Leaving the group does NOT clear it, and does not strip the Space either: "CGS places this window nowhere" is
+    /// precisely the strong phantom signal, so an ungrouped live window would be HIDDEN on our own guess
+    /// (`testLeavingAGroupKeepsTheLentSpaceSoALiveWindowIsNotHidden`). The flag alone keeps an orphaned ex-member
+    /// claimable (`testExRepresentativeWithABorrowedSpaceIsClaimable`), and an ex-member that is genuinely gone is
+    /// turned phantom by a completed empty Space answer. A failed query preserves this value until another provider
+    /// answers.
     var spaceIsBorrowed = false
     var isFullscreen = false
     /// SYNTHETIC marker: `isFullscreen` was MIRRORED from the active tab sibling, not reported by the
@@ -60,13 +56,9 @@ struct TrackedWindow: Equatable {
     /// The Space this window most recently LEFT (from a 1326), cleared when it joins one again. HISTORY, and
     /// genuine CGS evidence: the event names the Space. What it tells apart: `TabWindow.lastLeftSpaceId`.
     var lastLeftSpaceId: UInt64?
-    /// **The handover edge.** The wid that took this window's place on the Space it just left — its 1326 and
-    /// that wid's 1325 name the same Space within `recentPairingWindow`. Cleared when this window joins a
-    /// Space again (it is no longer the one that was replaced). What it tells apart: `TabWindow.replacedByWid`.
-    ///
-    /// Recorded from either direction, because the two halves race: the leave may land first (the join is
-    /// paired when it arrives) or the join first (the leave is paired against the remembered join). The
-    /// `HandoverOrder` fuzz axis exists to keep both live.
+    /// **The handover edge.** The wid that took this window's place on the Space it just left. Cleared when this
+    /// window joins a Space again. Recorded from either direction, because the two halves race. What it tells apart:
+    /// `TabWindow.replacedByWid`.
     var replacedByWid: CGWindowID?
     /// The other end of the same edge: the wid THIS window replaced on the Space it just joined. Cleared when
     /// this window leaves a Space.
@@ -117,18 +109,15 @@ struct TrackedWindow: Equatable {
             spaceIds: spaceIds, lastFocusOrder: lastFocusOrder, creationOrder: creationOrder, title: title)
     }
 
-    /// DERIVED phantom verdict, computed at read time and never latched, so a window whose Space membership
-    /// recovers shows again immediately. The ONE implementation behind both the live `Window.isPhantom`
-    /// and the reducer's `TrackedWindowState.isPhantom(_:)`; each passes its own registry and window store.
-    /// Composition, most specific first:
-    /// - a HELD tab is never phantom: it just backgrounded as a new tab takes over, and must keep its tile
-    ///   through the ~640ms discovery gap until the incoming tab's claim or the hold release settles it;
-    /// - a tab-group member is never phantom while its group has a screen claim
-    ///   (`TabGroupsTable.hasScreenClaim`): a background tab is legitimately Space-less, and visibility inside
-    ///   a live group is the registry's decision. Without a claim the members fall to their own facts;
-    /// - otherwise `PhantomWindowDetector.syncVerdict` over the stored record: the strong signal (no Space at
-    ///   all — Joplin / Sprig / `show:false` Electron) evaluated live, OR'd with the latched CGS verdict
-    ///   (`cgsPhantomLatch`, set by `WindowEventReducer`, the only source of the weak/alpha=0 case).
+    /// DERIVED phantom verdict, computed at read time and never latched, so a window whose Space membership recovers
+    /// shows again immediately. The ONE implementation behind both the live `Window.isPhantom` and the reducer's
+    /// `TrackedWindowState.isPhantom(_:)`. Composition, most specific first:
+    /// - a HELD tab is never phantom: it must keep its tile until the incoming tab's claim or the hold release settles
+    ///   it;
+    /// - a tab-group member is never phantom while its group has a screen claim (`TabGroupsTable.hasScreenClaim`).
+    ///   Without a claim the members fall to their own facts;
+    /// - otherwise `PhantomWindowDetector.syncVerdict` over the stored record: the strong signal (no Space at all)
+    ///   evaluated live, OR'd with the latched CGS verdict (`cgsPhantomLatch`).
     func isPhantom(app: ApplicationState, held: Set<CGWindowID>, groups: TabGroupsTable,
                    spaceIdsOf: (CGWindowID) -> [UInt64]?) -> Bool {
         if let wid {
@@ -193,21 +182,14 @@ enum SpaceMembershipObservation: Equatable {
     }
 }
 
-/// The pure, replayable snapshot of the window model — everything the event-handling ORCHESTRATION reads
-/// and writes, lifted off the live object graph (`Windows.list` / `Window` / `TabGroups` statics / the
-/// held set on `Windows`) into one value type. `WindowEventReducer` evolves it as
-/// `(TrackedWindowState, ReducerInput) -> [ReducerEffect]`; the adapters (`WindowServerEvents`, `Applications`,
-/// `TabGroups`) shrink to an IO shell that snapshots, reduces, applies, and executes effects. A debug-log
-/// recording then replays as a unit test: fixture = initial state + inputs, assertions = invariants after
-/// every step (see `TestReducerRunner`).
+/// The pure, replayable snapshot of the window model: everything the event-handling ORCHESTRATION reads and writes,
+/// lifted off the live object graph into one value type. `WindowEventReducer` evolves it as `(TrackedWindowState,
+/// ReducerInput) -> [ReducerEffect]`; the adapters shrink to an IO shell that snapshots, reduces, applies, and
+/// executes effects. So a debug-log recording replays as a unit test.
 ///
-/// It holds the window list (most recently focused first — the title-match and geometry
-/// passes are order-sensitive, "first compatible wins"), the app facts, the group registry, the held
-/// set the shell keeps on `Windows`, and the Space topology the
-/// decisions read. Plus the DERIVED reads (`isTabbed` / `isPhantom`) and the kernel projections
-/// (`tabWindow` / `windowState`). The live `Window` shares the same implementations (`TrackedWindow.isPhantom`,
-/// `TabGroupsTable`) and `TabGroups` re-picks through `tabWindow`, so live and replayed decisions see
-/// identical facts.
+/// The window list is most recently focused first: the title-match and geometry passes are order-sensitive, "first
+/// compatible wins". The live `Window` shares the derived reads (`TrackedWindow.isPhantom`, `TabGroupsTable`) and
+/// `TabGroups` re-picks through `tabWindow`, so live and replayed decisions see identical facts.
 struct TrackedWindowState: Equatable {
     var windows = [TrackedWindow]()
     var apps = [pid_t: TrackedApp]()
@@ -258,19 +240,16 @@ struct TrackedWindowState: Equatable {
         var pendingSideJoined: Bool
     }
 
-    /// **Everything the reducer remembers that has NO home in the live model.** The fields above are
-    /// projections of a `Window` / `TabGroups` / `Spaces` fact, so the bridge can rebuild them from the model
-    /// on every dispatch; these have nowhere to be rebuilt FROM. They exist only in between two inputs, which
-    /// is precisely what makes them fragile: `TrackedWindowStateBridge.snapshot()` starts from a fresh
-    /// `TrackedWindowState()`, so a field it does not carry is empty at the start of every single input and
-    /// any set written by one event and read by the next silently never fires. No replay test can catch that:
-    /// `TestReducerRunner` threads one state through a whole scenario and never round-trips it through the
-    /// bridge, so the reducer's tests stay green while the feature does nothing in the app.
+    /// **Everything the reducer remembers that has NO home in the live model.** The bridge can rebuild the fields
+    /// above from the model on every dispatch; these have nowhere to be rebuilt FROM.
+    /// `TrackedWindowStateBridge.snapshot()` starts from a fresh `TrackedWindowState()`, so a field it does not carry
+    /// is empty at the start of every single input, and a set written by one event and read by the next silently never
+    /// fires. No replay test can catch that: `TestReducerRunner` threads one state through a whole scenario and never
+    /// round-trips it through the bridge.
     ///
-    /// They are grouped into ONE value so the bridge parks the whole thing in one assignment each way and a
-    /// new field cannot be forgotten. Add fields HERE, not to `TrackedWindowState` — and if a new field truly
-    /// belongs at the top level, `TrackedWindowStateFieldsTests` will fail until it is classified, because
-    /// that is the only thing standing between this class of bug and a green test suite.
+    /// They are grouped into ONE value so the bridge parks the whole thing in one assignment each way. Add fields
+    /// HERE, not to `TrackedWindowState`. If a new field truly belongs at the top level,
+    /// `TrackedWindowStateFieldsTests` fails until it is classified.
     struct Carried: Equatable {
         /// **Wids the WindowServer said were newly created, rather than existing surfaces shown again.** A create
         /// event (811) is the only thing that tells the two apart, and the difference decides whether an arrival

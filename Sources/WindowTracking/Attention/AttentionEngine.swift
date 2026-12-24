@@ -87,12 +87,12 @@ class AttentionEngine {
 
     // MARK: the app's own answer
 
-    /// **An app's answers are settled per process, and only the last one commits** — why, and the cost of
-    /// widening the wait, are in docs/window-tracking/focus.md "An app is believed once it stops talking". Each answer arms its own timer;
-    /// `AttentionDriver.takeSettled` lets only the latest one through.
+    /// **An app's answers are settled per process, and only the last one commits**: docs/window-tracking/focus.md "An
+    /// app is believed once it stops talking". Each answer arms its own timer; `AttentionDriver.takeSettled` lets only
+    /// the latest one through.
     ///
-    /// A click is NOT settled: it names its target exactly, and it is the user's own action. Cmd+` reaches
-    /// attention only through this accessibility channel and is settled with everything else the app says.
+    /// A click is NOT settled: it names its target exactly, and it is the user's own action. Cmd+` reaches attention
+    /// only through this accessibility channel and is settled with everything else the app says.
     static func axSemanticFocus(pid: pid_t, wid: CGWindowID) {
         let offer = driver.offerSemantic(pid: pid, wid: wid, context: context())
         DispatchQueue.main.asyncAfter(deadline: .now() + settleDelay()) {
@@ -101,7 +101,7 @@ class AttentionEngine {
         }
     }
 
-    /// Shorter right after user input than for a programmatic raise: docs/window-tracking/focus.md "An app is believed once it stops talking".
+    /// Shorter right after user input than for a programmatic raise.
     private static func settleDelay() -> TimeInterval {
         let recentInputAge = [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
             .map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }

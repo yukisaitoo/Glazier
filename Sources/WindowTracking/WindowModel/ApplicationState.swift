@@ -56,25 +56,18 @@ struct RefusedApplication: Equatable {
     let bundleId: String?
 }
 
-/// May `Applications.findOrCreate` answer from a remembered refusal instead of asking the OS again?
-///
-/// **The fast path in `findOrCreate` is the app list, which only ever holds ACCEPTED apps.** A refused pid
-/// is never added to it, so without this every inventory sweep repeats, per refused pid and forever, a `sysctl`
-/// zombie probe, and a second `sysctl` for a process with no bundle id. (The process type itself is remembered by
-/// `ApplicationDiscriminator.xpcByPid`.) Measured over one live pass: 8,978 classifications, of which a single
-/// `ThemeWidgetControlViewService` accounted for 1,072 and a single `CursorUIViewService` for 708, every one of
-/// them reaching the same answer.
+/// May `Applications.findOrCreate` answer from a remembered refusal instead of asking the OS again? A refused pid is
+/// never in the app list, so without this every inventory sweep repeats a `sysctl` zombie probe per refused pid, and a
+/// second `sysctl` for a process with no bundle id. Measured over one live pass: 8,978 classifications, 1,072 of them
+/// of a single `ThemeWidgetControlViewService`, every one reaching the same answer.
 ///
 /// Two rules, and both are load-bearing:
-///   - **Only a `.discovery` refusal is reusable.** `ApplicationAdmissionResolver` admits an XPC process the
-///     user has actually gone to, so the same process is refused under `.discovery` and accepted under
-///     `.attention`. An attention lookup that inherited the discovery refusal would drop the window the user
-///     just clicked.
-///   - **The bundle id must still match.** macOS reuses pids, and a refusal that outlived its process would
-///     make a real app permanently invisible — the worst shape of bug this could have, since nothing about
-///     it points at a cache. A different process wearing the same number has a different bundle id, misses,
-///     and is asked properly. One reused by a process with the SAME bundle id inherits a verdict that is
-///     correct for it anyway.
+/// - **Only a `.discovery` refusal is reusable.** `ApplicationAdmissionResolver` admits an XPC process the user has
+///   actually gone to. An attention lookup that inherited the discovery refusal would drop the window the user just
+///   clicked.
+/// - **The bundle id must still match.** macOS reuses pids, and a refusal that outlived its process would make a real
+///   app permanently invisible, with nothing pointing at a cache. A number reused by a process with the SAME bundle id
+///   inherits a verdict that is correct for it anyway.
 enum ApplicationVerdictCache {
     static func refusalStillAnswers(_ recorded: RefusedApplication?, bundleId: String?,
                                     evidence: AdmissionEvidence) -> Bool {
