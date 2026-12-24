@@ -8,29 +8,38 @@ enum FrameWriter {
     /// Returns the frame the window ended with, or nil when the app did not answer.
     static func place(_ window: some SnapWindow, in layout: CGRect, from before: CGRect, bounds: CGRect, isFixedSize: Bool) -> CGRect? {
         let placement = FramePlacement(for: layout, in: bounds)
+        // Where the window was last told to go. Every write but the last is made not knowing the size it will end with.
+        var aimed = layout.origin
         if isFixedSize {
-            let destination = placement.frame(taking: before.size).origin
-            if destination != before.origin { window.setPosition(destination) }
+            aimed = placement.frame(taking: before.size).origin
+            if aimed != before.origin { window.setPosition(aimed) }
         } else if before.size != layout.size, FrameWriteOrder.sizeFirst(from: before, to: layout, in: bounds) {
-            resizeThenMove(window, placement)
+            aimed = resizeThenMove(window, placement)
         } else {
             if before.origin != layout.origin { window.setPosition(layout.origin) }
             if before.size != layout.size { window.setSize(layout.size) }
         }
         guard let after = window.frame() else { return nil }
-        let corrected = placement.corrected(after)
-        guard corrected.origin != after.origin else { return after }
-        window.setPosition(corrected.origin)
+        // An axis whose length fits stays where the app put it, unless the window took that length only after it had
+        // been placed for another.
+        let settled = placement.frame(taking: after.size).origin
+        var origin = placement.corrected(after).origin
+        if settled.x != aimed.x { origin.x = settled.x }
+        if settled.y != aimed.y { origin.y = settled.y }
+        guard origin != after.origin else { return after }
+        window.setPosition(origin)
         return window.frame()
     }
 
     /// Gives a window that a drag has just taken out of its layout the size it had before it was snapped. It keeps
     /// its top left corner unless that would leave the pointer off it. Nothing is done for a window that was not
     /// where a snap had left it when the button went down.
+    /// `tabs` are the tabs of the window, as for `SnapHistory`.
     static func giveBackSize(
-        to window: some SnapWindow, draggedFrom press: DragSnapPolicy.Press, history: SnapHistory, restoresFlag: Bool
+        to window: some SnapWindow, draggedFrom press: DragSnapPolicy.Press, tabs: [CGWindowID] = [], history: SnapHistory,
+        restoresFlag: Bool
     ) {
-        guard let size = history.takeSizeBeforeSnap(of: press.windowID, draggedFrom: press.frame), let current = window.frame(),
+        guard let size = history.takeSizeBeforeSnap(of: press.windowID, tabs: tabs, draggedFrom: press.frame), let current = window.frame(),
             current.size != size else { return }
         let grab = DragRestorePlacement.grabPoint(in: current, initial: press.frame, mouseDown: press.point)
         let target = DragRestorePlacement.frame(from: current, size: size, pointer: grab)
@@ -40,25 +49,27 @@ enum FrameWriter {
         }
     }
 
-    private static func resizeThenMove(_ window: some SnapWindow, _ placement: FramePlacement) {
+    /// Returns where the window was told to go.
+    private static func resizeThenMove(_ window: some SnapWindow, _ placement: FramePlacement) -> CGPoint {
         let layout = placement.layout
         window.setSize(layout.size)
         guard let resized = window.frame() else {
             window.setPosition(layout.origin)
             window.setSize(layout.size)
-            return
+            return layout.origin
         }
         // A window that came back smaller is placed as if it had the layout's size, which it is asked for again below.
         let size = CGSize(width: max(resized.width, layout.width), height: max(resized.height, layout.height))
         let destination = placement.frame(taking: size).origin
-        guard resized.origin != destination else { return }
+        guard resized.origin != destination else { return destination }
         window.setPosition(destination)
-        guard differs(resized.size, from: layout.size) else { return }
+        guard differs(resized.size, from: layout.size) else { return destination }
         // Where the window was, the display's edge or the Dock may have limited its size. See
         // docs/research/accessibility.md "A size the app refuses may be accepted once the window has moved".
         let minimum = window.minimumSize() ?? .zero
         let feasible = CGSize(width: max(layout.width, minimum.width), height: max(layout.height, minimum.height))
         if differs(resized.size, from: feasible) { window.setSize(feasible) }
+        return destination
     }
 
     private static func differs(_ size: CGSize, from other: CGSize) -> Bool {

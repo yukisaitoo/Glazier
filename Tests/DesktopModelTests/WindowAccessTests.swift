@@ -70,6 +70,17 @@ struct WindowAccessTests {
         #expect(window.callCount == 1)
     }
 
+    /// The flag is the whole app's, and nothing else would put it back.
+    @Test func switchingTheFlagBackOnIsSentToABusyAppToo() {
+        let window = ScriptedWindow([.busy, .done])
+        let access = WindowAccess(window)
+        #expect(!access.setSize(.zero))
+        #expect(access.setEnhancedUserInterface(true))
+        #expect(window.callCount == 2)
+        #expect(!access.setPosition(.zero))
+        #expect(window.callCount == 2)
+    }
+
     @Test func aWindowIsTakenForResizableUntilTheAppSaysOtherwise() {
         #expect(!WindowAccess(ScriptedWindow([])).isResizable())
         let refusing = WindowAccess(ScriptedWindow([.refused]))

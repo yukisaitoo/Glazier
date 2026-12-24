@@ -35,7 +35,8 @@ public struct WindowReading: Equatable, Sendable {
 /// for as long as the Accessibility timeout when the app is hung.
 ///
 /// Once the app has failed to answer one call in time, no later call is sent: each returns at once as failed.
-/// A block that carried on would hold its worker for a timeout per call.
+/// A block that carried on would hold its worker for a timeout per call. The one exception is switching
+/// `AXEnhancedUserInterface` on.
 ///
 /// One block uses it, on one thread: that is what makes the unchecked `Sendable` true.
 public final class WindowAccess: @unchecked Sendable {
@@ -72,10 +73,12 @@ public final class WindowAccess: @unchecked Sendable {
         ask { window.enhancedUserInterface() }
     }
 
-    /// False when the write did not go through.
+    /// False when the write did not go through. Switching the flag on is sent to a busy app too. It puts back what an
+    /// assistive app had switched on, for the whole app, and nothing else would.
     @discardableResult
     public func setEnhancedUserInterface(_ isOn: Bool) -> Bool {
-        ask { window.setEnhancedUserInterface(isOn) } != nil
+        guard !isOn else { return value(of: window.setEnhancedUserInterface(true)) != nil }
+        return ask { window.setEnhancedUserInterface(false) } != nil
     }
 
     /// False when the write did not go through.
@@ -91,8 +94,11 @@ public final class WindowAccess: @unchecked Sendable {
     }
 
     private func ask<Value>(_ call: () -> TrackingEngine.Answer<Value>) -> Value? {
-        guard !appIsBusy else { return nil }
-        switch call() {
+        appIsBusy ? nil : value(of: call())
+    }
+
+    private func value<Value>(of answer: TrackingEngine.Answer<Value>) -> Value? {
+        switch answer {
         case .value(let value): return value
         case .busy:
             appIsBusy = true

@@ -5,6 +5,8 @@ import DesktopModel
 /// on the main thread when it was asked for.
 struct SnapRequest: Sendable {
     let windowID: CGWindowID
+    /// The window's tabs, as for `SnapHistory`.
+    var tabs: [CGWindowID] = []
     let layout: SnapLayout
     /// The display to snap on, for a window dragged to an edge of it. Nil for the display the window is on.
     var display: DesktopDisplay?
@@ -23,7 +25,7 @@ struct SnapRequest: Sendable {
         guard let reading = window.reading() else { return report }
         let before = reading.frame
         report.before = before
-        let last = history.last(of: windowID, nowAt: before)
+        let last = history.last(of: windowID, tabs: tabs, nowAt: before)
         // A sheet belongs to its window and cannot be placed by itself.
         guard reading.role != "AXSheet", let display = display ?? SnapFrameResolver.display(of: before, among: displays) else {
             report.outcome = .notSnappable
@@ -33,7 +35,7 @@ struct SnapRequest: Sendable {
         let target = SnapFrameResolver.frame(of: layout, taking: fraction, in: display.visibleFrame)
         report.target = target
         guard target != before else {
-            history.record(layout, endingAt: before, from: before, for: windowID)
+            history.record(layout, endingAt: before, from: before, for: windowID, tabs: tabs)
             report.outcome = .alreadyThere
             return report
         }
@@ -46,7 +48,7 @@ struct SnapRequest: Sendable {
             FrameWriter.place(window, in: target, from: before, bounds: display.visibleFrame, isFixedSize: report.isFixedSize)
         }
         guard let after else { return report }
-        history.record(layout, endingAt: after, from: before, for: windowID)
+        history.record(layout, endingAt: after, from: before, for: windowID, tabs: tabs)
         report.outcome = .placed(after)
         return report
     }

@@ -25,6 +25,9 @@ final class MadeUpWindow: SnapWindow {
     var flag: Bool? = false
     /// The size the window takes when asked for one, with where it is at the time.
     var sizeRule: (CGSize, CGPoint) -> CGSize = { size, _ in size }
+    /// How many writes of the size only show after the next read of the frame.
+    var lateSizeWrites = 0
+    private var lateSize: CGSize?
     /// How many more calls the app answers before it stops. Nil for an app that always answers.
     var answersLeft: Int?
     var calls: [Call] = []
@@ -53,7 +56,11 @@ final class MadeUpWindow: SnapWindow {
         answers(.reading) ? WindowReading(frame: current, role: role, subrole: subrole) : nil
     }
 
-    func frame() -> CGRect? { answers(.frame) ? current : nil }
+    func frame() -> CGRect? {
+        guard answers(.frame) else { return nil }
+        defer { if let size = lateSize { (current.size, lateSize) = (size, nil) } }
+        return current
+    }
 
     func isResizable() -> Bool { !answers(.isResizable) || canResize }
 
@@ -75,6 +82,10 @@ final class MadeUpWindow: SnapWindow {
 
     func setSize(_ size: CGSize) -> Bool {
         guard answers(.size(size)), canResize else { return false }
+        guard lateSizeWrites == 0 else {
+            (lateSize, lateSizeWrites) = (sizeRule(size, current.origin), lateSizeWrites - 1)
+            return true
+        }
         current.size = sizeRule(size, current.origin)
         return true
     }

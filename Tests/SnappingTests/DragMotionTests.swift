@@ -30,6 +30,14 @@ struct DragMotionTests {
         #expect(DragMotion(from: initial, to: rect(initial.minX + 50, initial.minY, 1870, 1016)) == .resize)
     }
 
+    @Test func resizingAboutTheCentreIsNotAMove() {
+        let window = rect(300, 200, 700, 500)
+        #expect(DragMotion(from: window, to: rect(280, 185, 740, 530)) == .resize)
+        #expect(DragMotion(from: window, to: rect(321, 215, 659, 471)) == .resize)
+        // The menu bar stops the top edge while the other three go on.
+        #expect(DragMotion(from: window, to: rect(280, 200, 740, 530)) == .resize)
+    }
+
     @Test func movingAndChangingSizeTogetherStillCountsAsAMove() {
         let motion = DragMotion(from: initial, to: rect(20, 30, 1400, 800))
         #expect(motion == .moveWithNewSize)

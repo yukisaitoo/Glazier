@@ -31,7 +31,7 @@ public final class Snapper {
         _ window: DesktopWindow, to layout: SnapLayout, cyclesSizes: Bool, then report: @escaping @MainActor @Sendable (SnapReport) -> Void
     ) {
         run(SnapRequest(
-            windowID: window.id, layout: layout, displays: Desktop.displays, cyclesSizes: cyclesSizes,
+            windowID: window.id, tabs: window.tabSiblingIDs, layout: layout, displays: Desktop.displays, cyclesSizes: cyclesSizes,
             bundleIdentifier: window.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn), on: window, then: report)
     }
 
@@ -39,7 +39,8 @@ public final class Snapper {
     /// next of the cycle.
     func snap(_ window: DesktopWindow, draggedTo layout: SnapLayout, on display: DesktopDisplay) {
         run(SnapRequest(
-            windowID: window.id, layout: layout, display: display, displays: Desktop.displays, cyclesSizes: false,
+            windowID: window.id, tabs: window.tabSiblingIDs, layout: layout, display: display, displays: Desktop.displays,
+            cyclesSizes: false,
             bundleIdentifier: window.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn, isDrag: true), on: window)
     }
 
@@ -67,10 +68,11 @@ public final class Snapper {
 
     /// A drag has begun to move a window: one that was where a snap had left it gets back the size it had before.
     func giveBackSize(to press: DragSnapPolicy.Press) {
+        let dragged = Desktop.window(press.windowID), tabs = dragged?.tabSiblingIDs ?? []
         let restoresFlag = EnhancedUserInterfacePolicy.restores(
-            bundleIdentifier: Desktop.window(press.windowID)?.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn)
+            bundleIdentifier: dragged?.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn)
         Desktop.act(on: press.windowID) { [history] window in
-            FrameWriter.giveBackSize(to: window, draggedFrom: press, history: history, restoresFlag: restoresFlag)
+            FrameWriter.giveBackSize(to: window, draggedFrom: press, tabs: tabs, history: history, restoresFlag: restoresFlag)
         }
     }
 
@@ -80,6 +82,6 @@ public final class Snapper {
 
     /// The window is no longer where its last snap left it.
     func forgetSnap(of windowID: CGWindowID) {
-        history.forget(windowID)
+        history.forget(windowID, tabs: Desktop.window(windowID)?.tabSiblingIDs ?? [])
     }
 }

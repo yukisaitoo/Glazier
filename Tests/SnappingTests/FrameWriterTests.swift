@@ -62,6 +62,22 @@ struct FrameWriterTests {
         #expect(window.calls == [.size(asked), .frame, .position(CGPoint(x: 780, y: 0)), .minimumSize, .size(asked), .frame])
     }
 
+    @Test func aSizeTakenOnlyAfterTheMoveStillEndsAtTheLayoutsEdge() {
+        let window = MadeUpWindow(rect(0, 0, 840, 1050))
+        // It only shrinks once it is away from where it was.
+        window.sizeRule = { size, origin in origin.x == 0 ? CGSize(width: max(size.width, 840), height: size.height) : size }
+        #expect(place(window, in: rect(1120, 0, 560, 1050)) == rect(1120, 0, 560, 1050))
+        let tall = MadeUpWindow(rect(0, 0, 1680, 700))
+        tall.sizeRule = { size, origin in origin.y == 0 ? CGSize(width: size.width, height: max(size.height, 700)) : size }
+        #expect(place(tall, in: rect(0, 700, 1680, 350)) == rect(0, 700, 1680, 350))
+    }
+
+    @Test func aSizeTakenLateByAWindowAlreadyAtTheEdgeStillEndsThere() {
+        let window = MadeUpWindow(rect(840, 0, 840, 1050))
+        window.lateSizeWrites = 1
+        #expect(place(window, in: rect(1120, 0, 560, 1050)) == rect(1120, 0, 560, 1050))
+    }
+
     @Test func aWindowThatSaysItsSmallestSizeIsNotAskedTwiceForLess() {
         let window = MadeUpWindow(rect(0, 0, 840, 1050))
         window.sizeRule = { size, _ in CGSize(width: max(size.width, 900), height: size.height) }

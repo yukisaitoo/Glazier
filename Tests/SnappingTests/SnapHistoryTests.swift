@@ -68,6 +68,25 @@ struct SnapHistoryTests {
         #expect(history.last(of: 8, nowAt: left) == nil)
     }
 
+    @Test func aSnapCountsForTheWindowWhicheverTabIsInFront() {
+        let history = SnapHistory()
+        history.record(.leftHalf, endingAt: left, from: free, for: 7)
+        #expect(history.last(of: 8, nowAt: left) == nil)
+        #expect(history.last(of: 8, tabs: [7, 8], nowAt: left)?.count == 1)
+        history.record(.leftHalf, endingAt: wide, from: left, for: 8, tabs: [7, 8])
+        #expect(history.last(of: 7, tabs: [7, 8], nowAt: wide)?.count == 2)
+        #expect(history.takeSizeBeforeSnap(of: 7, tabs: [7, 8], draggedFrom: wide) == free.size)
+        #expect(history.last(of: 8, nowAt: wide) == nil)
+    }
+
+    @Test func aTabThatWasASnappedWindowElsewhereBringsNothing() {
+        let history = SnapHistory()
+        history.record(.rightHalf, endingAt: rect(840, 0, 840, 1050), from: free, for: 8)
+        #expect(history.last(of: 7, tabs: [7, 8], nowAt: left) == nil)
+        history.record(.leftHalf, endingAt: left, from: wide, for: 7, tabs: [7, 8])
+        #expect(history.takeSizeBeforeSnap(of: 7, tabs: [7, 8], draggedFrom: left) == wide.size)
+    }
+
     @Test func aForgottenWindowHasNoLastSnap() {
         let history = SnapHistory()
         history.record(.leftHalf, endingAt: left, from: free, for: 7)
