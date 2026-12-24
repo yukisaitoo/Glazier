@@ -5,7 +5,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 ## Carbon hotkeys share one ID space
 
 - **Rule:** `RegisterEventHotKey` identifies a hotkey by a four-character signature plus a number. AltTab uses `"altt"`, ISS uses `'ISS '`. One process needs one signature and one numbering, owned by one registry.
-- **Evidence:** `AltTab: src/events/KeyboardEvents.swift:160-180, 236-262`. `ISS: HotkeyManager.swift:30, 53-65`.
+- **Evidence:** `AltTab: src/events/KeyboardEvents.swift:169-190, 225-244`. `ISS: HotkeyManager.swift:30, 53-65`.
 - **Relied on by:** `Input`.
 
 ## A Carbon hotkey can be registered exclusively
@@ -18,7 +18,7 @@ Global hotkeys, event taps and the system's own shortcuts. All entries: **How ve
 
 - **Rule:** A handler installed on `GetApplicationEventTarget()` for `kEventHotKeyPressed` is called on the main thread.
 - **Evidence:** `ISS: HotkeyManager.swift:53-65` touches main-thread state from the handler with no hop. Not stated there.
-- **How verified:** `VERIFIED (command)`. `HotkeyRegistry` asserts it with `MainActor.assumeIsolated`, which stops the app if it is false. The owner pressed the test shortcut five times with the dev build running. The log shows `test from hotkey: ran` each time and the app kept running. To repeat: start the dev build, press the test action's shortcut, read the log (command in `docs/testing.md`).
+- **How verified:** `VERIFIED (command)`. `HotkeyRegistry` asserts it with `MainActor.assumeIsolated`, which stops the app if it is false. The owner pressed the test shortcut five times with the dev build running. The log shows `test from hotkey: ran` each time and the app kept running. To repeat: press any shortcut of Glazier's and see that the app keeps running.
 - **Verified on:** macOS 27.2.1, 2026-12-17.
 - **Relied on by:** `Input` (`HotkeyRegistry`).
 
@@ -130,7 +130,7 @@ The taps of the running app. A probe in the test copy may make its own.
 
 - **Rule:** ISS marks its own synthetic events with `0x495353` in the event source user data field and lets them pass its tap. Real hardware swipes have source process 0.
 - **Evidence:** `ISS: ISS.c:622`.
-- **Relied on by:** `Input` (`SyntheticEvent.tag`, Glazier's one tag, `0x474C5A52`), `SpaceSwitchCore`, which writes it into the swipes it posts and lets events that carry it through. The core's own swipes come back to its tap with source process 0 on macOS 27, as a trackpad's do (`ISS: ISS.c`, comment, `UNVERIFIED (read in source)`), so the tag is the only thing that tells them apart. Every later tap checks the same tag.
+- **Relied on by:** `Input` (`SyntheticEvent.tag`, Glazier's one tag, `0x474C5A52`), `SpaceSwitchCore`, which writes it into the swipes it posts and lets events that carry it through. The core's own swipes come back to its tap with source process 0 on macOS 27, as a trackpad's do (`ISS: ISS.c`, comment, `UNVERIFIED (read in source)`), so the tag is the only thing that tells them apart. No other tap checks it: none of them asks for swipe events.
 
 ## Invalidate a tap's port before releasing it
 

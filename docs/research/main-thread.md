@@ -51,9 +51,9 @@ The main thread is one budget shared by all three features. All entries, unless 
 
 ## Thread count is a budget too
 
-- **Rule:** AltTab uses three run-loop threads (input devices, Mission Control, Accessibility observers), several operation queues, and schedulers with fixed lane counts. It asserts the total stays at or under 50 and is at about 44.
+- **Rule:** macOS holds a process to 64 threads or so. Window tracking has one run-loop thread for every app's Accessibility observer, and queues and schedulers with a fixed number of lanes: 39 threads at most, and it asserts that the total stays at or under 50. `Input` has one more thread, for the event taps.
 - **Evidence:** `AltTab: src/util/BackgroundWork.swift:22-46, 82`.
-- **Relied on by:** `DesktopModel`. Snapping and space switching reuse the existing schedulers and the input thread. They do not add queues.
+- **Relied on by:** `WindowTracking` (`BackgroundWork.addPotentialThreadCount`). Snapping and space switching reuse the existing schedulers and the input thread. They do not add queues.
 
 ## C callbacks reach Swift through a main-thread assumption
 

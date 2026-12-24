@@ -6,7 +6,7 @@ How the app learns what windows exist and where they are. All entries, unless on
 
 - **Rule:** `SLSRequestNotificationsForWindows` sets the list of watched windows for the connection. It does not add to it. Two callers on the shared main connection silence each other.
 - **Evidence:** `AltTab: src/macos/api-wrappers/SkyLight.framework.swift:148-155`.
-- **Relied on by:** `DesktopModel`, which is the only module allowed to call it.
+- **Relied on by:** `WindowTracking` (`WindowServerEvents`), the only caller.
 
 ## Window geometry comes from the window server, not from Accessibility
 

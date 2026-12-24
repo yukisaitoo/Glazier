@@ -256,8 +256,9 @@ private func coreDidSwitch(_ index: UInt32, _ display: CFString?) {
     let landed = ContinuousClock.now, display = display as String?
     var isMissionControlOpen = false
     if checksMissionControl {
-        // Looked at when the swipe is posted and again now: a switch made inside Mission Control may only land as
-        // Mission Control closes.
+        // Looked at when the swipe is posted and again now: Mission Control can read as closed at the moment a switch
+        // made inside it lands. See docs/research/spaces.md "The shield is off screen when a switch made inside Mission
+        // Control lands".
         let landing = MissionControlLook()
         isMissionControlOpen = landing.gesture == .missionControl || switchStart?.look.gesture == .missionControl
         let waited = switchStart.map { (ContinuousClock.now - $0.time).formatted(.units(allowed: [.milliseconds], width: .narrow)) }

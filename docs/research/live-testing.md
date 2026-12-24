@@ -115,8 +115,8 @@ The tools: `GlazierFixture` opens one plain window in a separate process. The te
 
 ## The window server needs a moment to list a new window
 
-- **Rule:** A window that has just been ordered in is not yet in ScreenCaptureKit's list of windows. It takes longer than the 0.6 seconds the Space number box stays up, so a probe that captures its own new window waits first, and keeps a window that goes by itself on screen meanwhile.
-- **Evidence:** `SpaceNumberProbe` and `SettingsWindowProbe` wait 700 ms before the first capture and find their window. The time itself has not been measured.
+- **Rule:** A window that has just been ordered in can be missing from ScreenCaptureKit's list of windows for a moment. A probe that captures its own new window waits or asks again until it is listed, and keeps a window that goes by itself on screen meanwhile.
+- **Evidence:** `SpaceNumberProbe` waits 700 ms before its capture. `SettingsWindowProbe` asks every 120 ms, and in one run on 2026-12-23 it had its window listed and captured twice within 0.63 seconds. The time itself has not been measured.
 - **How verified:** `UNVERIFIED (inferred)` that the list is what is late. To settle it, ask for `SCShareableContent` every 50 ms from the moment a window is ordered in.
 - **Verified on:** not yet.
 - **Recheck when:** a macOS update, or a probe that says ScreenCaptureKit does not list its window.

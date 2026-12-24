@@ -51,7 +51,7 @@ Reading and changing other apps' windows through the Accessibility API. All entr
 
 - **Rule:** `AXUIElementSetMessagingTimeout` on the system-wide element sets the timeout for every Accessibility call in the process. AltTab sets 1 second, and its focus logic depends on that value.
 - **Evidence:** `AltTab: src/macos/api-wrappers/AXUIElement.swift:7-9`, `FocusIntentPolicy.swift:54`.
-- **Relied on by:** `DesktopModel` owns the value. No other module may set it.
+- **Relied on by:** `WindowTracking` (`AXUIElement`) sets it. Nothing else may.
 
 ## An Accessibility call can block for as long as the other app is hung
 
@@ -59,11 +59,11 @@ Reading and changing other apps' windows through the Accessibility API. All entr
 - **Evidence:** `AltTab: src/util/BackgroundWork.swift:22-46` and `AxCallScheduler`. `Rectangle: Managers/WindowManager.swift` (synchronous).
 - **Relied on by:** every module that touches another app's windows goes through the scheduler in `DesktopModel`.
 
-## A window's ID comes from a private call, with two fallbacks
+## A window's ID comes from a private call
 
-- **Rule:** `_AXUIElementGetWindow` maps an Accessibility element to a window ID. When it fails, Rectangle matches by process and frame in the window list, then falls back to a hash.
+- **Rule:** `_AXUIElementGetWindow` maps an Accessibility element to a window ID. When it fails, Rectangle matches by process and frame in the window list, then falls back to a hash. Glazier has no fallback.
 - **Evidence:** `Rectangle: Utilities/AXExtension.swift:95`, `AccessibilityElement.swift:281-306`.
-- **Relied on by:** `DesktopModel` provides one window identity service for all features.
+- **Relied on by:** `WindowTracking` (`AXUIElement.cgWindowId`).
 
 ## A size write that grows a window onto the Dock's edge comes back a point short
 
