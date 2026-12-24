@@ -45,6 +45,7 @@ A row has two sets of bits. In `attributes`, `0x2` means on screen. In `tags`, b
 
 - Minimising a window with tabs sets bit 60 on every tab. macOS refuses to minimise a full screen window.
 - Bit 13 only repeats the on-screen bit. Build nothing on it.
+- Bit 39 can be right where AppKit is not: `NSRunningApplication.isHidden` was once seen saying false for an app that was hidden and had the bit. Nothing reads the bit, and `ApplicationState.isHidden` comes from AppKit.
 - `level` is 0 for ordinary windows, 3 for floating panels, 24 for the menu bar. It does not tell a standard window from a dialog.
 - The bit is set about 35 ms after minimising. Reading it costs 0.1 to 0.2 ms and never waits for the app, while the app's own answer took about 500 ms. It clears late: docs/window-tracking/spaces-and-visibility.md "Minimising and coming back".
 

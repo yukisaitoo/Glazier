@@ -7,7 +7,7 @@ The switcher and the Dock previews show a picture of each window. ScreenCaptureK
 | | `captureScreenshot` (new in macOS 26) | `captureSampleBuffer` |
 | --- | --- | --- |
 | Used for | Every window that is not full screen | Full screen windows |
-| Why not for all | Fails with `SCStreamError` -3811 for a full screen window whose Space is not showing | Makes and destroys a capture stream on each call. On some Macs this leaks window server memory until macOS logs the user out |
+| Why not for all | Fails with `SCStreamError` -3811 for a full screen window whose Space is not showing, and for a background tab. It does work for minimised windows, windows on another Space, windows partly off the screen, and a full screen window whose Space is showing | Makes and destroys a capture stream on each call. On some Macs this leaks window server memory until macOS logs the user out |
 | Gives back | A copied image, a little faster at our sizes | A shared surface, faster only for large pictures |
 
 - **A background tab cannot be captured.** `captureScreenshot` gives the same -3811 for one: measured by the fork on macOS 27 with Terminal tabs, where the front tab worked. So a tab's picture is taken while it is in front. Here only the error has been seen, for Terminal windows, without a look at whether they were tabs.
@@ -31,7 +31,7 @@ Both calls cost macOS the same permission checks, about four events per capture.
 - **Two requests at a time.** `replayd` serves them one by one. A request that is with it cannot be taken back, and one that waits here can be dropped when the switcher closes. The measurement is on `ActiveWindowCaptures.maxInFlight`.
 - **At most one capture per window in 200 ms,** and the newest request wins. A request an event made is still owed if the newer one came from a switcher that has closed (`OwedCaptures`).
 - **Finding the windows is the costly part** (`SCShareableContent`), so its answer is kept, and asked for again only when a window is missing from it. One search runs at a time. A window it covered and did not list is not searched for again for 10 seconds: an app can make a window unshareable. Only this search writes the kept list. The check for the Screen Recording permission makes the same call and keeps its answer to itself, since it can arrive late and would replace a newer one.
-- **A lost answer frees its place after 5 seconds.** Quitting waits for captures that are out, because macOS shows a permission dialog when a process dies with one open. One given up on counts for another 30 seconds.
+- **A lost answer frees its place after 5 seconds.** Known gap: a search for the windows cannot be taken back, so while `replayd` is stuck, one more can pile up every 5 seconds. Quitting waits for captures that are out, because macOS shows a permission dialog when a process dies with one open. One given up on counts for another 30 seconds.
 - **Both waiting lists hold 256.** Beyond that work is dropped and logged, and the next refresh asks again.
 
 ## Coming back from the Dock

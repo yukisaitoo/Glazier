@@ -85,7 +85,7 @@ That is what a tab switch looks like from here. The tab becomes the one its grou
 
 ## Two switches at once
 
-Bringing a window of another app to the front takes several calls, in `Window.focus()`. Only one of them puts the app in front (`_SLPSSetFrontProcessWithOptions`). The others, the click that makes the window key and the raise, only move the window in the stack. Any of them can wait a second for a busy app, and finding a renewed element takes up to 1.25 seconds more. The user switches again in 200 ms.
+Bringing a window of another app to the front takes several calls, in `Window.focus()`. Only one of them puts the app in front (`_SLPSSetFrontProcessWithOptions`). The others, the click that makes the window key and the raise, only move the window in the stack. Bringing the window out of the Dock and the raise are Accessibility calls, so each can wait a second for a busy app, and finding a renewed element takes up to 1.25 seconds more. The user switches again in 200 ms.
 
 So two switches can run at once and finish in either order. When the older one's raise lands last, the menu bar belongs to the new app while the old app's window lies on top.
 
@@ -101,6 +101,8 @@ So two switches can run at once and finish in either order. When the older one's
 ## Hearing where the focus landed
 
 After a switch the app is asked which window it has focused. Until it answers, for at most a second after the last step, what it said before the switch is not used.
+
+So a switcher opened again within that moment still starts on the window the user came from. That is on purpose: moving the order early is what the first section rules out.
 
 - **The first answer can be too early.** The calls come back before the app has moved its focus. Measured in a macOS 27 VM on 2026-10-04: 7 ms after the switch Finder still named the window before. An answer that names another window of the app is asked for again, up to three times, 100 ms apart. If it stays, the switch did not take. Answers take 16 ms at the median and 181 ms at the 75th percentile.
 - **No answer is not an answer.** A busy app that recovers says nothing by itself, so the question is asked again for up to 60 seconds. Measured in the same VM on 2026-10-21 with Finder stopped for 5 seconds: without this the order never moved.

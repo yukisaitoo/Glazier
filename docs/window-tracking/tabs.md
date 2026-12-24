@@ -88,7 +88,7 @@ Tabs of one window share its frame, so a window at another place is another wind
 
 Exactness is affordable because it only guards the way in. Windows that are linked already may drift apart: a background tab stays where it was when its window moves.
 
-Size is compared first, position second. A tab bar makes a window taller, so members of a group may differ in height, never in width.
+Size is compared first, position second. A tab bar makes a window taller, so members of a group may differ in height, never in width. Full screen is the exception: only the front tab takes the size of the screen, and the others keep the one they had.
 
 If one of the positions is unknown, or one of the windows is full screen, only the title decides.
 

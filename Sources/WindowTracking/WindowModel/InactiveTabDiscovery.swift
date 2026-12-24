@@ -26,6 +26,7 @@ enum InactiveTabDiscovery {
             let situation = "\(untrackedTitles.sorted().joined(separator: "\u{1}"))|\(appWindowCount)"
             guard scans.shouldScan(for: requesterWid, situation: situation) else { return }
             // Mid Space switch, windows go briefly ordered out and Space-less, so shape is no evidence of a tab yet.
+            // Known gap: the shape is read later, off the main thread, and a Space change that starts in between is not seen.
             guard windowIdTabCount == nil || !WindowServerEvents.inSpaceTransition else { return }
             let trackedWids = Set(Windows.list.compactMap { $0.cgWindowId })
             scans.keep(only: trackedWids)

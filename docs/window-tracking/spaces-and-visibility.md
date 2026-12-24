@@ -65,7 +65,7 @@ Accessibility lists the transparent kind as an ordinary window.
 
 The order of the questions is in `PhantomWindowDetector`. The verdict of the full check is kept (the latch) until something better is known: the window comes on screen, gets focus, or is on a Space again after having been on none. That it has a Space is no reason: a hidden Electron window keeps its own. A verdict from Spaces alone is worked out on every read and never kept, so it goes the moment the Spaces are right.
 
-- **Being focused proves a window real,** and clears the latch at once. The full check runs only when the switcher opens, and its answer lands after the panel is up. Without this, the window just focused could be missing.
+- **Being focused proves a window real,** and clears the latch at once. A change of focus does not start the full check, and the answer of the one that runs when the switcher opens lands after the panel is up. Without this, the window just focused could be missing.
 - **A transparent window on screen is looked at again,** up to four times. That is how a window looks while it fades: Finder fades the window a tab is dragged out of, and no event says when the fade is over.
 
 **Tabs are asked about as a group.** A background tab is on no Space by nature. While its group has a claim to the screen, no member is a phantom. If no member has one, each is judged alone, so the leftovers of a dead Finder tab can go.

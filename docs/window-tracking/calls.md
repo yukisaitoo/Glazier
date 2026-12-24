@@ -21,7 +21,12 @@ An Accessibility call waits for the app it asks. If the app is busy, the call ho
 | It timed out, and the question must not be asked twice | No | Begins |
 | Nothing could be learned, which says nothing of the app: the screen is locked, or the app refused a read that is still owed | On the same schedule | Unchanged |
 
-Three kinds of call must not be asked twice. A subscription has its own schedule, below. A title read asks about a moment that has passed. A block given to `TrackingEngine.act` is a user's command: a snap that arrives a minute after its key press would move a window nobody is asking about.
+Some calls are not asked twice (`appUnresponsiveDoNotRetry`), because something else asks again or the answer would come too late:
+
+- A subscription has its own schedule, below.
+- A search by number comes again with the next opening of the switcher.
+- A read of the title, or of the Dock's hovered icon, asks about a moment that has passed.
+- A block given to `TrackingEngine.act` is a user's command: a snap that arrives a minute after its key press would move a window nobody is asking about.
 
 Three things to know about the edges:
 

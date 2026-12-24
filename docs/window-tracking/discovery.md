@@ -53,7 +53,7 @@ Check the role and not the subrole. The subrole is judged later, and some apps h
 2. Floating panels and system dialogs are out, by subrole. AppKit can call such a panel the app's main window, and that does not change it.
 3. **It must sit at the ordinary level or fill the screen, unless the app calls it its main window.** Above that level apps put their overlays, and the subrole does not give them away: ChatGPT's dictation strip is a "dialog" with a title, and its sidebar a "standard window". This holds for focus too, because an app focuses its overlay exactly as it focuses a window. **Below the ordinary level nothing helps:** QSpace Pro draws a desktop of its own there, and it becomes the main window when an icon on it is clicked.
 4. Focus makes a surface a window even if the app says nothing about it. It never overrules an answer such as "I am a group", and never refuses what would have been listed anyway. Emacs calls its frames text fields of the standard window kind, and they stay.
-5. Otherwise listed are: the main window, standard windows, dialogs with a title, and any other titled window of at least 100 × 50. The last rule covers Steam, Wine and their like without naming an app. Size matters nowhere else.
+5. Otherwise listed are: the main window, standard windows, dialogs with a title, and any other titled window of at least 100 × 50. The last rule covers Steam, Wine and their like without naming an app. Otherwise size only decides whether a surface above the ordinary level is asked about at all: a small one is looked at once it gets focus.
 
 The answer is worked out again whenever the app describes the window anew. No verdict is for good.
 
@@ -63,7 +63,7 @@ Known gap: a new description of a window that has no window server row at that m
 
 ### Which apps count
 
-Helper processes (XPC) are left out, unless the user focused a window of one. Two apps are always refused, since they own nothing a user can switch to: the window manager, which draws the wallpaper and Stage Manager, and Universal Control. Only ordinary apps get a placeholder when they have no window. Raycast or a Gatekeeper alert may have been in front for a moment, but there is nothing to go back to.
+Helper processes (XPC) are left out, unless the user focused a window of one. Apple's Passwords app and the Android emulator are helpers of that kind and always count. Two apps are always refused, since they own nothing a user can switch to: the window manager, which draws the wallpaper and Stage Manager, and Universal Control. Only ordinary apps get a placeholder when they have no window. Raycast or a Gatekeeper alert may have been in front for a moment, but there is nothing to go back to.
 
 macOS sometimes gives -1 as an app's process number: for a moment around launch and quit, and for good for Xcode's Device Hub. The number the window server gave stays the app's identity then.
 
@@ -112,7 +112,7 @@ While this is being settled, a window that has also left the screen is not liste
 
 **An app that is too busy to answer** is asked for up to a minute, because it will send nothing more. Not for tabs: the two ways of asking would hand a tab back and forth.
 
-**A window closed while it was already off screen** sends nothing at all. It is found by its silence when the switcher opens. For apps that announce titles only a few windows are asked each time, so it can take several openings. Until then its old frame also misleads the search for tabs.
+**A window closed while it was already off screen** sends nothing at all. It is found by its silence when the switcher opens. For apps that announce titles only a few windows are asked each time, so it can take several openings. Asking about every window each time would be quicker, and costs a round trip to the app and a turn of the main thread for each window while the switcher is open. Until then its old frame also misleads the search for tabs.
 
 **A closed surface that comes back under a new number** hands on its place in the order, its picture and its group, if the new one has the very same element and arrives within two seconds. It does not get the front back if the user has focused anything since.
 
