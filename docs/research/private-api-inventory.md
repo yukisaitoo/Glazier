@@ -24,7 +24,7 @@ How a C declaration reaches Swift, learned while writing these:
 - A header that marks one pointer `_Nullable` must mark every pointer, or the module does not build. `PrivateAPI.h` marks none, so every object result is an implicitly unwrapped optional in Swift.
 - `CF_RETURNS_RETAINED` on a function makes Swift take the result as a managed object, with no `takeRetainedValue()`. The same mark after the name of a `CFTypeRef *` parameter makes it an `inout AnyObject?`, not a pointer to an `Unmanaged`.
 
-Tried and taken out again: `CGSManagedDisplayIsAnimating`. It exists on macOS 27.2.1 and does not see the Dock's quick slide. See `spaces.md` "The end of the Dock's quick slide cannot be read from CGSManagedDisplayIsAnimating".
+Tried and taken out again: `CGSManagedDisplayIsAnimating`. It exists on macOS 27.2.1 and does not see the Dock's quick slide. See `spaces.md` "The end of the Dock's own slide cannot be read from CGSManagedDisplayIsAnimating".
 
 ## Symbols
 
