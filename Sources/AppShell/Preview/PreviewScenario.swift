@@ -18,7 +18,7 @@ struct PreviewScenario: Identifiable, Equatable {
         /// The window switcher's panel, listing this many made-up windows.
         case switcher(windows: Int, pictures: SwitcherSample.Pictures = .none)
         /// A Dock preview of this many made-up windows of one app.
-        case dockPreview(windows: Int)
+        case dockPreview(windows: Int, withSheet: Bool = false)
     }
 
     /// Also the name of the scenario's pictures in the gallery.
@@ -174,6 +174,9 @@ struct PreviewScenario: Identifiable, Equatable {
         },
         scenario("switcher-empty", "Window switcher panel", "No windows", .switcher(windows: 0), hint: switcherHint),
         scenario("dock-preview", "Dock preview", "An app with three windows", .dockPreview(windows: 3), hint: dockPreviewHint),
+        scenario(
+            "dock-preview-sheet", "Dock preview", "A sheet hangs past the first window", .dockPreview(windows: 3, withSheet: true),
+            hint: dockPreviewHint),
         scenario("dock-preview-many", "Dock preview", "More windows than fit", .dockPreview(windows: 24), hint: dockPreviewHint)
     ]
 

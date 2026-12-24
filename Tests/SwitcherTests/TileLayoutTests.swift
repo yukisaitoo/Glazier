@@ -68,24 +68,43 @@ import Testing
 
     /// A Dock preview's row: 6 of inset, a title row of 18, and the same buttons and gap as the switcher's.
     @Test func aDockPreviewsWindowButtonsStartItsTitleRowAsTheSwitchersDo() {
-        let tile = AppWindowsPanelLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 3)
+        let tile = AppWindowsPanelLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 3, pictureSize: nil)
         #expect(tile.buttons == [6, 27, 48].map { CGRect(x: $0, y: 8, width: 14, height: 14) })
         #expect(tile.icon == CGRect(x: 70, y: 7, width: 16, height: 16))
-        let none = AppWindowsPanelLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 0)
+        let none = AppWindowsPanelLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 0, pictureSize: nil)
         #expect(none.buttons.isEmpty && none.icon.minX == 6)
     }
 
     @Test func aDockPreviewsStandInIconStaysTheSizeOfAnIconAndTheTileKeepsItsWidth() {
         let box = AppWindowsPanelLayout.thumbnailSize(windowSize: CGSize(width: 1280, height: 800))
-        let with = AppWindowsPanelLayout.tile(thumbnailSize: box, buttons: 3)
-        let without = AppWindowsPanelLayout.tile(thumbnailSize: box, buttons: 3, hasPicture: false)
+        let with = AppWindowsPanelLayout.tile(thumbnailSize: box, buttons: 3, pictureSize: box)
+        let without = AppWindowsPanelLayout.tile(thumbnailSize: box, buttons: 3, pictureSize: nil)
         #expect(with.size == without.size)
         #expect(without.picture.width == 86 && without.picture.height == 86)
         #expect(without.picture.midX == with.picture.midX && without.picture.midY == with.picture.midY)
     }
 
+    /// The measured case of `CaptureArea`: a small TextEdit window with its Save sheet hanging below it.
+    @Test func aPictureWithASheetKeepsItsOwnShapeInADockPreview() {
+        let window = CGSize(width: 389, height: 188), capture = CGSize(width: 390, height: 286)
+        let thumbnail = AppWindowsPanelLayout.thumbnailSize(windowSize: window)
+        let size = AppWindowsPanelLayout.pictureSize(capture, windowSize: window)
+        #expect(thumbnail == CGSize(width: 280, height: 135) && size == CGSize(width: 245, height: 180))
+        let tile = AppWindowsPanelLayout.tile(thumbnailSize: thumbnail, buttons: 3, pictureSize: size)
+        // The window says how wide the tile is, and the picture is in the middle of it.
+        #expect(tile.size == AppWindowsPanelLayout.tile(thumbnailSize: thumbnail, buttons: 3, pictureSize: thumbnail).size)
+        #expect(tile.picture == CGRect(x: 24, y: 28, width: 245, height: 180))
+    }
+
+    /// A narrow window's thumbnail is rounded to whole points, and fitting it a second time would lose one.
+    @Test func aPictureOfTheWindowAloneIsAsLargeAsItsThumbnail() {
+        for size in [CGSize(width: 1280, height: 800), CGSize(width: 149, height: 1200), CGSize(width: 389, height: 188)] {
+            #expect(AppWindowsPanelLayout.pictureSize(size, windowSize: size) == AppWindowsPanelLayout.thumbnailSize(windowSize: size))
+        }
+    }
+
     @Test func aDockPreviewsTitleSitsALittleLowerInItsRowAndEndsWhereTheRowDoes() {
-        let tile = AppWindowsPanelLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 3)
+        let tile = AppWindowsPanelLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 3, pictureSize: nil)
         #expect(tile.title.minY == AppWindowsPanelLayout.tileInset + 1)
         #expect(tile.title.maxY == AppWindowsPanelLayout.tileInset + AppWindowsPanelLayout.titleHeight)
     }

@@ -47,12 +47,20 @@ enum AppWindowsPanelLayout {
 
     /// Fills the box's height and keeps the window's aspect ratio, unless that makes it wider than the box.
     /// An unknown or empty size (windowless apps, a window not read yet) gets the whole box.
-    static func thumbnailSize(windowSize: CGSize?) -> CGSize {
-        guard let windowSize, windowSize.width > 0, windowSize.height > 0 else { return thumbnailBox }
+    static func thumbnailSize(windowSize: CGSize?, in box: CGSize = thumbnailBox) -> CGSize {
+        guard let windowSize, windowSize.width > 0, windowSize.height > 0 else { return box }
         let aspect = windowSize.width / windowSize.height
-        let width = thumbnailBox.height * aspect
-        if width <= thumbnailBox.width { return CGSize(width: width.rounded(), height: thumbnailBox.height) }
-        return CGSize(width: thumbnailBox.width, height: (thumbnailBox.width / aspect).rounded())
+        let width = box.height * aspect
+        if width <= box.width { return CGSize(width: width.rounded(), height: box.height) }
+        return CGSize(width: box.width, height: (box.width / aspect).rounded())
+    }
+
+    /// The size a window's picture is drawn at. It has a shape of its own when a sheet hangs past the window. The tile
+    /// keeps the width the window gives it: which windows fit is decided before their pictures are there.
+    static func pictureSize(_ capture: CGSize, windowSize: CGSize?) -> CGSize {
+        let thumbnail = thumbnailSize(windowSize: windowSize)
+        guard capture != windowSize else { return thumbnail }
+        return thumbnailSize(windowSize: capture, in: CGSize(width: thumbnail.width, height: thumbnailBox.height))
     }
 
     static func tileWidth(thumbnailWidth: CGFloat) -> CGFloat {
@@ -62,7 +70,8 @@ enum AppWindowsPanelLayout {
     /// One tile, top to bottom: a row with `buttons` window buttons, the app icon and the title, then the
     /// thumbnail. A window that offers no button starts with its icon at the edge. The app icon that stands in for a
     /// missing picture stays the size of an icon, as in the switcher, in the middle of the thumbnail's place.
-    static func tile(thumbnailSize: CGSize, buttons count: Int, hasPicture: Bool = true) -> TileLayout {
+    /// `pictureSize` is that of the picture, nil while there is none.
+    static func tile(thumbnailSize: CGSize, buttons count: Int, pictureSize: CGSize?) -> TileLayout {
         let width = tileWidth(thumbnailWidth: thumbnailSize.width)
         let icon = CGRect(
             x: tileInset + NativeLook.windowButtonsLeading(count: count), y: tileInset + ((titleHeight - iconSize) / 2).rounded(),
@@ -70,11 +79,13 @@ enum AppWindowsPanelLayout {
         let titleX = icon.maxX + iconTitleSpacing
         let title = CGRect(
             x: titleX, y: tileInset + titleDrop, width: max(0, width - titleX - tileInset), height: titleHeight - titleDrop)
-        let picture = CGRect(
-            origin: CGPoint(x: ((width - thumbnailSize.width) / 2).rounded(), y: tileInset + titleHeight + rowSpacing),
-            size: thumbnailSize)
+        let place = { (size: CGSize) in
+            CGRect(origin: CGPoint(x: ((width - size.width) / 2).rounded(), y: tileInset + titleHeight + rowSpacing), size: size)
+        }
+        let thumbnail = place(thumbnailSize)
         let standIn = min(thumbnailSize.width, thumbnailSize.height, (thumbnailBox.height * SwitcherMetrics.standInIconShare).rounded())
-        let shown = hasPicture ? picture : picture.insetBy(dx: (picture.width - standIn) / 2, dy: (picture.height - standIn) / 2)
+        let shown = pictureSize.map(place)
+            ?? thumbnail.insetBy(dx: (thumbnail.width - standIn) / 2, dy: (thumbnail.height - standIn) / 2)
         return TileLayout(
             size: CGSize(width: width, height: tileHeight),
             buttons: NativeLook.windowButtonFrames(count: count, inset: tileInset, rowHeight: titleHeight), icon: icon, title: title,

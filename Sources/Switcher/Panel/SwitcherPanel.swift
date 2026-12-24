@@ -47,9 +47,15 @@ final class SwitcherPanel: NSPanel, NSWindowDelegate {
         showing += 1
         holdsKeyboard = true
         alphaValue = 0
+        place(at: frame, isDark: isDark)
+        makeKeyAndOrderFront(nil)
+    }
+
+    /// Both together, because the tiles take the colours of the day at each layout: over glass that kept its old
+    /// appearance their titles could not be read.
+    func place(at frame: NSRect, isDark: Bool) {
         appearance = NSAppearance(named: isDark ? .vibrantDark : .vibrantLight)
         setFrame(frame, display: true)
-        makeKeyAndOrderFront(nil)
     }
 
     func reveal() {

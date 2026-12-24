@@ -51,9 +51,10 @@ final class AppWindowsView: NSView {
     /// size the panel takes and how many windows it shows. `windowSizes` has one entry per tile content.
     func show(_ contents: [TileContent], windowSizes: [CGSize?], look: TileLook, room: CGSize) -> (size: CGSize, shownCount: Int) {
         isDark = look.isDark
-        let thumbnails = windowSizes.map { AppWindowsPanelLayout.thumbnailSize(windowSize: $0) }
-        let layouts = zip(contents, thumbnails).map {
-            AppWindowsPanelLayout.tile(thumbnailSize: $1, buttons: $0.buttons.count, hasPicture: $0.capture != nil)
+        let layouts = zip(contents, windowSizes).map { tile, windowSize in
+            AppWindowsPanelLayout.tile(
+                thumbnailSize: AppWindowsPanelLayout.thumbnailSize(windowSize: windowSize), buttons: tile.buttons.count,
+                pictureSize: tile.capture.map { AppWindowsPanelLayout.pictureSize($0.size, windowSize: windowSize) })
         }
         let grid = AppWindowsPanelLayout.grid(widths: layouts.map(\.size.width), widthMax: room.width, heightMax: room.height)
         let origins = Self.centredOrigins(grid, widths: layouts.map(\.size.width))

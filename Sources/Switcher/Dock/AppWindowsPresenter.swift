@@ -26,15 +26,19 @@ final class AppWindowsPresenter {
     private let panel: AppWindowsPanel
     private let icons: AppIconCache
     private var anchor = AppWindowsPanelAnchor.centered(screen: .zero)
+    private let longestWait: DispatchTimeInterval
     private var shownWindowIDs: Set<CGWindowID> = []
+    /// The windows `show` asked fresh pictures of.
+    private var askedWindowIDs: Set<CGWindowID> = []
     private var wait = PreviewWait()
     /// Whether the panel is on screen for the user to see. It is on screen and invisible while the first preview
     /// waits for its pictures.
     private(set) var isRevealed = false
     private var refreshIsPending = false
 
-    init(settings: SwitcherSettings, desktop: SwitcherDesktop, icons: AppIconCache = AppIconCache()) {
-        (self.settings, self.desktop, self.icons) = (settings, desktop, icons)
+    init(settings: SwitcherSettings, desktop: SwitcherDesktop, icons: AppIconCache = AppIconCache(),
+         longestWait: DispatchTimeInterval = AppWindowsPresenter.longestWait) {
+        (self.settings, self.desktop, self.icons, self.longestWait) = (settings, desktop, icons, longestWait)
         panel = AppWindowsPanel(content: view)
         icons.onLoad = { [weak self] processID, hasIcon in self?.iconArrived(of: processID, hasIcon) }
         view.onPick = { [weak self] windowID in
@@ -65,11 +69,13 @@ final class AppWindowsPresenter {
             refresh()
             if !panel.isVisible { panel.orderFrontInvisible() }
         }
-        let sent = desktop.capturePictures(windows.prefix(shownCount(of: windows)).map(\.id), [])
+        let asked = windows.prefix(shownCount(of: windows)).map(\.id)
+        askedWindowIDs = Set(asked)
+        let sent = desktop.capturePictures(asked, [])
         let icon: [PreviewWait.Item] = icons.load(processID, side: iconSide) ? [] : [.icon(processID)]
         wait.begin(Set(sent.map(PreviewWait.Item.picture) + icon))
         guard !(sent.isEmpty && icon.isEmpty) else { return reveal() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestWait) { [number = wait.number] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + longestWait) { [number = wait.number] in
             MainActor.assumeIsolated { if self.wait.isOn, self.wait.number == number { self.reveal() } }
         }
     }
@@ -122,12 +128,17 @@ final class AppWindowsPresenter {
     private func reveal() {
         let missing = wait.missingPictures
         wait.end()
-        guard !refresh().isEmpty else { return }
+        let shown = refresh().map(\.id)
+        guard !shown.isEmpty else { return }
         if !isRevealed {
             isRevealed = true
             panel.fadeIn()
         }
         onReveal(missing)
+        // A window can have taken the place of one that closed during the wait. Not judged by what the panel showed
+        // before, which can be another app's windows.
+        let moved = shown.filter { !askedWindowIDs.contains($0) }
+        if !moved.isEmpty { _ = desktop.capturePictures(moved, []) }
     }
 
     /// The app's windows, in the order the preview lists them.

@@ -71,8 +71,9 @@ import Testing
             defer { switcher.stop() }
             return asked
         }
-        let one = DesktopDisplay(id: 1, frame: frame, visibleFrame: frame, scale: 1)
-        let two = DesktopDisplay(id: 2, frame: frame, visibleFrame: frame, scale: 2)
+        // 0 is no display. Any other ID may be a connected one, whose real width would count.
+        let one = DesktopDisplay(id: 0, frame: frame, visibleFrame: frame, scale: 1)
+        let two = DesktopDisplay(id: 0, frame: frame, visibleFrame: frame, scale: 2)
         let single = try largest([one])
         #expect(single.height > 0)
         #expect(try largest([one, two]) == CGSize(width: single.width * 2, height: single.height * 2))

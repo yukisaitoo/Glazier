@@ -25,6 +25,8 @@ public enum ExitSignals {
             source.setEventHandler {
                 SystemCommandTab.giveBack()
                 Desktop.finishCaptures()
+                // Again: the main thread runs on during that wait, and an app coming forward takes Command Tab.
+                SystemCommandTab.giveBack()
                 // Not `exit`: that runs the exit handlers and static destructors while other threads still run.
                 _exit(0)
             }

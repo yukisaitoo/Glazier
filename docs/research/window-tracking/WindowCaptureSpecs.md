@@ -86,6 +86,9 @@ because the screenshot API fails when their Space is inactive.
 - The first preview is on screen and invisible meanwhile. One that is up goes on showing the app before, and
   moves over in one step.
 - A picture known not to come is not waited for, as in the switcher.
+- A window that takes the place of one that closed during the wait is captured when the preview shows.
+- A picture with a sheet hanging past its window is drawn in its own shape. The tile keeps the width the window gives
+  it, because which windows fit, and so which are captured, is decided before the pictures are there.
 - The wait ends after 750ms whatever is missing. A single picture landed 41 to 54ms after it was asked for, and
   103ms in a process that had not asked ScreenCaptureKit for its windows yet (`scripts/probe-picture-times.sh`,
   macOS 27.2.1, 2026-12-22, two apps with one window each). At about 40ms for each further window (see

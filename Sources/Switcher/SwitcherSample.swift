@@ -64,6 +64,10 @@ public enum SwitcherSample {
 
     /// A made-up picture of a window of this size: a title bar, a sidebar and a few lines.
     static func picture(of size: CGSize, tint: CGFloat) -> DesktopPicture? {
+        image(of: size, tint: tint).map { DesktopPicture(image: $0, size: size) }
+    }
+
+    private static func image(of size: CGSize, tint: CGFloat) -> CGImage? {
         let bitmapInfo = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         guard let context = CGContext(
             data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
@@ -81,7 +85,20 @@ public enum SwitcherSample {
             let width = size.width * (0.6 - CGFloat(line) * 0.05)
             fill(0.78, CGRect(x: size.width * 0.27, y: size.height - 110 - CGFloat(line) * 44, width: width, height: 16))
         }
-        return context.makeImage().map { DesktopPicture(image: $0, size: size) }
+        return context.makeImage()
+    }
+
+    /// The same with a sheet that hangs past the window's bottom edge, which makes the picture taller than the window.
+    private static func pictureWithSheet(of size: CGSize) -> DesktopPicture? {
+        let below = (size.height * 0.4).rounded()
+        guard let window = image(of: size, tint: 0), let context = CGContext(
+            data: nil, width: Int(size.width), height: Int(size.height + below), bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue) else { return nil }
+        context.draw(window, in: CGRect(x: 0, y: below, width: size.width, height: size.height))
+        context.setFillColor(CGColor(gray: 0.7, alpha: 1))
+        // As wide as it is high, so that a stretched one is seen at once.
+        context.fill(CGRect(x: (size.width - size.height) / 2, y: 0, width: size.height, height: size.height))
+        return context.makeImage().map { DesktopPicture(image: $0, size: CGSize(width: size.width, height: size.height + below)) }
     }
 
     /// The panel's content for `count` made-up windows, laid out for a display of `displaySize`, with the tile at
@@ -121,10 +138,12 @@ public enum SwitcherSample {
     }
 
     /// The content of a Dock preview for `count` made-up windows of one app, laid out for a room of `room`. For
-    /// drawing offscreen: it is in no window.
-    public static func dockPreviewView(windows count: Int, room: CGSize, isDark: Bool) -> NSView {
+    /// drawing offscreen: it is in no window. `withSheet`: a sheet hangs past the first window.
+    public static func dockPreviewView(windows count: Int, withSheet: Bool = false, room: CGSize, isDark: Bool) -> NSView {
         let icon = icon(at: apps[1].path)
-        let contents = windows(count).map { TileContent($0, icon: icon, picture: .icon, capture: picture(of: $0)) }
+        let contents = windows(count).map {
+            TileContent($0, icon: icon, picture: .icon, capture: dockPicture(of: $0, withSheet: withSheet))
+        }
         let view = AppWindowsView()
         _ = view.show(
             contents, windowSizes: windows(count).map { $0.frame?.size },
@@ -136,11 +155,11 @@ public enum SwitcherSample {
     /// A Dock preview of `count` made-up windows in the middle of the main screen, with the icons of an app that
     /// is running. Picking a window brings none forward and closes the preview. Call the closure it returns to
     /// take the preview away.
-    public static func showDockPreview(windows count: Int) -> () -> Void {
+    public static func showDockPreview(windows count: Int, withSheet: Bool = false) -> () -> Void {
         let running = NSWorkspace.shared.runningApplications.first { $0.activationPolicy == .regular }?.processIdentifier ?? 0
         let made = windows(count, processIDs: [running])
         var desktop = SwitcherDesktop(windows: { made })
-        desktop.picture = { id in made.first { $0.id == id }.flatMap(picture) }
+        desktop.picture = { id in made.first { $0.id == id }.flatMap { dockPicture(of: $0, withSheet: withSheet) } }
         desktop.visibleSpaces = { [1] }
         let presenter = AppWindowsPresenter(settings: SwitcherSettings(isEnabled: true), desktop: desktop)
         presenter.show(running, anchor: .centered(screen: NSScreen.main?.visibleFrame ?? .zero))
@@ -149,6 +168,10 @@ public enum SwitcherSample {
 
     private static func picture(of window: DesktopWindow) -> DesktopPicture? {
         window.frame.flatMap { picture(of: $0.size, tint: CGFloat(window.id % 5) / 4) }
+    }
+
+    private static func dockPicture(of window: DesktopWindow, withSheet: Bool) -> DesktopPicture? {
+        withSheet && window.id == 9_000 ? window.frame.flatMap { pictureWithSheet(of: $0.size) } : picture(of: window)
     }
 
     private static func icon(at path: String) -> CGImage? {

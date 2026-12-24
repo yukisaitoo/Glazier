@@ -20,7 +20,7 @@ final class TileGridView: NSView {
     private let emptyLabel = NSTextField(labelWithString: "No windows")
     /// How many tiles are below the part of a long list that shows.
     private let moreLabel = NSTextField(labelWithString: "")
-    private var tiles: [TileLayer] = []
+    private(set) var tiles: [TileLayer] = []
     private var isDark = false
     /// Each tile's window buttons, in the document view's coordinates as `grid.frames` are.
     private(set) var buttons: [[PointerMap.Button]] = []
@@ -193,6 +193,12 @@ final class TileGridView: NSView {
 
     /// The list goes where the selection is again, wherever the user had scrolled it to.
     func followSelection() { isScrolledByUser = false }
+
+    /// The panel opens on the first tiles, wherever the last opening was left. Nothing says that there are tiles above.
+    func scrollToTop() {
+        scrollView.contentView.scroll(to: .zero)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+    }
 
     @objc private func userScrolled() { isScrolledByUser = true }
 

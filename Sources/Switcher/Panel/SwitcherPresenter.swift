@@ -53,9 +53,11 @@ final class SwitcherPresenter {
         self.display = display
         metrics = metrics(on: display)
         selection = SwitcherSelection()
-        (isShowing, isRevealed) = (true, false)
         grid.restHover()
         grid.followSelection()
+        // Before `isShowing`: a scroll publishes the pointer map, and the panel's place is still the last opening's.
+        grid.scrollToTop()
+        (isShowing, isRevealed) = (true, false)
         panel.present(at: fill(windows, hasFrontmostApp: hasFrontmostApp), isDark: isDark)
         revealOnceThePicturesAreFresh()
     }
@@ -190,7 +192,7 @@ final class SwitcherPresenter {
     /// Lays the windows out and puts the panel round them. The panel is centred, so its corner moves when it changes
     /// size, and which tile is under the pointer is only known once it has.
     private func layOut(_ windows: [DesktopWindow], hasFrontmostApp: Bool) {
-        panel.setFrame(fill(windows, hasFrontmostApp: hasFrontmostApp), display: true)
+        panel.place(at: fill(windows, hasFrontmostApp: hasFrontmostApp), isDark: isDark)
         grid.hoverUnderPointer()
     }
 

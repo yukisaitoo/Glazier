@@ -78,6 +78,15 @@ import TestSupport
         #expect(!view.isScrolledByUser)
     }
 
+    @Test func itOpensOnTheFirstTilesWhereverItWasLeft() {
+        let view = TileGridView()
+        view.show(contents(40), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        view.select(39, scrollsIntoView: true)
+        #expect(view.scrollOffset > 0)
+        view.scrollToTop()
+        #expect(view.scrollOffset == 0 && view.tilesInView.first == 0)
+    }
+
     @Test func thePanelGrowsWithTheTilesUntilTheRowIsFull() throws {
         let view = TileGridView()
         let one = view.show(contents(1), TileStyle(metrics: metrics, isDark: false, scale: 2))
@@ -99,8 +108,11 @@ import TestSupport
         let view = TileGridView()
         view.show(contents(9), TileStyle(metrics: metrics, isDark: false, scale: 2))
         #expect(view.grid.frames.count == 9 && view.grid.rows.count > 1)
+        let before = view.tiles.map(ObjectIdentifier.init)
         view.show(contents(2), TileStyle(metrics: metrics, isDark: false, scale: 2))
         #expect(view.grid.frames.count == 2 && view.grid.rows == [[0, 1]])
+        #expect(view.tiles.map(ObjectIdentifier.init) == before)
+        #expect(view.tiles.map(\.isHidden) == (0..<9).map { $0 >= 2 })
     }
 
     @Test func theSamePanelIsDrawnTheSameEveryTime() throws {
@@ -181,7 +193,7 @@ import TestSupport
         #expect(view.tileElements[0].accessibilityHelp() == "")
     }
 
-    @Test func voiceOverIsGivenOneElementPerTileWithItsTitle() {
+    @Test func voiceOverIsGivenOneElementPerTileWithItsTitle() throws {
         let view = TileGridView()
         view.show(contents(3), TileStyle(metrics: metrics, isDark: false, scale: 2))
         view.select(1, scrollsIntoView: false)
@@ -192,6 +204,9 @@ import TestSupport
         view.show(contents(1), TileStyle(metrics: metrics, isDark: false, scale: 2))
         // Elements are reused, and only as many as there are tiles are handed to VoiceOver.
         #expect(view.tileElements.count == 3)
+        let document = try #require(elements[0].accessibilityParent() as? NSView)
+        let given = try #require(document.accessibilityChildren())
+        #expect(given.count == 1 && given.first as? TileAccessibilityElement === elements[0])
     }
 
     @Test func theViewportIsTheGridInsideThePadding() {

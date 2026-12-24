@@ -25,9 +25,11 @@ public final class DockPreviews {
     private var hasHeardAHover = false
     /// The system's uptime when the Dock last told of the pointer.
     private var hoveredAt = 0.0
-    /// Whether a preview has been asked for and is not visible yet, and the app it is of.
-    private var isRevealAwaited = false
-    private var revealingApp: String?
+    /// The hover the Dock was last read for. The Dock can tell of the pointer again while a preview waits, so each step
+    /// keeps the time of the hover it goes back to.
+    private var readHoveredAt = 0.0
+    /// The preview that has been asked for and is not visible yet.
+    private var awaited: (bundleIdentifier: String?, hoveredAt: Double)?
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "switcher")
 
     public init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
@@ -165,20 +167,20 @@ public final class DockPreviews {
     }
 
     private func read(_ number: Int) {
-        desktop.readDockHover { [weak self] item in
+        desktop.readDockHover { [weak self, hoveredAt] item in
             guard let self else { return }
+            readHoveredAt = hoveredAt
             handle(.read(number: number, reading(item)))
         }
     }
 
     private func show(_ preview: DockHoverPolicy.Preview) {
         let (hover, gap) = (preview.hover, DockPreviewsPolicy.gap)
-        isRevealAwaited = true
-        revealingApp = hover.bundleIdentifier
+        awaited = (hover.bundleIdentifier, readHoveredAt)
         presenter.show(hover.pid, anchor: .dockItem(item: hover.icon, edge: preview.edge, gap: gap, screen: preview.screen))
         // Nothing is listed for an app with no window.
         guard presenter.processID == hover.pid else {
-            isRevealAwaited = false
+            awaited = nil
             return onEnded(DockPreviewReport(bundleIdentifier: hover.bundleIdentifier, ending: .noWindow))
         }
         log.info("Dock preview shown for process \(hover.pid, privacy: .public)")
@@ -186,11 +188,11 @@ public final class DockPreviews {
     }
 
     private func revealed(missingPictures: Int) {
-        guard isRevealAwaited else { return }
-        isRevealAwaited = false
+        guard let shown = awaited else { return }
+        awaited = nil
         onEnded(DockPreviewReport(
-            bundleIdentifier: revealingApp, ending: .shown, seconds: ProcessInfo.processInfo.systemUptime - hoveredAt,
-            missingPictures: missingPictures))
+            bundleIdentifier: shown.bundleIdentifier, ending: .shown,
+            seconds: ProcessInfo.processInfo.systemUptime - shown.hoveredAt, missingPictures: missingPictures))
     }
 
     /// The pointer is followed only while a preview is up, or an app waits for the pointer to leave its icon.

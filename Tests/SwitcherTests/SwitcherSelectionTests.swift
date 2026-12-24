@@ -68,7 +68,8 @@ import Testing
 
     @Test func aStepThroughAListThatShrankStartsFromItsLastTile() {
         var selection = opened(on: [window(1), window(2), window(3, rank: 0)])
-        selection.step(by: -1, in: [window(1)], isRepeat: false)
+        // From 2, which is gone, it would go to 1.
+        selection.step(by: -1, in: [window(1), window(2)], isRepeat: false)
         #expect(selection.index == 0)
     }
 
@@ -111,6 +112,20 @@ import Testing
         #expect(selection.windowID == 2)
     }
 
+    /// Three windows go at once, as when their app quits. The tile now in the lost one's place would be 5 or 7.
+    @Test func whenSeveralWindowsGoTheNearestOneLeftInherits() {
+        let list = [window(1), window(2), window(3, rank: 0), window(4), window(5)]
+        var selection = opened(on: list)
+        selection.commitToAction(in: list, closesOneTab: false)
+        selection.reconcile(with: [window(4), window(5)], hasFrontmostApp: true)
+        #expect(selection.windowID == 4)
+        let short = Array(list.prefix(3))
+        selection = opened(on: short)
+        selection.commitToAction(in: short, closesOneTab: false)
+        selection.reconcile(with: [window(1), window(2), window(7)], hasFrontmostApp: true)
+        #expect(selection.windowID == 2)
+    }
+
     @Test func closingOneTabHandsTheSelectionToTheTabThatNowShowsTheWindow() {
         let list = [window(1), window(2, rank: 0, tabs: [2, 8, 9]), window(3)]
         var selection = opened(on: list)
@@ -132,10 +147,10 @@ import Testing
         var selection = opened(on: list)
         selection.commitToAction(in: list, closesOneTab: false)
         selection.step(by: 1, in: list, isRepeat: false)
-        selection.step(by: 1, in: list, isRepeat: false)
-        // Window 3 is now selected and goes. Nothing was noted for it, so the tile that takes its place is selected.
-        selection.reconcile(with: [window(1), window(2)], hasFrontmostApp: true)
-        #expect(selection.index == 1)
+        selection.step(by: -1, in: list, isRepeat: false)
+        // Window 1 is selected again and goes. What was noted for it was forgotten, so the tile in its place is selected.
+        selection.reconcile(with: [window(7), window(2), window(3)], hasFrontmostApp: true)
+        #expect(selection.windowID == 7)
     }
 
     @Test func aWindowThatGoesWithNoHeirsLeavesTheSelectionInItsPlace() {

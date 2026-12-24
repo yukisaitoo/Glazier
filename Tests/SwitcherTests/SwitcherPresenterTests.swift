@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import DesktopModel
 @testable import Switcher
 import Testing
@@ -25,6 +25,15 @@ import Testing
         #expect(frame.minX == 2180)
         // 400 from the display's top, which is 100 below the main display's: 1050 - 500 - 280.
         #expect(frame.minY == 270)
+    }
+
+    /// The panel is not put on screen: it is only told its place.
+    @Test func thePanelsGlassFollowsTheAppearanceAtEachLayout() {
+        let panel = SwitcherPanel(content: NSView()), frame = NSRect(x: 0, y: 0, width: 300, height: 200)
+        panel.place(at: frame, isDark: false)
+        #expect(panel.appearance?.name == .vibrantLight && panel.frame == frame)
+        panel.place(at: frame, isDark: true)
+        #expect(panel.appearance?.name == .vibrantDark)
     }
 
     @Test func aTileShowsThePictureWhenThereIsOne() throws {
