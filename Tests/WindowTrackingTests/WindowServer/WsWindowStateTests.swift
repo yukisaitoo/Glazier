@@ -1,7 +1,7 @@
 import XCTest
 @testable import WindowTracking
 
-/// The WindowServer's fields against values read from windows in known states on macOS 26 (`WsWindowStateSpecs.md` has
+/// The WindowServer's fields against values read from windows in known states on macOS 26 (docs/research/window-tracking-facts.md has
 /// the full matrix). Guards our decoding. It cannot notice a macOS that moves the bits.
 final class WsWindowStateTests: XCTestCase {
     private func raw(attributes: UInt64 = 0x3, spaceTypeMask: UInt64 = 0x1, tags: UInt64 = 0x0300000100482001) -> WsRawWindow {
