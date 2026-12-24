@@ -88,8 +88,7 @@ struct PreviewState: Equatable {
         for index in shortcuts.indices { shortcuts[index].shortcut = shortcuts[index].defaultShortcut }
     }
 
-    /// The Shortcuts page's rows, with the advice the app would give. As in the app, the shortcuts of a feature that
-    /// is off are not registered, so nothing is reported against them.
+    /// The Shortcuts page's rows, with the advice the app would give.
     var shortcutRows: [SettingsModel.ShortcutRow] {
         var features = Set<Action.Feature>()
         if spaces.isEnabled { features.insert(.spaces) }
@@ -97,10 +96,9 @@ struct PreviewState: Equatable {
         if switcher.isEnabled { features.insert(.switcher) }
         let typed = { (action: Action) in shortcuts.first { $0.id == action.rawValue }?.shortcut }
         let table = HotkeyPlan.table(features: features, shortcut: typed)
-        let advised = ShortcutAdvice.adding(
-            to: HotkeyPlan.rows(features: features, shortcut: typed), problems: table.problems(systemShortcuts: systemShortcuts),
-            failures: table.registrable.compactMapValues { failures[$0] }, fixedTitles: HotkeyPlan.fixedTitles)
-        return HotkeyPlan.page(advised, features: features)
+        return HotkeyPlan.page(
+            table, features: features, systemShortcuts: systemShortcuts,
+            failures: table.registrable.compactMapValues { failures[$0] }, shortcut: typed)
     }
 
     /// Puts the values on the settings window's model.

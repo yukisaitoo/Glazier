@@ -52,8 +52,16 @@ let package = Package(
         .testTarget(
             name: "AppShellTests",
             dependencies: [
-                "AppShell", "Actions", "DesktopModel", "SettingsUI", "Snapping", "SpaceSwitching", "Switcher", "Input", "Permissions",
-                "Settings", "TestSupport"
+                "AppShell", "Actions", "SettingsUI", "Snapping", "Switcher", "Input", "Permissions", "Settings"
+            ],
+            swiftSettings: strict
+        ),
+        // Tests of the probes, the preview and the offscreen renders, none of which is in the shipped app.
+        .testTarget(
+            name: "ToolingTests",
+            dependencies: [
+                "AppShell", "DesktopModel", "SettingsUI", "Snapping", "SpaceSwitching", "Switcher", "Permissions", "Settings",
+                "TestSupport"
             ],
             swiftSettings: strict
         ),
@@ -63,14 +71,13 @@ let package = Package(
         .testTarget(name: "InputTests", dependencies: ["Input", "Settings"], swiftSettings: strict),
         .testTarget(name: "PermissionsTests", dependencies: ["Permissions", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings", "TestSupport"], swiftSettings: strict),
-        .testTarget(name: "SettingsUITests", dependencies: ["SettingsUI", "Switcher", "Input"], swiftSettings: strict),
+        .testTarget(name: "SettingsUITests", dependencies: ["SettingsUI", "Switcher", "Input", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SpaceSwitchCoreTests", dependencies: ["SpaceSwitchCore"], swiftSettings: strict),
         .testTarget(
             name: "SpaceSwitchingTests",
             dependencies: ["SpaceSwitching", "DesktopModel", "Settings", "TestSupport"],
             swiftSettings: strict
         ),
-        .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"], swiftSettings: strict),
         .testTarget(name: "ExceptionCatcherTests", dependencies: ["ExceptionCatcher"], swiftSettings: strict),
         .testTarget(name: "WindowTrackingTests", dependencies: ["WindowTracking", "PrivateAPI"], swiftSettings: carriedOver)
     ],

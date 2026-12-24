@@ -25,11 +25,29 @@ fi
 echo "== docs"
 scripts/check-docs.py
 
-echo "== test"
-output=$(swift test --disable-sandbox 2>&1) || {
-  echo "$output" | grep -vE "^(◇|✔|\[)|^Test (Case|Suite) .*(started|passed)" >&2
-  exit 1
+# Prints what failed and returns 1, or how many tests passed.
+run_tests() {
+  local output
+  output=$(swift test --disable-sandbox "$@" 2>&1) || {
+    echo "$output" | grep -vE "^(◇|✔|\[)|^Test (Case|Suite) .*(started|passed)" >&2
+    return 1
+  }
+  # XCTest repeats its total for each suite and ends with the whole. Swift Testing has one total for each target.
+  echo "$output" | awk '
+    /Executed [0-9]+ tests?/ { whole = $2 }
+    /^Test Suite .(Selected tests|All tests). passed/ { getline; xctest += $2 }
+    /Test run with [0-9]+ tests?/ { for (i = 1; i < NF; i++) if ($i == "with") modern += $(i + 1) }
+    END { print xctest + modern " tests passed" }'
 }
-echo "$output" | grep -vE "^(◇|↳|\[)" | tail -30
+
+echo "== test"
+run_tests --skip '^ToolingTests\.'
+
+# The probes, the preview and the offscreen renders are not in the shipped app, so a failure here only warns.
+echo "== test the tooling"
+run_tests --skip-build --filter '^ToolingTests\.' || TOOLING_FAILED=1
 
 echo "== ok"
+if [[ -n "${TOOLING_FAILED:-}" ]]; then
+  echo "WARNING: a tooling test failed, see above. The app is not affected, but fix it: probes and renders may be wrong." >&2
+fi

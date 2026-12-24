@@ -8,7 +8,7 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 
 | Command | What it does | Time |
 | --- | --- | --- |
-| `scripts/check.sh` | Build with warnings as errors, once for the tests and once as the app ships, lint, run every T1 to T3 test. Run before every commit. | about 20 seconds, a minute or two after a large change |
+| `scripts/check.sh` | Build with warnings as errors, once for the tests and once as the app ships, lint, check that what the docs and comments name exists, run the tests. A failing test of the tooling (`Tests/ToolingTests`) only warns. Run before every commit. | about 20 seconds, a minute or two after a large change |
 | `swift test --disable-sandbox` | Tests only. | seconds |
 | `swift test --disable-sandbox --filter <Name>` | One test or suite. | seconds |
 | `scripts/build.sh` | Build, bundle and sign the app at `build/Glazier.app`. With `--test`, the test copy at `build/test/Glazier.app`: the same app, same bundle ID, with the probes and the preview compiled in. It only runs with `--probe` or `--preview`. The scripts below build it themselves. | under a minute |

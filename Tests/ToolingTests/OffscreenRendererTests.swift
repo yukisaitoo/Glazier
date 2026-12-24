@@ -58,9 +58,9 @@ import TestSupport
         #expect(bitmap.distinctColorCount(samplesPerAxis: 40) > 8)
     }
 
-    /// Fails if a switch that is on comes out grey, as it does in a window without the key appearance. It also
-    /// fails on a Mac whose accent colour is Graphite, which is grey.
-    @Test func drawsControlsAsInTheFrontWindow() throws {
+    /// Fails if a switch that is on comes out grey, as it does in a window without the key appearance.
+    @Test(.enabled(if: AccentColor.isStrong, "Graphite is grey"))
+    func drawsControlsAsInTheFrontWindow() throws {
         let toggle = Toggle("", isOn: .constant(true)).toggleStyle(.switch).labelsHidden()
         let bitmap = try #require(OffscreenRenderer.render(toggle, size: CGSize(width: 60, height: 40)))
         #expect(bitmap.highestSaturation(samplesPerAxis: 40) > 0.5)
@@ -105,28 +105,5 @@ private final class FilledView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         color.setFill()
         bounds.fill()
-    }
-}
-
-extension NSBitmapImageRep {
-    func srgbColor(atFractionX fractionX: CGFloat, y fractionY: CGFloat) -> NSColor? {
-        colorAt(x: Int(CGFloat(pixelsWide) * fractionX), y: Int(CGFloat(pixelsHigh) * fractionY))?.usingColorSpace(.sRGB)
-    }
-
-    /// The colours at the centres of a grid laid over the bitmap.
-    private func sampledColors(perAxis count: Int) -> [NSColor] {
-        let fractions = (0..<count).map { (CGFloat($0) + 0.5) / CGFloat(count) }
-        return fractions.flatMap { x in fractions.compactMap { y in srgbColor(atFractionX: x, y: y) } }
-    }
-
-    func highestSaturation(samplesPerAxis: Int) -> CGFloat {
-        sampledColors(perAxis: samplesPerAxis).map(\.saturationComponent).max() ?? 0
-    }
-
-    /// A blank or single-colour render means the controls did not draw.
-    func distinctColorCount(samplesPerAxis: Int) -> Int {
-        Set(sampledColors(perAxis: samplesPerAxis).map { color in
-            [color.redComponent, color.greenComponent, color.blueComponent].map { Int($0 * 255) }
-        }).count
     }
 }

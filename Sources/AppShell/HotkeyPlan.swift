@@ -31,11 +31,23 @@ enum HotkeyPlan {
     /// The heading of the keys that work while the switcher is open and nowhere else.
     static let inSwitcherTitle = "While the Window Switcher Is Open"
 
-    /// Every row of the Shortcuts page: the features in the order of the sidebar, and last the long box of keys that
-    /// only work while the switcher is open. `changeable` are the rows from `rows`, with their advice. The others
-    /// only show their keys. Command Shift Tab has no row of its own: it is the trigger held with Shift, and the list
-    /// has Shift Tab.
-    static func page(_ changeable: [SettingsModel.ShortcutRow], features: Set<Action.Feature>) -> [SettingsModel.ShortcutRow] {
+    /// Every row of the Shortcuts page, with the advice on what is wrong with its shortcut. `table` holds the hotkeys the
+    /// app asks macOS for, so nothing is reported against the shortcuts of a feature that is not running. `failures`
+    /// is keyed by action.
+    static func page(
+        _ table: HotkeyTable, features: Set<Action.Feature>, systemShortcuts: Set<Shortcut>,
+        failures: [String: HotkeyRegistry.Failure], shortcut: (Action) -> Shortcut?
+    ) -> [SettingsModel.ShortcutRow] {
+        let advised = ShortcutAdvice.adding(
+            to: rows(features: features, shortcut: shortcut), problems: table.problems(systemShortcuts: systemShortcuts),
+            failures: failures, fixedTitles: fixedTitles)
+        return page(advised, features: features)
+    }
+
+    /// The features in the order of the sidebar, and last the long box of keys that only work while the switcher is
+    /// open. `changeable` are the rows from `rows`. The others only show their keys. Command Shift Tab has no row of its
+    /// own: it is the trigger held with Shift, and the list has Shift Tab.
+    private static func page(_ changeable: [SettingsModel.ShortcutRow], features: Set<Action.Feature>) -> [SettingsModel.ShortcutRow] {
         let (group, isEnabled) = (Action.Feature.switcher.title, features.contains(.switcher))
         let trigger = SettingsModel.ShortcutRow(
             id: Action.showSwitcher.rawValue, title: Action.showSwitcher.title, group: group, shortcut: nil,

@@ -6,8 +6,8 @@ import TestSupport
 
 @MainActor
 @Suite struct OnboardingViewTests {
-    /// Fails on a Mac whose accent colour is Graphite, which is grey.
-    @Test func theButtonSitsInTheRowOfTheLiveStep() throws {
+    @Test(.enabled(if: AccentColor.isStrong, "Graphite is grey"))
+    func theButtonSitsInTheRowOfTheLiveStep() throws {
         let first = try #require(try accentHeight(accessibility: .notGranted, screenRecording: .notGranted))
         let second = try #require(try accentHeight(accessibility: .granted, screenRecording: .notGranted))
         #expect(first < second)

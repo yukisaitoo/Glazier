@@ -72,11 +72,9 @@ extension AppDelegate {
         model.switcher = SwitcherSettings(from: settings)
         model.startFailures = startFailures
         model.macOSTilesOnDrag = SystemTiling.isOn
-        let problems = hotkeyTable.problems(systemShortcuts: SystemShortcuts.enabled())
-        let rows = ShortcutAdvice.adding(
-            to: HotkeyPlan.rows(features: enabledFeatures) { settings.value($0.shortcutKey) }, problems: problems,
-            failures: hotkeys?.failures ?? [:], fixedTitles: HotkeyPlan.fixedTitles)
-        model.shortcutRows = HotkeyPlan.page(rows, features: enabledFeatures)
+        model.shortcutRows = HotkeyPlan.page(
+            hotkeyTable, features: enabledFeatures, systemShortcuts: SystemShortcuts.enabled(), failures: hotkeys?.failures ?? [:]
+        ) { settings.value($0.shortcutKey) }
     }
 
     func shortcutsChanged() {

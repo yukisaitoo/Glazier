@@ -2,6 +2,7 @@ import XCTest
 @testable import WindowTracking
 import Foundation
 
+/// Asks the running kernel. A failure means that macOS answers differently now, and the app is affected.
 final class ProcessLivenessTests: XCTestCase {
 
     func testOwnPidIsAlive() {
