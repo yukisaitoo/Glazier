@@ -72,7 +72,7 @@ let package = Package(
         .testTarget(name: "PermissionsTests", dependencies: ["Permissions", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsTests", dependencies: ["Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SettingsUITests", dependencies: ["SettingsUI", "Switcher", "Input", "TestSupport"], swiftSettings: strict),
-        .testTarget(name: "SpaceSwitchCoreTests", dependencies: ["SpaceSwitchCore"], swiftSettings: strict),
+        .testTarget(name: "SpaceSwitchCoreTests", dependencies: ["SpaceSwitchCore", "PrivateAPI"], swiftSettings: strict),
         .testTarget(
             name: "SpaceSwitchingTests",
             dependencies: ["SpaceSwitching", "DesktopModel", "Settings", "TestSupport"],
