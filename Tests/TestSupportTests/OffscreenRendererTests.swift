@@ -27,6 +27,23 @@ import TestSupport
         #expect(bitmap.size == size)
     }
 
+    @Test func aPictureWithOnePixelToAPointIsNotWritten() throws {
+        func bitmap(pixels: Int) throws -> NSBitmapImageRep {
+            let made = try #require(NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: 80, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            made.size = size
+            return made
+        }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "glazier-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "picture.png")
+        #expect(throws: RenderError.self) { try OffscreenRenderer.writePng(bitmap(pixels: 120), to: file) }
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        try OffscreenRenderer.writePng(bitmap(pixels: 240), to: file)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+
     @Test func followsTheRequestedAppearance() throws {
         let light = try #require(OffscreenRenderer.render(Color.clear, size: size, appearance: .aqua))
         let dark = try #require(OffscreenRenderer.render(Color.clear, size: size, appearance: .darkAqua))

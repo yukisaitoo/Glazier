@@ -33,6 +33,25 @@ import Testing
         #expect(state.screenRecording == .granted)
     }
 
+    /// The app takes the sentence away when a part is switched off, and brings it back when the part fails again.
+    @Test func aPartThatIsSwitchedOffHasNotFailed() {
+        var state = PreviewState()
+        let parts: [StartFailure.Part] = [.switcher, .dockPreviews, .snapping, .dragToSnap, .spaces]
+        for part in parts { state.startFailures[part] = .refusedByMacOS }
+        #expect(state.shownFailures == state.startFailures)
+        func gone(_ change: (inout PreviewState) -> Void) -> Set<StartFailure.Part> {
+            var changed = state
+            change(&changed)
+            return Set(parts).subtracting(changed.shownFailures.keys)
+        }
+        // Dock previews run with the switcher off.
+        #expect(gone { $0.switcher.isEnabled = false } == [.switcher])
+        #expect(gone { $0.switcher.showsDockPreviews = false } == [.dockPreviews])
+        #expect(gone { $0.snapping.isEnabled = false } == [.snapping, .dragToSnap])
+        #expect(gone { $0.snapping.snapsOnDrag = false } == [.dragToSnap])
+        #expect(gone { $0.spaces.isEnabled = false } == [.spaces])
+    }
+
     @Test func theLoginItemGoesOnAndOff() {
         var state = PreviewState()
         state.setLoginItem(true)

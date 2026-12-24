@@ -40,11 +40,21 @@ public enum OffscreenRenderer {
         render(NSHostingView(rootView: view), size: size, appearance: appearance, prepare: prepare)
     }
 
+    /// Refuses a picture drawn at less than two pixels to a point, as on a display that is not Retina: the gallery's
+    /// page shows every picture at half its pixels, and this one would come out at half its size.
     public static func writePng(_ bitmap: NSBitmapImageRep, to url: URL) throws {
+        // A width that is no whole number of points is rounded.
+        guard CGFloat(bitmap.pixelsWide) > bitmap.size.width * 2 - 2 else {
+            throw RenderError.tooFewPixels(wide: bitmap.pixelsWide, for: bitmap.size.width)
+        }
         guard let data = bitmap.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: url)
     }
+}
+
+public enum RenderError: Error {
+    case tooFewPixels(wide: Int, for: CGFloat)
 }
 
 /// A window whose controls draw as they do in the window the user is working in: a switch that is on and a

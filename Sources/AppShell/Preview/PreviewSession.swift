@@ -88,6 +88,8 @@ final class PreviewSession {
     }
 
     private func show(_ scenario: PreviewScenario) {
+        // The app closes it too once both permissions are there. Left open it would show two done steps and no button.
+        if scenario.surface != .onboarding { onboarding.close() }
         state = scenario.state
         refresh()
         windowSwitcher?.stop()

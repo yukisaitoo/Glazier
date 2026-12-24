@@ -99,4 +99,4 @@ Drawing a view to an image with nothing on screen, so UI can be reviewed without
 ## Not yet known
 
 - Whether the selected-row highlight of a sidebar list draws offscreen now that the window reports the key appearance.
-- Bitmap scale. The renders came out at 2x on this Mac. What decides the scale for a window that is on no screen has not been checked.
+- Bitmap scale. The renders came out at 2x on this Mac. What decides the scale for a window that is on no screen has not been checked. `OffscreenRenderer.writePng` refuses a picture at a lower scale, so a gallery made on such a display fails and does not come out at half its size.

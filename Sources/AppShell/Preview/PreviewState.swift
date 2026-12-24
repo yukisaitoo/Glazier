@@ -41,7 +41,20 @@ struct PreviewState: Equatable {
     /// The shortcuts macOS is taken to turn down, and how.
     var failures: [Shortcut: HotkeyRegistry.Failure] = [:]
 
+    /// What happens to a part when it is switched on.
     var startFailures: [StartFailure.Part: StartFailure] = [:]
+    /// What has happened to the parts that are on. As in the app, a part that is switched off has not failed.
+    var shownFailures: [StartFailure.Part: StartFailure] {
+        startFailures.filter { part, _ in
+            switch part {
+            case .switcher: switcher.isEnabled
+            case .dockPreviews: switcher.showsDockPreviews
+            case .snapping: snapping.isEnabled
+            case .dragToSnap: snapping.isEnabled && snapping.snapsOnDrag
+            case .spaces: spaces.isEnabled
+            }
+        }
+    }
     var macOSTilesOnDrag = false
 
     /// Whether the menu offers "Finish Setting Up Glazier…".
@@ -96,7 +109,7 @@ struct PreviewState: Equatable {
         (model.loginItem, model.showsMenuBarItem, model.spaces, model.snapping) = (loginItem, showsMenuBarItem, spaces, snapping)
         model.switcher = switcher
         (model.accessibility, model.screenRecording) = (accessibility, screenRecording)
-        (model.startFailures, model.macOSTilesOnDrag) = (startFailures, macOSTilesOnDrag)
+        (model.startFailures, model.macOSTilesOnDrag) = (shownFailures, macOSTilesOnDrag)
         model.shortcutRows = shortcutRows
         model.version = "Version 1.0"
     }
