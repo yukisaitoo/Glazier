@@ -32,25 +32,14 @@ final class TrackedWindowStateFieldsTests: XCTestCase {
     private static let perDispatch: Set<String> = ["now"]
 
     func testEveryStateFieldIsClassifiedAsCarriedProjectedOrPerDispatch() {
-        let fields = Mirror(reflecting: TrackedWindowState()).children.compactMap { $0.label }
-        XCTAssertFalse(fields.isEmpty, "reflection found no stored properties — the check would pass vacuously")
+        let fields = Set(Mirror(reflecting: TrackedWindowState()).children.compactMap(\.label))
         let classified = Self.projections.union(Self.perDispatch).union(["carried"])
-        let unclassified = fields.filter { !classified.contains($0) }
-        XCTAssertEqual(unclassified, [], """
-            \(unclassified) is stored on TrackedWindowState but not classified. Decide how it survives \
-            between dispatches: move it into `TrackedWindowState.Carried` (parked by the bridge — the right \
-            answer for anything one event writes and another reads), or list it in `projections` here AND \
-            rebuild it in `TrackedWindowStateBridge.snapshot()` (and write it back in `apply()` if the \
-            reducer mutates it for the live model). Leaving it unclassified \
-            means it is silently reset before every input.
+        XCTAssertEqual(fields.subtracting(classified), [], """
+            Stored on TrackedWindowState but not classified, so silently reset before every input. Either move it into \
+            `TrackedWindowState.Carried`, which is right for anything one event writes and another reads, or list it in \
+            `projections` here and rebuild it in `TrackedWindowStateBridge.snapshot()` (and write it back in `apply()` \
+            if the reducer changes it for the live model).
             """)
-    }
-
-    /// The classification's other half: a name listed here that no longer exists is a stale claim, and would
-    /// quietly excuse a future field that happens to reuse the name.
-    func testNoClassifiedFieldHasBeenRemovedOrRenamed() {
-        let fields = Set(Mirror(reflecting: TrackedWindowState()).children.compactMap { $0.label })
-        let stale = Self.projections.union(Self.perDispatch).subtracting(fields).sorted()
-        XCTAssertEqual(stale, [], "classified but no longer stored on TrackedWindowState")
+        XCTAssertEqual(classified.subtracting(fields), [], "classified but no longer stored: it would excuse a new field of that name")
     }
 }

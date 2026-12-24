@@ -2,9 +2,7 @@ import XCTest
 @testable import WindowTracking
 
 /// Pins the OS-tab grouping decisions (`TabGroupResolver`) against canonical `TabWindow` snapshots, without
-/// the `Window` graph: `geometryGroups`, `matchSiblings` and its group token, `positionsCompatible`,
-/// `groupRepresentative`, `dragOutVerdict`, the hold and its release, and `TabGroupsTable`'s `remove` and
-/// `recordToken`. See docs/window-tracking/tabs.md.
+/// the `Window` graph. See docs/window-tracking/tabs.md.
 final class TabGroupResolverTests: XCTestCase {
 
     private func tw(pid: pid_t = 1, wid: CGWindowID, size: CGSize? = CGSize(width: 800, height: 600),
@@ -81,8 +79,8 @@ final class TabGroupResolverTests: XCTestCase {
     func testTabCountBoundDoesNotApplyToAnAlreadyConfirmedCluster() {
         // The bound is scoped to the tab-count clause. Applied to the OTHER confirmations it breaks them: the
         // model legitimately holds more candidates than the window has tabs while a tab switch that mints new
-        // wids is in flight, since the retired wids aren't swept yet (the incoming tile
-        // lost its inherited thumbnail and flashed the app icon). AX-confirmed clusters fold as before.
+        // wids is in flight, since the retired wids aren't swept yet. Refused, the incoming tile would lose its
+        // inherited thumbnail and flash the app icon.
         let visible = tw(wid: 1, spaceIds: [1], tabbedSiblingWids: [1, 2, 3], tabCount: 2)
         let background = tw(wid: 2, spaceIds: [])
         let retired = tw(wid: 3, spaceIds: [])
@@ -110,11 +108,10 @@ final class TabGroupResolverTests: XCTestCase {
     }
 
     func testTabCountKeepsACascadedMergedClusterWhole() {
-        // Merge All Windows leaves every tab at its PRE-MERGE cascade position — the OS never converges their
-        // frames — so the position split (`framePartitions`) put each tab in its own partition and no merged
-        // group could form at all (measured live, 2026-07-30). Position is there to separate two WINDOWS
-        // that merely share a size, and here AX has already answered that question: the visible declares 3
-        // tabs and the cluster holds exactly 3 same-size members, so there is no room for a second window.
+        // Merge All Windows leaves every tab at its PRE-MERGE cascade position: the OS never converges their frames
+        // (measured live, 2026-07-30). Split by position (`framePartitions`), no merged group could form. Position
+        // separates two WINDOWS that share a size, and AX has answered that here: the visible declares 3 tabs and
+        // the cluster holds exactly 3 same-size members, so there is no room for a second window.
         let visible = tw(wid: 1, position: CGPoint(x: 158, y: 158), spaceIds: [1], tabCount: 3)
         let tabA = tw(wid: 2, position: CGPoint(x: 129, y: 129), spaceIds: [])
         let tabB = tw(wid: 3, position: CGPoint(x: 100, y: 100), spaceIds: [])
@@ -144,14 +141,11 @@ final class TabGroupResolverTests: XCTestCase {
     }
 
     func testAMemberOfAnotherGroupRestoresThePositionSplit() {
-        // The count matching the cluster size does NOT mean the cluster is one window: a tabbed window's
-        // members drift apart in size as its tab bar resizes it, so a size cluster routinely holds a SUBSET of
-        // each of two windows and totals the tab count of one by coincidence. Window A
-        // (3 tabs) and window B (2 tabs), cluster = {A's active, B's held ex-active} against A's declared 2.
-        // A's active was the most recently focused, so the "geometry never merges two groups" filter waived
-        // itself as a sanctioned takeover, claimed B's member, and the union bridged the rest: ONE group over
-        // both real windows, B showing ZERO tiles. A link reaching outside the cluster is a window we can't
-        // see here, and across positions the takeover exception has nothing to stand on.
+        // A count that matches the cluster size does NOT make the cluster one window. A tab bar resizes a window's
+        // tabs apart, so a size cluster can hold a SUBSET of each of two windows and total the tab count of one by
+        // coincidence: here A's active and B's held ex-active, against A's declared 2. A's active is also the most
+        // recently focused, which waives the rule that geometry merges no two groups. Folded, both windows would
+        // be one group and B would show no tile. A link that reaches outside the cluster is what refuses it.
         let visibleA = tw(wid: 1, position: CGPoint(x: 158, y: 158), spaceIds: [1], lastFocusOrder: 0, tabCount: 2)
         var heldExActiveOfB = tw(wid: 2, position: CGPoint(x: 129, y: 129), spaceIds: [1],
                                  tabbedSiblingWids: [2, 3], lastFocusOrder: 1)
@@ -269,7 +263,7 @@ final class TabGroupResolverTests: XCTestCase {
         // The counterpart of the test above: same shape, but wid 3 — a sibling of the background's OWN group —
         // is still on-screen holding a Space. That group is LIVE, so wid 2 backgrounded INSIDE it (a plain tab
         // switch) and is nobody else's to take. Geometry only ever guesses, and same-size same-app windows are
-        // the norm (every Finder window is 920×436), so adopting here stole a real window's tab and hid it.
+        // the norm (every Finder window is 920×436), so adopting here would take a real window's tab and hide it.
         let visible = tw(wid: 1, spaceIds: [1])
         let bgTabbed = tw(wid: 2, spaceIds: [], isTabbed: true, tabbedSiblingWids: [3, 2])
         let itsVisible = tw(wid: 3, spaceIds: [1], isTabbed: true, tabbedSiblingWids: [3, 2])
@@ -741,7 +735,7 @@ final class TabGroupResolverTests: XCTestCase {
     }
 
     func testSpacelessTabIsNotFiledUnderASameFrameWindowOnAnotherSpace() {
-        // AltTab launched over two tabbed windows sharing one frame, one per Space. Tab 95 was looked for on
+        // Glazier launched over two tabbed windows sharing one frame, one per Space. Tab 95 was looked for on
         // 96's behalf, and geometry must not hand it to 89, the Space 1 window: nothing in a frame or a Space
         // says whose a Space-less tab is when two windows share both. This fixture makes 96 the visible; the
         // next test makes 89 the visible, the shape of the reported theft.
@@ -1195,84 +1189,6 @@ final class TabGroupResolverTests: XCTestCase {
                       spaceIds: [])
         let unsized = tw(wid: 2, size: .zero, position: .zero, spaceIds: [3628])
         XCTAssertFalse(TabGroupResolver.hasPresentableReplacement(for: held, among: [held, unsized]))
-    }
-
-    // MARK: - F. dissolution (owned by `TabGroupsTable`, not the resolver)
-    //
-    // These pin `TabGroupsTable.remove`.
-
-    /// One group with `wids[0]` as representative.
-    private func table(_ wids: [CGWindowID]) -> TabGroupsTable {
-        var t = TabGroupsTable()
-        _ = t.form(wids, representative: wids[0], reason: "test", repPicker: { r, _ in r.first })
-        return t
-    }
-
-    func testDissolveWhenOneSurvivor() {
-        var t = table([1, 2])
-        let m = t.remove(1, reason: "test", repPicker: { r, _ in r.first })
-        XCTAssertTrue(m.changed)
-        XCTAssertEqual(m.ungroupedWids.sorted(), [1, 2])   // a lone survivor is ungrouped too
-        XCTAssertTrue(t.membersByGroup.isEmpty)
-        XCTAssertNil(t.groupId(of: 2))
-    }
-
-    func testShrinkWhenManySurvive() {
-        var t = table([1, 2, 3])
-        let m = t.remove(1, reason: "test", repPicker: { r, _ in r.first })
-        XCTAssertTrue(m.changed)
-        XCTAssertEqual(m.ungroupedWids, [1])
-        XCTAssertEqual(t.siblingWids(of: 2), [2, 3])
-        // the representative left with the removed member, so the group re-picked one
-        XCTAssertEqual(t.representativeByGroup.values.first, 2)
-    }
-
-    func testDissolveAfterEarlierShrink() {
-        // Removing 3 shrinks the group to 2 members; removing 1 then leaves only 2, so the group dissolves
-        // rather than shrinking to a group of one (which every `isTabbed` read would then get wrong).
-        var t = table([1, 2, 3])
-        _ = t.remove(3, reason: "test", repPicker: { r, _ in r.first })
-        let m = t.remove(1, reason: "test", repPicker: { r, _ in r.first })
-        XCTAssertEqual(m.ungroupedWids.sorted(), [1, 2])
-        XCTAssertTrue(t.membersByGroup.isEmpty)
-    }
-
-    // MARK: - F2. the token store (`TabGroupsTable.recordToken`)
-
-    func testNilTokenReadNeverClearsTheStoredOne() {
-        // only the SELECTED tab exposes a tab bar, and Terminal's and TextEdit's fullscreen bars are in a
-        // window no downward walk reaches — so "no token now" is routine for a window that is still a tab.
-        var t = table([1, 2])
-        t.recordToken(77, for: 1)
-        t.recordToken(nil, for: 1)
-        XCTAssertEqual(t.tokenByWid[1], 77)
-    }
-
-    func testADifferentTokenOverwrites() {
-        // a tab dragged into another window's bar keeps its element and its wid and reports the DESTINATION's
-        // group from then on; overwriting is what stops the old group still claiming it.
-        var t = table([1, 2])
-        t.recordToken(77, for: 1)
-        t.recordToken(88, for: 1)
-        XCTAssertEqual(t.tokenByWid[1], 88)
-    }
-
-    func testLeavingAGroupClearsTheToken() {
-        // a token must never name a window that is no longer in the group, or the next read would drag it
-        // back in.
-        var t = table([1, 2, 3])
-        t.recordToken(77, for: 2)
-        _ = t.remove(2, reason: "test", repPicker: { r, _ in r.first })
-        XCTAssertNil(t.tokenByWid[2])
-    }
-
-    func testDissolvingAGroupClearsEveryToken() {
-        var t = table([1, 2])
-        t.recordToken(77, for: 1)
-        t.recordToken(77, for: 2)
-        _ = t.remove(2, reason: "test", repPicker: { r, _ in r.first })   // 2 leaves, so the group dissolves
-        XCTAssertNil(t.tokenByWid[1])
-        XCTAssertNil(t.tokenByWid[2])
     }
 }
 

@@ -395,6 +395,8 @@ final class TestReducerRunner {
 extension TrackedWindowState {
     /// The window at the front of the MRU, i.e. the one the model currently calls "where the user is".
     var mruFrontWid: CGWindowID? { windows.first { $0.lastFocusOrder == 0 }?.wid }
+    /// Every window, most recently focused first.
+    var mruWids: [CGWindowID] { windows.sorted { $0.lastFocusOrder < $1.lastFocusOrder }.compactMap(\.wid) }
 }
 
 /// The shared `TrackedWindow` fixture for the reducer tests: an ordinary visible window with a thumbnail.
@@ -405,6 +407,44 @@ func trackedWindow(_ wid: CGWindowID, _ pid: pid_t, _ title: String? = nil, orde
     TrackedWindow(id: "wid-\(wid)", wid: wid, pid: pid, title: title ?? "w\(wid)", size: size, position: position,
         spaceIds: spaceIds, isMinimized: isMinimized, cgsPhantomLatch: cgsPhantomLatch,
         isOrderedIn: isOrderedIn, lastFocusOrder: order, creationOrder: creationOrder ?? Int(wid), hasThumbnail: true)
+}
+
+/// A tab of a Terminal window (pid 500), at the frame every tab of it has.
+func terminalTab(_ wid: CGWindowID, pid: pid_t = 500, title: String = "~", size: CGSize? = CGSize(width: 757, height: 583),
+                 position: CGPoint? = CGPoint(x: 683, y: 101), spaceIds: [UInt64] = [], spaceIsBorrowed: Bool = false,
+                 lastFocusOrder: Int = 0) -> TrackedWindow {
+    var tab = trackedWindow(wid, pid, title, order: lastFocusOrder, spaceIds: spaceIds, size: size, position: position)
+    tab.spaceIsBorrowed = spaceIsBorrowed
+    return tab
+}
+
+/// Terminal in front on Space 3, with these windows.
+func terminalState(windows: [TrackedWindow], frontmostPid: pid_t? = 500) -> TrackedWindowState {
+    var state = TrackedWindowState()
+    state.windows = windows
+    state.apps[500] = TrackedApp(state: ApplicationState(pid: 500, bundleIdentifier: "com.apple.Terminal",
+        localizedName: "Terminal", isHidden: false), isActive: true)
+    state.visibleSpaces = [3]
+    state.frontmostPid = frontmostPid
+    return state
+}
+
+/// A tab of a Finder window (pid 779, see `addFinder`). Finder names every tab after its folder, so titles repeat.
+func finderTab(_ wid: CGWindowID, pid: pid_t = 779, size: CGSize, position: CGPoint = .zero, spaceIds: [UInt64],
+               borrowed: Bool = false, fullscreen: Bool = false, focus: Int = 0, title: String = "lwouis") -> TrackedWindow {
+    var tab = trackedWindow(wid, pid, title, order: focus, spaceIds: spaceIds, size: size, position: position)
+    tab.spaceIsBorrowed = borrowed
+    tab.isFullscreen = fullscreen
+    return tab
+}
+
+extension TrackedWindowState {
+    /// Finder, in front.
+    mutating func addFinder() {
+        apps[779] = TrackedApp(state: ApplicationState(pid: 779, bundleIdentifier: "com.apple.finder",
+            localizedName: "Finder", isHidden: false), isActive: true)
+        frontmostPid = 779
+    }
 }
 
 /// Test shorthand: a COMPLETED Space answer, and nil titles meaning no tab read (`.unknown`).

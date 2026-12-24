@@ -68,4 +68,40 @@ struct TabGroupsTableTests {
         #expect(!isCountOnly(guess, 1), "it keeps members of a confirmed group")
         #expect(guess.countOnlyGroups.isEmpty)
     }
+
+    // MARK: - remove
+
+    /// One window can't be a tab group, so the last member is let go with the one that left.
+    @Test func aGroupShrinksUntilOneMemberIsLeftAndThenDissolves() {
+        var table = table([1, 2, 3])
+        #expect(table.remove(1, reason: "test", repPicker: Self.pickLast).changed)
+        #expect(table.siblingWids(of: 2) == [2, 3])
+        #expect(!table.isTabbed(3), "the shown tab left, so the picker chose")
+        _ = table.remove(2, reason: "test", repPicker: Self.pickLast)
+        #expect(table.membersByGroup.isEmpty && table.representativeByGroup.isEmpty && table.groupByWid.isEmpty)
+        #expect(!table.remove(2, reason: "test", repPicker: Self.pickLast).changed)
+    }
+
+    // MARK: - recordToken
+
+    /// Only the selected tab shows a tab bar, so no token now is routine for a window that is still a tab. A tab
+    /// dragged into another window's bar reads that bar's token from then on.
+    @Test func aTokenIsReplacedByAnotherAndNeverByNone() {
+        var table = table([1, 2])
+        table.recordToken(77, for: 1)
+        table.recordToken(nil, for: 1)
+        #expect(table.tokenByWid[1] == 77)
+        table.recordToken(88, for: 1)
+        #expect(table.tokenByWid[1] == 88)
+    }
+
+    /// A token must not name a window that left the group, or the next read would pull it back in.
+    @Test func leavingOrDissolvingAGroupClearsTheTokens() {
+        var table = table([1, 2, 3])
+        for wid: CGWindowID in [1, 2, 3] { table.recordToken(77, for: wid) }
+        _ = table.remove(2, reason: "test", repPicker: Self.pickLast)
+        #expect(table.tokenByWid == [1: 77, 3: 77])
+        _ = table.remove(3, reason: "test", repPicker: Self.pickLast)
+        #expect(table.tokenByWid.isEmpty)
+    }
 }

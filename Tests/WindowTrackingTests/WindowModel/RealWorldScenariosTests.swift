@@ -1,16 +1,12 @@
 import XCTest
 @testable import WindowTracking
 
-/// A durable corpus of REAL data captured live from the actual apps/APIs (Terminal + Finder tabs,
-/// CGS Spaces, WindowServer events on macOS 26), fed to the pure decision kernels. The point is to capture
-/// the messy real-world facts ONCE — duplicate `~` titles, identical tab geometry, Space-less background
-/// tabs, the removed-from-Space event storm — so we can keep changing the heuristics over time and re-run
-/// against fixed ground truth, and never have to re-record from a live machine again.
+/// Windows captured live from real apps, fed to the tab rules. The messy facts are recorded once (duplicate titles, tabs
+/// that share a frame, background tabs on no Space), so the rules can change against a fixed ground truth.
 ///
-/// `CapturedWindow` holds only the RAW facts each API handed us (nothing derived like `isTabbed`). Each test
-/// projects it onto whatever record a kernel needs (`TabWindow` / `WindowState`), supplying the algorithm
-/// state for the step under test. So when a kernel's inputs or logic change, the captures stay valid and
-/// only the projections/expectations move. See docs/window-tracking/simulator.md "Adding a capture".
+/// `CapturedWindow` holds only the RAW facts each API handed us, nothing derived like `isTabbed`. Each test projects it
+/// onto the `TabWindow` a rule takes and supplies the state of the step under test. See
+/// docs/window-tracking/simulator.md "Adding a capture".
 ///
 /// A Space the engine LENT a window is not one of those facts: such a capture reads Space-less here, and its test
 /// lends the Space with `TabWindow.lent`.
@@ -21,7 +17,6 @@ final class RealWorldScenariosTests: XCTestCase {
         var pid: pid_t
         var wid: CGWindowID
         var title: String                   // AXTitle
-        var subrole: String                 // AXSubrole
         var size: CGSize?                   // WindowServer bounds
         var position: CGPoint?
         var spaceIds: [UInt64]              // CGSCopySpacesForWindows — empty ⇒ Space-less (background tab)
@@ -51,13 +46,13 @@ final class RealWorldScenariosTests: XCTestCase {
     static let terminalMerge4Tabs: [CapturedWindow] = {
         let sz = CGSize(width: 757, height: 583)
         return [
-            CapturedWindow(pid: 92832, wid: 29328, title: "~", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 92832, wid: 29328, title: "~", size: sz,
                 position: CGPoint(x: 942, y: 277), spaceIds: [3], axTabTitles: ["~", "~", "~", "~"]),
-            CapturedWindow(pid: 92832, wid: 29326, title: "~", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 92832, wid: 29326, title: "~", size: sz,
                 position: CGPoint(x: 913, y: 248), spaceIds: []),
-            CapturedWindow(pid: 92832, wid: 29321, title: "~", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 92832, wid: 29321, title: "~", size: sz,
                 position: CGPoint(x: 884, y: 219), spaceIds: []),
-            CapturedWindow(pid: 92832, wid: 29320, title: "~", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 92832, wid: 29320, title: "~", size: sz,
                 position: CGPoint(x: 855, y: 190), spaceIds: []),
         ]
     }()
@@ -66,11 +61,11 @@ final class RealWorldScenariosTests: XCTestCase {
     static let finderTabSwitchInASecondSameSizeWindow: [CapturedWindow] = {
         let sz = CGSize(width: 1000, height: 440)
         return [
-            CapturedWindow(pid: 11119, wid: 166416, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 11119, wid: 166416, title: "lwouis", size: sz,
                 position: CGPoint(x: 80, y: 600), spaceIds: [3], axTabTitles: ["lwouis", "lwouis", "lwouis"]),
-            CapturedWindow(pid: 11119, wid: 166420, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 11119, wid: 166420, title: "lwouis", size: sz,
                 position: CGPoint(x: 80, y: 80), spaceIds: [], axTabTitles: ["lwouis", "lwouis", "lwouis"]),
-            CapturedWindow(pid: 11119, wid: 166413, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 11119, wid: 166413, title: "lwouis", size: sz,
                 position: CGPoint(x: 80, y: 600), spaceIds: []),
         ]
     }()
@@ -79,47 +74,47 @@ final class RealWorldScenariosTests: XCTestCase {
     static let finderTabDraggedOutStillClaimsThreeTabs: [CapturedWindow] = {
         let sz = CGSize(width: 920, height: 436)
         return [
-            CapturedWindow(pid: 779, wid: 72914, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 779, wid: 72914, title: "lwouis", size: sz,
                 position: CGPoint(x: 1116, y: 683), spaceIds: [3]),
-            CapturedWindow(pid: 779, wid: 72915, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 779, wid: 72915, title: "lwouis", size: sz,
                 position: CGPoint(x: 290, y: 712), spaceIds: [3], axTabTitles: ["lwouis", "lwouis", "lwouis"]),
-            CapturedWindow(pid: 779, wid: 72910, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 779, wid: 72910, title: "lwouis", size: sz,
                 position: CGPoint(x: 1116, y: 683), spaceIds: [3]),
         ]
     }()
 
     /// Live 2026-08-02 and 2026-08-26: two same-size Finder windows whose B background tabs report A's origin.
     static let finderTabLyingAboutItsWindowActiveA = CapturedWindow(
-        pid: 1357, wid: 70958, title: "lwouis", subrole: "AXStandardWindow",
+        pid: 1357, wid: 70958, title: "lwouis",
         size: CGSize(width: 1000, height: 440), position: CGPoint(x: 80, y: 80), spaceIds: [3],
         axTabTitles: ["lwouis", "lwouis", "lwouis"])
     /// A's own tabs, frozen at the pre-park cascade offset. Wrong, but consistent with A.
     static let finderTabLyingAboutItsWindowTabsA: [CapturedWindow] = [
-        CapturedWindow(pid: 1357, wid: 70953, title: "lwouis", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 1357, wid: 70953, title: "lwouis",
             size: CGSize(width: 1000, height: 440), position: CGPoint(x: 109, y: 109), spaceIds: []),
-        CapturedWindow(pid: 1357, wid: 70956, title: "lwouis", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 1357, wid: 70956, title: "lwouis",
             size: CGSize(width: 1000, height: 440), position: CGPoint(x: 109, y: 109), spaceIds: []),
     ]
     static let finderTabLyingAboutItsWindowActiveB = CapturedWindow(
-        pid: 1357, wid: 70951, title: "lwouis", subrole: "AXStandardWindow",
+        pid: 1357, wid: 70951, title: "lwouis",
         size: CGSize(width: 1000, height: 440), position: CGPoint(x: 80, y: 600), spaceIds: [3],
         axTabTitles: ["lwouis", "lwouis", "lwouis"])
     /// **The lie.** B's background tabs, reporting A's origin — a position that was never theirs.
     static let finderTabLyingAboutItsWindowTabsB: [CapturedWindow] = [
-        CapturedWindow(pid: 1357, wid: 70944, title: "lwouis", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 1357, wid: 70944, title: "lwouis",
             size: CGSize(width: 1000, height: 440), position: CGPoint(x: 80, y: 80), spaceIds: []),
-        CapturedWindow(pid: 1357, wid: 70949, title: "lwouis", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 1357, wid: 70949, title: "lwouis",
             size: CGSize(width: 1000, height: 440), position: CGPoint(x: 80, y: 80), spaceIds: []),
     ]
 
     static let finderTabSwitchBesideAnotherWindow: [CapturedWindow] = {
         let sz = CGSize(width: 1000, height: 440)
         return [
-            CapturedWindow(pid: 1333, wid: 129425, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 1333, wid: 129425, title: "lwouis", size: sz,
                 position: CGPoint(x: 157, y: 609), spaceIds: [3], axTabTitles: ["git", "lwouis", "Desktop"]),
-            CapturedWindow(pid: 1333, wid: 129409, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 1333, wid: 129409, title: "lwouis", size: sz,
                 position: CGPoint(x: 138, y: 138), spaceIds: [3]),
-            CapturedWindow(pid: 1333, wid: 129421, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 1333, wid: 129421, title: "lwouis", size: sz,
                 position: CGPoint(x: 167, y: 167), spaceIds: []),
         ]
     }()
@@ -128,10 +123,10 @@ final class RealWorldScenariosTests: XCTestCase {
     /// are tracked yet, so 5 match and 3 titles stay untracked (→ brute-force discovery). Only the tracked
     /// windows are listed here (the untracked tabs are, by definition, not in our model yet).
     static let terminalActive9Titles = CapturedWindow(pid: 92832, wid: 29358, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
+        size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
         spaceIds: [3], axTabTitles: Array(repeating: "~", count: 9))
     static let terminal9TabsTracked: [CapturedWindow] = [29328, 29326, 29321, 29320, 29352].map {
-        CapturedWindow(pid: 92832, wid: $0, title: "~", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 92832, wid: $0, title: "~",
             size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101), spaceIds: [])
     }
 
@@ -139,7 +134,7 @@ final class RealWorldScenariosTests: XCTestCase {
     /// (duplicates). Finder's inactive tabs are NOT separate windows (no CGWindowID), so only the active tab
     /// (29304) is ever tracked — the other three titles never resolve to a window.
     static let finderActive4Tabs = CapturedWindow(pid: 779, wid: 29304, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 100, y: 100),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 100, y: 100),
         spaceIds: [1], axTabTitles: ["QRHYWK4QHQ", "lwouis", "lwouis", "lwouis"])
 
     /// Terminal with DEFAULT tabbing: 4 genuinely separate windows, each titled "Terminal"/"~", identical
@@ -149,7 +144,7 @@ final class RealWorldScenariosTests: XCTestCase {
     static let terminalSeparate4Windows: [CapturedWindow] = {
         let sz = CGSize(width: 757, height: 547), pos = CGPoint(x: 683, y: 101)
         return [29104, 29105, 29110, 29112].map {
-            CapturedWindow(pid: 92832, wid: $0, title: "Terminal", subrole: "AXStandardWindow",
+            CapturedWindow(pid: 92832, wid: $0, title: "Terminal",
                 size: sz, position: pos, spaceIds: [1])
         }
     }()
@@ -161,17 +156,17 @@ final class RealWorldScenariosTests: XCTestCase {
     /// window (titles nil). The captured proof that size-keyed geometry can't group fullscreen tabs — the
     /// active's size diverges from the (frozen) background sizes.
     static let terminalFullscreenActive = CapturedWindow(pid: 30000, wid: 30170, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 1440, height: 864), position: CGPoint(x: 0, y: 36),
+        size: CGSize(width: 1440, height: 864), position: CGPoint(x: 0, y: 36),
         spaceIds: [2], isFullscreen: true, axTabTitles: nil)
     static let terminalFullscreenBackgroundTabs: [CapturedWindow] = [30162, 30163, 30168].map {
-        CapturedWindow(pid: 30000, wid: $0, title: "~", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 30000, wid: $0, title: "~",
             size: CGSize(width: 757, height: 543), position: CGPoint(x: 683, y: 101), spaceIds: [])
     }
 
     static let dragOutStandaloneWindow = CapturedWindow(pid: 30001, wid: 30238, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 757, height: 527), position: CGPoint(x: 14, y: 130), spaceIds: [1])
+        size: CGSize(width: 757, height: 527), position: CGPoint(x: 14, y: 130), spaceIds: [1])
     static let dragOutRemainingGroup: [CapturedWindow] = [30236, 30231, 30230].map {
-        CapturedWindow(pid: 30001, wid: $0, title: "~", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 30001, wid: $0, title: "~",
             size: CGSize(width: 757, height: 543), position: CGPoint(x: 683, y: 101), spaceIds: [1])
     }
 
@@ -179,13 +174,13 @@ final class RealWorldScenariosTests: XCTestCase {
     /// window "Movies". Recorded by the maintainer during the tab-detection investigation: the active tab's
     /// AXTabGroup lists ["lwouis", "git"];
     /// "Movies" has no AXTabGroup. Distinct titles here (unlike Terminal's `~`), so matching is unambiguous.
-    static let finderGitActive = CapturedWindow(pid: 779, wid: 4001, title: "git", subrole: "AXStandardWindow",
+    static let finderGitActive = CapturedWindow(pid: 779, wid: 4001, title: "git",
         size: CGSize(width: 900, height: 600), position: CGPoint(x: 200, y: 200), spaceIds: [1],
         axTabTitles: ["lwouis", "git"])
     static let finderLwouisInactiveTab = CapturedWindow(pid: 779, wid: 4002, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 900, height: 600), position: CGPoint(x: 200, y: 200), spaceIds: [])
+        size: CGSize(width: 900, height: 600), position: CGPoint(x: 200, y: 200), spaceIds: [])
     static let finderMoviesStandalone = CapturedWindow(pid: 779, wid: 4003, title: "Movies",
-        subrole: "AXStandardWindow", size: CGSize(width: 500, height: 400), position: CGPoint(x: 50, y: 50), spaceIds: [1])
+        size: CGSize(width: 500, height: 400), position: CGPoint(x: 50, y: 50), spaceIds: [1])
 
     /// FULLSCREEN Finder, tabs dragged out one at a time (2026-07-15, macOS 26, debug-log capture). macOS
     /// puts each extracted tab in its OWN new fullscreen Space, so the result is 3 SEPARATE fullscreen windows
@@ -198,7 +193,7 @@ final class RealWorldScenariosTests: XCTestCase {
     static let fullscreenFinderDragOutWindows: [CapturedWindow] = {
         let sz = CGSize(width: 1440, height: 900), pos = CGPoint(x: 0, y: 0)
         return zip([72477, 72050, 72101] as [CGWindowID], [4204, 4179, 4200] as [UInt64]).map { wid, space in
-            CapturedWindow(pid: 779, wid: wid, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 779, wid: wid, title: "lwouis", size: sz,
                 position: pos, spaceIds: [space], isFullscreen: true, axTabTitles: nil)
         }
     }()
@@ -213,45 +208,45 @@ final class RealWorldScenariosTests: XCTestCase {
     /// Contrast `fullscreenFinderDragOutWindows`, where the same shape DOES mean separate windows — the
     /// difference is fullscreen (two fullscreen windows can never share a Space).
     static let terminalVisibleWithForeignSpaceTabs = CapturedWindow(pid: 92832, wid: 71126, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
+        size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
         spaceIds: [3628], axTabTitles: nil)
     static let terminalForeignSpaceBackgroundTabs: [CapturedWindow] = [71681, 71677, 71669, 71194, 71667].map {
-        CapturedWindow(pid: 92832, wid: $0, title: "~", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 92832, wid: $0, title: "~",
             size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101), spaceIds: [4179])
     }
 
     /// Terminal Cmd-T race: the previous active still holds the Space when the new tab is discovered (2026-07-14
     /// debug-log capture).
     static let terminalNewTabActive = CapturedWindow(pid: 92832, wid: 67088, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
+        size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
         spaceIds: [3628], axTabTitles: ["~", "~", "~", "~"])
     static let terminalNewTabStaleOldActive = CapturedWindow(pid: 92832, wid: 67085, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
+        size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
         spaceIds: [3628])  // stale: its 1326 hasn't arrived yet
     static let terminalNewTabSettledTabs: [CapturedWindow] = [67081, 67075].map {
-        CapturedWindow(pid: 92832, wid: $0, title: "~", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 92832, wid: $0, title: "~",
             size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101), spaceIds: [3628])
     }
 
     /// Terminal window titles composed beyond the tab title (macOS 26 default settings, captured 2026-07-26).
     static let composedTitleActiveTab = CapturedWindow(pid: 69883, wid: 28963,
-        title: "~/Documents — -zsh ▸ -zsh — 80×23", subrole: "AXStandardWindow",
+        title: "~/Documents — -zsh ▸ -zsh — 80×23",
         size: CGSize(width: 757, height: 543), position: CGPoint(x: 38, y: 39), spaceIds: [4],
         axTabTitles: ["~", "~/Downloads", "~/Documents"])
     static let composedTitleBackgroundTab = CapturedWindow(pid: 69883, wid: 28961,
-        title: "~/Downloads — -zsh ▸ -zsh — 80×23", subrole: "AXStandardWindow",
+        title: "~/Downloads — -zsh ▸ -zsh — 80×23",
         size: CGSize(width: 757, height: 543), position: CGPoint(x: 38, y: 39), spaceIds: [])
 
     /// Fullscreen Terminal, a new tab: no AX tab titles, old and new active both on the Space (2026-07-15 debug-log
     /// capture).
     static let fullscreenTerminalNewTab = CapturedWindow(pid: 92832, wid: 70294, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 1440, height: 864), position: CGPoint(x: 0, y: 36),
+        size: CGSize(width: 1440, height: 864), position: CGPoint(x: 0, y: 36),
         spaceIds: [4059], isFullscreen: false, axTabTitles: nil)  // its OWN fullscreen flag lags discovery
     static let fullscreenTerminalOldActive = CapturedWindow(pid: 92832, wid: 70291, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 1440, height: 864), position: CGPoint(x: 0, y: 36),
+        size: CGSize(width: 1440, height: 864), position: CGPoint(x: 0, y: 36),
         spaceIds: [4059], isFullscreen: true)
     static let fullscreenTerminalSettledTabs: [CapturedWindow] = [70288, 70220].map {
-        CapturedWindow(pid: 92832, wid: $0, title: "~", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 92832, wid: $0, title: "~",
             size: CGSize(width: 1440, height: 864), position: CGPoint(x: 0, y: 36), spaceIds: [], isFullscreen: true)
     }
 
@@ -306,19 +301,11 @@ final class RealWorldScenariosTests: XCTestCase {
     // MARK: - Inactive-tab matching (matchSiblings)
 
     func testADraggedOutWindowIsNotFoldedBackByAStaleTabCount() {
-        // Live 2026-07-30, transcribed from `group form g13 members=[72914, 72915, 72910] reason=geometry
-        // | geometryGroup Finder visible#72914 sp[3] background=[72915, 72910]`: the tab was torn out into its
-        // own window, the drag-out was correctly confirmed, and then geometry put it straight back.
-        //
-        // The position split had been waived because 72915's STALE `tabCount` (3, from when it was the 3-tab
-        // active) matched the 3-member cluster — while the genuine on-screen member, 72914, read 2. Note what
-        // does NOT save 72915: it shows `sp[3]` but that Space is OUR annotation by then (normalize lends a
-        // group's members one), so it is a background candidate like any other. Only the on-screen member's
-        // count describes the cluster, because only an active tab reports an AXTabGroup at all.
-        // The AX read in that same dispatch had ALREADY re-formed the real group (`group form g12
-        // rep=#72914 members=[72914, 72910] reason=axTitles`) before geometry ran — so the visible is
-        // AX-confirmed, which is precisely the case that skips the tab-count BOUND. Without this
-        // fact the bound refuses the fold on its own and the test cannot bite.
+        // Live 2026-07-30: a tab torn out into its own window, which geometry must not fold back. 72915's count is stale
+        // (3, from when it was the active of three tabs) and matches the 3-member cluster, while the member on screen,
+        // 72914, reads 2. Only the count of the member on screen describes the cluster, because only an active tab
+        // reports a tab bar. The Space 72915 shows does not save it: it is lent by then. Nor does the bound by the tab
+        // count: AX has formed the real group already, so the visible is confirmed and skips it.
         let realGroup: [CGWindowID] = [72914, 72910]
         var active = Self.finderTabDraggedOutStillClaimsThreeTabs[0]
             .tabWindow(tabbedSiblingWids: realGroup, tabCount: 2)
@@ -499,21 +486,21 @@ final class RealWorldScenariosTests: XCTestCase {
 
     /// Fullscreen Finder, adding a tab (2026-07-15 debug-log capture); 72045 is frozen at the pre-fullscreen size.
     static let fullscreenFinderAddTabNewTab = CapturedWindow(pid: 779, wid: 73147, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),
+        size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),
         spaceIds: [], isFullscreen: true, axTabTitles: nil)          // brand-new: no link, momentarily Space-less
     static let fullscreenFinderAddTabHeldOldActive = CapturedWindow(pid: 779, wid: 72050, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),
+        size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),
         spaceIds: [], isFullscreen: true, axTabTitles: nil)          // just backgrounded
     static let fullscreenFinderAddTabFrozenSibling = CapturedWindow(pid: 779, wid: 72045, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 249, y: 205),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 249, y: 205),
         spaceIds: [], axTabTitles: nil)                              // frozen at the pre-fullscreen size
 
     /// Fullscreen Finder, switching tabs, just after the visible backgrounded (2026-07-15 debug-log capture).
     static let fullscreenFinderSwitchHeldVisible = CapturedWindow(pid: 779, wid: 72050, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),
+        size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),
         spaceIds: [], isFullscreen: true, axTabTitles: nil)
     static let fullscreenFinderSwitchBackgroundTabs: [CapturedWindow] = [73147, 73201].map {
-        CapturedWindow(pid: 779, wid: $0, title: "lwouis", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 779, wid: $0, title: "lwouis",
             size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0), spaceIds: [],
             isFullscreen: true)
     }
@@ -522,7 +509,7 @@ final class RealWorldScenariosTests: XCTestCase {
     static let twoFullscreenFinderWindowsWithTabs: [CapturedWindow] = {
         let sz = CGSize(width: 2048, height: 1152), pos = CGPoint(x: 0, y: 0)
         return [(CGWindowID(72050), UInt64(4267)), (72045, 4267), (73377, 4282), (73381, 4282)].map { wid, space in
-            CapturedWindow(pid: 779, wid: wid, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 779, wid: wid, title: "lwouis", size: sz,
                 position: pos, spaceIds: [space], isFullscreen: true, axTabTitles: nil)
         }
     }()
@@ -532,26 +519,26 @@ final class RealWorldScenariosTests: XCTestCase {
     static let twoFullscreenFinderWindowsMidSpaceSwitch: [CapturedWindow] = {
         let sz = CGSize(width: 2048, height: 1152), pos = CGPoint(x: 0, y: 0)
         return [CGWindowID(73888), 73841, 73977, 73940].map {
-            CapturedWindow(pid: 779, wid: $0, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 779, wid: $0, title: "lwouis", size: sz,
                 position: pos, spaceIds: [4310, 4305], isFullscreen: true, axTabTitles: nil)
         }
     }()
 
     /// Finder windows whose tab groups share titles, two groups claiming one window (live 2026-07-15).
     static let finderDuplicateTabTitlesActiveA = CapturedWindow(pid: 779, wid: 74624, title: "Movies",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 324, y: 480),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 324, y: 480),
         spaceIds: [3], axTabTitles: ["Movies", "lwouis", "lwouis"])
     static let finderDuplicateTabTitlesActiveB = CapturedWindow(pid: 779, wid: 74626, title: "Downloads",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 191, y: 147),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 191, y: 147),
         spaceIds: [3628], axTabTitles: ["lwouis", "Downloads", "lwouis"])
     /// B's real tabs, at B's frame (191,147).
     static let finderDuplicateTabTitlesTabsOfB: [CapturedWindow] = [74820, 74628].map {
-        CapturedWindow(pid: 779, wid: $0, title: "lwouis", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 779, wid: $0, title: "lwouis",
             size: CGSize(width: 920, height: 436), position: CGPoint(x: 191, y: 147), spaceIds: [])
     }
     /// A SEPARATE Finder window that merely shares the title — at its own frame (523,501). Must join nothing.
     static let finderDuplicateTabTitlesStandalone = CapturedWindow(pid: 779, wid: 74625, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 523, y: 501),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 523, y: 501),
         spaceIds: [3628])
 
     // MARK: - The cross-cutting invariant
@@ -651,56 +638,56 @@ final class RealWorldScenariosTests: XCTestCase {
 
     /// A Finder tab-switch handover (live capture); the incoming tab's position is still stale at claim time.
     static let finderTabSwitchIncomingStale = CapturedWindow(pid: 779, wid: 75468, title: "Movies",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 133, y: 89),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 133, y: 89),
         spaceIds: [3628], axTabTitles: ["lwouis", "Movies", "lwouis", "lwouis"])
     /// Same tab 215ms later, once its frame caught up to its parent's.
     static let finderTabSwitchIncomingSettled = CapturedWindow(pid: 779, wid: 75468, title: "Movies",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 286, y: 400),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 286, y: 400),
         spaceIds: [3628], axTabTitles: ["lwouis", "Movies", "lwouis", "lwouis"])
     /// C's outgoing active: on-screen, STILL holding the Space (its 1326 hasn't landed), not yet re-tabbed.
     static let finderTabSwitchOutgoing = CapturedWindow(pid: 779, wid: 75825, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 286, y: 400),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 286, y: 400),
         spaceIds: [3628])
 
     /// A Finder window linked only to itself, Space-less for ~800ms while opening a new tab (live capture).
     /// Pinned through `frameCorpus`: with its own tabs not yet tracked it confirms no cluster, so its
     /// Space-less beat must not let an unrelated same-size window adopt it.
     static let finderSelfOnlyLinkNewTabGapVisible = CapturedWindow(pid: 779, wid: 74625, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 947, y: 514),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 947, y: 514),
         spaceIds: [3628])
     static let finderSelfOnlyLinkNewTabGapBackgrounding = CapturedWindow(pid: 779, wid: 74626, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 191, y: 147),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 191, y: 147),
         spaceIds: [], axTabTitles: ["lwouis", "Downloads"])
 
     /// Two Finder windows 29px apart (the cascade), every tab titled "lwouis".
     static let finderTwoCascadedWindowsTabsA: [CapturedWindow] = [75633, 75626, 75620].map {
-        CapturedWindow(pid: 779, wid: $0, title: "lwouis", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 779, wid: $0, title: "lwouis",
             size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118), spaceIds: [])
     }
     static let finderTwoCascadedWindowsTabsB: [CapturedWindow] = [75617, 75607, 75605, 75492].map {
-        CapturedWindow(pid: 779, wid: $0, title: "lwouis", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 779, wid: $0, title: "lwouis",
             size: CGSize(width: 920, height: 436), position: CGPoint(x: 133, y: 89), spaceIds: [])
     }
     /// A's active tab, on-screen at A's frame, reporting 11 same-titled tabs.
     static let finderTwoCascadedWindowsActiveA = CapturedWindow(pid: 779, wid: 75642, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
         spaceIds: [3628], axTabTitles: Array(repeating: "lwouis", count: 11))
 
     /// Live 2026-07-16: three Terminal windows at one position, a tab burst, then a switch to a burst tab.
     static let terminalSameFrameBurstIncoming = CapturedWindow(pid: 93001, wid: 77467, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 1027, height: 1103), position: CGPoint(x: 0, y: 31),
+        size: CGSize(width: 1027, height: 1103), position: CGPoint(x: 0, y: 31),
         spaceIds: [3628], axTabTitles: ["~", "~", "~", "~", "~", "~"])
     /// The outgoing active, just backgrounded. The engine held it, its group just dissolved.
     static let terminalSameFrameBurstHeldOutgoing = CapturedWindow(pid: 93001, wid: 77468, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 1027, height: 1103), position: CGPoint(x: 0, y: 31),
+        size: CGSize(width: 1027, height: 1103), position: CGPoint(x: 0, y: 31),
         spaceIds: [])
     /// A settled background tab of the same group.
     static let terminalSameFrameBurstSettledTab = CapturedWindow(pid: 93001, wid: 77438, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 1027, height: 1103), position: CGPoint(x: 0, y: 31),
+        size: CGSize(width: 1027, height: 1103), position: CGPoint(x: 0, y: 31),
         spaceIds: [])
     /// The two genuinely SEPARATE windows, at the same stacked position but 4px taller (no tab bar).
     static let terminalSameFrameBurstSeparateWindows: [CapturedWindow] = [77435, 77431].map {
-        CapturedWindow(pid: 93001, wid: $0, title: "~", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 93001, wid: $0, title: "~",
             size: CGSize(width: 1027, height: 1107), position: CGPoint(x: 0, y: 31), spaceIds: [3628])
     }
 
@@ -738,13 +725,13 @@ final class RealWorldScenariosTests: XCTestCase {
 
     /// Live 2026-07-16: rapid Finder tab switching; a queued AX read lands from a less recently focused member.
     static let finderStaleReadReader = CapturedWindow(pid: 5050, wid: 78103, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
         spaceIds: [3628], axTabTitles: Array(repeating: "lwouis", count: 16) + ["Movies"] + Array(repeating: "lwouis", count: 13))
     static let finderStaleReadCurrentActive = CapturedWindow(pid: 5050, wid: 78111, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
         spaceIds: [3628])
     static let finderStaleReadSettledTabs: [CapturedWindow] = [75937, 75620].map {
-        CapturedWindow(pid: 5050, wid: $0, title: "lwouis", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 5050, wid: $0, title: "lwouis",
             size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118), spaceIds: [3628])
     }
 
@@ -769,10 +756,10 @@ final class RealWorldScenariosTests: XCTestCase {
 
     /// Live 2026-07-16: Finder mints a new wid per tab switch; the fallback representative wore a lent Space.
     static let finderOrphanedExRepReader = CapturedWindow(pid: 5050, wid: 78461, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
         spaceIds: [3628], axTabTitles: Array(repeating: "lwouis", count: 16) + ["Movies"] + Array(repeating: "lwouis", count: 18))
     static let finderOrphanedExRep = CapturedWindow(pid: 5050, wid: 75637, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118),
         spaceIds: [])
 
     func testExRepresentativeWithABorrowedSpaceIsClaimable() {
@@ -794,14 +781,14 @@ final class RealWorldScenariosTests: XCTestCase {
     /// GENUINE fullscreen into `TabWindow`; these captures are the RAW facts (frozen tabs not fullscreen), so
     /// the cross-frame invariants police the shape.
     static let finderFullscreenedWindowActive = CapturedWindow(pid: 5050, wid: 78459, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),
+        size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),
         spaceIds: [4594], isFullscreen: true)
     static let finderFullscreenedWindowFrozenTabs: [CapturedWindow] = [75620, 75626].map {
-        CapturedWindow(pid: 5050, wid: $0, title: "lwouis", subrole: "AXStandardWindow",
+        CapturedWindow(pid: 5050, wid: $0, title: "lwouis",
             size: CGSize(width: 920, height: 436), position: CGPoint(x: 162, y: 118), spaceIds: [])
     }
     static let finderOtherWindowActiveAfterFullscreen = CapturedWindow(pid: 5050, wid: 75824, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 286, y: 400),
+        size: CGSize(width: 920, height: 436), position: CGPoint(x: 286, y: 400),
         spaceIds: [3628], axTabTitles: Array(repeating: "lwouis", count: 6))
 
     func testAnotherWindowNeverClaimsAFullscreenedGroupsFrozenTabs() {
@@ -1051,7 +1038,7 @@ final class RealWorldScenariosTests: XCTestCase {
         let settled: [(CGWindowID, UInt64, Bool)] = [(73888, 4305, false), (73841, 4305, true),
                                                      (73977, 4310, false), (73940, 4305, true)]
         let windows = settled.map { wid, space, tabbed in
-            CapturedWindow(pid: 779, wid: wid, title: "lwouis", subrole: "AXStandardWindow", size: sz,
+            CapturedWindow(pid: 779, wid: wid, title: "lwouis", size: sz,
                 position: pos, spaceIds: [space], isFullscreen: true).tabWindow(isTabbed: tabbed)
         }
         let groups = TabGroupResolver.geometryGroups(windows)
@@ -1194,7 +1181,7 @@ final class RealWorldScenariosTests: XCTestCase {
         let sz = CGSize(width: 574, height: 480), pos = CGPoint(x: 141, y: 65)
         let ids: [(CGWindowID, String)] = [(30430, "Untitled 6"), (30412, "Untitled"), (30417, "Untitled 2"),
             (30424, "Untitled 3"), (30426, "Untitled 4"), (30428, "Untitled 5")]
-        return ids.map { CapturedWindow(pid: 30300, wid: $0.0, title: $0.1, subrole: "AXStandardWindow",
+        return ids.map { CapturedWindow(pid: 30300, wid: $0.0, title: $0.1,
             size: sz, position: pos, spaceIds: $0.0 == 30430 ? [1] : []) }
     }()
 
@@ -1211,7 +1198,7 @@ final class RealWorldScenariosTests: XCTestCase {
     static let realTextEditPid: pid_t = 4723
     static func teWindow(_ wid: CGWindowID, _ title: String, _ pos: CGPoint, active: Bool,
                          axTabTitles: [String]? = nil) -> CapturedWindow {
-        CapturedWindow(pid: realTextEditPid, wid: wid, title: title, subrole: "AXStandardWindow",
+        CapturedWindow(pid: realTextEditPid, wid: wid, title: title,
             size: CGSize(width: 574, height: 480), position: pos, spaceIds: active ? [1] : [],
             axTabTitles: axTabTitles)
     }

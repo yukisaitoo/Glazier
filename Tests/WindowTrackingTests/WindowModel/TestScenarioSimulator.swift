@@ -110,7 +110,7 @@ final class TestScenarioSimulator {
     /// it settles onto is decided when it fires).
     private var settling = [Int]()
 
-    /// `preexisting` is the COLD-START condition: windows that already existed when AltTab launched, seeded
+    /// `preexisting` is the COLD-START condition: windows that already existed when Glazier launched, seeded
     /// into the world without emitting a single event. Every other scenario starts from nothing and watches
     /// every window from birth, which is the one condition under which any history-based detector looks
     /// perfect — the real world hands us a Finder window that has had six tabs since before we were running.
@@ -127,7 +127,7 @@ final class TestScenarioSimulator {
         model.seed(preexisting)
         var s = TrackedWindowState()
         s.visibleSpaces = [model.windowedSpace]
-        // A pre-existing fullscreen window's Space is part of the topology AltTab reads at launch, even
+        // A pre-existing fullscreen window's Space is part of the topology Glazier reads at launch, even
         // though no transition of ours ever created it.
         runner = TestReducerRunner(initial: s)
     }
@@ -184,7 +184,7 @@ final class TestScenarioSimulator {
 
     /// **A tile may never vanish or double**, checked after every UNIT (why per unit, and why it is weaker
     /// than the end-of-run property, is in docs/window-tracking/simulator.md): SOME tile must stand for each
-    /// window, not necessarily its active tab. A window AltTab has never tracked doesn't count, nor does one
+    /// window, not necessarily its active tab. A window Glazier has never tracked doesn't count, nor does one
     /// the OS is currently moving between Spaces.
     private func checkNothingVanished() {
         guard vanishFailures.isEmpty else { return }

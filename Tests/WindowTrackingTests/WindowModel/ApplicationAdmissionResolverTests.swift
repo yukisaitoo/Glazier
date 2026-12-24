@@ -74,6 +74,11 @@ final class ApplicationAdmissionResolverTests: XCTestCase {
             isKnownUserFacingException: false, isRefusedByBundleId: true, evidence: .attention))
     }
 
+    func testAHelperProcessIsToldFromAnAppByItsType() {
+        XCTAssertTrue(ApplicationDiscriminator.isXpcType(0x5850_4321), "'XPC!'")
+        XCTAssertFalse(ApplicationDiscriminator.isXpcType(0x4150_504C), "'APPL'")
+    }
+
     func testOnlyTheWindowManagerAndUniversalControlAreRefusedByBundleId() {
         XCTAssertTrue(ApplicationAdmissionResolver.refuses(bundleId: "com.apple.WindowManager"))
         XCTAssertTrue(ApplicationAdmissionResolver.refuses(bundleId: "com.apple.universalcontrol"))
@@ -120,10 +125,5 @@ final class WindowlessApplicationResolverTests: XCTestCase {
         XCTAssertFalse(accepts(isRegular: true, hasPlaceholder: true))
         XCTAssertFalse(accepts(isRegular: true, hasWindow: true))
         XCTAssertFalse(accepts(isRegular: true, isTerminated: true))
-    }
-
-    func testAHelperProcessIsToldFromAnAppByItsType() {
-        XCTAssertTrue(ApplicationDiscriminator.isXpcType(0x5850_4321), "'XPC!'")
-        XCTAssertFalse(ApplicationDiscriminator.isXpcType(0x4150_504C), "'APPL'")
     }
 }

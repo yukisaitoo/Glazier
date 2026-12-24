@@ -24,7 +24,7 @@ enum TestUserAction: Equatable {
 
 /// THE model of OS behavior: `[TestUserAction ⇒ OS events]`. It holds GROUND TRUTH — which windows are real,
 /// which are tabs of one window, which tab is active, each window's frame/Space/fullscreen — and for each
-/// action emits the WindowServer/AX event sequence AltTab would observe, as `TestReducerRunner.Step`s. It
+/// action emits the WindowServer/AX event sequence Glazier would observe, as `TestReducerRunner.Step`s. It
 /// performs NOTHING itself: `TestScenarioSimulator` drives the steps through the reducer, which lets the
 /// same action be replayed under different event ORDERINGS (the interleaving fuzz).
 ///
@@ -152,7 +152,7 @@ struct TestInteractionModel {
     /// tab group is unreadable: a live probe showed a fullscreen window exposes the same AXTabGroup with the
     /// same tab buttons and titles, nested one level deeper (`AXWindow/AXGroup/AXTabGroup`). It is not
     /// descended to because only SOME apps expose it that way, and modelling an app-dependent read would grade
-    /// downstream changes against a world AltTab does not live in.
+    /// downstream changes against a world Glazier does not live in.
     private func tabsReadable(_ w: RealWindow) -> Bool { !w.isFullscreen }
 
     /// The `AXTabGroup` element the OS hands out for this window's group. Modelled as the window's own
@@ -205,7 +205,7 @@ struct TestInteractionModel {
     /// landing before it re-schedules, and the model never fires the re-scheduled one.
     private var pendingHoldReleaseWids = [Int: [CGWindowID]]()
 
-    /// A window that already existed when AltTab started. See `seed`.
+    /// A window that already existed when Glazier started. See `seed`.
     struct PreexistingWindow {
         var pid: pid_t
         var tabs: Int = 1
@@ -218,8 +218,8 @@ struct TestInteractionModel {
         var tabsFrozenAtWindowedFrame: Bool = false
     }
 
-    /// Seed a world that AltTab NEVER SAW BEING BUILT — no create, no Space join, no focus, nothing. This is
-    /// the cold start: AltTab launches (or is updated, or is installed mid-session) into a desktop that
+    /// Seed a world that Glazier NEVER SAW BEING BUILT — no create, no Space join, no focus, nothing. This is
+    /// the cold start: Glazier launches (or is updated, or is installed mid-session) into a desktop that
     /// already has a Finder window with six tabs and a fullscreen Terminal.
     ///
     /// It is the initial condition every other scenario lacks, and it is the one that separates the two
@@ -331,7 +331,7 @@ struct TestInteractionModel {
     ///
     /// The restore also ACTIVATES the app. That is ambient state (`appSteps`), not an `appActivated` input:
     /// when the app was already frontmost — the reporter's case — macOS emits nothing else at all, and the
-    /// order-in is the whole of what AltTab hears.
+    /// order-in is the whole of what Glazier hears.
     private mutating func restoreFromDock(window: Int) -> ActionEvents {
         guard let wi = index(ofWindow: window), world[wi].isMinimized else { return ActionEvents() }
         world[wi].isMinimized = false
@@ -534,12 +534,12 @@ struct TestInteractionModel {
     /// varies (e.g. a Space re-query landing before vs after a title read).
     private mutating func show() -> ActionEvents {
         var e = ActionEvents()
-        // Which actives AltTab knows about is snapshotted HERE, before any of this show's discoveries land:
+        // Which actives Glazier knows about is snapshotted HERE, before any of this show's discoveries land:
         // every read below is ISSUED now and lands later, in whatever order. Reading tracked-ness as the
         // event list is built would let the Space re-query name a wid the show itself is still discovering,
         // so the group would never look lost and the minted-switch gap would go untested.
         let trackedActives = Set(world.filter { $0.tabs[$0.activeTab].tracked }.map { $0.activeWid })
-        // The wids `syncSpacesState` captures for its per-window backfill: every window AltTab tracks AT THIS
+        // The wids `syncSpacesState` captures for its per-window backfill: every window Glazier tracks AT THIS
         // MOMENT — background tabs and stale wids included, since the app asks about its whole list. Snapshot
         // it here with `trackedActives`, for the same reason: a window this show is still discovering was
         // never asked about, so the answer must say nothing about it (`.spacesSynced`'s `queried`).
@@ -562,7 +562,7 @@ struct TestInteractionModel {
                         .map { .input(.holdReleaseCheck(wid: $0, attempt: 0)) })
             }
         }
-        // brute-force AX adoption of INACTIVE tabs AltTab never tracked (you switched away from a tab before
+        // brute-force AX adoption of INACTIVE tabs Glazier never tracked (you switched away from a tab before
         // it was ever discovered). An inactive tab is in no per-Space CGS list, so it arrives Space-LESS.
         // `adoptedAsInactiveTab` is the contract that says "this is a known BACKGROUND tab, not the brand-new active".
         // ...but ONLY for a window whose ACTIVE tab was already tracked when this show began. The adoption is
