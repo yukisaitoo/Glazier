@@ -6,10 +6,12 @@ import Settings
 import Testing
 
 @Suite struct ActionTests {
-    @Test func eachShortcutIsStoredUnderItsActionsName() {
-        for action in Action.allCases {
-            #expect(action.shortcutKey.name == "shortcuts.\(action.rawValue)")
-        }
+    /// Under any other name a shortcut the user has chosen is lost.
+    @Test func theNamesShortcutsAreStoredUnderDoNotChange() {
+        #expect(Action.changeable.map(\.shortcutKey.name) == [
+            "shortcuts.previousSpace", "shortcuts.nextSpace", "shortcuts.leftHalf", "shortcuts.rightHalf", "shortcuts.topHalf",
+            "shortcuts.bottomHalf", "shortcuts.fillScreen"
+        ])
     }
 
     @Test func theDefaultShortcutsHaveNoProblems() {

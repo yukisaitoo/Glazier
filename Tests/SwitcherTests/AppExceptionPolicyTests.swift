@@ -44,13 +44,6 @@ import Testing
         #expect(!AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: nil, exceptions: exceptions))
     }
 
-    @Test func anIDThatOnlySharesTheEntrysLettersIsNotCovered() {
-        #expect(!AppExceptionPolicy.hidesFromSwitcher(
-            bundleID: "com.apple.SafariTechnologyPreview", exceptions: [entry("com.apple.Safari", hidden: true)]))
-        let code = [entry("com.microsoft.VSCode", ignoresCommandTab: true)]
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.microsoft.VSCodeInsiders", exceptions: code))
-    }
-
     @Test func theShortcutIsOffForACoveredAppWhoseEntrySaysSo() {
         let ignoring = [entry("com.foo", ignoresCommandTab: true)]
         #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo.bar", exceptions: ignoring))

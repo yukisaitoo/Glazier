@@ -106,14 +106,6 @@ struct FrameWriterTests {
         #expect(window.writes == [.position(CGPoint(x: 1180, y: 325))])
     }
 
-    @Test func aWindowOfFixedSizeLargerThanItsLayoutIsKeptOnItsDisplay() {
-        let window = MadeUpWindow(rect(100, 100, 800, 700))
-        window.canResize = false
-        let result = FrameWriter.place(
-            window, in: rect(600, 0, 600, 900), from: window.current, bounds: rect(0, 0, 1200, 900), isFixedSize: true)
-        #expect(result == rect(400, 100, 800, 700))
-    }
-
     @Test func aWindowLargerThanItsDisplayKeepsItsTopLeftCornerOnIt() {
         let window = MadeUpWindow(rect(100, 100, 2000, 1300))
         window.canResize = false

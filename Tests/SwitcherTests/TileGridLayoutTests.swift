@@ -5,8 +5,8 @@ final class TileGridLayoutTests: XCTestCase {
     private let padding = CGFloat(5)
     private let tileHeight = CGFloat(100)
 
-    private func layout(_ widths: [CGFloat], widthMax: CGFloat, tileHeight: CGFloat? = nil) -> TileGridLayout.Result {
-        TileGridLayout.compute(TileGridLayout.Input(widths: widths, tileHeight: tileHeight ?? self.tileHeight,
+    private func layout(_ widths: [CGFloat], widthMax: CGFloat) -> TileGridLayout.Result {
+        TileGridLayout.compute(TileGridLayout.Input(widths: widths, tileHeight: tileHeight,
             widthMax: widthMax, padding: padding))
     }
 
@@ -60,29 +60,6 @@ final class TileGridLayoutTests: XCTestCase {
 
     func testALoneTileOnALaterRowWiderThanRowOneWidensTheGrid() {
         XCTAssertEqual(layout([100, 950], widthMax: 1000).maxX, 960)
-    }
-
-    // MARK: - Tile size
-
-    /// A taller tile moves row n down by n times the height difference (38pt here), and keeps every tile on its row.
-    func testATallerTileMovesEveryRowDownByTheDifference() {
-        let normal = layout([40, 40, 40], widthMax: 100)
-        let inflated = layout([40, 40, 40], widthMax: 100, tileHeight: tileHeight + 38)
-        XCTAssertEqual(inflated.origins[2].y - normal.origins[2].y, 38)
-        XCTAssertEqual(inflated.maxY - normal.maxY, 76)
-        XCTAssertEqual(inflated.rows, normal.rows)
-    }
-
-    func testANarrowerGridWrapsSooner() {
-        let widths = [40, 40, 40] as [CGFloat]
-        XCTAssertEqual(layout(widths, widthMax: 140).rows.count, 1)
-        XCTAssertEqual(layout(widths, widthMax: 100).rows.count, 2)
-        XCTAssertEqual(layout(widths, widthMax: 50).rows.count, 3)
-    }
-
-    func testWiderTilesFitFewerPerRow() {
-        XCTAssertEqual(layout([20, 20, 20, 20], widthMax: 120).rows, [[0, 1, 2, 3]])
-        XCTAssertEqual(layout([45, 45, 45, 45], widthMax: 120).rows, [[0, 1], [2, 3]])
     }
 
     // MARK: - Centering

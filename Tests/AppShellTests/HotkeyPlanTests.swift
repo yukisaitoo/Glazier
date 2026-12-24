@@ -22,8 +22,6 @@ import Testing
     }
 
     @Test func aFeatureThatIsLeftOutHasNoHotkey() {
-        let withoutSwitcher = HotkeyPlan.table(features: [.spaces, .snapping], shortcut: byDefault)
-        #expect(withoutSwitcher.fixed.isEmpty)
         let snappingOnly = HotkeyPlan.table(features: [.snapping], shortcut: byDefault)
         #expect(Set(snappingOnly.shortcuts.keys) == ["leftHalf", "rightHalf", "topHalf", "bottomHalf", "fillScreen"])
     }

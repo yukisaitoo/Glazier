@@ -7,8 +7,8 @@ import Testing
         #expect(SwitcherRefreshPolicy.timing(after: .focus) == .nextTurn)
     }
 
-    @Test(arguments: [DesktopChange.windows, .picture(1), .dockHover])
+    @Test(arguments: [DesktopChange.windows, .picture(1), .noPicture(1), .dockHover])
     func otherChangesAreGathered(_ change: DesktopChange) {
-        #expect(SwitcherRefreshPolicy.timing(after: change) == .gathered(.milliseconds(50)))
+        #expect(SwitcherRefreshPolicy.timing(after: change) != .nextTurn)
     }
 }

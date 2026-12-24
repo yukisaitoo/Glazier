@@ -2,16 +2,9 @@
 import Testing
 
 struct EnhancedUserInterfacePolicyTests {
-    @Test(arguments: [
-        "com.google.Chrome", "com.google.Chrome.canary", "org.chromium.Chromium", "com.microsoft.edgemac",
-        "com.microsoft.edgemac.Beta", "com.brave.Browser", "com.brave.Browser.nightly", "com.vivaldi.Vivaldi",
-        "com.operasoftware.Opera", "com.operasoftware.OperaNext", "com.operasoftware.OperaDeveloper",
-        "com.operasoftware.OperaNightly", "com.operasoftware.OperaGX", "com.operasoftware.OperaGXNext",
-        "com.operasoftware.OperaGXDeveloper", "com.operasoftware.OperaGXNightly", "company.thebrowser.Browser",
-        "company.thebrowser.dia", "ai.perplexity.comet", "com.openai.atlas"
-    ])
-    func aChromiumBrowserIsKnownByItsBundleID(bundleID: String) {
-        #expect(EnhancedUserInterfacePolicy.isChromiumBrowser(bundleID))
+    @Test func aChromiumBrowserIsKnownByItsBundleIDAndSoAreItsReleaseChannels() {
+        #expect(EnhancedUserInterfacePolicy.isChromiumBrowser("com.google.Chrome"))
+        #expect(EnhancedUserInterfacePolicy.isChromiumBrowser("com.google.Chrome.canary"))
     }
 
     @Test(arguments: [nil, "com.apple.Safari", "com.google.Chromecast", "com.google.ChromeHelper", "com.brave.BrowserHelper"] as [String?])

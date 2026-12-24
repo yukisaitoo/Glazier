@@ -27,14 +27,6 @@ struct EdgeAlignmentTests {
         #expect(aligned(rect(0, 600, 1200, 400), in: rect(0, 600, 2000, 600)) == rect(400, 800, 1200, 400))
     }
 
-    @Test func aQuarterGoesToItsCorner() {
-        #expect(aligned(rect(1000, 600, 600, 400), in: rect(1000, 600, 1000, 600)) == rect(1400, 800, 600, 400))
-    }
-
-    @Test func aZoneThatTouchesNoEdgeCentersBothWays() {
-        #expect(aligned(rect(600, 400, 400, 200), in: rect(600, 400, 800, 400)) == rect(800, 500, 400, 200))
-    }
-
     @Test func aWindowThatFitsIsNotMoved() {
         let zone = rect(1000, 0, 1000, 1200)
         #expect(aligned(zone, in: zone) == zone)

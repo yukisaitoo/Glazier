@@ -12,10 +12,10 @@ struct SnapRequestTests {
 
     private func press(
         _ layout: SnapLayout, _ window: MadeUpWindow, on display: DesktopDisplay? = nil, app: String? = "com.example.App",
-        assistive: Bool = false
+        assistive: Bool = false, cyclesSizes: Bool = true
     ) -> SnapOutcome {
         let request = SnapRequest(
-            windowID: 7, layout: layout, displays: [display ?? self.display(rect(0, 0, 1680, 1050))], cyclesSizes: true,
+            windowID: 7, layout: layout, displays: [display ?? self.display(rect(0, 0, 1680, 1050))], cyclesSizes: cyclesSizes,
             bundleIdentifier: app, assistiveTechnologyIsOn: assistive)
         return request.run(on: window, history: history).outcome
     }
@@ -82,6 +82,31 @@ struct SnapRequestTests {
                 #expect(press(layout, window, on: display(screen)) == .placed(rect(x, screen.minY + top, width, width * 9 / 16)))
             }
         }
+    }
+
+    /// Where a window ends after each of four presses.
+    private func fourPresses(_ layout: SnapLayout) -> [CGRect] {
+        let window = MadeUpWindow(rect(200, 150, 700, 500))
+        return (0..<4).map { _ in
+            _ = press(layout, window)
+            return window.current
+        }
+    }
+
+    @Test func aRepeatedPressGoesHalfTwoThirdsOneThirdHalfAgainstItsOwnEdge() {
+        let (left, right, top, bottom) = (fourPresses(.leftHalf), fourPresses(.rightHalf), fourPresses(.topHalf), fourPresses(.bottomHalf))
+        #expect(left == [840, 1120, 560, 840].map { rect(0, 0, $0, 1050) })
+        #expect(right == [840, 1120, 560, 840].map { rect(1680 - $0, 0, $0, 1050) })
+        #expect(top == [525, 700, 350, 525].map { rect(0, 0, 1680, $0) })
+        #expect(bottom == [525, 700, 350, 525].map { rect(0, 1050 - $0, 1680, $0) })
+    }
+
+    @Test func aRepeatedPressChangesNothingForAFilledScreenOrWithCyclingOff() {
+        let filled = MadeUpWindow(rect(200, 150, 700, 500)), half = MadeUpWindow(rect(200, 150, 700, 500))
+        #expect(press(.fill, filled) == .placed(rect(0, 0, 1680, 1050)))
+        #expect(press(.fill, filled) == .alreadyThere)
+        #expect(press(.leftHalf, half, cyclesSizes: false) == .placed(rect(0, 0, 840, 1050)))
+        #expect(press(.leftHalf, half, cyclesSizes: false) == .alreadyThere)
     }
 
     @Test func aWindowWithASmallestWidthCyclesWithoutGettingStuck() {

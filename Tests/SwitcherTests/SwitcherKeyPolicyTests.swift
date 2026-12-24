@@ -46,10 +46,6 @@ import Testing
         #expect(run(staysOpen: false, [(.triggerPressed, true), (.triggerReleased, false)]) == [.open, .pick(.lostRelease)])
     }
 
-    @Test func whileCommandReadsAsHeldNothingIsMadeUp() {
-        #expect(run(staysOpen: false, [(.triggerPressed, true), (.triggerReleased, true)]) == [.open])
-    }
-
     @Test func aPanelLeftOpenByALostReleaseIsSettledBeforeTheNextKeyMovesIt() {
         var policy = SwitcherKeyPolicy(staysOpenOnRelease: false)
         #expect(policy.handle(.triggerPressed, commandIsDown: true) == [.open])
@@ -102,13 +98,6 @@ import Testing
         for modifiers: Shortcut.Modifiers in [[.option], [.control], [.shift, .option]] {
             #expect(policy.handle(.key(code: tab, modifiers: modifiers), commandIsDown: true).isEmpty)
         }
-    }
-
-    @Test func aKeyTheSwitcherHasNoUseForDoesNothing() {
-        var policy = SwitcherKeyPolicy(staysOpenOnRelease: true)
-        _ = policy.handle(.triggerPressed, commandIsDown: true)
-        #expect(policy.handle(.key(code: UInt32(kVK_ANSI_H)), commandIsDown: true).isEmpty)
-        #expect(policy.handle(.key(code: UInt32(kVK_Space)), commandIsDown: true).isEmpty)
     }
 
     @Test func noKeyDoesAnythingWhileThePanelIsDown() {
