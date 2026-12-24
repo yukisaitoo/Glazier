@@ -31,6 +31,7 @@ extension AppDelegate {
         }
         guard !OtherCopies.includeTheApp else {
             startFailures[.switcher] = .otherCopyRunning
+            waitForTheOtherCopyToGo()
             return switcherLog.error("the other Glazier is running, so the window switcher is off")
         }
         guard SystemCommandTab.isAvailable else {
@@ -62,11 +63,35 @@ extension AppDelegate {
         }
         guard !OtherCopies.includeTheApp else {
             startFailures[.dockPreviews] = .otherCopyRunning
+            waitForTheOtherCopyToGo()
             return switcherLog.error("the other Glazier is running, so Dock previews are off")
         }
         dockPreviews = DockPreviews(settings: switcherSettings, desktop: jumpingDesktop)
         dockPreviews?.onEnded = { [outcomes] in outcomes.dockPreviewEnded($0) }
         dockPreviews?.isSwitcherOpen = { [weak self] in self?.windowSwitcher?.isOpen ?? false }
+    }
+
+    /// The copy the app starts to take its own place can be up before the old one has quit.
+    private func waitForTheOtherCopyToGo() {
+        guard otherCopyWait == nil, !isRelaunching else { return }
+        // Not the workspace's notification of an app that quit: it is not posted for an app without a Dock icon.
+        // See docs/research/window-tracking/ProcessLivenessSpecs.md.
+        otherCopyWait = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
+            Task { @MainActor in self?.startAfterTheOtherCopy() }
+        }
+        // It may have gone just before the observer was there.
+        Task { startAfterTheOtherCopy() }
+    }
+
+    private func startAfterTheOtherCopy() {
+        guard otherCopyWait != nil, !OtherCopies.includeTheApp else { return }
+        otherCopyWait = nil
+        switcherLog.info("the other Glazier has quit")
+        repairSystemCommandTab()
+        startSwitcher()
+        startDockPreviews()
+        // Registers Command Tab, takes it from macOS and tells the settings window.
+        shortcutsChanged()
     }
 
     /// The live desktop, with a pick going to the window's Space first while Space switching is on. The switcher

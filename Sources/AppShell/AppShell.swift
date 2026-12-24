@@ -50,7 +50,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// features that work on windows then stay off.
     private(set) var tracksWindows = false
     /// Whether a new copy of the app has been asked for and this one is about to quit.
-    private var isRelaunching = false
+    private(set) var isRelaunching = false
+    /// Hears of apps that launch and quit, while a part of this one waits for another copy to go.
+    var otherCopyWait: NSKeyValueObservation?
     /// The step the onboarding window last came up for. See `PermissionChangePolicy`.
     private var offeredStep: PermissionFlow.Step?
     #if DEBUG
@@ -132,7 +134,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .showOnboarding:
             offerStep()
         case .relaunch:
-            // Every event tap and hotkey stops before anything else happens.
+            // Every event tap and hotkey stops before anything else happens, and none is made again.
+            otherCopyWait = nil
             eventTaps?.removeAll()
             hotkeys = nil
             relaunch()

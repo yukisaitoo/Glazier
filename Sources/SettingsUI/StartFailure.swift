@@ -20,7 +20,7 @@ public enum StartFailure: Equatable, Sendable {
     /// Shown under the part's switch, in place of what is said there otherwise.
     public var text: String {
         switch self {
-        case .otherCopyRunning: "Not running: another copy of Glazier is open. Quit it, then open Glazier again."
+        case .otherCopyRunning: "Not running: another copy of Glazier is open. Quit that one, and this starts by itself."
         case .missingInMacOS: "Not running: this version of macOS no longer allows it."
         case .refusedByMacOS: "Not running: macOS turned it down. Quit Glazier and open it again."
         case .commandTabTaken: "Not running: another app uses Command Tab. Quit that app, then open Glazier again."

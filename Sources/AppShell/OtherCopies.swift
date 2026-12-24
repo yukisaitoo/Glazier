@@ -11,7 +11,8 @@ enum OtherCopies {
     /// started during it switches Command Tab back on under it.
     static var includeTheApp: Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").contains { other in
-            guard other.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return false }
+            // An app that has quit can still be listed, with -1 for its process.
+            guard other.processIdentifier > 0, other.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return false }
             let isTestCopy = other.bundleURL.flatMap(Bundle.init(url:))?.object(forInfoDictionaryKey: testCopyKey) as? Bool
             return isTestCopy != true
         }
