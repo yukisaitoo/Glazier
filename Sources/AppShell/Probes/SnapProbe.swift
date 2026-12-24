@@ -120,7 +120,7 @@ enum SnapProbe {
     ) -> Bool {
         Desktop.act(on: windowID) { window in
             // macOS limits a window's size to the display it is on, so the size is written before the move and again
-            // after it. See docs/research/accessibility.md "Setting a frame takes size, then position, then size again".
+            // after it. See docs/research/windows.md "A window's size depends on whether size or position is written first".
             window.setSize(target.size)
             window.setPosition(target.origin)
             window.setSize(target.size)

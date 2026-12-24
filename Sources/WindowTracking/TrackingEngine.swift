@@ -241,7 +241,7 @@ public enum TrackingEngine {
         }
 
         /// From `AXMinSize` or else `AXMinimumSize`. Neither is in Apple's list of attributes. See
-        /// docs/research/accessibility.md "A window's minimum size is read from two attributes that are not standard".
+        /// docs/research/windows.md "A window's minimum size is read from two attributes that are not standard".
         public func minimumSize() -> Answer<CGSize> {
             for key in ["AXMinSize", "AXMinimumSize"] {
                 switch copy(key, from: element) {

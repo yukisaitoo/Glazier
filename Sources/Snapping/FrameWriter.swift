@@ -65,7 +65,7 @@ enum FrameWriter {
         window.setPosition(destination)
         guard differs(resized.size, from: layout.size) else { return destination }
         // Where the window was, the display's edge or the Dock may have limited its size. See
-        // docs/research/accessibility.md "A size the app refuses may be accepted once the window has moved".
+        // docs/research/windows.md "A window's size depends on whether size or position is written first".
         let minimum = window.minimumSize() ?? .zero
         let feasible = CGSize(width: max(layout.width, minimum.width), height: max(layout.height, minimum.height))
         if differs(resized.size, from: feasible) { window.setSize(feasible) }

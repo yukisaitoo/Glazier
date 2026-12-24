@@ -16,7 +16,7 @@ The rule in full, and what follows from it for the code: do this, or don't do th
 - **Recheck when:** <what a user or the log would show if the rule stopped holding>
 ```
 
-The last line is only there when there is such a sign. Every rule here can change with a macOS update, so no entry says that. Write down what lets someone repeat or judge the check, not how the finding came about. An attempt that failed is worth a sentence when somebody might try it again.
+In a file with parts, an entry's title is one level lower. The last line is only there when there is such a sign. Every rule here can change with a macOS update, so no entry says that. Write down what lets someone repeat or judge the check, not how the finding came about. An attempt that failed is worth a sentence when somebody might try it again.
 
 ## Status
 
@@ -39,8 +39,7 @@ Each is written the same way everywhere, so that it can be searched for.
 | --- | --- |
 | [spaces.md](spaces.md) | How Spaces are listed and switched, and how to tell that Mission Control is open. |
 | [input.md](input.md) | Hotkeys, event taps, macOS's own shortcuts, and what ends a process. |
-| [accessibility.md](accessibility.md) | Reading and setting window frames, and apps that resist. |
-| [window-server.md](window-server.md) | Window server notifications and queries, and pictures of windows. |
+| [windows.md](windows.md) | Which windows exist and where, moving and resizing them, and taking pictures of them. |
 | [panels.md](panels.md) | Panels shown by an app that is not the active one. |
 | [permissions.md](permissions.md) | Accessibility and Screen Recording: how they are granted, checked and lost. |
 | [main-thread.md](main-thread.md) | What blocks the main thread, and when a frame is sent. |

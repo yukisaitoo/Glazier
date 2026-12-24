@@ -40,7 +40,7 @@ struct SnapRequest: Sendable {
             return report
         }
         // A system dialog may report a size that can be set and then ignore it.
-        // See docs/research/accessibility.md "A system dialog may say its size can be set and then ignore the write".
+        // See docs/research/windows.md "A system dialog may say its size can be set and then ignore the write".
         report.isFixedSize = reading.subrole == "AXSystemDialog" || (target.size != before.size && !window.isResizable())
         let restoresFlag = EnhancedUserInterfacePolicy.restores(
             bundleIdentifier: bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn)

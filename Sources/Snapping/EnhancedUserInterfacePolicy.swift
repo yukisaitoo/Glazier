@@ -1,10 +1,10 @@
 /// What to do with an app's `AXEnhancedUserInterface` flag around a frame write. With the flag on, an app
-/// animates or mishandles the write, so it is switched off first. See docs/research/accessibility.md "Enhanced
+/// animates or mishandles the write, so it is switched off first. See docs/research/windows.md "Enhanced
 /// user interface must be off while a frame is written".
 enum EnhancedUserInterfacePolicy {
     /// Whether a flag that was on is switched back on after the write. Not in a Chromium browser, where that
     /// turns the browser's whole accessibility tree back on, unless VoiceOver or Switch Control is running and
-    /// needs it. See docs/research/accessibility.md "A Chromium browser's Enhanced UI flag is left off after a write".
+    /// needs it. See docs/research/windows.md "Enhanced user interface must be off while a frame is written".
     static func restores(bundleIdentifier: String?, assistiveTechnologyIsOn: Bool) -> Bool {
         assistiveTechnologyIsOn || !isChromiumBrowser(bundleIdentifier)
     }

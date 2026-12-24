@@ -32,7 +32,7 @@ All code lives in one Swift package. Dependencies point downward in this table.
 1. **Decisions are pure. System calls are at the edge.** A feature works out what to do from plain values (rects, displays, settings, window lists) and returns effects. A thin shell runs the effects. Pure decision types end in `Layout`, `Policy` or `Resolver`.
 2. **Shared things have one owner.** A feature asks `DesktopModel` for windows and Spaces and asks `Input` for keys and gestures. It never registers its own hotkey, creates its own tap, or asks the window server for notifications. The exception is code on the tap thread, which cannot ask the main-actor model: `DragTracker` and `SpaceSwitchCore` make their own one-off reads of the window server. They never subscribe to it.
 
-The second rule is forced by macOS, not by taste. See the one-owner entries in `research/window-server.md`, `research/accessibility.md` and `research/input.md`.
+The second rule is forced by macOS, not by taste. See the one-owner entries in `research/windows.md` and `research/input.md`.
 
 ## One key press, end to end
 

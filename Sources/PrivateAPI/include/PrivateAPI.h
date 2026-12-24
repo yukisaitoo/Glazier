@@ -40,7 +40,7 @@ enum {
 
 // The window query calls live in SkyLight, a private system framework this module links. They are weak
 // imports too, and `WindowTrackingCallsAreAvailable` says whether they are all there.
-// See docs/research/window-server.md "One query reads every field of many windows".
+// See docs/research/windows.md "One query reads every field of many windows".
 
 /// Asks the window server about the given windows in one round trip. `windowIDs` is an array of window
 /// numbers. The answer is a snapshot: the iterator calls below read it without asking again.
@@ -107,7 +107,7 @@ extern CGError SLSRegisterConnectionNotifyProc(CGSConnectionID connection, CGSCo
     __attribute__((weak_import));
 
 /// Sets the list of windows this connection hears order, destroy and focus events about. It replaces the list:
-/// see docs/research/window-server.md "Asking for window notifications replaces the previous watch list".
+/// see docs/research/windows.md "Asking for window notifications replaces the previous watch list".
 extern CGError SLSRequestNotificationsForWindows(CGSConnectionID connection, CGWindowID *windows, int count)
     __attribute__((weak_import));
 

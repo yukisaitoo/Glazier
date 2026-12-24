@@ -38,7 +38,7 @@ enum WindowTrackingDoctorChecks {
         }
     }
 
-    /// See docs/research/window-server.md "One query reads every field of many windows".
+    /// See docs/research/windows.md "One query reads every field of many windows".
     private static func windowQuery(_ connection: CGSConnectionID, _ listed: [ListedWindow]) -> Check {
         let name = "window query answers as the window list does"
         guard !listed.isEmpty else { return Check(name: name, .inconclusive, detail: "no window on screen") }

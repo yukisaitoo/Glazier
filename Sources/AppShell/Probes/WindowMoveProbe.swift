@@ -84,7 +84,7 @@ enum WindowMoveProbe {
         let target = CGRect(x: before.origin.x + 60, y: before.origin.y + 40, width: before.width + 80, height: before.height + 50)
         result.frameBefore = WindowFrame(before)
         result.frameRequested = WindowFrame(target)
-        // Size, position, size: docs/research/accessibility.md "Setting a frame takes size, then position, then size again".
+        // Size, position, size: docs/research/windows.md "A window's size depends on whether size or position is written first".
         for step in [set(window, size: target.size), set(window, position: target.origin), set(window, size: target.size)]
         where step != .success {
             result.errors.append("a frame write failed: AXError \(step.rawValue)")

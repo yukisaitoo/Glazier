@@ -4,8 +4,8 @@ import CoreGraphics
 enum FrameWriteOrder {
     /// A window that is not wholly on its display is resized first: moving it first can make macOS resize it
     /// against the Dock. Otherwise the order that reaches less far past the display on the way goes first, and
-    /// the size when there is nothing in it. See docs/research/accessibility.md "Moving a window that is off
-    /// screen before resizing it can make macOS resize it against the Dock".
+    /// the size when there is nothing in it.
+    /// See docs/research/windows.md "A window's size depends on whether size or position is written first".
     static func sizeFirst(from current: CGRect, to target: CGRect, in bounds: CGRect) -> Bool {
         guard bounds.insetBy(dx: -1, dy: -1).contains(current) else { return true }
         let resized = overflow(CGRect(origin: current.origin, size: target.size), past: bounds)

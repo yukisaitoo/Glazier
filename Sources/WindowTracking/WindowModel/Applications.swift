@@ -613,7 +613,7 @@ class Applications {
         //
         // The cost is a gap: this wid's per-window events are unheard between its create and this
         // line. Nothing measurable is lost in it: the WindowServer sends a new window's first event no
-        // sooner (docs/research/window-server.md, "A new window sends no event of its own in its first
+        // sooner (docs/research/windows.md, "A new window sends no event of its own in its first
         // 7 ms").
         //
         // It is also survivable by construction: everything discovery needs is read fresh here, and

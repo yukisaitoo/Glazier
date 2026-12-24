@@ -4,7 +4,7 @@ import CoreGraphics
 enum EdgeAlignment {
     /// A length within a point of the layout's counts as the layout's. macOS makes a window a point smaller than
     /// asked when the size would put its edge on the edge the Dock holds, and moving such a window would show
-    /// the missing point. See docs/research/accessibility.md "A size write that grows a window onto the Dock's
+    /// the missing point. See docs/research/windows.md "A size write that grows a window onto the Dock's
     /// edge comes back a point short".
     static let tolerance: CGFloat = 1
 
