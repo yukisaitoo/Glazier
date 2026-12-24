@@ -73,7 +73,7 @@ mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
 cp "${BIN_PATH}/Glazier" "${APP}/Contents/MacOS/Glazier"
 cp Resources/Info.plist "${APP}/Contents/Info.plist"
 # Writes AppIcon.icns and Assets.car, the two files Info.plist's icon keys point at.
-# See docs/research/app-icon.md "actool compiles an icon document straight into a bundle's resources".
+# See docs/research/ui-and-build.md "actool compiles an icon document straight into a bundle's resources".
 xcrun actool Resources/AppIcon.icon --compile "${APP}/Contents/Resources" --app-icon AppIcon \
   --platform macosx --minimum-deployment-target 27.0 --output-partial-info-plist /dev/null >/dev/null
 # How a running app tells the test copy from the app: OtherCopies in Sources/AppShell.

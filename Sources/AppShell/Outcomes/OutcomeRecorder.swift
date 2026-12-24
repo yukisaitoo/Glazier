@@ -8,7 +8,7 @@ import Switcher
 
 /// Writes one line to the log for each thing the user did, with how it ended, so that everyday use shows what works and
 /// what does not. It is written at the level macOS keeps on disk, a while after the action and off the main thread.
-/// See docs/research/logging.md "Notice lines last a day or two, info lines minutes".
+/// See docs/research/ui-and-build.md "Notice lines last a day or two, info lines minutes".
 @MainActor
 final class OutcomeRecorder {
     /// How long things that can come in a burst are gathered into one line, in seconds.

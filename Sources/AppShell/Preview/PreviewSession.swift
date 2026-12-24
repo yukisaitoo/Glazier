@@ -49,7 +49,7 @@ final class PreviewSession {
         let model = settingsWindow.model
         model.setLoginItem = { [weak self] isOn in self?.change { $0.setLoginItem(isOn) } }
         // Only the page changes. macOS keeps a menu bar item's visibility in the app's settings, which the running
-        // app shares. See docs/research/preferences.md "macOS keeps a menu bar item's visibility in the app's settings".
+        // app shares. See docs/research/ui-and-build.md "macOS keeps a menu bar item's visibility in the app's settings".
         model.setShowsMenuBarItem = { [weak self] isShown in self?.change { $0.showsMenuBarItem = isShown } }
         model.setSpaces = { [weak self] spaces in self?.change { $0.spaces = spaces } }
         model.setSnapping = { [weak self] snapping in self?.change { $0.snapping = snapping } }

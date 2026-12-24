@@ -48,7 +48,7 @@ final class AppIconCache {
     /// macOS draws an app icon with a margin around its rounded square, 100 points of a 1024 point icon on each side,
     /// and a soft shadow in that margin. This draws the icon at `side` pixels with 84 of them cut off: it fills its
     /// place in a tile but for a thin edge that keeps some of the shadow.
-    /// See docs/research/app-icon.md "An app icon has a margin of 100 points in 1024".
+    /// See docs/research/ui-and-build.md "An app icon has a margin of 100 points in 1024".
     /// Safe off the main thread.
     nonisolated static func drawIcon(of processID: pid_t, side: Int) -> CGImage? {
         guard let icon = NSRunningApplication(processIdentifier: processID)?.icon, side > 0 else { return nil }

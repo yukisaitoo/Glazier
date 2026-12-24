@@ -36,7 +36,7 @@ public final class SettingsWindow: NSObject, NSToolbarDelegate, NSWindowDelegate
 
     private func makeWindow() -> NSWindow {
         // An AppKit split view, not a NavigationSplitView: only AppKit's can be told that its sidebar never
-        // collapses and never resizes. See docs/research/swiftui.md "A NavigationSplitView sidebar can always be dragged shut".
+        // collapses and never resizes. See docs/research/ui-and-build.md "A NavigationSplitView sidebar can always be dragged shut".
         let split = FixedSplitViewController()
         let sidebar = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: SettingsSidebar(model: model)))
         sidebar.canCollapse = false
@@ -48,7 +48,7 @@ public final class SettingsWindow: NSObject, NSToolbarDelegate, NSWindowDelegate
         window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
         // A window only draws its title beside the sidebar, over the page, when it has a toolbar that holds
         // the sidebar's tracking separator.
-        // See docs/research/swiftui.md "An AppKit split view gives a full-height sidebar that can be fixed open".
+        // See docs/research/ui-and-build.md "An AppKit split view gives a full-height sidebar that can be fixed open".
         let toolbar = NSToolbar(identifier: "settings")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
@@ -92,7 +92,7 @@ private final class FixedSplitViewController: NSSplitViewController {
         _ splitView: NSSplitView, effectiveRect proposedEffectiveRect: NSRect, forDrawnRect drawnRect: NSRect, ofDividerAt dividerIndex: Int
     ) -> NSRect {
         // AppKit requires an override of this method to call super, even though the answer is not used.
-        // See docs/research/swiftui.md "An AppKit split view gives a full-height sidebar that can be fixed open".
+        // See docs/research/ui-and-build.md "An AppKit split view gives a full-height sidebar that can be fixed open".
         _ = super.splitView(splitView, effectiveRect: proposedEffectiveRect, forDrawnRect: drawnRect, ofDividerAt: dividerIndex)
         return .zero
     }

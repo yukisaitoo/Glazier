@@ -45,10 +45,7 @@ Each is written the same way everywhere, so that it can be searched for.
 | [main-thread.md](main-thread.md) | What blocks the main thread, and when a frame is sent. |
 | [dock.md](dock.md) | The Dock's row of icons, as Accessibility shows it. |
 | [private-api.md](private-api.md) | Every private symbol Glazier calls, and how `scripts/doctor.sh` checks it. |
-| [swiftui.md](swiftui.md) | SwiftUI views that had to be worked around. |
-| [app-icon.md](app-icon.md) | The icon format, and compiling it from the command line. |
-| [preferences.md](preferences.md) | Where macOS stores settings. |
-| [logging.md](logging.md) | How long macOS keeps log lines. |
+| [ui-and-build.md](ui-and-build.md) | The settings window, the app icon, where settings are stored, how long log lines last. |
 | [live-testing.md](live-testing.md) | What a check can do to a real window without disturbing anyone. |
 | [offscreen-rendering.md](offscreen-rendering.md) | Drawing views to an image with no window on screen. |
 | [virtual-display.md](virtual-display.md) | A display with no hardware behind it. |
