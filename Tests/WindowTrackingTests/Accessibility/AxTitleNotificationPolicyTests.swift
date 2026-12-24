@@ -24,27 +24,14 @@ final class AxTitleNotificationPolicyTests: XCTestCase {
         XCTAssertEqual(AxTitleNotificationPolicy.verdict(role: kAXWindowRole, title: nil), .ignoreNoTitle)
     }
 
-    /// a static text inside the window, its own title empty, its wid the window's
-    func testEmptyDescendantTitleIsIgnored() {
-        XCTAssertEqual(AxTitleNotificationPolicy.verdict(role: kAXStaticTextRole, title: ""),
-            .ignoreNotTheWindow)
-    }
-
-    /// a descendant carrying a perfectly good title is still not the window
-    func testDescendantWithATitleIsIgnored() {
-        XCTAssertEqual(AxTitleNotificationPolicy.verdict(role: kAXStaticTextRole, title: "Today's Specials"),
-            .ignoreNotTheWindow)
-    }
-
-    /// the same for the `AXGroup` shape Slack and Electron shells present
-    func testGroupDescendantIsIgnored() {
-        XCTAssertEqual(AxTitleNotificationPolicy.verdict(role: kAXGroupRole, title: "Threads"),
-            .ignoreNotTheWindow)
-    }
-
-    /// an element that would not say what it is proves nothing, so it is refused
-    func testUnknownRoleIsIgnored() {
-        XCTAssertEqual(AxTitleNotificationPolicy.verdict(role: nil, title: "Untitled"), .ignoreNotTheWindow)
+    /// An element inside the window sits in the window's wid, whether its own title is empty or perfectly good
+    /// (`AXGroup` is what Slack and Electron shells send). One that does not say what it is proves nothing.
+    func testAnElementThatIsNotTheWindowIsIgnored() {
+        for (role, title) in [(kAXStaticTextRole, ""), (kAXStaticTextRole, "Today's Specials"), (kAXGroupRole, "Threads"),
+                              (nil, "Untitled")] as [(String?, String)] {
+            XCTAssertEqual(AxTitleNotificationPolicy.verdict(role: role, title: title), .ignoreNotTheWindow,
+                           "\(role ?? "no role") \(title)")
+        }
     }
 
     // MARK: - C. Whether a push replaces the per-show title read

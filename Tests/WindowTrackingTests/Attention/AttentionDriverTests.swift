@@ -24,7 +24,7 @@ final class AttentionDriverTests: XCTestCase {
     // MARK: what is, and is not, attention
 
     /// The load-bearing one: an 808 is not a member of the vocabulary at all, so it declines without needing
-    /// a rule to decline with. Every WindowServer order and focus event maps to nothing.
+    /// a rule to decline with. Every WindowServer order, focus and Space event and every landing maps to nothing.
     func testPhysicalEventsAreNotAttention() {
         var driver = AttentionDriver()
         activated(&driver, pid)
@@ -32,21 +32,16 @@ final class AttentionDriverTests: XCTestCase {
         for input: ReducerInput in [.windowFocused(wid: 5, now: 1),
                                     .windowOrderedIn(wid: 5, now: 1, inSpaceTransition: false),
                                     .windowOrderedOut(wid: 5, inSpaceTransition: false),
-                                    .zOrderRead(widsTopFirst: [5])] {
+                                    .zOrderRead(widsTopFirst: [5]),
+                                    .spacesSynced(windowToSpaces: [5: [1]], queried: [5], answered: [5],
+                                                  placedByWindowServer: [], topologyChanged: true),
+                                    .discoveryLanded(wid: 5, accepted: true, newlyTracked: true, adoptedAsInactiveTab: false,
+                                                     spaceMembership: .known([1]), isOrderedIn: true, tabGroup: .unknown)] {
             let outcome = driver.decide(input, context: context())
             XCTAssertNil(outcome.wid, "\(input) moved the front")
             XCTAssertNil(outcome.readPid)
             XCTAssertEqual(driver.attention, before, "\(input) reached the model")
         }
-    }
-
-    func testSpaceAndDiscoveryInputsNameNothing() {
-        var driver = AttentionDriver()
-        let outcome = driver.decide(.spacesSynced(windowToSpaces: [:], queried: [],
-            answered: [], placedByWindowServer: [], topologyChanged: false), context: context())
-        XCTAssertNil(outcome.wid)
-        XCTAssertNil(outcome.readPid)
-        XCTAssertEqual(driver.attention, AttentionModelState())
     }
 
     // MARK: the two levels

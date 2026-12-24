@@ -3,19 +3,18 @@ import CoreGraphics
 import Testing
 
 struct DesktopDisplayTests {
-    @Test func theMainDisplaysVisibleFrameStartsBelowTheMenuBar() {
-        // A 1440 by 900 display with a 25 point menu bar and a 70 point Dock at the bottom, as AppKit gives it.
-        let visible = CGRect(x: 0, y: 70, width: 1440, height: 805)
-        #expect(DesktopDisplay.flipped(visible, mainHeight: 900) == CGRect(x: 0, y: 25, width: 1440, height: 805))
-    }
-
-    @Test func aDisplayAboveTheMainOneHasANegativeTop() {
-        let above = CGRect(x: -240, y: 900, width: 1920, height: 1080)
-        #expect(DesktopDisplay.flipped(above, mainHeight: 900) == CGRect(x: -240, y: -1080, width: 1920, height: 1080))
-    }
-
-    @Test func aDisplayBelowTheMainOneStartsAtItsHeight() {
-        let below = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
-        #expect(DesktopDisplay.flipped(below, mainHeight: 900) == CGRect(x: 0, y: 900, width: 1920, height: 1080))
+    /// Next to a main display of 1440 by 900 points, as AppKit gives each rectangle and as a window's frame has it.
+    @Test(arguments: [
+        // The main display's visible frame, under a 25 point menu bar and above a 70 point Dock.
+        (CGRect(x: 0, y: 70, width: 1440, height: 805), 25),
+        // A display above the main one.
+        (CGRect(x: -240, y: 900, width: 1920, height: 1080), -1080),
+        // A display below it.
+        (CGRect(x: 0, y: -1080, width: 1920, height: 1080), 900)
+    ] as [(CGRect, CGFloat)])
+    func aRectangleIsMeasuredFromTheTopOfTheMainDisplay(appKit: CGRect, top: CGFloat) {
+        let flipped = CGRect(x: appKit.minX, y: top, width: appKit.width, height: appKit.height)
+        #expect(DesktopDisplay.flipped(appKit, mainHeight: 900) == flipped)
+        #expect(DesktopDisplay.flipped(flipped, mainHeight: 900) == appKit)
     }
 }

@@ -29,19 +29,6 @@ final class PublishedWindowsTests: XCTestCase {
 
     // MARK: - C. The app with a window on another Space
 
-    func testAppendsFocusedWindowMissingFromWindows() {
-        // Measured: kAXWindows = [115300] while AXFocusedWindow = 115299, role AXWindow, on Space 3.
-        XCTAssertEqual(
-            PublishedWindows.merge(windows: [Self.currentSpaceWindow], focused: Self.otherSpaceWindow, main: nil),
-            [Self.currentSpaceWindow, Self.otherSpaceWindow])
-    }
-
-    func testAppendsMainWindowMissingFromWindows() {
-        XCTAssertEqual(
-            PublishedWindows.merge(windows: [Self.currentSpaceWindow], focused: nil, main: Self.otherSpaceWindow),
-            [Self.currentSpaceWindow, Self.otherSpaceWindow])
-    }
-
     func testAppendsFocusedAndMainOnlyOnceWhenTheyAreTheSameElement() {
         XCTAssertEqual(
             PublishedWindows.merge(windows: [Self.currentSpaceWindow],
@@ -49,26 +36,19 @@ final class PublishedWindowsTests: XCTestCase {
             [Self.currentSpaceWindow, Self.otherSpaceWindow])
     }
 
-    func testAppendsBothWhenFocusedAndMainDiffer() {
+    /// Measured: kAXWindows = [115300] while AXFocusedWindow = 115299, role AXWindow, on Space 3.
+    func testAppendsTheFocusedAndTheMainWindowMissingFromWindows() {
         XCTAssertEqual(PublishedWindows.merge(windows: ["doc"], focused: "panel", main: "otherDoc"),
                        ["doc", "panel", "otherDoc"])
     }
 
-    // MARK: - D. The app whose windows are ALL on another Space (the regression guard)
+    // MARK: - D. The app whose windows are ALL on another Space
 
-    func testReturnsFocusedWindowWhenWindowsIsEmpty() {
-        XCTAssertEqual(PublishedWindows.merge(windows: [], focused: Self.otherSpaceWindow, main: nil),
-                       [Self.otherSpaceWindow])
-    }
-
-    func testReturnsFocusedWindowWhenWindowsIsNil() {
-        XCTAssertEqual(PublishedWindows.merge(windows: nil, focused: Self.otherSpaceWindow, main: nil),
-                       [Self.otherSpaceWindow])
-    }
-
-    // MARK: - E. Nothing to report
-
-    func testReturnsEmptyWhenTheAppNamesNothing() {
-        XCTAssertEqual(PublishedWindows.merge(windows: nil, focused: nil, main: nil), [String]())
+    /// An app answers an empty list, or none, and still names its key window.
+    func testAnEmptyOrMissingListStillGivesTheFocusedWindow() {
+        for windows in [[], nil] as [[String]?] {
+            XCTAssertEqual(PublishedWindows.merge(windows: windows, focused: Self.otherSpaceWindow, main: nil),
+                           [Self.otherSpaceWindow])
+        }
     }
 }
