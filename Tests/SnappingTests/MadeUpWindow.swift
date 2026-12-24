@@ -20,6 +20,8 @@ final class MadeUpWindow: SnapWindow {
     var role: String? = "AXWindow"
     var subrole: String? = "AXStandardWindow"
     var canResize = true
+    var canMove = true
+    private var takenWrites = 0, failedWrites = 0
     /// What the window answers when asked for its smallest size. Most apps do not answer.
     var statedMinimum: CGSize?
     var flag: Bool? = false
@@ -43,6 +45,13 @@ final class MadeUpWindow: SnapWindow {
             default: false
             }
         }
+    }
+
+    var refusedEveryWrite: Bool { failedWrites > 0 && takenWrites == 0 }
+
+    private func note(_ wasTaken: Bool) -> Bool {
+        if wasTaken { takenWrites += 1 } else { failedWrites += 1 }
+        return wasTaken
     }
 
     private func answers(_ call: Call) -> Bool {
@@ -75,13 +84,13 @@ final class MadeUpWindow: SnapWindow {
     }
 
     func setPosition(_ position: CGPoint) -> Bool {
-        guard answers(.position(position)) else { return false }
+        guard note(answers(.position(position)) && canMove) else { return false }
         current.origin = position
         return true
     }
 
     func setSize(_ size: CGSize) -> Bool {
-        guard answers(.size(size)), canResize else { return false }
+        guard note(answers(.size(size)) && canResize) else { return false }
         guard lateSizeWrites == 0 else {
             (lateSize, lateSizeWrites) = (sizeRule(size, current.origin), lateSizeWrites - 1)
             return true

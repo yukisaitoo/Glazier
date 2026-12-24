@@ -19,6 +19,8 @@ protocol SnapWindow {
     /// True does not mean the window took the size.
     @discardableResult
     func setSize(_ size: CGSize) -> Bool
+    /// Whether it was asked to move or resize, and refused each time.
+    var refusedEveryWrite: Bool { get }
 }
 
 extension WindowAccess: SnapWindow {}

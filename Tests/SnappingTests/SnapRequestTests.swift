@@ -140,6 +140,29 @@ struct SnapRequestTests {
         #expect(history.last(of: 7, nowAt: stalling.current) == nil)
     }
 
+    /// Remembered, the next press would ask for two thirds, just as much in vain.
+    @Test func aWindowThatRefusesToMoveIsNotSnappedAndNothingIsRemembered() {
+        let window = MadeUpWindow(rect(200, 150, 700, 500))
+        (window.canMove, window.canResize) = (false, false)
+        #expect(press(.leftHalf, window) == .refused)
+        #expect(history.last(of: 7, nowAt: window.current) == nil)
+    }
+
+    /// It takes the size it is given, and that is the one it has.
+    @Test func aWindowThatTakesTheWriteAndStaysAsItIsHasNotRefused() {
+        let window = MadeUpWindow(rect(0, 0, 900, 1050))
+        window.sizeRule = { size, _ in CGSize(width: max(size.width, 900), height: size.height) }
+        #expect(press(.leftHalf, window) == .placed(rect(0, 0, 900, 1050)))
+    }
+
+    /// It cannot be resized and is at its edge already, so nothing is asked of it.
+    @Test func aWindowOfFixedSizeAtItsEdgeHasNotRefused() {
+        let window = MadeUpWindow(rect(400, 100, 800, 700))
+        window.canResize = false
+        #expect(press(.rightHalf, window, on: display(rect(0, 0, 1200, 900))) == .placed(rect(400, 100, 800, 700)))
+        #expect(window.writes.isEmpty)
+    }
+
     @Test func theEnhancedUserInterfaceFlagIsOffForTheWritesAndBackOnAfter() {
         let window = MadeUpWindow(rect(200, 150, 700, 500))
         window.flag = true
@@ -171,9 +194,9 @@ struct SnapRequestTests {
 
     @Test func onlyASnapThatCouldNotBeDoneIsAFailure() {
         let all: [SnapOutcome] = [
-            .placed(.zero), .alreadyThere, .notSnappable, .noAnswer, .missionControlIsUp, .noWindow, .fullScreen, .notTracked
+            .placed(.zero), .alreadyThere, .notSnappable, .noAnswer, .refused, .missionControlIsUp, .noWindow, .fullScreen, .notTracked
         ]
-        #expect(all.filter(\.isFailure) == [.notSnappable, .noAnswer, .noWindow, .notTracked])
+        #expect(all.filter(\.isFailure) == [.notSnappable, .noAnswer, .refused, .noWindow, .notTracked])
     }
 
     private func report(_ window: MadeUpWindow, isDrag: Bool = false) -> SnapReport {

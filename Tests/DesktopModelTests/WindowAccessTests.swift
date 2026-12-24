@@ -114,6 +114,21 @@ struct WindowAccessTests {
         #expect(busy.contact == .timedOut)
     }
 
+    @Test func onlyAWindowThatRefusedEveryWriteIsSaidToRefuse() {
+        func refuses(_ replies: [ScriptedWindow.Reply]) -> Bool {
+            let access = WindowAccess(ScriptedWindow(replies))
+            _ = access.frame()
+            access.setPosition(.zero)
+            access.setSize(.zero)
+            return access.refusedEveryWrite
+        }
+        #expect(refuses([.done, .refused, .refused]))
+        #expect(!refuses([.done, .refused, .done]) && !refuses([.done, .done, .refused]))
+        // Silence is not a refusal, and neither is a read that failed.
+        #expect(!refuses([.done, .refused, .busy]) && !refuses([.refused, .done, .done]))
+        #expect(!WindowAccess(ScriptedWindow([])).refusedEveryWrite)
+    }
+
     @Test func aRefusedCallDoesNotStopTheNext() {
         let window = ScriptedWindow([.refused])
         let access = WindowAccess(window)

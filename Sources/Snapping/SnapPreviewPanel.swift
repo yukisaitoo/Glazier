@@ -57,7 +57,9 @@ final class SnapPreviewPanel {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = .normal
-        panel.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
+        // On every Space: a window held at a side edge is carried to the next one, and the preview has to go with it.
+        // See docs/research/panels.md "A window on every Space stays on screen through a Space switch".
+        panel.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary, .canJoinAllSpaces]
         panel.ignoresMouseEvents = true
         // A panel's default is true, and this app is hardly ever the active one.
         // See docs/research/panels.md "A panel hides while its app is not active unless hidesOnDeactivate is false".

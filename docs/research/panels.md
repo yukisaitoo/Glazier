@@ -34,8 +34,9 @@ Panels the app shows without becoming the active app: the Space number box, the 
 - **Evidence:** `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:50-60`.
 - **How verified:** `VERIFIED (command)`, by hand, for the window on every Space: the owner switched fast on 2026-12-20 and the box stayed up while its number changed. The same run showed it over a full-screen app. `UNVERIFIED (read in source)` for the window on one Space: the owner used the quick slide and did not say what the old number did.
 - **Verified on:** macOS 27.2.1, 2026-12-20.
+- **Not known:** whether a panel ordered directly under another app's window is still under it after the switch. The snap preview needs that when a window dragged to a side edge is carried to the next Space.
 - **Recheck when:** the box rides along with a slide, or blinks between fast switches.
-- **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`, whose box is always on every Space).
+- **Relied on by:** `SpaceSwitching` (`SpaceNumberPanel`, whose box is always on every Space), `Snapping` (`SnapPreviewPanel`).
 
 ## A window on one Space moves to the active Space only by being ordered out and in
 

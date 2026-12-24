@@ -44,10 +44,15 @@ public final class WindowAccess: @unchecked Sendable {
     /// Whether the app failed to answer a call in time.
     public var appIsBusy: Bool { contact == .timedOut }
     private(set) var contact = TrackingEngine.Contact.notAsked
+    private var takenWrites = 0, failedWrites = 0
 
     init(_ window: any WindowCalls) {
         self.window = window
     }
+
+    /// Whether the window was asked to move or resize, and refused each time. A window that took a write and stayed
+    /// where it was did not refuse: it may be at its smallest size.
+    public var refusedEveryWrite: Bool { failedWrites > 0 && takenWrites == 0 && !appIsBusy }
 
     /// Origin at the top left of the main display. Nil when the app did not answer or has no frame for the window.
     public func frame() -> CGRect? {
@@ -85,13 +90,18 @@ public final class WindowAccess: @unchecked Sendable {
     /// False when the write did not go through.
     @discardableResult
     public func setPosition(_ position: CGPoint) -> Bool {
-        ask { window.setPosition(position) } != nil
+        noteWrite(ask { window.setPosition(position) } != nil)
     }
 
     /// False when the write did not go through. True does not mean the window took the size: read `frame`.
     @discardableResult
     public func setSize(_ size: CGSize) -> Bool {
-        ask { window.setSize(size) } != nil
+        noteWrite(ask { window.setSize(size) } != nil)
+    }
+
+    private func noteWrite(_ wasTaken: Bool) -> Bool {
+        if wasTaken { takenWrites += 1 } else { failedWrites += 1 }
+        return wasTaken
     }
 
     private func ask<Value>(_ call: () -> TrackingEngine.Answer<Value>) -> Value? {

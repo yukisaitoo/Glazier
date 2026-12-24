@@ -48,6 +48,11 @@ struct SnapRequest: Sendable {
             FrameWriter.place(window, in: target, from: before, bounds: display.visibleFrame, isFixedSize: report.isFixedSize)
         }
         guard let after else { return report }
+        // Not told by the frame alone: a window at its smallest size takes the write and stays as it is.
+        guard after != before || !window.refusedEveryWrite else {
+            report.outcome = .refused
+            return report
+        }
         history.record(layout, endingAt: after, from: before, for: windowID, tabs: tabs)
         report.outcome = .placed(after)
         return report

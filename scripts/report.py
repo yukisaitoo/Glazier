@@ -153,7 +153,7 @@ def report_snap(found):
     print(f"  took another frame than asked: {len(other)} of {len(placed)}" + (f" ({counts(o.get('app') for o in other)})" if other else ""))
     moved = [o for o in placed if "later" in o and not is_close(o["later"], o["reached"])]
     print(f"  elsewhere a moment later: {len(moved)}" + (f" ({counts(o.get('app') for o in moved)})" if moved else ""))
-    failed = [o for o in found if o["ended"] in ("noAnswer", "notSnappable", "notTracked", "noWindow")]
+    failed = [o for o in found if o["ended"] in ("noAnswer", "refused", "notSnappable", "notTracked", "noWindow")]
     if failed:
         print(f"  could not be made: {counts((o.get('app'), o['ended']) for o in failed)}")
 

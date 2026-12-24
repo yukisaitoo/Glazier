@@ -10,6 +10,8 @@ public enum SnapOutcome: Equatable, Sendable {
     case notSnappable
     /// The window's app did not answer.
     case noAnswer
+    /// The window's app answered, and refused to move or resize it.
+    case refused
     /// Mission Control, App Exposé or Show Desktop is up.
     case missionControlIsUp
     /// The user has not been in a window that can be snapped.
@@ -22,7 +24,7 @@ public enum SnapOutcome: Equatable, Sendable {
     /// Whether the user asked for something that could not be done, and should hear so.
     var isFailure: Bool {
         switch self {
-        case .notSnappable, .noAnswer, .noWindow, .notTracked: true
+        case .notSnappable, .noAnswer, .refused, .noWindow, .notTracked: true
         case .placed, .alreadyThere, .missionControlIsUp, .fullScreen: false
         }
     }
