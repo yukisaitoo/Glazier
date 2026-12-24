@@ -213,7 +213,10 @@ class WindowCaptureScreenshots {
     }
 
     private static func oneTimeCapture(_ scWindow: SCWindow, _ request: CaptureRequest, _ source: RefreshCausedBy, _ isPrioritized: Bool) {
+        // Before the throttle, which may drop this request for a newer one.
+        WindowThumbnails.owedCaptures.withLock { $0.note(scWindow.windowID, source) }
         WindowThumbnails.screenshotThrottler.throttleOrProceed(key: WindowThumbnails.screenshotThrottleKey(scWindow.windowID), queue: BackgroundWork.screenshotsQueue, priority: isPrioritized ? .high : .normal) {
+            let source = WindowThumbnails.owedCaptures.withLock { $0.take(scWindow.windowID, source) }
             guard !ActiveWindowCaptures.isTerminating, !ScreenLockEvents.isScreenLocked, request.window != nil else { return }
             let area = captureArea(request, scWindow.windowID)
             let config = SCStreamConfiguration.forWindow(area?.size ?? request.size, request.scaleFactor)

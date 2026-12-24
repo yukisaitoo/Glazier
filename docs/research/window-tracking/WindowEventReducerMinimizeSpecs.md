@@ -59,7 +59,10 @@ precisely what sets off a re-capture — the WindowServer geometry query the ord
 and asks for a fresh screenshot ~200ms in, deep inside the animation, returning a mini window in transparent
 pixels. The reducer hands the wid to the shell (`WindowThumbnails.deferCaptureUntilRestoreEnds`), which holds
 every capture of that window — the ones this event sets off and anything else asking meanwhile — and takes a
-single one once the animation is over. A window merely brought back on screen was never scaled down, so its
+single one once the animation is over. Before that one it asks the window server whether the window is minimized
+again (`RestoreHolds`). It would be on its way into the Dock then, and the picture as small. The model cannot say: it
+hears of a minimize some 500ms late. The bit is also late to clear after a restore, so a set one is looked at a second
+time a quarter of a second later. A second restore starts the hold afresh. A window merely brought back on screen was never scaled down, so its
 captures are not held.
 
 ## The group half

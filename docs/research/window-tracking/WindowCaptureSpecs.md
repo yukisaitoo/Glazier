@@ -54,6 +54,9 @@ because the screenshot API fails when their Space is inactive.
   measurement). A thumbnail-only request is checked
   again when it reaches that gate, so work queued for a switcher session that has since ended does not
   reach the OS.
+- The per-window throttle keeps the newest request, and that one may belong to a switcher that closes before it runs. A
+  request an event made is owed all the same (`OwedCaptures`): whichever request runs next for the window is taken for
+  the event's, or a focus change followed by a glance at the switcher would leave the window on its old picture.
 
 ## Summon
 

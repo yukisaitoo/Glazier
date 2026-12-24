@@ -17,9 +17,14 @@ enum WindowThumbnails {
     static let screenshotThrottler = ThrottlerWithKey(delayInMs: 200)
     static func screenshotThrottleKey(_ wid: CGWindowID) -> String { "capture-wid-\(wid)" }
 
-    /// The window left the model: drop its throttle slot, which also cancels a pending capture of it, and its
-    /// partial-frame count.
+    /// Locked: noted and taken by blocks on the concurrent screenshotsQueue.
+    static let owedCaptures = Locked(OwedCaptures())
+
+    /// The window left the model: drop its throttle slot, which also cancels a pending capture of it, and what else is
+    /// kept of it here.
     static func forgetWindow(_ wid: CGWindowID) {
+        owedCaptures.withLock { $0.forget(wid) }
+        restoreHolds.forget(wid)
         screenshotThrottler.removeEntry(withKey: screenshotThrottleKey(wid))
         partialFrameRetries[wid] = nil
     }
@@ -50,13 +55,14 @@ enum WindowThumbnails {
         return (NSScreen.main ?? NSScreen.screens.first)?.backingScaleFactor ?? 2
     }
 
-    /// Windows whose restore animation is still running. Nothing captures them until it ends.
-    private static var restoringWids = Set<CGWindowID>()
+    private static var restoreHolds = RestoreHolds()
     /// How long the OS takes to draw a window back out of the Dock. Measured on macOS 26
     /// (`WindowEventReducerMinimizeSpecs.md`): the WindowServer's minimized tag clears ~644ms after the order-in
     /// that starts the animation. Rounded up, since capturing a beat late costs nothing and capturing a beat
     /// early costs the frame.
     private static let restoreAnimationDuration = 0.7
+    /// Seconds to the second look, at a window the first one found minimized.
+    private static let secondLookDelay = 0.25
 
     /// Hold this window's captures until its restore animation is over, then take one.
     /// A window being un-minimized is drawn scaled down for the whole animation, so a capture taken inside it
@@ -66,12 +72,28 @@ enum WindowThumbnails {
     /// covers the captures the un-minimize itself sets off AND anything else asking meanwhile (a show, a
     /// neighbouring event); the one capture below stands in for all of them.
     static func deferCaptureUntilRestoreEnds(_ window: Window) {
-        guard let wid = window.cgWindowId, !restoringWids.contains(wid) else { return }
-        restoringWids.insert(wid)
-        DispatchQueue.main.asyncAfter(deadline: .now() + restoreAnimationDuration) { [weak window] in
-            restoringWids.remove(wid)
-            guard let window else { return }
-            refreshAsync([window], .refreshUiAfterExternalEvent)
+        guard let wid = window.cgWindowId else { return }
+        captureIfRestored(window, wid, restoreHolds.begin(wid), after: restoreAnimationDuration, isLastLook: false)
+    }
+
+    /// The window server is asked, and not the model: a window put back into the Dock is minimized there within 35ms,
+    /// and the model hears of it when the animation is over.
+    private static func captureIfRestored(_ window: Window, _ wid: CGWindowID, _ hold: Int, after delay: TimeInterval,
+                                          isLastLook: Bool) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak window] in
+            guard restoreHolds.isCurrent(hold, wid) else { return }
+            CgsCallScheduler.run {
+                let isMinimized = WindowServerQuery.query([wid]).first.map(WsWindowState.isMinimized) ?? false
+                DispatchQueue.main.async {
+                    let outcome = restoreHolds.looked(hold, wid, isMinimized: isMinimized, isLastLook: isLastLook)
+                    guard let window else { return }
+                    switch outcome {
+                    case .capture: refreshAsync([window], .refreshUiAfterExternalEvent)
+                    case .lookAgain: captureIfRestored(window, wid, hold, after: secondLookDelay, isLastLook: true)
+                    case .letGo, nil: break
+                    }
+                }
+            }
         }
     }
 
@@ -149,7 +171,7 @@ enum WindowThumbnails {
             if !window.isWindowlessApp, let cgWindowId = window.cgWindowId, cgWindowId != CGWindowID(bitPattern: -1),
                // mid-restore-animation the OS draws the window scaled down; `deferCaptureUntilRestoreEnds`
                // takes the one capture that matters once it is over
-               !restoringWids.contains(cgWindowId) {
+               !restoreHolds.holds(cgWindowId) {
                 eligibleWindows.append(window)
             }
         }
