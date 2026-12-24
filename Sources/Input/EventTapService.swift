@@ -110,8 +110,6 @@ public final class EventTapService {
     public func removeAll() {
         taps.forEach(remove)
     }
-
-    public var count: Int { taps.count }
 }
 
 /// What the C callback needs: the handler, and the tap's own port so it can switch the tap back on.
