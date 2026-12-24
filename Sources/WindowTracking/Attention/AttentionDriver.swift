@@ -77,16 +77,6 @@ struct AttentionDriver {
         return Outcome(wid: result.wid, observedWid: wid, readPid: nil)
     }
 
-    /// The model's current context with its window resolved through the current tab mapping: the stored
-    /// target is the tile that stood for the named window when it was named, and a regroup since may have
-    /// handed that role to another tab.
-    func currentUserContext(_ context: Context) -> CurrentUserContext {
-        let stored = attention.currentUserContext
-        guard case let .window(target) = stored, let named = attention.visibleFrontFact?.observed.wid,
-              let representative = context.representativeOf(named) else { return stored }
-        return .window(WindowIdentity(process: target.process, wid: representative))
-    }
-
     /// Stamp an AX answer at ingress. Settling may delay when it is reduced, but never redates it. It
     /// supersedes whatever this process had pending.
     mutating func offerSemantic(pid: pid_t, wid: CGWindowID, context: Context) -> SemanticAttentionOffer {

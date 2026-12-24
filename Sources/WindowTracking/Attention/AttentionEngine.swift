@@ -19,8 +19,6 @@ class AttentionEngine {
     /// or waiters stamped with it would be dropped as if the process had relaunched.
     private static var lazilyAssigned = Set<pid_t>()
 
-    static var currentUserContext: CurrentUserContext { driver.currentUserContext(context()) }
-
     struct DispatchOutcome {
         var attention: (wid: CGWindowID, observed: CGWindowID)? = nil
         var readPid: pid_t? = nil

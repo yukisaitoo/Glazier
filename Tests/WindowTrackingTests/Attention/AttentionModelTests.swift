@@ -40,7 +40,6 @@ final class AttentionModelTests: XCTestCase {
         var state = state()
         XCTAssertEqual(AttentionModel.reduce(&state, .frontProcessChanged(p1)), .readFocusedWindow(p1))
         XCTAssertNil(state.visibleFront)
-        XCTAssertEqual(state.currentUserContext, .application(p1))
     }
 
     /// An activation that already has an answer asks for nothing.
@@ -67,7 +66,6 @@ final class AttentionModelTests: XCTestCase {
         _ = AttentionModel.reduce(&state, .frontProcessChanged(p1))
         XCTAssertEqual(name(&state, .click, wid(p2, 7), 2), .front(wid(p2, 7)))
         XCTAssertEqual(state.frontProcess, p2)
-        XCTAssertEqual(state.currentUserContext, .window(wid(p2, 7)))
     }
 
     /// The app talks about itself only. A late answer from the app the user left cannot take the front.
@@ -121,7 +119,6 @@ final class AttentionModelTests: XCTestCase {
         _ = AttentionModel.reduce(&state, .frontProcessChanged(p2))
         XCTAssertNil(state.visibleFront)
         XCTAssertEqual(state.focusedWindow[p1]?.target, wid(p1, 1))
-        XCTAssertEqual(state.currentUserContext, .application(p2))
     }
 
     /// A window enters as the one that stands for it in the switcher.
@@ -171,7 +168,6 @@ final class AttentionModelTests: XCTestCase {
         XCTAssertNil(state.frontProcess)
         XCTAssertNil(state.visibleFront)
         XCTAssertEqual(state.focusedWindow[p2]?.target, wid(p2, 7))
-        XCTAssertEqual(state.currentUserContext, .unknown)
     }
 
     /// An app raising all its windows emits one true answer per window and ends on the window it

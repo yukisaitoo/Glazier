@@ -118,25 +118,6 @@ struct AttentionModelState: Equatable {
     var visibleFront: WindowIdentity? { visibleFrontFact?.target }
 
     var visibleFrontFact: FocusedWindowFact? { frontProcess.flatMap { focusedWindow[$0] } }
-
-    var currentUserContext: CurrentUserContext {
-        guard let frontProcess else { return .unknown }
-        guard let visibleFront else { return .application(frontProcess) }
-        return .window(visibleFront)
-    }
-}
-
-/// The strongest current statement the attention model can make for downstream UX. App-only is distinct
-/// from unknown, and neither is treated as evidence that the user is looking at no window.
-enum CurrentUserContext: Equatable {
-    case unknown
-    case application(ProcessGeneration)
-    case window(WindowIdentity)
-
-    var wid: UInt32? {
-        guard case .window(let window) = self else { return nil }
-        return window.wid
-    }
 }
 
 /// One app's answer about one of its own windows, with the sequence that answer arrived (or, for the bounded

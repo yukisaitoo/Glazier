@@ -198,15 +198,6 @@ final class AttentionDriverTests: XCTestCase {
         XCTAssertEqual(driver.decide(named, context: context()).wid, 1)
     }
 
-    /// The fact names the window the app named; the tile standing for it is looked up when the context is read,
-    /// so a regroup since then is followed.
-    func testTheCurrentContextFollowsARegroupSinceTheAnswer() {
-        var driver = AttentionDriver()
-        activated(&driver, pid)
-        _ = driver.decide(.axFocusedWindowRead(pid: pid, wid: 5, viaActivationRead: false), context: context())
-        XCTAssertEqual(driver.currentUserContext(context(representatives: [5: 7])).wid, 7)
-    }
-
     /// AltTab's own switch names nothing. When the focus did not take, no activation follows, and the
     /// read AltTab makes of the target app afterwards is a fact about that app, so the front stays where the
     /// OS left it.
