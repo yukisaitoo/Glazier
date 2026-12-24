@@ -185,7 +185,7 @@ final class WindowEventReducerPhantomTests: XCTestCase {
         XCTAssertTrue(dropsPlaceholder(effects))
     }
 
-    // MARK: - E. An app whose last window turns phantom gets its placeholder in the SAME pass
+    // MARK: - D. An app whose last window turns phantom gets its placeholder in the SAME pass
 
     /// The other half of the placeholder's lifecycle: the app is now windowless, so its placeholder comes with this
     /// verdict. The shell's per-app sweep runs BEFORE the verdicts are applied and judges the previous latch, so left
@@ -214,7 +214,7 @@ final class WindowEventReducerPhantomTests: XCTestCase {
         XCTAssertFalse(effects.contains(.addWindowlessPlaceholder(pid: Self.slackPid)))
     }
 
-    // MARK: - A window read on screen and fully transparent is read again
+    // MARK: - E. A window read on screen and fully transparent is read again
 
     private func snapshot(alpha: Float, isVisible: Bool = true) -> ReducerInput {
         .windowServerStateRead([WsWindowSnapshot(wid: Self.slackWid, position: CGPoint(x: 0, y: 40),
