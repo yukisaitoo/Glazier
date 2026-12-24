@@ -40,7 +40,7 @@ def headings(path):
 
 def find_doc(name, source):
     """A doc is named by its path in the repo, in docs, or beside the file that names it."""
-    for folder in (ROOT, ROOT / "docs", ROOT / "docs/research", ROOT / "docs/research/window-tracking", source.parent):
+    for folder in (ROOT, ROOT / "docs", ROOT / "docs/research", ROOT / "docs/research/window-tracking", ROOT / "docs/window-tracking", source.parent):
         if (folder / name).is_file():
             return folder / name
     return None

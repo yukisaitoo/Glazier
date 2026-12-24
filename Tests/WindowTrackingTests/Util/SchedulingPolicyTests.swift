@@ -1,8 +1,8 @@
 import XCTest
 @testable import WindowTracking
 
-/// Pins the pure decision types in `SchedulingPolicy.swift`, with no clocks or queues. Their owners are listed
-/// in `SchedulingPolicySpecs.md`.
+/// Pins the pure decision types in `SchedulingPolicy.swift`, with no clocks or queues. How they fit
+/// together is in docs/window-tracking/calls.md.
 final class SchedulingPolicyTests: XCTestCase {
 
     // MARK: - A. ThrottleDecision

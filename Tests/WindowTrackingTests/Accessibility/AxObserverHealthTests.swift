@@ -297,8 +297,8 @@ final class AxObserverHealthTests: XCTestCase {
         XCTAssertEqual(state.entry(for: replacement), AxProcessObserverHealth(process: replacement))
     }
 
-    /// The set every app gets subscribed to is closed (`AxObserverHealthSpecs.md`, Capabilities), so a new
-    /// capability fails here, which is the point.
+    /// The set every app gets subscribed to is closed (docs/window-tracking/calls.md "Listening to an
+    /// app"), so a new capability fails here, which is the point.
     func testCapabilitySurfaceHasOnlyNarrowCoreNotifications() {
         let core = Set(AxNotificationCapability.allCases)
         XCTAssertEqual(core, [.focusedWindowChanged, .mainWindowChanged, .titleChanged,
