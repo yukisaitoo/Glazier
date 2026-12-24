@@ -1545,7 +1545,10 @@ enum WindowEventReducer {
                 state.windows[i].isMinimized = snap.isMinimized
                 changed = true
                 if snap.isMinimized {
-                    focusRepairs += refrontAfterFocusedWindowBecomesUnavailable(&state, wid: snap.wid)
+                    let repair = refrontAfterFocusedWindowBecomesUnavailable(&state, wid: snap.wid)
+                    // The order has left this window and the app has said nothing. Restored, it is named again, and
+                    // that has to count as a move.
+                    if !repair.isEmpty { focusRepairs += repair + [.invalidateAttention(snap.wid)] }
                 }
             }
             if changed {

@@ -166,6 +166,38 @@ final class AttentionDriverTests: XCTestCase {
         XCTAssertEqual(driver.attention.visibleFront?.wid, 2)
     }
 
+    /// A read of the focused window had to wait for its window's discovery, and the app spoke meanwhile.
+    func testAReadThatWaitedForDiscoveryLosesToTheAnswerTheAppGaveAfterIt() {
+        var driver = AttentionDriver()
+        activated(&driver, pid)
+        let read = driver.stampSemantic(pid: pid, wid: 1, context: context())
+        let offer = driver.offerSemantic(pid: pid, wid: 2, context: context())
+        XCTAssertTrue(driver.takeSettled(offer))
+        XCTAssertEqual(driver.decideSemantic(offer, context: context()).wid, 2)
+        XCTAssertNil(driver.decideSemantic(read, context: context()).wid)
+        XCTAssertEqual(driver.attention.visibleFront?.wid, 2)
+    }
+
+    func testStampingAReadLeavesTheAnswerThatIsStillSettling() {
+        var driver = AttentionDriver()
+        activated(&driver, pid)
+        let offer = driver.offerSemantic(pid: pid, wid: 2, context: context())
+        _ = driver.stampSemantic(pid: pid, wid: 1, context: context())
+        XCTAssertTrue(driver.takeSettled(offer))
+    }
+
+    /// A window that was dropped and tracked again, or minimized and restored, stands last or second in the order.
+    /// Its app names it as before, and that has to put it in front.
+    func testNamingAWindowAgainAfterItWasInvalidatedMovesTheFront() {
+        var driver = AttentionDriver()
+        activated(&driver, pid)
+        let named = ReducerInput.axFocusedWindowRead(pid: pid, wid: 1, viaActivationRead: false)
+        XCTAssertEqual(driver.decide(named, context: context()).wid, 1)
+        XCTAssertNil(driver.decide(named, context: context()).wid)
+        driver.windowInvalidated(1)
+        XCTAssertEqual(driver.decide(named, context: context()).wid, 1)
+    }
+
     /// The fact names the window the app named; the tile standing for it is looked up when the context is read,
     /// so a regroup since then is followed.
     func testTheCurrentContextFollowsARegroupSinceTheAnswer() {

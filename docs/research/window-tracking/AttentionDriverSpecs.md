@@ -60,7 +60,11 @@ model's by what it says about the user. Four groups:
 - A failed read releases the in-flight read, so the next factless activation of that app asks for a new
   bounded read. Once the app supplies a fact, its activations reuse it without IPC.
 - Lifecycle invalidation clears a dead cached target, so the next activation reads rather than resurrecting
-  an unknown wid.
+  an unknown wid. Every window that leaves the model is invalidated, and so is a minimized one whose place at the
+  front the reducer gave to another window of its app: when the app names it again, that has to move the front.
+  An activation while it is still minimized then reads, rather than fronting a window that is in the Dock.
+- A read whose window is not tracked yet waits for its discovery under the sequence it arrived with, so an answer
+  the app gives meanwhile is the newer one.
 - The app observer's trusted pid is not re-inferred from a wid that may be untracked or recycled.
 
 ### Settling an app's answers

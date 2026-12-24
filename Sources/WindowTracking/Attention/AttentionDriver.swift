@@ -92,10 +92,22 @@ struct AttentionDriver {
     /// Stamp an AX answer at ingress. Settling may delay when it is reduced, but never redates it. It
     /// supersedes whatever this process had pending.
     mutating func offerSemantic(pid: pid_t, wid: CGWindowID, context: Context) -> SemanticAttentionOffer {
-        syncFrontmost(context)
-        let offer = SemanticAttentionOffer(process: register(pid, context), wid: wid, sequence: nextAttention())
+        let offer = stampSemantic(pid: pid, wid: wid, context: context)
         pendingSemantic[pid] = offer
         return offer
+    }
+
+    /// The same stamp for an answer that is not settled, a read of the focused window, which may have to wait for its
+    /// window's discovery. It leaves the process's pending answer alone.
+    mutating func stampSemantic(pid: pid_t, wid: CGWindowID, context: Context) -> SemanticAttentionOffer {
+        syncFrontmost(context)
+        return SemanticAttentionOffer(process: register(pid, context), wid: wid, sequence: nextAttention())
+    }
+
+    /// The window left the model, or can no longer be the one its app has focused. The next answer naming it is news
+    /// again: a fact that stayed would make that answer a repeat, which moves nothing.
+    mutating func windowInvalidated(_ wid: CGWindowID) {
+        _ = AttentionModel.reduce(&attention, .windowInvalidated(wid))
     }
 
     /// An offer's settle timer fired. True only if it is still its process's latest answer: a timer armed by

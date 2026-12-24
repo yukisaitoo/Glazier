@@ -24,6 +24,8 @@ enum ReducerEffect: Equatable {
     case discoverInactiveTabs(pid: pid_t, untrackedTitles: [String], requesterWid: CGWindowID, windowIdTabCount: Int?)
     /// set `application.focusedWindow` and re-check shortcut disabling — the pair every focus-bump site fires
     case applyFocus(CGWindowID)
+    /// Forget that the app named this window as its focused one (`AttentionDriver.windowInvalidated`)
+    case invalidateAttention(CGWindowID)
     /// `TrackingHooks.windowsChanged(wids)`: capture `wids`, then repaint whatever is open.
     /// `onlyWhileSwitcherOpen` skips the capture unless a UI that shows pictures is open; without it the
     /// capture runs with everything closed as well. The shell passes every change on: see

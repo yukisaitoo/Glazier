@@ -57,7 +57,8 @@ already-frontmost app emits nothing at all.
 - With no sibling left in the frontmost app, the repair promotes nothing and never reaches into another app.
 - Minimized windows, inactive tabs and phantom windows are not successors: the user cannot see them.
 - Minimizing slot 0 is the same structural vacancy as removing it; a background app's minimize does not
-  trigger the repair.
+  trigger the repair. The repair also makes attention forget that the app named the minimized window
+  (`invalidateAttention`), or the app naming it again after a restore would count as a repeat and move nothing.
 
 ## Windowless app continuity
 

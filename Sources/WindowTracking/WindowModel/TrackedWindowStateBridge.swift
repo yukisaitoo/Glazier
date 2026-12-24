@@ -185,6 +185,8 @@ class TrackedWindowStateBridge {
                     w.application.focusedWindow = w
                     TrackingHooks.focusedWindowChanged()
                 }
+            case .invalidateAttention(let wid):
+                AttentionEngine.windowInvalidated(wid)
             // The hook is told of every change. `onlyWhileSwitcherOpen` is about the pictures alone: with no UI
             // up that shows them, such a change names no window to capture again.
             case .refreshUi(let wids, let onlyWhileSwitcherOpen):

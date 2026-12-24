@@ -328,6 +328,7 @@ class Windows {
                 AxObserverRegistry.noteTrackedElement(pid: w.application.pid, wid: wid, element: nil)
                 byWindowId.removeValue(forKey: wid)
                 TrackedWindowStateBridge.carried.dropRemovedWindow(wid)
+                AttentionEngine.windowInvalidated(wid)
                 windowsHeldVisibleForTab.remove(wid)
                 // deliberately no `WindowServerEvents.unsubscribe`: leaving the model doesn't mean the wid is
                 // gone from the WindowServer, and a wid that comes back only announces itself through the

@@ -155,7 +155,7 @@ final class TestReducerRunner {
         case .scheduleHoldReleaseCheck, .scheduleDragOutCheck, .scheduleStandaloneTabCheck:
             pendingTimers.append(effect)
         case .discoverWindow, .probeWindowLiveness, .readTitleAndTabs, .queryWindowServerState, .queryWindowServerStateLater,
-             .discoverInactiveTabs, .reconcileAxElementEnd,
+             .discoverInactiveTabs, .reconcileAxElementEnd, .invalidateAttention,
              .refreshSpacesTopology, .refreshSpacesTopologyAndSync:
             requests.append(effect)
         case .log(let line):

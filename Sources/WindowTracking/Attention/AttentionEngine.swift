@@ -39,10 +39,14 @@ class AttentionEngine {
     static func dispatched(_ input: ReducerInput) -> DispatchOutcome {
         if case let .axFocusedWindowRead(pid, wid, viaActivationRead) = input,
            Windows.byWindowId[WindowSurfaceInventory.representativeWid(wid)] == nil {
+            guard viaActivationRead else {
+                let offer = driver.stampSemantic(pid: pid, wid: wid, context: context())
+                withRepresentedWindow(wid, pid: pid, success: { applySemanticFocus(offer) })
+                return DispatchOutcome()
+            }
+            // Its answer is already stamped, with the sequence the read was issued at.
             withRepresentedWindow(wid, pid: pid, success: { TrackedWindowStateBridge.dispatch(input) }) {
-                if viaActivationRead {
-                    TrackedWindowStateBridge.dispatch(.axFocusedWindowReadFailed(pid: pid))
-                }
+                TrackedWindowStateBridge.dispatch(.axFocusedWindowReadFailed(pid: pid))
             }
             return DispatchOutcome()
         }
@@ -58,6 +62,11 @@ class AttentionEngine {
         Windows.promoteAttentionEvidence(observed ?? wid)
         TrackedWindowStateBridge.dispatch(.attentionCommitted(wid: wid, observed: observed ?? wid,
             at: ProcessInfo.processInfo.systemUptime))
+    }
+
+    /// See `AttentionDriver.windowInvalidated`.
+    static func windowInvalidated(_ wid: CGWindowID) {
+        driver.windowInvalidated(wid)
     }
 
     // MARK: process identity

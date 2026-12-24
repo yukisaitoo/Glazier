@@ -120,6 +120,23 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         XCTAssertEqual(order(runner.state, Self.restoredWid), 0)
     }
 
+    /// The front goes to the app's other window, though the app never said it has focus there. Were its last word kept,
+    /// naming the restored window again would be a repeat, and the order would stay on the other one.
+    func testMinimizingTheFrontWindowForgetsThatTheAppNamedIt() {
+        let runner = TestReducerRunner(initial: desktop())
+        runner.run([.input(.windowOrderedOut(wid: Self.restoredWid, inSpaceTransition: false)),
+                    .input(.windowServerStateRead([snapshot(Self.restoredWid, isMinimized: true)]))])
+        XCTAssertEqual(order(runner.state, Self.siblingWid), 0)
+        XCTAssertTrue(runner.requests.contains(.invalidateAttention(Self.restoredWid)))
+    }
+
+    func testMinimizingAWindowThatIsNotInFrontForgetsNothing() {
+        let runner = TestReducerRunner(initial: desktop(frontmost: Self.finderPid))
+        runner.run([.input(.windowOrderedOut(wid: Self.restoredWid, inSpaceTransition: false)),
+                    .input(.windowServerStateRead([snapshot(Self.restoredWid, isMinimized: true)]))])
+        XCTAssertFalse(runner.requests.contains(.invalidateAttention(Self.restoredWid)))
+    }
+
     // MARK: - C. Repainting a switcher that is already open
 
     /// Minimize a window with the panel's "m" shortcut (the panel stays open) and un-minimize it: the tile
