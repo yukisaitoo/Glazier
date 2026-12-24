@@ -55,6 +55,7 @@ Evidence lines name files in the three source apps. Paths are relative to each a
 | [swiftui.md](swiftui.md) | SwiftUI views that had to be worked around. |
 | [app-icon.md](app-icon.md) | The layered icon format, rendering and compiling it from the command line, and the margin in any app's icon. |
 | [preferences.md](preferences.md) | Where settings are stored, and what a test must do to leave none behind. |
+| [logging.md](logging.md) | How long macOS keeps the app's log lines, by level. |
 | [main-thread.md](main-thread.md) | What blocks the main thread and why it matters to event taps. |
 | [offscreen-rendering.md](offscreen-rendering.md) | Drawing views to an image with no window on screen. |
 | [panels.md](panels.md) | Panels the app shows without becoming the active app: the Space number box, the switcher, the Dock previews and the snap preview. |

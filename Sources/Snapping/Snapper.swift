@@ -5,6 +5,9 @@ import DesktopModel
 /// last snap was.
 @MainActor
 public final class Snapper {
+    /// Called after every snap, and after every one asked for that could not be made.
+    public var onSnapped: (SnapReport) -> Void = { _ in }
+
     private let history = SnapHistory()
 
     public init() {}
@@ -12,34 +15,54 @@ public final class Snapper {
     /// What a layout's shortcut does: snaps the window the user was in last. A window in full screen is left
     /// alone. The system's alert sound says that there is no window to snap or that it could not be snapped.
     public func press(_ layout: SnapLayout, cyclesSizes: Bool) {
-        guard let window = Desktop.lastFocusedWindow() else { return NSSound.beep() }
-        guard !window.isFullscreen else { return }
-        let isTracked = snap(window, to: layout, cyclesSizes: cyclesSizes) { outcome in
-            if outcome.isFailure { NSSound.beep() }
+        let beepOnFailure: @MainActor @Sendable (SnapReport) -> Void = { if $0.outcome.isFailure { NSSound.beep() } }
+        guard let window = Desktop.lastFocusedWindow() else {
+            let report = SnapReport(layout: layout, isDrag: false, outcome: .noWindow)
+            onSnapped(report)
+            return beepOnFailure(report)
         }
-        if !isTracked { NSSound.beep() }
+        snap(window, to: layout, cyclesSizes: cyclesSizes, then: beepOnFailure)
     }
 
-    /// Snaps a tracked window to `layout`, off the main thread, on `display` or else on the display the window is
-    /// on. A layout the window is already in at its last size goes on to the next size when `cyclesSizes` is on.
-    /// `report` is not called for a request that a newer one for the same window replaced before it began.
-    /// False, with nothing done, when the window is full screen or not tracked.
-    @discardableResult
+    /// Snaps a tracked window to `layout`, off the main thread, on the display the window is on. A layout the window is
+    /// already in at its last size goes on to the next size when `cyclesSizes` is on. `report` is not called for a
+    /// request that a newer one for the same window replaced before it began.
     public func snap(
-        _ window: DesktopWindow, to layout: SnapLayout, on display: DesktopDisplay? = nil, cyclesSizes: Bool,
-        then report: @escaping @MainActor @Sendable (SnapOutcome) -> Void
-    ) -> Bool {
-        guard !window.isFullscreen else { return false }
+        _ window: DesktopWindow, to layout: SnapLayout, cyclesSizes: Bool, then report: @escaping @MainActor @Sendable (SnapReport) -> Void
+    ) {
+        run(SnapRequest(
+            windowID: window.id, layout: layout, displays: Desktop.displays, cyclesSizes: cyclesSizes,
+            bundleIdentifier: window.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn), on: window, then: report)
+    }
+
+    /// Snaps a window that was dragged to an edge of `display` and let go there. The layout has its own size, never the
+    /// next of the cycle.
+    func snap(_ window: DesktopWindow, draggedTo layout: SnapLayout, on display: DesktopDisplay) {
+        run(SnapRequest(
+            windowID: window.id, layout: layout, display: display, displays: Desktop.displays, cyclesSizes: false,
+            bundleIdentifier: window.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn, isDrag: true), on: window)
+    }
+
+    private func run(
+        _ request: SnapRequest, on window: DesktopWindow, then report: @escaping @MainActor @Sendable (SnapReport) -> Void = { _ in }
+    ) {
+        let start = ProcessInfo.processInfo.systemUptime
+        let end: @MainActor @Sendable (SnapReport) -> Void = { [weak self] ended in
+            var ended = ended
+            ended.seconds = ProcessInfo.processInfo.systemUptime - start
+            self?.onSnapped(ended)
+            report(ended)
+        }
+        guard !window.isFullscreen else { return end(request.report(.fullScreen)) }
         history.keep(only: Set(Desktop.windows.map(\.id)))
-        let request = SnapRequest(
-            windowID: window.id, layout: layout, display: display, displays: Desktop.displays, cyclesSizes: cyclesSizes,
-            bundleIdentifier: window.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn)
-        return Desktop.act(on: window.id) { [history] access in
+        let isTracked = Desktop.act(on: window.id) { [history] access in
             // The app in front stays in front while Mission Control is up, so a snap would move a window that is
             // not where it looks to be.
-            let outcome = MissionControl.gesture() == .none ? request.run(on: access, history: history) : .missionControlIsUp
-            Task { @MainActor in report(outcome) }
+            let ended = MissionControl.gesture() == .none
+                ? request.run(on: access, history: history) : request.report(.missionControlIsUp)
+            Task { @MainActor in end(ended) }
         }
+        if !isTracked { end(request.report(.notTracked)) }
     }
 
     /// A drag has begun to move a window: one that was where a snap had left it gets back the size it had before.

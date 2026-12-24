@@ -31,6 +31,13 @@ public struct SwitcherKeyPolicy: Equatable, Sendable {
         case triggerReleased
         case commandChanged(isDown: Bool)
         case key(code: UInt32, modifiers: Shortcut.Modifiers = [], isRepeat: Bool = false)
+
+        /// The event for the log, without which key it was: a letter typed just after the switcher was meant to close
+        /// belongs to the app the user is writing in.
+        var logName: String {
+            if case .key = self { return "key" }
+            return String(describing: self)
+        }
     }
 
     public enum Effect: Equatable, Sendable {

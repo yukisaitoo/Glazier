@@ -20,7 +20,7 @@ private final class PressedWindow {
         let request = SnapRequest(
             windowID: 7, layout: layout, displays: [display], cyclesSizes: cyclesSizes, bundleIdentifier: nil,
             assistiveTechnologyIsOn: false)
-        return request.run(on: window, history: history)
+        return request.run(on: window, history: history).outcome
     }
 
     /// The window's frame after each of `presses` presses.

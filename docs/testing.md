@@ -12,6 +12,7 @@ The lever is design, not tooling. Decisions live in pure code that takes plain v
 | `swift test --disable-sandbox` | Tests only. | seconds |
 | `swift test --disable-sandbox --filter <Name>` | One test or suite. | seconds |
 | `scripts/build.sh` | Build, bundle and sign the app at `build/Glazier.app`. With `--test`, the test copy at `build/test/Glazier.app`: the same app, same bundle ID, with the probes and the preview compiled in. It only runs with `--probe` or `--preview`. The scripts below build it themselves. | under a minute |
+| `scripts/report.py [--since 24h] [--lines]` | Reads what the installed app wrote about everyday use: one line for each snap and each opening of the switcher, with times and how it ended, then warnings, errors and crashes. It builds, starts and shows nothing, and keeps the lines in `build/field` for 30 days or 20 MB. Lines of the test copy are left out. | seconds |
 | `scripts/render.sh <dir>` | Write the offscreen UI renders as PNGs into a folder, for visual review. With `GLAZIER_RENDER_CONTRAST=1`, the settings pages and onboarding are drawn with increased contrast. | seconds |
 | `scripts/gallery.sh` | T3. Draw every preview scenario offscreen, light and dark, and write `build/gallery/index.html`. Shows no windows. With `--captures`, also T4: the test copy of the app shows the real settings window behind every other window and captures each page in both appearances. | under a minute. With `--captures`, the window is up for about 20 seconds |
 | `open -n "build/test/Glazier.app" --args --preview` | T5, by the owner. The test copy of the app shows the app's real windows and menu on made-up data, with a picker that puts them into each scenario. It starts no hotkeys, taps or permission tracking and saves nothing. It brings windows forward, so the owner starts it. Close the picker to quit. | until quit |
@@ -39,6 +40,14 @@ Window tracking logs under the category `windows`. Its debug lines, which are ne
 The app and its test copy log under the one bundle ID. To read the last few minutes: `/usr/bin/log show --last 5m --info --predicate 'subsystem == "com.yukisaitoo.Glazier"' --style compact`. Give the full path, because `log` is also a zsh builtin.
 
 `--disable-sandbox` is there because SwiftPM's own sandbox cannot nest inside an already sandboxed shell.
+
+## The record of everyday use
+
+The installed app writes one line to the log for each thing the user did, half a second after it ended: what was asked, what came of it, how long it took (`AppShell`, `Outcomes/`). Read it with `scripts/report.py` before anything else. It answers from hundreds of real presses, drags and picks what a probe answers from a few staged ones, and it disturbs nobody.
+
+A line holds app bundle IDs, window numbers, frames and times. It never holds a window title or which key was typed. A press that a newer one for the same window replaced before it began writes no line.
+
+A probe is for what the record cannot show: a window that resists in a certain way, a new version of macOS, a feature that is not in the installed app yet.
 
 ## Tiers
 

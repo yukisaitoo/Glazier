@@ -2,8 +2,9 @@ import Foundation
 import os
 
 /// The fork's logging calls on top of the system log, so that its call sites read as they do there.
-/// A line is built only when the system log collects its level. Debug and info lines are kept in memory and
-/// seen by `log stream` and by `log show --info --debug` soon after. Warnings and errors are written to disk.
+/// A line is built only when the system log collects its level. It collects debug lines only while something listens,
+/// as `log stream --level debug` does, and keeps info lines in memory for minutes. Warnings and errors are written to
+/// disk. See docs/research/logging.md.
 /// Lines are public in the log, window titles included: they are how a fault in a release build is read back.
 enum Logger {
     private static let osLog = OSLog(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "windows")

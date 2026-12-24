@@ -17,7 +17,7 @@ struct SnapRequestTests {
         let request = SnapRequest(
             windowID: 7, layout: layout, displays: [display ?? self.display(rect(0, 0, 1680, 1050))], cyclesSizes: true,
             bundleIdentifier: app, assistiveTechnologyIsOn: assistive)
-        return request.run(on: window, history: history)
+        return request.run(on: window, history: history).outcome
     }
 
     @Test func anOrdinarySnapIsSixRoundTripsAndTwoWrites() {
@@ -43,7 +43,7 @@ struct SnapRequestTests {
         let request = SnapRequest(
             windowID: 7, layout: .leftHalf, displays: [main, second], cyclesSizes: true, bundleIdentifier: nil,
             assistiveTechnologyIsOn: false)
-        #expect(request.run(on: window, history: history) == .placed(rect(1680, 25, 960, 1055)))
+        #expect(request.run(on: window, history: history).outcome == .placed(rect(1680, 25, 960, 1055)))
     }
 
     @Test func aWindowDraggedToAnotherDisplaysEdgeIsSnappedOnThatDisplay() {
@@ -53,7 +53,7 @@ struct SnapRequestTests {
         let request = SnapRequest(
             windowID: 7, layout: .leftHalf, display: second, displays: [main, second], cyclesSizes: false, bundleIdentifier: nil,
             assistiveTechnologyIsOn: false)
-        #expect(request.run(on: window, history: history) == .placed(rect(1680, 0, 960, 1080)))
+        #expect(request.run(on: window, history: history).outcome == .placed(rect(1680, 0, 960, 1080)))
     }
 
     @Test func aSnapRemembersTheSizeTheWindowHadBefore() {
@@ -127,7 +127,7 @@ struct SnapRequestTests {
         let window = MadeUpWindow(rect(100, 100, 500, 400))
         let request = SnapRequest(
             windowID: 7, layout: .fill, displays: [], cyclesSizes: true, bundleIdentifier: nil, assistiveTechnologyIsOn: false)
-        #expect(request.run(on: window, history: history) == .notSnappable)
+        #expect(request.run(on: window, history: history).outcome == .notSnappable)
     }
 
     @Test func anAppThatDoesNotAnswerIsNotSnappedAndNothingIsRemembered() {
@@ -170,7 +170,35 @@ struct SnapRequestTests {
     }
 
     @Test func onlyASnapThatCouldNotBeDoneIsAFailure() {
-        #expect(SnapOutcome.notSnappable.isFailure && SnapOutcome.noAnswer.isFailure)
-        #expect(!SnapOutcome.placed(.zero).isFailure && !SnapOutcome.alreadyThere.isFailure && !SnapOutcome.missionControlIsUp.isFailure)
+        let all: [SnapOutcome] = [
+            .placed(.zero), .alreadyThere, .notSnappable, .noAnswer, .missionControlIsUp, .noWindow, .fullScreen, .notTracked
+        ]
+        #expect(all.filter(\.isFailure) == [.notSnappable, .noAnswer, .noWindow, .notTracked])
+    }
+
+    private func report(_ window: MadeUpWindow, isDrag: Bool = false) -> SnapReport {
+        let request = SnapRequest(
+            windowID: 7, layout: .leftHalf, displays: [display(rect(0, 0, 1200, 900))], cyclesSizes: true,
+            bundleIdentifier: "com.example.App", assistiveTechnologyIsOn: false, isDrag: isDrag)
+        return request.run(on: window, history: history)
+    }
+
+    @Test func theReportHasWhereTheWindowWasAndWhereItWasToGo() {
+        let window = MadeUpWindow(rect(100, 100, 800, 700))
+        window.canResize = false
+        let ended = report(window, isDrag: true)
+        #expect(ended.isDrag && ended.isFixedSize && ended.windowID == 7 && ended.bundleIdentifier == "com.example.App")
+        #expect(ended.before == rect(100, 100, 800, 700) && ended.target == rect(0, 0, 600, 900))
+        #expect(ended.outcome == .placed(rect(0, 100, 800, 700)))
+    }
+
+    @Test func aReportOfAnAppThatStopsAnsweringKeepsWhatWasReadBefore() {
+        let window = MadeUpWindow(rect(100, 100, 800, 700))
+        window.answersLeft = 1
+        let ended = report(window)
+        #expect(ended.outcome == .noAnswer && ended.before == rect(100, 100, 800, 700) && ended.target == rect(0, 0, 600, 900))
+        let silent = MadeUpWindow(rect(100, 100, 800, 700))
+        silent.answersLeft = 0
+        #expect(report(silent).outcome == .noAnswer && report(silent).before == nil)
     }
 }

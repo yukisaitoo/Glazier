@@ -16,6 +16,7 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | `WindowTracking` is Glazier's own code and is not kept close to the AltTab fork's text. | Glazier has taken the fork's place, so few fixes will come from there. Each one is ported by hand, from what it does. |
 | New tests in Swift Testing. Tests carried from AltTab stay XCTest. | Both run under `swift test`, and rewriting carried tests buys nothing. |
 | One app. The live checks run in a test copy of it with the same bundle ID, built by `scripts/build.sh --test`, which only starts with `--probe` or `--preview`. | A second app with its own bundle ID needs its own permissions and settings and can act on the same keys. The test copy keeps the tooling out of the app in use. |
+| The app writes one line to macOS's log for each thing the user did, with how it ended. No titles and no typed keys, no file of its own, and nothing until the action is over. | Everyday use shows real faults that a staged check does not, and nobody has to perform for it. This is a record and not test tooling, so it may be in the app in use. |
 | Nothing lets another process run an action in the app. | An app that holds Accessibility should not take orders from other processes. |
 | A built app carries `LICENSE` and `NOTICES.md`. | The MIT licences ask for their notice in every copy. |
 

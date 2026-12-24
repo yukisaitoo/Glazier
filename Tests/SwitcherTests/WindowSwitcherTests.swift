@@ -85,4 +85,22 @@ import Testing
         switcher.stop()
         #expect(!front.isObserved)
     }
+
+    @Test func anOpeningThatMissionControlRefusesIsReportedOnce() throws {
+        let desktop = SwitcherDesktop(prepareToShow: { false }, windows: { [] })
+        let switcher = try #require(WindowSwitcher(taps: nil, settings: settings, desktop: desktop))
+        var ended: [SwitcherSession] = []
+        switcher.onEnded = { ended.append($0) }
+        switcher.triggerPressed()
+        #expect(ended.map(\.ending) == [.refused] && ended.first?.secondsUntilShown == nil)
+        switcher.stop()
+        #expect(ended.count == 1)
+    }
+
+    @Test func theTimeToThePanelCountsFromTheKey() {
+        var session = SwitcherSession(start: 100)
+        session.shown(at: 100.25, windows: 5, missingPictures: 2)
+        #expect(session.secondsUntilShown == 0.25 && session.windows == 5 && session.missingPictures == 2)
+        #expect(session.ending == .closed)
+    }
 }

@@ -40,7 +40,7 @@ enum SnapProbe {
     struct LayoutSnap: Encodable {
         var layout: String
         /// How `Snapper` said it ended.
-        var outcome = "not tracked or full screen"
+        var outcome = "not tracked"
         /// The layout's frame for a window that takes any size, worked out here from the visible frame.
         var expected: Frame
         var reported: Frame?
@@ -199,9 +199,8 @@ enum SnapProbe {
         for (layout, step) in steps {
             var snap = step
             let outcome: SnapOutcome? = await withCheckedContinuation { continuation in
-                guard let window = Desktop.window(windowID),
-                    snapper.snap(window, to: layout, cyclesSizes: true, then: { continuation.resume(returning: $0) })
-                else { return continuation.resume(returning: nil) }
+                guard let window = Desktop.window(windowID) else { return continuation.resume(returning: nil) }
+                snapper.snap(window, to: layout, cyclesSizes: true) { continuation.resume(returning: $0.outcome) }
             }
             if let outcome { snap.outcome = String(describing: outcome).components(separatedBy: "(").first ?? "" }
             if case .placed(let frame) = outcome { snap.reported = Frame(frame) }

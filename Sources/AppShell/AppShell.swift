@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var eventTaps: EventTapService?
     var spaceSwitcher: SpaceSwitcher?
     let snapper = Snapper()
+    let outcomes = OutcomeRecorder()
     var dragSnapper: DragSnapper?
     var windowSwitcher: WindowSwitcher?
     var dockPreviews: DockPreviews?

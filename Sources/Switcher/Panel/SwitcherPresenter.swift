@@ -9,6 +9,8 @@ final class SwitcherPresenter {
     /// Called with where the panel and its tiles are on screen whenever that changes, and with a closed map when
     /// the panel goes.
     var onPointerMap: (PointerMap) -> Void = { _ in }
+    /// Called when the panel is made visible, with how many windows it has and how many pictures it did not wait for.
+    var onReveal: (_ windows: Int, _ missingPictures: Int) -> Void = { _, _ in }
 
     /// The longest the panel waits, invisible, for fresh pictures of the windows in view before it shows with the
     /// pictures it has. One picture lands in about 45 ms, and more take about 40 ms each, so this is room for some
@@ -64,7 +66,7 @@ final class SwitcherPresenter {
         let order = selected.map { first in [first] + ids.filter { $0 != first } } ?? ids
         let wanted = Self.awaited(grid.tilesInView.map { list[$0] })
         let awaited = desktop.capturePictures(order, wanted).intersection(wanted)
-        guard !awaited.isEmpty else { return panel.reveal() }
+        guard !awaited.isEmpty else { return reveal(missingPictures: 0) }
         wait.begin(Set(awaited.map(PreviewWait.Item.picture)))
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestWait) { [number = wait.number] in
             MainActor.assumeIsolated { if self.wait.isOn, self.wait.number == number { self.reveal() } }
@@ -79,9 +81,15 @@ final class SwitcherPresenter {
 
     /// What landed during the wait is taken up now, in the same frame as the panel shows it.
     private func reveal() {
+        let missing = wait.missingPictures
         wait.end()
         panel.setFrame(fill(list, hasFrontmostApp: hasFrontmostApp), display: true)
+        reveal(missingPictures: missing)
+    }
+
+    private func reveal(missingPictures: Int) {
         panel.reveal()
+        onReveal(list.count, missingPictures)
     }
 
     /// A new picture of a window has landed. True while the invisible panel waits: it takes the picture up when it

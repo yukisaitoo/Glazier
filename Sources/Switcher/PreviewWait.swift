@@ -14,6 +14,10 @@ struct PreviewWait: Equatable {
     private(set) var number = 0
 
     var isOn: Bool { awaited != nil }
+    /// How many of the pictures waited for have not landed.
+    var missingPictures: Int {
+        awaited?.count { if case .picture = $0 { true } else { false } } ?? 0
+    }
 
     /// Starts over, waiting for these.
     mutating func begin(_ items: Set<Item>) {

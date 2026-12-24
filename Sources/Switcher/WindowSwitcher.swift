@@ -18,6 +18,8 @@ public final class WindowSwitcher {
     public var onShortcutOffChanged: () -> Void = {}
     /// Called when the panel is about to come up, for whatever has to make way for it.
     public var onWillOpen: () -> Void = {}
+    /// Called when the panel has gone, or could not come up, with how it went.
+    public var onEnded: (SwitcherSession) -> Void = { _ in }
     public var isOpen: Bool { policy.isOpen }
 
     private let taps: EventTapService?
@@ -32,6 +34,8 @@ public final class WindowSwitcher {
     private let quitter: AppQuitter
     private let watch = CommandWatch()
     private var refreshIsPending = false
+    /// The opening under way.
+    private var session: SwitcherSession?
     private var screenObservation: (any NSObjectProtocol)?
     private var endFocusObservation: () -> Void = {}
     /// Ends the watch on the desktop that stands while the panel is up.
@@ -66,6 +70,9 @@ public final class WindowSwitcher {
             if clickTap == nil { log.error("macOS refused the mouse button tap, so clicks in the switcher do nothing") }
         }
         presenter.onPointerMap = { [pointer] in pointer.publish($0) }
+        presenter.onReveal = { [weak self] windows, missing in
+            self?.session?.shown(at: ProcessInfo.processInfo.systemUptime, windows: windows, missingPictures: missing)
+        }
         desktop.setPictureMaxPixelSize(.switcher, presenter.maxPicturePixelSize)
         // A display added, taken away or set to another resolution changes how large a picture can be drawn.
         screenObservation = NotificationCenter.default.addObserver(
@@ -128,6 +135,14 @@ public final class WindowSwitcher {
         openChanged()
         stopObserving()
         presenter.hide()
+        end(.closed)
+    }
+
+    private func end(_ ending: SwitcherSession.Ending) {
+        guard var ended = session else { return }
+        session = nil
+        ended.ending = ending
+        onEnded(ended)
     }
 
     private func stopObserving() {
@@ -150,7 +165,7 @@ public final class WindowSwitcher {
         let effects = policy.handle(event, commandIsDown: commandIsDown)
         openChanged()
         for effect in effects {
-            log.info("\(String(describing: event), privacy: .public): \(String(describing: effect), privacy: .public)")
+            log.info("\(event.logName, privacy: .public): \(String(describing: effect), privacy: .public)")
             run(effect)
         }
         onHeard(event, commandIsDown, effects)
@@ -159,7 +174,11 @@ public final class WindowSwitcher {
     private func run(_ effect: SwitcherKeyPolicy.Effect) {
         switch effect {
         case .open:
-            guard desktop.prepareToShow() else { return close() }
+            session = SwitcherSession(start: ProcessInfo.processInfo.systemUptime)
+            guard desktop.prepareToShow() else {
+                end(.refused)
+                return close()
+            }
             onWillOpen()
             presenter.show(list(), hasFrontmostApp: desktop.hasFrontmostApp())
             stopObserving()
@@ -169,8 +188,8 @@ public final class WindowSwitcher {
             desktop.rescan()
         case .move(let direction, let isRepeat):
             presenter.move(direction, isRepeat: isRepeat)
-        case .pick:
-            pick()
+        case .pick(let reason):
+            pick(by: reason)
         case .close:
             close()
         case .closeWindow: act(.close)
@@ -205,10 +224,15 @@ public final class WindowSwitcher {
         desktop.setPictureUiOpen(.switcher, policy.isOpen)
     }
 
-    private func pick() {
+    /// `reason` is nil for a click.
+    private func pick(by reason: SwitcherKeyPolicy.PickReason?) {
         stopObserving()
-        guard let picked = presenter.selectedWindow else { return presenter.hide() }
+        guard let picked = presenter.selectedWindow else {
+            presenter.hide()
+            return end(.closed)
+        }
         desktop.focus(picked.id, presenter.hideOnceFronted())
+        end(.picked(picked.id, bundleIdentifier: picked.bundleIdentifier, reason: reason))
     }
 
     /// The click tap decided on a snapshot, and the panel may have changed or gone since.
@@ -222,7 +246,7 @@ public final class WindowSwitcher {
             guard presenter.select(windowID) else { return }
             policy.closed()
             openChanged()
-            pick()
+            pick(by: nil)
         case .command(let command, let windowID):
             guard presenter.window(windowID) != nil else { return }
             if windowID == presenter.selectedWindow?.id { act(command) } else { desktop.perform(command, windowID) }

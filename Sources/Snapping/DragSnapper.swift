@@ -67,8 +67,7 @@ public final class DragSnapper {
                 preview.hide()
             case .snap(let windowID, let area):
                 guard let window = Desktop.window(windowID) else { continue }
-                // A drag gives the area's own size and never the next of the cycle.
-                snapper.snap(window, to: area.layout, on: area.display, cyclesSizes: false) { _ in }
+                snapper.snap(window, draggedTo: area.layout, on: area.display)
             }
         }
     }

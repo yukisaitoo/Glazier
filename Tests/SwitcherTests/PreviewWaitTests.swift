@@ -18,6 +18,17 @@ import Testing
         #expect(answers == [false, false, false, false, false, true])
     }
 
+    @Test func itCountsThePicturesStillToComeAndNotTheIcons() {
+        var wait = PreviewWait()
+        #expect(wait.missingPictures == 0)
+        wait.begin([.picture(1), .picture(2), .icon(7)])
+        #expect(wait.missingPictures == 2)
+        _ = land([.picture(1)], on: &wait)
+        #expect(wait.missingPictures == 1)
+        wait.end()
+        #expect(wait.missingPictures == 0)
+    }
+
     @Test func aNewWaitForgetsTheOneBefore() {
         var wait = PreviewWait()
         wait.begin([.picture(1), .icon(7)])

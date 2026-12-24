@@ -46,6 +46,7 @@ extension AppDelegate {
         dispatcher.setHandler(for: .showSwitcher) { switcher.triggerPressed() }
         dispatcher.setHandler(for: .showSwitcherBackward) { switcher.backTriggerPressed() }
         switcher.onWillOpen = { [weak self] in self?.dockPreviews?.hide() }
+        switcher.onEnded = { [outcomes] in outcomes.switcherEnded($0) }
         switcherLog.info("window switcher started")
     }
 
@@ -138,6 +139,7 @@ extension AppDelegate {
             startFailures[.snapping] = .missingInMacOS
             return snappingLog.error("windows are not tracked, so window snapping is off")
         }
+        snapper.onSnapped = { [outcomes] in outcomes.snapped($0) }
         for action in Action.allCases {
             guard let layout = action.snapLayout else { continue }
             dispatcher.setHandler(for: action) { [weak self] in

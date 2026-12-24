@@ -14,3 +14,8 @@ extension Action {
         }
     }
 }
+
+extension SnapLayout {
+    /// The name of the action that puts a window in this layout.
+    var actionName: String { Action.allCases.first { $0.snapLayout == self }?.rawValue ?? "unknown" }
+}

@@ -194,4 +194,10 @@ import Testing
         #expect(policy.handle(.commandChanged(isDown: true), commandIsDown: true).isEmpty)
         #expect(policy.handle(.commandChanged(isDown: false), commandIsDown: false).isEmpty)
     }
+
+    /// A letter typed after a lost release arrives here on its way to nowhere, and the log is kept.
+    @Test func theLogSaysThatAKeyWasPressedAndNotWhich() {
+        #expect(SwitcherKeyPolicy.Event.key(code: keyW, modifiers: [.command]).logName == "key")
+        #expect(SwitcherKeyPolicy.Event.triggerPressed.logName == "triggerPressed")
+    }
 }
