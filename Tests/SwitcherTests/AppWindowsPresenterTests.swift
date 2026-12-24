@@ -3,6 +3,7 @@ import DesktopModel
 @testable import Switcher
 import Synchronization
 import Testing
+import TestSupport
 
 /// The real presenter and panel on made-up windows, placed far outside every display so that nothing is seen.
 @MainActor
@@ -47,11 +48,6 @@ import Testing
         }
 
         func landPictures(_ ids: some Sequence<CGWindowID>) { ids.forEach(presenter.pictureArrived) }
-
-        /// The icons come back on a later turn of the main actor, which other tests share.
-        func waitUntil(_ isTrue: () -> Bool) async throws {
-            for _ in 0..<200 where !isTrue() { try await Task.sleep(for: .milliseconds(50)) }
-        }
     }
 
     private let anchor = AppWindowsPanelAnchor.centered(screen: CGRect(x: -60_000, y: -60_000, width: 1600, height: 1000))
@@ -62,7 +58,7 @@ import Testing
         made.landPictures(made.asked[0])
         #expect(!presenter.isRevealed)
         made.gate.signal()
-        try await made.waitUntil { presenter.isRevealed }
+        try await waitUntil { presenter.isRevealed }
         #expect(presenter.isRevealed)
         presenter.hide()
         #expect(!presenter.isRevealed)
@@ -76,7 +72,7 @@ import Testing
         presenter.show(made.three, anchor: anchor)
         made.landPictures(made.asked[0].dropLast())
         presenter.pictureFailed(of: made.asked[0][2])
-        try await made.waitUntil { presenter.isRevealed }
+        try await waitUntil { presenter.isRevealed }
         #expect(missing == 0)
         presenter.hide()
     }
@@ -86,14 +82,14 @@ import Testing
         made.gate.signal()
         presenter.show(made.one, anchor: anchor)
         made.landPictures(made.asked[0])
-        try await made.waitUntil { presenter.isRevealed }
+        try await waitUntil { presenter.isRevealed }
         let first = presenter.frame
         presenter.show(made.three, anchor: anchor)
         #expect(made.asked[1].count == 3)
         made.landPictures(made.asked[1].dropLast())
         #expect(presenter.frame == first)
         made.landPictures(made.asked[1].suffix(1))
-        try await made.waitUntil { presenter.frame != first }
+        try await waitUntil { presenter.frame != first }
         #expect(presenter.frame.width > first.width)
         // Back to the first app. Its icon is held by now, so only its picture is waited for.
         let second = presenter.frame
@@ -110,7 +106,7 @@ import Testing
         for processID in [made.one, made.three] {
             presenter.show(processID, anchor: anchor)
             made.landPictures(made.asked.last ?? [])
-            try await made.waitUntil { made.drawn.withLock { $0.contains(processID) } && presenter.isRevealed }
+            try await waitUntil { made.drawn.withLock { $0.contains(processID) } && presenter.isRevealed }
         }
         presenter.hide()
         presenter.show(made.one, anchor: anchor)
@@ -131,7 +127,7 @@ import Testing
         #expect(first.count == 1)
         made.windows.removeAll { first.contains($0.id) }
         made.landPictures(first)
-        try await made.waitUntil { presenter.isRevealed }
+        try await waitUntil { presenter.isRevealed }
         let left = made.windows.filter { $0.processID == made.three }.map(\.id)
         #expect(made.asked.count == 2 && Set(made.asked[1]) == Set(left) && left.count == 2)
         presenter.hide()
@@ -141,7 +137,7 @@ import Testing
         let made = Made(longestWait: AppWindowsPresenter.longestWait), presenter = made.presenter
         made.gate.signal()
         presenter.show(made.three, anchor: anchor)
-        try await made.waitUntil { presenter.isRevealed }
+        try await waitUntil { presenter.isRevealed }
         #expect(presenter.isRevealed)
         presenter.hide()
     }
@@ -152,7 +148,7 @@ import Testing
         presenter.show(made.three, anchor: anchor)
         #expect(!presenter.isRevealed)
         made.gate.signal()
-        try await made.waitUntil { presenter.isRevealed }
+        try await waitUntil { presenter.isRevealed }
         #expect(presenter.isRevealed)
         presenter.hide()
     }

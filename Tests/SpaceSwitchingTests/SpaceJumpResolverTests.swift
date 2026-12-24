@@ -1,14 +1,13 @@
 import DesktopModel
 import SpaceSwitching
 import Testing
+import TestSupport
 
 @Suite struct SpaceJumpResolverTests {
     private let settings = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true)
 
     private func window(on spaces: [UInt64], isMinimized: Bool = false, isOfHiddenApp: Bool = false) -> DesktopWindow {
-        DesktopWindow(
-            id: 7, processID: 70, bundleIdentifier: "com.example.app", title: "A window", frame: nil, spaceIDs: spaces,
-            isMinimized: isMinimized, isFullscreen: false, isOfHiddenApp: isOfHiddenApp, isInactiveTab: false, focusRank: 0)
+        .madeUp(7, spaceIDs: spaces, isMinimized: isMinimized, isOfHiddenApp: isOfHiddenApp)
     }
 
     /// One display with three desktops, showing the one at `current`.

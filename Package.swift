@@ -46,13 +46,13 @@ let package = Package(
             linkerSettings: [.unsafeFlags(["-F/System/Library/PrivateFrameworks"]), .linkedFramework("SkyLight")]
         ),
         .target(name: "VirtualDisplayAPI", cSettings: strictC),
-        .target(name: "TestSupport", swiftSettings: strict),
+        .target(name: "TestSupport", dependencies: ["DesktopModel"], swiftSettings: strict),
         .executableTarget(name: "GlazierFixture", dependencies: ["VirtualDisplayAPI"], swiftSettings: strict),
         .testTarget(name: "ActionsTests", dependencies: ["Actions", "Input", "Settings"], swiftSettings: strict),
         .testTarget(
             name: "AppShellTests",
             dependencies: [
-                "AppShell", "Actions", "SettingsUI", "Snapping", "Switcher", "Input", "Permissions", "Settings"
+                "AppShell", "Actions", "SettingsUI", "Snapping", "Switcher", "Input", "Permissions", "Settings", "TestSupport"
             ],
             swiftSettings: strict
         ),
@@ -65,7 +65,7 @@ let package = Package(
             ],
             swiftSettings: strict
         ),
-        .testTarget(name: "DesktopModelTests", dependencies: ["DesktopModel", "WindowTracking"], swiftSettings: strict),
+        .testTarget(name: "DesktopModelTests", dependencies: ["DesktopModel", "WindowTracking", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SnappingTests", dependencies: ["Snapping", "DesktopModel", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "SwitcherTests", dependencies: ["Switcher", "DesktopModel", "Settings", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "InputTests", dependencies: ["Input", "Settings"], swiftSettings: strict),

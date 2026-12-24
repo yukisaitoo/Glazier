@@ -2,16 +2,15 @@ import CoreGraphics
 import DesktopModel
 @testable import Switcher
 import Testing
+import TestSupport
 
 @Suite struct TileContentTests {
     private func window(
         title: String = "Report", isMinimized: Bool = false, isOfHiddenApp: Bool = false,
         offers commands: Set<DesktopWindow.Command> = Set(DesktopWindow.Command.allCases)
     ) -> DesktopWindow {
-        var window = DesktopWindow(
-            id: 5, processID: 1, bundleIdentifier: nil, appName: "Pages", title: title, frame: nil, spaceIDs: [1],
-            isMinimized: isMinimized, isFullscreen: false, isOfHiddenApp: isOfHiddenApp, isInactiveTab: false, focusRank: 0,
-            creationOrder: 0)
+        var window = DesktopWindow.madeUp(
+            5, appName: "Pages", title: title, isMinimized: isMinimized, isOfHiddenApp: isOfHiddenApp)
         window.offeredCommands = commands
         return window
     }

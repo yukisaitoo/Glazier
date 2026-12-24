@@ -2,15 +2,16 @@ import CoreGraphics
 import DesktopModel
 @testable import Switcher
 import Testing
+import TestSupport
 
 @Suite struct AppWindowsListResolverTests {
     private func window(
         _ id: CGWindowID, pid: pid_t = 1, focus: Int = 0, creation: Int = 0, isMinimized: Bool = false, isTab: Bool = false,
         spaces: [UInt64] = [10], appHidden: Bool = false
     ) -> DesktopWindow {
-        DesktopWindow(
-            id: id, processID: pid, bundleIdentifier: nil, title: "\(id)", frame: nil, spaceIDs: spaces, isMinimized: isMinimized,
-            isFullscreen: false, isOfHiddenApp: appHidden, isInactiveTab: isTab, focusRank: focus, creationOrder: creation)
+        .madeUp(
+            id, processID: pid, title: "\(id)", spaceIDs: spaces, isMinimized: isMinimized, isOfHiddenApp: appHidden,
+            isInactiveTab: isTab, focusRank: focus, creationOrder: creation)
     }
 
     private func list(

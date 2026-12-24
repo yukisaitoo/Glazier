@@ -1,15 +1,16 @@
 import CoreGraphics
 @testable import DesktopModel
 import Testing
+import TestSupport
 
 struct LastFocusedWindowResolverTests {
     private func window(
         _ id: CGWindowID, rank: Int, pid: pid_t = 500, spaces: [UInt64] = [4], minimised: Bool = false, hiddenApp: Bool = false,
         inactiveTab: Bool = false
     ) -> DesktopWindow {
-        DesktopWindow(
-            id: id, processID: pid, bundleIdentifier: nil, title: "", frame: nil, spaceIDs: spaces, isMinimized: minimised,
-            isFullscreen: false, isOfHiddenApp: hiddenApp, isInactiveTab: inactiveTab, focusRank: rank)
+        .madeUp(
+            id, processID: pid, spaceIDs: spaces, isMinimized: minimised, isOfHiddenApp: hiddenApp, isInactiveTab: inactiveTab,
+            focusRank: rank)
     }
 
     private func resolve(_ windows: [DesktopWindow]) -> CGWindowID? {

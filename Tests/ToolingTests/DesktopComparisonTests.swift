@@ -2,6 +2,7 @@
 import CoreGraphics
 import DesktopModel
 import Testing
+import TestSupport
 
 @Suite struct DesktopComparisonTests {
     private let spaces = DesktopSpaces(current: 4, visible: [4], all: [4, 44, 61])
@@ -10,9 +11,7 @@ import Testing
     private func tracked(
         _ id: CGWindowID, frame: CGRect? = CGRect(x: 100, y: 50, width: 800, height: 600), isFullscreen: Bool = false
     ) -> DesktopWindow {
-        DesktopWindow(
-            id: id, processID: 500, bundleIdentifier: "com.example.notes", title: "Notes", frame: frame, spaceIDs: [4],
-            isMinimized: false, isFullscreen: isFullscreen, isOfHiddenApp: false, isInactiveTab: false, focusRank: 0)
+        .madeUp(id, frame: frame, isFullscreen: isFullscreen)
     }
 
     private func listed(

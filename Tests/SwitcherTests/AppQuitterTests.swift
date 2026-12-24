@@ -1,6 +1,7 @@
 import Foundation
 @testable import Switcher
 import Testing
+import TestSupport
 
 @MainActor
 @Suite struct AppQuitterTests {
@@ -19,26 +20,19 @@ import Testing
         }
     }
 
-    /// The look at launchd's files is made off the main thread, and its answer comes back on a later turn of the
-    /// main actor, which other tests share and can hold for longer than any fixed wait. So a test that expects
-    /// a request waits for it, up to ten seconds, and only one that expects none waits a fixed second.
-    private func settle(_ sent: Sent? = nil, until count: Int = 0) async throws {
-        guard let sent else { return try await Task.sleep(for: .seconds(1)) }
-        for _ in 0..<200 where sent.requests.count < count { try await Task.sleep(for: .milliseconds(50)) }
-    }
-
     @Test func theFirstPressAsksTheAppToQuitAndSaysSoBeforehand() async throws {
         let sent = Sent()
         quitter(sent).press(
             processID: processID, isForced: false, isStillSelected: { true }, willAct: { sent.requests.append("announced") })
-        try await settle(sent, until: 2)
+        try await waitUntil { sent.requests.count == 2 }
         #expect(sent.requests == ["announced", "quit 999999"])
     }
 
     @Test func nothingIsSentWhenTheSelectionHasMovedOn() async throws {
         let sent = Sent()
         quitter(sent).press(processID: processID, isForced: false, isStillSelected: { false }, willAct: {})
-        try await settle()
+        // The look at launchd's files is made off the main thread, and nothing tells of one that led to nothing.
+        try await Task.sleep(for: .seconds(1))
         #expect(sent.requests.isEmpty)
     }
 
@@ -47,7 +41,7 @@ import Testing
         let quitter = quitter(sent)
         for count in 1...3 {
             quitter.press(processID: processID, isForced: false, isStillSelected: { true }, willAct: {})
-            try await settle(sent, until: count)
+            try await waitUntil { sent.requests.count == count }
         }
         #expect(sent.requests == ["quit 999999", "quit 999999", "quit 999999"])
     }
@@ -56,7 +50,7 @@ import Testing
         let sent = Sent()
         quitter(sent).press(
             processID: processID, isForced: true, isStillSelected: { true }, willAct: { sent.requests.append("announced") })
-        try await settle(sent, until: 2)
+        try await waitUntil { sent.requests.count == 2 }
         #expect(sent.requests == ["announced", "kill 999999"])
     }
 

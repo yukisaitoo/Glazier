@@ -2,6 +2,7 @@ import CoreGraphics
 import DesktopModel
 @testable import Switcher
 import Testing
+import TestSupport
 
 @Suite struct SwitcherListResolverTests {
     private func window(
@@ -9,10 +10,9 @@ import Testing
         created: Int = 0, minimised: Bool = false, fullScreen: Bool = false, hiddenApp: Bool = false, inactiveTab: Bool = false,
         spaces: [UInt64] = [4]
     ) -> DesktopWindow {
-        DesktopWindow(
-            id: id, processID: 500, bundleIdentifier: bundle, appName: app, title: title, frame: nil, spaceIDs: spaces,
-            isMinimized: minimised, isFullscreen: fullScreen, isOfHiddenApp: hiddenApp, isInactiveTab: inactiveTab, focusRank: rank,
-            creationOrder: created)
+        .madeUp(
+            id, bundleIdentifier: bundle, appName: app, title: title, spaceIDs: spaces, isMinimized: minimised, isFullscreen: fullScreen,
+            isOfHiddenApp: hiddenApp, isInactiveTab: inactiveTab, focusRank: rank, creationOrder: created)
     }
 
     private func ids(_ windows: [DesktopWindow], exceptions: [AppException] = []) -> [CGWindowID] {

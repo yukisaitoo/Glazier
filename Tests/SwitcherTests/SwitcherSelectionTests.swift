@@ -2,12 +2,11 @@ import CoreGraphics
 import DesktopModel
 @testable import Switcher
 import Testing
+import TestSupport
 
 @Suite struct SwitcherSelectionTests {
     private func window(_ id: CGWindowID, rank: Int = 9, tabs: [CGWindowID] = []) -> DesktopWindow {
-        DesktopWindow(
-            id: id, processID: 500, bundleIdentifier: nil, title: "", frame: nil, spaceIDs: [4], isMinimized: false,
-            isFullscreen: false, isOfHiddenApp: false, isInactiveTab: false, focusRank: rank, tabSiblingIDs: tabs)
+        .madeUp(id, focusRank: rank, tabSiblingIDs: tabs)
     }
 
     private func opened(on list: [DesktopWindow]) -> SwitcherSelection {

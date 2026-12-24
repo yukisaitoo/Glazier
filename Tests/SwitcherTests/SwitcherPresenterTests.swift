@@ -2,6 +2,7 @@ import AppKit
 import DesktopModel
 @testable import Switcher
 import Testing
+import TestSupport
 
 @MainActor
 @Suite struct SwitcherPresenterTests {
@@ -56,10 +57,7 @@ import Testing
 
     @Test func thePanelWaitsForTheWindowsThatCanHaveDrawnSomethingNew() {
         func window(_ id: CGWindowID, isMinimized: Bool = false, isOfHiddenApp: Bool = false) -> DesktopWindow {
-            DesktopWindow(
-                id: id, processID: 1, bundleIdentifier: nil, appName: nil, title: "", frame: nil, spaceIDs: [1],
-                isMinimized: isMinimized, isFullscreen: false, isOfHiddenApp: isOfHiddenApp, isInactiveTab: false,
-                focusRank: 0, creationOrder: 0)
+            .madeUp(id, isMinimized: isMinimized, isOfHiddenApp: isOfHiddenApp)
         }
         let inView = [window(1), window(2, isMinimized: true), window(3, isOfHiddenApp: true), window(4)]
         #expect(SwitcherPresenter.awaited(inView) == [1, 4])
