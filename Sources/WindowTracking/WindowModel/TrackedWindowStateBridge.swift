@@ -20,7 +20,8 @@ class TrackedWindowStateBridge {
 
     /// Snapshot → reduce → apply → execute, in one call — the shell's one entry point into the reducer.
     static func dispatch(_ input: ReducerInput) {
-        Applications.invalidateWindowStateReads(input.invalidatedWindowStateReads)
+        Applications.invalidateWindowStateReads(for: input)
+        if case .spaceMembershipChanged(let wid, _, _, _, _) = input { Applications.windowChangedSpace(wid) }
         var state = snapshot()
         RescanAudit.recentInputs.append(input, at: state.now)
         var effects = WindowEventReducer.reduce(&state, input)
@@ -31,7 +32,7 @@ class TrackedWindowStateBridge {
         if let attention = attention.attention {
             let committed = ReducerInput.attentionCommitted(wid: attention.wid,
                 observed: attention.observed, at: state.now)
-            Applications.invalidateWindowStateReads(committed.invalidatedWindowStateReads)
+            Applications.invalidateWindowStateReads(for: committed)
             RescanAudit.recentInputs.append(committed, at: state.now)
             effects += WindowEventReducer.reduce(&state, committed)
         }

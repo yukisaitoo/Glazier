@@ -55,7 +55,7 @@ class Windows {
     /// landing after the first summon is discarded by the `startupOrderIsAGuess` re-check.
     private static func seedOrderFromZOrder() {
         CgsCallScheduler.windowsInSpaces(Spaces.visibleSpaces) { wids in   // `thenMain`: already on main
-            guard startupOrderIsAGuess else { return }
+            guard startupOrderIsAGuess, let wids else { return }
             TrackedWindowStateBridge.dispatch(.zOrderRead(widsTopFirst: wids))
         }
     }
@@ -323,7 +323,7 @@ class Windows {
                 w.application.focusedWindow = nil
             }
             if let wid = w.cgWindowId {
-                Applications.invalidateWindowStateReads([wid])
+                Applications.dropWindowStateReads([wid])
                 AxObserverRegistry.noteTrackedElement(pid: w.application.pid, wid: wid, element: nil)
                 byWindowId.removeValue(forKey: wid)
                 TrackedWindowStateBridge.carried.dropRemovedWindow(wid)

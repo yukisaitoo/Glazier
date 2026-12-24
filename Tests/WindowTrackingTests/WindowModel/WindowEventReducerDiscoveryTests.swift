@@ -225,4 +225,51 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
         XCTAssertFalse(effects.contains(.applyFocus(Self.incoming)))
         XCTAssertEqual(Set(state.groups.siblingWids(of: Self.incoming) ?? []), [Self.outgoing, Self.incoming])
     }
+
+    /// The new tab is discovered only after the user has moved to another app. It takes over its group, and keeps
+    /// the place in the focus order it had when it appeared.
+    func testATabLandingLateStaysBehindWhatWasFocusedSince() {
+        let other: CGWindowID = 20, otherPid: pid_t = 43
+        var state = cmdTAdmittedOnAttention(others: [trackedWindow(other, otherPid, order: 1,
+            position: CGPoint(x: 500, y: 300), isOrderedIn: true)])
+        state.apps[otherPid] = TrackedApp(state: ApplicationState(pid: otherPid, bundleIdentifier: "com.apple.Terminal",
+            localizedName: "Terminal", isHidden: false), isActive: false)
+        // attention stamped the outgoing tab's focus after its settle delay, later than the new tab's join
+        state.windows[state.windowIndex(Self.outgoing)!].focusedAt = 1.2
+        state.windows.removeAll { $0.wid == Self.incoming }
+        reduce(&state, 1.3, .attentionCommitted(wid: other, observed: other, at: 1.3))
+        state.windows.append(trackedWindow(Self.incoming, Self.finderPid, order: 2, isOrderedIn: true))
+        reduce(&state, 1.6, .discoveryLanded(wid: Self.incoming, accepted: true, newlyTracked: true,
+            adoptedAsInactiveTab: false, spaceMembership: .known([1]), isOrderedIn: true, tabGroup: .standalone))
+        XCTAssertEqual(state.mruFrontWid, other)
+        XCTAssertEqual(Set(state.groups.siblingWids(of: Self.incoming) ?? []), [Self.outgoing, Self.incoming])
+        XCTAssertEqual(state.groups.groupId(of: Self.incoming).flatMap { state.groups.representativeByGroup[$0] },
+                       Self.incoming)
+    }
+
+    /// Attention admits a window from its row without the ordered-in bit. Its landing carries it.
+    private func landingOnAnAdmittedWindow(_ prepare: (inout TrackedWindowState) -> Void = { _ in }) -> Bool? {
+        var state = TrackedWindowState()
+        state.windows = [trackedWindow(Self.incoming, Self.finderPid, order: 0)]
+        state.apps[Self.finderPid] = TrackedApp(state: ApplicationState(pid: Self.finderPid,
+            bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false), isActive: true)
+        state.visibleSpaces = [1]
+        prepare(&state)
+        landed(&state, 2)
+        return state.window(Self.incoming)?.isOrderedIn
+    }
+
+    func testAnAdmittedWindowLearnsThatItIsOnScreenWhenItsDiscoveryLands() {
+        XCTAssertEqual(landingOnAnAdmittedWindow(), true)
+    }
+
+    func testALandingDoesNotUndoALaterOrderOutOrALeave() {
+        XCTAssertEqual(landingOnAnAdmittedWindow {
+            reduce(&$0, 1.5, .windowOrderedOut(wid: Self.incoming, inSpaceTransition: false))
+        }, false)
+        XCTAssertEqual(landingOnAnAdmittedWindow {
+            reduce(&$0, 1.5, .spaceMembershipChanged(wid: Self.incoming, spaceId: 1, added: false, now: 1.5,
+                                                     inSpaceTransition: false))
+        }, false)
+    }
 }

@@ -54,6 +54,15 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 - **How verified:** `UNVERIFIED (read in source)`. The setting is on for this Mac (`defaults read com.apple.spaces spans-displays` prints 0).
 - **Relied on by:** `DesktopModel`, `SpaceSwitching`.
 
+## Asking for the windows of a Space that is gone answers NULL
+
+- **Rule:** `CGSCopyWindowsWithOptionsAndTags` returns NULL when none of the Space IDs it is given exists, and an array when at least one does or the list is empty. So a Space that goes away between the read that listed it and this call must not be force-cast.
+- **Evidence:** Called read-only with options 2 and 7: the active Space gave an array, an unknown ID gave NULL, both together gave an array, and an empty list gave an array.
+- **How verified:** `VERIFIED (command)`: a program that makes the call with option values 2 and 7 for the active Space, for ID 999999, for both and for none, and prints NULL or the array's count.
+- **Verified on:** macOS 27.2, 2026-12-23.
+- **Recheck when:** any macOS update.
+- **Relied on by:** `WindowTracking` (`CgsCallScheduler.windowsInSpaces`).
+
 ## The Space list is an array of per-display dictionaries
 
 - **Rule:** `CGSCopyManagedDisplaySpaces` returns one dictionary per display. `"Display Identifier"` is a UUID string. `"Spaces"` is an array of Space dictionaries. `"Current Space"` is one Space dictionary. In a Space dictionary, `"id64"` and `"ManagedSpaceID"` both hold its number and `"type"` is 0 for an ordinary desktop and 4 for a full-screen Space. A full-screen Space appears in the list of the display its window is on, after the ordinary ones.

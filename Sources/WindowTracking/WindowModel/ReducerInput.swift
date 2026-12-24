@@ -139,4 +139,13 @@ extension ReducerInput {
             return []
         }
     }
+
+    /// Whether a read this input drops has to be asked for again. An order-in, an order-out and a landed discovery
+    /// ask for one themselves, and a window that is gone needs none.
+    var leavesItsWindowsUnread: Bool {
+        switch self {
+        case .spaceMembershipChanged, .attentionCommitted: true
+        default: false
+        }
+    }
 }

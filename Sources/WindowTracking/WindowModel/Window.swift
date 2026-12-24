@@ -294,13 +294,14 @@ class Window {
             // The window order is NOT moved here. It moves when the OS reports the focus.
             let generation = FocusIntents.shared.request(wid: cgWindowId, pid: application.pid)
             Windows.promoteAttentionEvidence(cgWindowId)
-            // Only repair the origin Space (step 4) when we KNOW the target is on another Space. Empty spaceIds
+            // Only repair the origin Space (step 4) when we KNOW it is being left. Empty spaceIds
             // means "Space unknown": the window was missing from the last CGS map (Slack windows drop out of it,
             // and it goes stale after sleep/monitor changes until syncSpacesState re-queries). Treating unknown
             // as cross-Space would run SLSSpaceSetFrontPSN on the CURRENT Space, re-fronting the previous app and
             // undoing the raise while the window stays key (seen with Slack after sleep).
-            let targetMaybeCrossSpace = !self.spaceIds.isEmpty && !self.spaceIds.contains(originSpaceId)
-            let originFrontPid = targetMaybeCrossSpace
+            let leavesOriginSpace = OriginSpacePolicy.leaves(originSpaceId, for: self.spaceIds, visible: Spaces.visibleSpaces,
+                                                             displays: Array(Spaces.screenSpacesMap.values))
+            let originFrontPid = leavesOriginSpace
                 ? NSWorkspace.shared.frontmostApplication.flatMap(Applications.knownPid) : nil
             let target: FocusTarget = (cgWindowId, application.pid, axUiElement, self.isMinimized)
             BackgroundWork.accessibilityCommandsQueue.addOperation { [weak self] in

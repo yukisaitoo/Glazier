@@ -83,11 +83,11 @@ the newest issued answer may replace `Spaces` topology (the token's own tests ar
 `QueryIssueOrderTests.swift`). A response cannot become newer merely by reaching main
 last. Every reactive topology read advances the fence, including the leading edge of a later Space transition.
 
-Known gap: the fence covers the whole `.spacesSynced` answer, not only its topology, so a topology-only read
-issued while `Applications.syncSpacesState` is in flight drops that sync's per-window map too. The transition
-paths re-run the sync on their trailing edge, within ~250ms; a screen-parameter change schedules no sync, so
-windows keep their previous Space ids until the next summon or Space switch. Delivering the map anyway is not
-a fix: syncs run on a concurrent lane, so an older map could land after a newer one.
+Which Space each window is on has a fence of its own (`SpaceSyncFence`), advanced only by the syncs that read it. A
+topology-only read issued while `Applications.syncSpacesState` is in flight therefore replaces that sync's topology
+and nothing else; an open switcher makes such a read right after every Space change. A newer sync replaces the whole
+answer. A window whose 1325 or 1326 arrives while the sync runs is left out of it: the event is newer than what the
+sync has read. A screen-parameter change starts a sync too, since a display can come back with its Space renumbered.
 
 ## `Spaces.currentSpaceId` follows `NSScreen.main`
 
@@ -95,7 +95,8 @@ a fix: syncs run on a concurrent lane, so an older map could land after a newer 
 AltTab (not measured here), that is the primary display while a fullscreen app is active on another
 display, so with two displays it can name the primary display's Space while the user is in a fullscreen Space
 on the secondary. Its readers carry that gap: `Window.init`'s default Space (corrected when discovery or
-`syncSpacesState` lands), the focus path's origin Space for the cross-Space repair, and `TrackingEngine.spaces()`.
+`syncSpacesState` lands) and `TrackingEngine.spaces()`. The focus path's cross-Space repair names it only for a window
+of the same display (`OriginSpacePolicy`), so a Space left on another display is not repaired.
 A reader that needs what is on screen uses `visibleSpaces`.
 
 ## A window admitted on attention learns its Space when its discovery lands

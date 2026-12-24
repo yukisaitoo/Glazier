@@ -219,13 +219,21 @@ struct TrackedWindowState: Equatable {
     /// Physical promotion evidence held over the discovery gap, in one of two strengths.
     enum FocusPromotion: Equatable {
         /// The OS put an untracked window on the visible Space (1325). Applied as the front on arrival when
-        /// birth/replacement evidence says it is a tab takeover, which is what the group machinery needs.
-        case asserted
+        /// birth/replacement evidence says it is a tab takeover, which is what the group machinery needs, and
+        /// stamped with `at` (`WindowEventReducer.takeoverTime`).
+        case asserted(at: TimeInterval)
         /// An untracked window merely ordered in. It is eligible for rediscovery repair only if it belongs to
         /// the app that was FRONTMOST at that instant, and the pid is what an untracked wid cannot tell us —
         /// so the check waits for discovery. Applied at `at`, behind any newer confirmed attention: fronting
         /// it on arrival would hand the order to a window the user has already left.
         case circumstantial(at: TimeInterval, frontmostPid: pid_t)
+
+        /// When the window appeared.
+        var at: TimeInterval {
+            switch self {
+            case .asserted(let at), .circumstantial(let at, _): at
+            }
+        }
     }
 
     /// Uptime of the input being reduced (`systemUptime`), stamped by the shell before each dispatch. An

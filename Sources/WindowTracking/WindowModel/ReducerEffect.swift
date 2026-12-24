@@ -53,8 +53,8 @@ enum ReducerEffect: Equatable {
     /// filters and sorts against the Space being ARRIVED on. Fires on the leading edge of a transition.
     case refreshSpacesTopology
     /// refresh Space topology + per-window membership after a Space change settles (`Applications.syncSpacesState`).
-    /// Queried off-main, so both are current only once `spacesSynced` comes back. An answer older than a later
-    /// Space query is dropped, and then nothing comes back.
+    /// Queried off-main, so both are current only once `spacesSynced` comes back. An answer older than a later sync
+    /// is dropped (`SpaceSyncFence`), and that later one comes back.
     case refreshSpacesTopologyAndSync
     /// re-derive `screenId` from the window's fresh `spaceIds` (`Window.updateScreenId` — an
     /// `NSScreen`-coupled read the reducer can't do)

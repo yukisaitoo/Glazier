@@ -102,6 +102,10 @@ class Applications {
         }
     }
 
+    private static var spaceSync = SpaceSyncFence()
+
+    static func windowChangedSpace(_ wid: CGWindowID) { spaceSync.windowChangedSpace(wid) }
+
     /// Refresh Space topology + per-window Space/screen membership via SkyLight, OFF the main thread, then
     /// tell `TrackingHooks.windowsChanged` only if something moved. Never on the way to showing a UI: its CGS
     /// calls block. Throttled, and first in its pass so its correction lands before the best-effort window passes.
@@ -110,7 +114,8 @@ class Applications {
         let mainScreenUuid = Spaces.mainScreenUuid()
         let trackedWids = Windows.list.compactMap { $0.cgWindowId }
         let spacesHeldWhenAsked = RescanAudit.heldSpaces()
-        let querySequence = Spaces.beginQuery()
+        let topologySequence = Spaces.beginQuery()
+        let syncSequence = spaceSync.issue()
         CgsCallScheduler.run {
             let snapshot = Spaces.query(mainScreenUuid, includeWindowMap: true)
             // The inverted per-Space enumeration can miss a window (e.g. Slack), leaving it absent from
@@ -154,13 +159,16 @@ class Applications {
                 // `queried` is `trackedWids` as captured ABOVE, before the off-main work: windows discovered
                 // while this pass ran were never asked about, and the reducer must not read our silence about
                 // them as "CGS places them nowhere" (see `.spacesSynced`).
-                guard let topologyChanged = Spaces.applyTopology(snapshot, issuedAt: querySequence) else {
-                    Logger.debug { "spacesSync drop stale issue=\(querySequence)" }
+                guard let overtaken = spaceSync.overtaken(syncSequence) else {
+                    Logger.debug { "spacesSync drop stale issue=\(syncSequence)" }
                     return
                 }
-                RescanAudit.spacesLanded(windowToSpacesMap, asked: spacesHeldWhenAsked)
-                TrackedWindowStateBridge.dispatch(.spacesSynced(windowToSpaces: windowToSpacesMap,
-                    queried: Set(trackedWids), answered: Set(windowToSpacesMap.keys),
+                // nil when a read of the topology alone was issued since: that one is newer, and applied already.
+                let topologyChanged = Spaces.applyTopology(snapshot, issuedAt: topologySequence) ?? false
+                let windowToSpaces = windowToSpacesMap.filter { !overtaken.contains($0.key) }
+                RescanAudit.spacesLanded(windowToSpaces, asked: spacesHeldWhenAsked)
+                TrackedWindowStateBridge.dispatch(.spacesSynced(windowToSpaces: windowToSpaces,
+                    queried: Set(trackedWids).subtracting(overtaken), answered: Set(windowToSpaces.keys),
                     placedByWindowServer: placedByWindowServer,
                     topologyChanged: topologyChanged))
             }
@@ -181,10 +189,12 @@ class Applications {
         let inventorySequence = WindowSurfaceInventory.beginSnapshot()
         let queriedWids = Set(Windows.list.compactMap { $0.cgWindowId })
         CgsCallScheduler.run {
-            let allSpaceWids = CgsCallScheduler.windowsInSpaces(allSpaceIds, true)
+            // No answer is not an empty desktop: this pass drops what the lists leave out. The next pass asks again.
+            guard let allSpaceWids = CgsCallScheduler.windowsInSpaces(allSpaceIds, true),
+                  let visibleSpaceWids = CgsCallScheduler.windowsInSpaces(allSpaceIds, false) else { return }
             // phantom detection reuses this same all-Space fetch: a wid CGS omits from "visible" but keeps in
             // "all" is alive-but-hidden.
-            let visibleWids = Set(CgsCallScheduler.windowsInSpaces(allSpaceIds, false))
+            let visibleWids = Set(visibleSpaceWids)
             let allWids = Set(allSpaceWids)
             let rawWindows = WindowServerQuery.query(allSpaceWids)
             DispatchQueue.main.async {
@@ -397,6 +407,11 @@ class Applications {
                     newlyTracked: newlyTracked, adoptedAsInactiveTab: adoptedAsInactiveTab,
                     spaceMembership: spaceMembership, isOrderedIn: WsWindowState.isVisible(raw),
                     tabGroup: observedTabs))
+                // `raw` was read before the tabs and the Spaces were, which can take a quarter of a second, and it
+                // has just replaced the frame of any event since. It also holds what no other read brings for a
+                // window that was open at launch: an alpha of 0. An adopted background tab is left alone, since what
+                // it holds was stated and not read.
+                if window != nil, !adoptedAsInactiveTab { updateWindowStatesViaWindowServer([wid]) }
                 // A genuinely new window changes what the startup guess has to rank, so re-make it here
                 // rather than once on a timer that fires before discovery lands.
                 if newlyTracked { Windows.reseedZOrderDuringStartup() }
@@ -442,8 +457,16 @@ class Applications {
         windowStateReads.request(Set(wids))
     }
 
-    static func invalidateWindowStateReads(_ wids: Set<CGWindowID>) {
-        windowStateReads.invalidate(wids)
+    /// The windows left the model.
+    static func dropWindowStateReads(_ wids: [CGWindowID]) {
+        windowStateReads.invalidate(Set(wids))
+    }
+
+    /// `input` is newer than any read still running for its windows. Those reads are dropped, and asked for again
+    /// where nothing else asks.
+    static func invalidateWindowStateReads(for input: ReducerInput) {
+        let dropped = windowStateReads.invalidate(input.invalidatedWindowStateReads)
+        if input.leavesItsWindowsUnread { windowStateReads.request(dropped) }
     }
 
     private static func readWindowStatesViaWindowServer(_ wids: [CGWindowID], _ finish: @escaping () -> Void) {

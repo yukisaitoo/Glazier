@@ -114,6 +114,21 @@ final class CoalescedWorkTests: XCTestCase {
         XCTAssertTrue(ReducerInput.windowMovedOrResized(wid: 1, inSpaceTransition: false).invalidatedWindowStateReads.isEmpty)
     }
 
+    /// Nothing else re-reads a frame after a move, so a read dropped by a focus or a Space event is asked for again.
+    func testAReadDroppedByAFocusIsOwedAgainAndOnlyThatOne() {
+        let queue = Queue()
+        let coalescer = BatchCoalescer<CGWindowID>(enqueue: queue.enqueue) { _, _ in }
+        coalescer.request([1, 3])
+        XCTAssertEqual(coalescer.invalidate([1]), [], "a read that has not started yet is newer than the event")
+        queue.runNext()
+        XCTAssertEqual(coalescer.invalidate([1, 2]), [1])
+        XCTAssertEqual(coalescer.invalidate([1]), [])
+        XCTAssertTrue(ReducerInput.attentionCommitted(wid: 1, observed: 1, at: 1).leavesItsWindowsUnread)
+        XCTAssertTrue(ReducerInput.spaceMembershipChanged(wid: 1, spaceId: 2, added: true, now: 1,
+                                                          inSpaceTransition: false).leavesItsWindowsUnread)
+        XCTAssertFalse(ReducerInput.windowDestroyed(wid: 1).leavesItsWindowsUnread)
+    }
+
     func testEmptyRequestSchedulesNothing() {
         let queue = Queue()
         let coalescer = BatchCoalescer<Int>(enqueue: queue.enqueue) { _, _ in }

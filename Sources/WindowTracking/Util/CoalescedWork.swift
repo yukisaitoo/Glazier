@@ -22,9 +22,13 @@ final class BatchCoalescer<Key: Hashable> {
         scheduleIfNeeded()
     }
 
-    func invalidate(_ keys: Set<Key>) {
+    /// Returns the keys whose running read is dropped by this.
+    @discardableResult
+    func invalidate(_ keys: Set<Key>) -> Set<Key> {
         dispatchPrecondition(condition: .onQueue(.main))
-        current.subtract(keys)
+        let dropped = current.intersection(keys)
+        current.subtract(dropped)
+        return dropped
     }
 
     /// Read before `finish`: a key is eligible only until a newer semantic event invalidates it.

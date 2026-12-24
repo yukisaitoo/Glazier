@@ -10,7 +10,7 @@ struct TrackedWindowStateTests {
         var carried = TrackedWindowState.Carried()
         carried.recentlyCreated = [1]
         carried.pendingSpaceRemoval = [1: 3]
-        carried.pendingFocusPromotion = [1: .asserted]
+        carried.pendingFocusPromotion = [1: .asserted(at: 1)]
         carried.pendingHandoverEdge = [1: .init(partnerWid: 2, pendingSideJoined: true)]
         carried.pendingGroupInheritance = [1: [2]]
         carried.pendingGroupMembership = [1: [2]]

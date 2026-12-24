@@ -50,7 +50,7 @@ class CgsCallScheduler {
 
     /// The on-screen window ids in the given Spaces, top-most first (CGSCopyWindowsWithOptionsAndTags).
     /// Self-dispatching form for callers ON main.
-    static func windowsInSpaces(_ spaceIds: [CGSSpaceID], thenMain: @escaping ([CGWindowID]) -> Void) {
+    static func windowsInSpaces(_ spaceIds: [CGSSpaceID], thenMain: @escaping ([CGWindowID]?) -> Void) {
         queue.addOperation {
             let wids = rawWindowsInSpaces(spaceIds, true)
             DispatchQueue.main.async { thenMain(wids) }
@@ -58,7 +58,7 @@ class CgsCallScheduler {
     }
 
     /// Synchronous form for callers ALREADY off-main (e.g. inside another scheduler's block).
-    static func windowsInSpaces(_ spaceIds: [CGSSpaceID], _ includeInvisible: Bool = true) -> [CGWindowID] {
+    static func windowsInSpaces(_ spaceIds: [CGSSpaceID], _ includeInvisible: Bool = true) -> [CGWindowID]? {
         dispatchPrecondition(condition: .notOnQueue(.main))
         return rawWindowsInSpaces(spaceIds, includeInvisible)
     }
@@ -82,12 +82,14 @@ fileprivate func rawExistingWindowIds(_ wids: [CGWindowID]) -> Set<CGWindowID>? 
     return Set(descriptions.compactMap { $0[kCGWindowNumber] as? CGWindowID })
 }
 
-fileprivate func rawWindowsInSpaces(_ spaceIds: [CGSSpaceID], _ includeInvisible: Bool) -> [CGWindowID] {
+/// nil when none of the Spaces exists (docs/research/spaces.md "Asking for the windows of a Space that is gone
+/// answers NULL"). A Space can go between the read that listed it and this call.
+fileprivate func rawWindowsInSpaces(_ spaceIds: [CGSSpaceID], _ includeInvisible: Bool) -> [CGWindowID]? {
     var set_tags: UInt64 = 0
     var clear_tags: UInt64 = 0
     var options = [.screenSaverLevel1000] as CGSCopyWindowsOptions
     if includeInvisible {
         options = [options, .invisible1, .invisible2]
     }
-    return CGSCopyWindowsWithOptionsAndTags(CGS_CONNECTION, 0, spaceIds as CFArray, options.rawValue, &set_tags, &clear_tags) as! [CGWindowID]
+    return CGSCopyWindowsWithOptionsAndTags(CGS_CONNECTION, 0, spaceIds as CFArray, options.rawValue, &set_tags, &clear_tags) as? [CGWindowID]
 }

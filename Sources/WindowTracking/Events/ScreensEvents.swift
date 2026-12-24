@@ -13,6 +13,9 @@ class ScreensEvents {
             Logger.debug { notification.name.rawValue }
             Spaces.refresh()
             Screens.refresh()
+            // A display that comes back can have its Space under a new number (`SleepWakeEvents`), and every window
+            // on it still holds the old one.
+            Applications.syncSpacesState()
             TrackingHooks.windowsChanged(Windows.list, false)
             DockEvents.dockMayHaveRebuiltList(settling: true)
             Logger.info { "screens:\(NSScreen.screens.map { ($0.cachedUuid() ?? "nil" as CFString, $0.frame) })" }
