@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// The coalescing decision for one `throttleOrProceed` call: leading-edge runs immediately; calls within
@@ -296,9 +297,11 @@ struct AxCallBook<Call> {
 /// to adopt one — and it is expensive (a full walk of the app's accessibility tree), so it can't simply run on
 /// every tab read.
 ///
-/// The gate is per-app and keyed on the SITUATION (the untracked titles plus the app's window count), because
-/// that is what says whether anything has changed since we last looked: a tab getting adopted, opened or closed
-/// moves the count or the titles. A new situation is always eligible.
+/// The gate is per REQUESTER, the window whose tab bar named the tabs, and keyed on the SITUATION (the untracked
+/// titles plus the app's window count), because that is what says whether anything has changed since we last looked:
+/// a tab getting adopted, opened or closed moves the count or the titles. A new situation is always eligible, and
+/// starts over from the anchor. One record for the whole app would let two tabbed windows overwrite each other's on
+/// every turn, so that neither ever reached its cap.
 ///
 /// **An attempt that adopted nothing must be RETRYABLE**: the first attempt is often fruitless because the
 /// app's AX tree is not ready yet at launch. Measured live with one shot per situation: 82 tab reads named
@@ -307,41 +310,59 @@ struct AxCallBook<Call> {
 /// is ORDINARY and not an error: Finder destroys a backgrounded tab's window, so its AXTabGroup routinely names
 /// tabs that have no window to find (`testFinderTabsAllUntracked`) and no number of scans will ever resolve
 /// them. The cap is what keeps that from re-walking the tree on every show forever.
-enum InactiveTabScanPolicy {
+struct InactiveTabScanPolicy {
     static let maxAttemptsPerSituation = 3
 
-    static func shouldScan(recordedSituation: String?, attempts: Int, situation: String) -> Bool {
-        guard recordedSituation == situation else { return true }
-        return attempts < maxAttemptsPerSituation
+    private struct Record {
+        let pid: pid_t
+        let situation: String
+        var attempts = 0
+        /// Where the next sweep resumes (`AxTraversalPolicy.scanStart`). The budget is wall-clock and the id space is
+        /// UInt64, so one attempt covers a WINDOW of ids: a retry from the same place would inspect exactly the ids that
+        /// had already failed (measured: 31 fruitless scans in a row).
+        var cursor: UInt64?
     }
 
-    /// The attempt count to store after a scan: a scan that ADOPTED something made progress, and the situation
-    /// it produces is new anyway (the window count moved), so it never needs to spend the budget. Only a
-    /// fruitless attempt consumes one.
-    static func attemptsAfterScan(previousAttempts: Int, sameSituation: Bool, adopted: Int) -> Int {
-        guard adopted == 0 else { return 0 }
-        return (sameSituation ? previousAttempts : 0) + 1
+    private var records = [CGWindowID: Record]()
+
+    func shouldScan(for requester: CGWindowID, situation: String) -> Bool {
+        attempts(for: requester, situation: situation) < Self.maxAttemptsPerSituation
     }
 
-    /// Where the NEXT sweep of this app resumes; nil restarts it from the anchor (`AxTraversalPolicy.scanStart`).
-    /// An adoption clears it: the window set moved, so the next sweep re-anchors on the windows tracked then,
-    /// the adopted tab among them.
+    func attempts(for requester: CGWindowID, situation: String) -> Int {
+        record(requester, situation)?.attempts ?? 0
+    }
+
+    func cursor(for requester: CGWindowID, situation: String) -> UInt64? {
+        record(requester, situation)?.cursor
+    }
+
+    /// `sweptTo`: where the sweep stopped, nil when there was nothing to sweep for.
     ///
-    /// A sweep stops as soon as it has as many title matches as there are untracked tabs, and the caller then
-    /// throws away the ones parked on ANOTHER window of the same app — they are that window's tabs, not the
-    /// requester's. Those are a find for a different requester, and advancing the cursor past them makes two
-    /// tab groups of one app permanently uncrossable: measured on a cold launch with Finder holding two 3-tab
-    /// groups, each requester's sweep kept finding only the other's tabs, and six tabs collapsed to the two
-    /// that were active.
+    /// Only a fruitless attempt spends budget. A scan that ADOPTED something made progress, and the next sweep starts
+    /// over from the anchor: the window set moved, and the adopted tab is among the windows tracked by then.
     ///
-    /// So a deferred candidate rewinds the cursor to itself: the very next sweep starts on it, and whichever
-    /// requester owns it adopts it. The attempt budget above still bounds the whole thing. Known gap: the
-    /// requester's own progress then waits on the owner's adoption, and the budget is per app, so once it is
-    /// spent the requester's tabs past the deferred one stay unadopted until the situation changes.
-    static func nextCursor(adopted: Int, deferredId: UInt64?, sweptTo: UInt64) -> UInt64? {
-        guard adopted == 0 else { return nil }
-        guard let deferredId else { return sweptTo }
-        return min(deferredId, sweptTo)
+    /// A sweep stops as soon as it has as many title matches as there are untracked tabs, and some can be parked on
+    /// ANOTHER window of the app. The cursor steps over those: they are that window's tabs, and its own sweep, with a
+    /// cursor of its own, starts from the same anchor and finds them.
+    mutating func finished(for requester: CGWindowID, pid: pid_t, situation: String, adopted: Int, sweptTo: UInt64?) {
+        guard adopted == 0 else { return records[requester] = nil }
+        var record = record(requester, situation) ?? Record(pid: pid, situation: situation)
+        record.attempts += 1
+        record.cursor = sweptTo ?? record.cursor
+        records[requester] = record
+    }
+
+    mutating func forget(pid: pid_t) {
+        records = records.filter { $0.value.pid != pid }
+    }
+
+    mutating func keep(only tracked: Set<CGWindowID>) {
+        records = records.filter { tracked.contains($0.key) }
+    }
+
+    private func record(_ requester: CGWindowID, _ situation: String) -> Record? {
+        records[requester].flatMap { $0.situation == situation ? $0 : nil }
     }
 }
 

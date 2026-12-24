@@ -712,6 +712,8 @@ class Applications {
             }
             let tabObservation: TabGroupObservation = readTabs ? axWindow.tabGroupObservation(pid: app.pid) : .unknown
             let title = Window.axOrLiveWindowServerTitle(a.title, wid)
+            // Here and not on main: a missing button costs a round trip to the app.
+            let buttons = titleBarButtons(a, axWindow, app.pid)
             DispatchQueue.main.async {
                 // This read HAPPENED, and "no tab group" is as much of an answer as a group.
                 if readTabs {
@@ -729,7 +731,7 @@ class Applications {
                 // tab reconcile + re-render decision is the reducer's `.titleAndTabsRead` branch
                 let newTitle = window.bestEffortTitle(title)
                 let semantic = SemanticSurface(title: newTitle, subrole: a.subrole, role: a.role, isMain: a.isMain,
-                    titleBarButtons: titleBarButtons(a, axWindow, app.pid))
+                    titleBarButtons: buttons)
                 guard Windows.reevaluateAdmission(window, semantic) else { return }
                 let changed = window.title != newTitle
                 if changed { window.title = newTitle }

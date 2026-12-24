@@ -61,6 +61,20 @@ import Testing
         #expect(!presenter.isRevealed)
     }
 
+    @Test func aPictureThatWillNotComeIsNotWaitedFor() async throws {
+        let made = Made(), presenter = made.presenter
+        var missing: Int?
+        presenter.onReveal = { missing = $0 }
+        made.gate.signal()
+        presenter.show(made.three, anchor: anchor)
+        made.landPictures(made.asked[0].dropLast())
+        presenter.pictureFailed(of: made.asked[0][2])
+        // well before the time limit, which would count the picture as missing
+        try await made.waitUntil { presenter.isRevealed }
+        #expect(missing == 0)
+        presenter.hide()
+    }
+
     @Test func movingToAnotherAppKeepsThePreviewUntilEverythingIsThere() async throws {
         let made = Made(), presenter = made.presenter
         made.gate.signal()

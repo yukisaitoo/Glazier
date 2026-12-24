@@ -54,7 +54,11 @@ class WindowCaptureScreenshots {
         var order = [CGWindowID]()
         let candidatesByPid = childCandidatesByPid(Set(windowsToScreenshot.map { $0.application.pid }))
         for window in windowsToScreenshot {
-            guard let wid = window.cgWindowId, let size = window.size else { continue }
+            guard let wid = window.cgWindowId else { continue }
+            guard let size = window.size else {
+                noPicture([wid])
+                continue
+            }
             if requests[wid] == nil { order.append(wid) }
             let scaleFactor = WindowThumbnails.captureScaleFactor(window)
             requests[wid] = CaptureRequest(window: window, size: size, scaleFactor: scaleFactor,
@@ -72,6 +76,13 @@ class WindowCaptureScreenshots {
             handleCachedWindows(cachedWindows, requests, source, prioritized)
             handleNotCachedWindows(notCachedWindows, requests, source, prioritized)
         }
+    }
+
+    /// Tells whoever waits for these pictures. Always on a later turn of the main queue, so after the caller of
+    /// `oneTimeScreenshots` has begun to wait.
+    private static func noPicture(_ wids: [CGWindowID]) {
+        guard !wids.isEmpty else { return }
+        DispatchQueue.main.async { wids.forEach(TrackingHooks.pictureFailed) }
     }
 
     /// Switch destinations are parentless roots, so they can't be anyone's child window.
@@ -99,17 +110,22 @@ class WindowCaptureScreenshots {
 
     private static func handleNotCachedWindows(_ notCachedWindows: [CGWindowID], _ requests: [CGWindowID: CaptureRequest], _ source: RefreshCausedBy, _ prioritized: Set<CGWindowID>) {
         guard !notCachedWindows.isEmpty else { return }
-        var dropped = 0
+        var dropped = 0, unlisted = [CGWindowID]()
         let now = DispatchTime.now().uptimeNanoseconds
         shareableContentLock.lock()
         for wid in notCachedWindows {
-            guard let request = requests[wid], !unlistedWindows.contains(wid, nowNs: now) else { continue }
+            guard let request = requests[wid] else { continue }
+            guard !unlistedWindows.contains(wid, nowNs: now) else {
+                unlisted.append(wid)
+                continue
+            }
             let key = CaptureDiscoveryKey(wid: wid)
             let next = PendingCapture(request: request, source: source, prioritized: prioritized.contains(wid))
             dropped += shareableCaptures.insert(key, next, prioritized: next.prioritized, merge: merge)
         }
         let generation = shareableCaptures.begin()
         shareableContentLock.unlock()
+        noPicture(unlisted)
         if dropped > 0 { Logger.warning { "dropped \(dropped) queued shareable-content captures at the \(maxPendingShareableCaptures)-request cap" } }
         guard let generation else { return }
         refreshShareableContent(generation)
@@ -153,6 +169,7 @@ class WindowCaptureScreenshots {
         if let next { refreshShareableContent(next) }
         guard content != nil, error == nil else {
             if let error { Logger.error { error } }
+            noPicture(pending.keys.map { $0.wid })
             return true
         }
         for (key, capture) in pending.sorted(by: { $0.value.prioritized && !$1.value.prioritized }) {
@@ -161,6 +178,7 @@ class WindowCaptureScreenshots {
                 oneTimeCapture(window, capture.request, capture.source, capture.prioritized)
             } else {
                 Logger.debug { "wid:\(key.wid) was not found in SCShareableContent windows" }
+                noPicture([key.wid])
             }
         }
         return true
@@ -232,7 +250,10 @@ class WindowCaptureScreenshots {
             // no captureSampleBuffer fallback: the only known failure is a stale isFullscreen snapshot during a
             // fullscreen transition, and the next refresh re-routes it. Retrying here would silently reintroduce
             // the stream churn this path exists to avoid, and would hide new failure modes from the logs.
-            guard let cgImage = output?.sdrImage, error == nil else { Logger.error { "\(window.debugId) noImage:\(output == nil) error:\(error)" }; return }
+            guard let cgImage = output?.sdrImage, error == nil else {
+                Logger.error { "\(window.debugId) noImage:\(output == nil) error:\(error)" }
+                return noPicture([window.cgWindowId].compactMap { $0 })
+            }
             deliver(window, source, .cgImage(cgImage), area)
         }
     }
@@ -241,13 +262,19 @@ class WindowCaptureScreenshots {
         SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: config) { [weak window] sampleBuffer, error in
             finish()
             guard let window else { return }
-            guard let sampleBuffer, error == nil else { Logger.error { "\(window.debugId) noSampleBuffer:\(sampleBuffer == nil) error:\(error)" }; return }
+            guard let sampleBuffer, error == nil else {
+                Logger.error { "\(window.debugId) noSampleBuffer:\(sampleBuffer == nil) error:\(error)" }
+                return noPicture([window.cgWindowId].compactMap { $0 })
+            }
             // The status never refuses a frame (WindowCaptureSpecs.md). One saying no frame was generated
             // is logged, so a real capture can show whether refusing it would be safe.
             if let status = sampleBuffer.frameStatus, [.idle, .blank, .suspended].contains(status) {
                 Logger.debug { "\(window.debugId) frameStatus:\(status.rawValue) hasImage:\(sampleBuffer.imageBuffer != nil)" }
             }
-            guard let pixelBuffer = sampleBuffer.imageBuffer else { Logger.error { "\(window.debugId) no pixelBuffer" }; return }
+            guard let pixelBuffer = sampleBuffer.imageBuffer else {
+                Logger.error { "\(window.debugId) no pixelBuffer" }
+                return noPicture([window.cgWindowId].compactMap { $0 })
+            }
             deliver(window, source, .pixelBuffer(pixelBuffer), area)
         }
     }

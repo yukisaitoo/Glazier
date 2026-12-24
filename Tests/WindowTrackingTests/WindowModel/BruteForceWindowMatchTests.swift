@@ -226,4 +226,13 @@ final class BruteForceWindowMatchTests: XCTestCase {
     func testNothingIsAdoptedForAFullscreenRequester() {
         XCTAssertEqual(tabs(Self.backgroundTabs, requester: Self.row(51055, visible: true, mask: WsWindowState.fullscreenSpaceMask)), [])
     }
+
+    /// The title search judges one candidate at a time, so its state is all that tells a tab from a window that shares
+    /// its title and is off screen for another reason.
+    func testAWindowInTheDockOrOnAnotherSpaceIsNotInTheStateOfATab() {
+        XCTAssertTrue(BruteForceWindowMatch.isInTheStateOfAnInactiveTab(Self.row(1)))
+        XCTAssertFalse(BruteForceWindowMatch.isInTheStateOfAnInactiveTab(Self.row(1, mask: 1)))
+        XCTAssertFalse(BruteForceWindowMatch.isInTheStateOfAnInactiveTab(Self.row(1, visible: true, mask: 1)))
+        XCTAssertFalse(BruteForceWindowMatch.isInTheStateOfAnInactiveTab(Self.row(1, tags: WsWindowState.minimizedTag)))
+    }
 }

@@ -284,32 +284,59 @@ final class SchedulingPolicyTests: XCTestCase {
 
     // MARK: - E. InactiveTabScanPolicy
 
-    /// An attempt that adopted NOTHING must be retryable (see `InactiveTabScanPolicy`).
-    func testFruitlessScanIsRetriedOnTheSameSituation() {
-        let situation = "lwouis\u{1}lwouis|1"
-        var attempts = 0
-        var recorded: String? = nil
-        for _ in 0..<InactiveTabScanPolicy.maxAttemptsPerSituation {
-            XCTAssertTrue(InactiveTabScanPolicy.shouldScan(recordedSituation: recorded, attempts: attempts,
-                                                           situation: situation))
-            attempts = InactiveTabScanPolicy.attemptsAfterScan(previousAttempts: attempts,
-                sameSituation: recorded == situation, adopted: 0)
-            recorded = situation
+    /// An attempt that adopted NOTHING must be retryable (see `InactiveTabScanPolicy`), up to the cap, and each
+    /// retry resumes where the last one stopped.
+    func testAFruitlessScanIsRetriedFromWhereItStoppedUpToTheCap() {
+        var scans = InactiveTabScanPolicy()
+        for attempt in 1...InactiveTabScanPolicy.maxAttemptsPerSituation {
+            XCTAssertTrue(scans.shouldScan(for: 1, situation: "a|1"))
+            scans.finished(for: 1, pid: 9, situation: "a|1", adopted: 0, sweptTo: UInt64(attempt) * 1000)
+            XCTAssertEqual(scans.cursor(for: 1, situation: "a|1"), UInt64(attempt) * 1000)
         }
+        XCTAssertFalse(scans.shouldScan(for: 1, situation: "a|1"))
     }
 
-    /// ...but bounded: past the cap the app's tree is left alone until the situation changes.
-    func testFruitlessScansStopAtTheCap() {
-        let situation = "lwouis|1"
-        XCTAssertFalse(InactiveTabScanPolicy.shouldScan(recordedSituation: situation,
-            attempts: InactiveTabScanPolicy.maxAttemptsPerSituation, situation: situation))
+    /// A new tab's elements sit near the app's other windows, below where a few fruitless sweeps have got to.
+    func testANewSituationIsEligibleAndStartsFromTheAnchor() {
+        var scans = InactiveTabScanPolicy()
+        for _ in 0..<5 { scans.finished(for: 1, pid: 9, situation: "a|1", adopted: 0, sweptTo: 56_000) }
+        XCTAssertTrue(scans.shouldScan(for: 1, situation: "a,b|2"))
+        XCTAssertNil(scans.cursor(for: 1, situation: "a,b|2"))
+        scans.finished(for: 1, pid: 9, situation: "a,b|2", adopted: 0, sweptTo: nil)
+        XCTAssertNil(scans.cursor(for: 1, situation: "a,b|2"), "nothing was swept, and the old cursor is not this situation's")
+        XCTAssertEqual(scans.attempts(for: 1, situation: "a,b|2"), 1)
     }
 
-    /// a new situation is eligible however exhausted the previous one was
-    func testANewSituationIsAlwaysEligible() {
-        XCTAssertTrue(InactiveTabScanPolicy.shouldScan(recordedSituation: "lwouis|1", attempts: 99,
-                                                       situation: "lwouis\u{1}lwouis|2"))
-        XCTAssertTrue(InactiveTabScanPolicy.shouldScan(recordedSituation: nil, attempts: 0, situation: "~|4"))
+    func testTwoWindowsTakingTurnsEachReachTheirOwnCap() {
+        var scans = InactiveTabScanPolicy()
+        for attempt in 1...InactiveTabScanPolicy.maxAttemptsPerSituation {
+            for (wid, situation) in [(CGWindowID(1), "a|2"), (2, "b|2")] {
+                XCTAssertTrue(scans.shouldScan(for: wid, situation: situation))
+                scans.finished(for: wid, pid: 9, situation: situation, adopted: 0, sweptTo: UInt64(attempt) * UInt64(wid))
+            }
+        }
+        XCTAssertFalse(scans.shouldScan(for: 1, situation: "a|2"))
+        XCTAssertFalse(scans.shouldScan(for: 2, situation: "b|2"))
+        XCTAssertEqual(scans.cursor(for: 1, situation: "a|2"), 3)
+        XCTAssertEqual(scans.cursor(for: 2, situation: "b|2"), 6)
+    }
+
+    func testAnAdoptionSpendsNoBudgetAndStartsOverFromTheAnchor() {
+        var scans = InactiveTabScanPolicy()
+        scans.finished(for: 1, pid: 9, situation: "a|1", adopted: 0, sweptTo: 5000)
+        scans.finished(for: 1, pid: 9, situation: "a|1", adopted: 2, sweptTo: 6000)
+        XCTAssertEqual(scans.attempts(for: 1, situation: "a|1"), 0)
+        XCTAssertNil(scans.cursor(for: 1, situation: "a|1"))
+    }
+
+    func testRecordsGoWithTheirWindowAndTheirProcess() {
+        var scans = InactiveTabScanPolicy()
+        for (wid, pid) in [(CGWindowID(1), pid_t(9)), (2, 9), (3, 8)] {
+            scans.finished(for: wid, pid: pid, situation: "a|1", adopted: 0, sweptTo: 5000)
+        }
+        scans.keep(only: [1, 3])
+        scans.forget(pid: 8)
+        XCTAssertEqual([1, 2, 3].map { scans.attempts(for: $0, situation: "a|1") }, [1, 0, 0])
     }
 
     /// The sweep starts a margin below a window we already track, not at 0 (see `AxTraversalPolicy.scanStart`).
@@ -324,30 +351,6 @@ final class SchedulingPolicyTests: XCTestCase {
     /// the cursor from a fruitless attempt wins over the anchor
     func testARetryResumesWhereTheLastSweepStopped() {
         XCTAssertEqual(AxTraversalPolicy.scanStart(cursor: 18585, lowestKnownId: 31130), 18585)
-    }
-
-    /// only a fruitless attempt spends budget
-    func testASuccessfulScanSpendsNoBudget() {
-        XCTAssertEqual(InactiveTabScanPolicy.attemptsAfterScan(previousAttempts: 2, sameSituation: true, adopted: 3), 0)
-        XCTAssertEqual(InactiveTabScanPolicy.attemptsAfterScan(previousAttempts: 2, sameSituation: true, adopted: 0), 3)
-        // a fresh situation restarts the budget rather than inheriting the previous one's
-        XCTAssertEqual(InactiveTabScanPolicy.attemptsAfterScan(previousAttempts: 2, sameSituation: false, adopted: 0), 1)
-    }
-
-    /// a candidate left for another window of the app rewinds the cursor onto itself (see `nextCursor`)
-    func testACandidateLeftForAnotherWindowIsNotSteppedOver() {
-        XCTAssertEqual(InactiveTabScanPolicy.nextCursor(adopted: 0, deferredId: 21446, sweptTo: 21267), 21267)
-        XCTAssertEqual(InactiveTabScanPolicy.nextCursor(adopted: 0, deferredId: 21200, sweptTo: 21267), 21200)
-        // nothing deferred ⇒ resume where the sweep stopped
-        XCTAssertEqual(InactiveTabScanPolicy.nextCursor(adopted: 0, deferredId: nil, sweptTo: 21267), 21267)
-    }
-
-    /// An adoption restarts the next sweep from the anchor, not from id 0: a stored 0 is a cursor, and a
-    /// cursor beats the anchor.
-    func testAnAdoptionRestartsTheNextSweepFromTheAnchor() {
-        let cursor = InactiveTabScanPolicy.nextCursor(adopted: 2, deferredId: 21200, sweptTo: 21267)
-        XCTAssertNil(cursor)
-        XCTAssertEqual(AxTraversalPolicy.scanStart(cursor: cursor, lowestKnownId: 31130), 27130)
     }
 
     // MARK: - F. SurfaceAcquisitionPolicy

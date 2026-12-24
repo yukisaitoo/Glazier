@@ -121,4 +121,9 @@ final class WindowlessApplicationResolverTests: XCTestCase {
         XCTAssertFalse(accepts(isRegular: true, hasWindow: true))
         XCTAssertFalse(accepts(isRegular: true, isTerminated: true))
     }
+
+    func testAHelperProcessIsToldFromAnAppByItsType() {
+        XCTAssertTrue(ApplicationDiscriminator.isXpcType(0x5850_4321), "'XPC!'")
+        XCTAssertFalse(ApplicationDiscriminator.isXpcType(0x4150_504C), "'APPL'")
+    }
 }

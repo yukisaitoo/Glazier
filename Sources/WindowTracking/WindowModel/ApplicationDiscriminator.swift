@@ -49,10 +49,14 @@ class ApplicationDiscriminator {
         GetProcessForPID(processIdentifier, &psn)
         var info = ProcessInfoRec()
         GetProcessInformation(&psn, &info)
-        let notXpc = String(info.processType) != "XPC!"
+        let notXpc = !isXpcType(info.processType)
         xpcByPid.withLock { $0[processIdentifier] = (bundleIdentifier, !notXpc) }
         return notXpc
     }
+
+    /// The Process Manager gives a process's type as four characters in a number. A helper process has 'XPC!' (read on
+    /// macOS 27.2 for CursorUIViewService), an app 'APPL'.
+    static func isXpcType(_ processType: UInt32) -> Bool { processType == 0x5850_4321 }
 
     private static func isPasswords(_ bundleIdentifier: String?) -> Bool {
         return bundleIdentifier == "com.apple.Passwords"

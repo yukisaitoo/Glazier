@@ -260,6 +260,7 @@ public final class WindowSwitcher {
     /// A picture that lands while the panel is still invisible is the presenter's to show.
     private func desktopChanged(_ change: DesktopChange) {
         if case .picture(let windowID) = change, presenter.pictureArrived(of: windowID) { return }
+        if case .noPicture(let windowID) = change { return presenter.pictureFailed(of: windowID) }
         guard policy.isOpen else { return }
         switch SwitcherRefreshPolicy.timing(after: change) {
         case .nextTurn:

@@ -66,7 +66,8 @@ because the screenshot API fails when their Space is inactive.
   the switcher was closed (a playing video) would otherwise open on the frame from the last summon and then
   jump. The fork waits for the selected window only, at most 100ms. Minimised windows and those of hidden apps are
   captured and not waited for. It shows at once when nothing it would wait for is sent for capture (no Screen
-  Recording, screen locked, mid-restore). A partial frame that is refused doesn't count; the timeout shows it. A
+  Recording, screen locked, mid-restore). A picture known not to come ends its part of the wait
+  (`TrackingHooks.pictureFailed`): ScreenCaptureKit does not list the window, or the capture failed. A partial frame that is refused doesn't count; the timeout shows it. A
   summon right after a switch still waits, though the throttle may hold a capture back: the owner prefers the wait
   to a frame jump.
 - The timings are those under "Dock previews": about 45ms for the first and 40ms for each further one, so 300ms is
@@ -81,6 +82,7 @@ because the screenshot API fails when their Space is inactive.
   showed its old picture and then jumped.
 - The first preview is on screen and invisible meanwhile. One that is up goes on showing the app before, and
   moves over in one step.
+- A picture known not to come is not waited for, as in the switcher.
 - The wait ends after 750ms whatever is missing. A single picture landed 41 to 54ms after it was asked for, and
   103ms in a process that had not asked ScreenCaptureKit for its windows yet (`scripts/probe-picture-times.sh`,
   macOS 27.2.1, 2026-12-22, two apps with one window each). At about 40ms for each further window (see

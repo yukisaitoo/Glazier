@@ -98,7 +98,8 @@ set to show the full path, does switch the app to window ids, which the exact co
 The background tabs are in the WindowServer's full window list (`CGWindowListCopyWindowInfo(.optionAll)`),
 just not in any per-Space list. Measured on macOS 27 in Finder, TextEdit and Terminal, every background tab is:
 
-- ordered OUT, with Space-type mask 0 and no CGS Space;
+- ordered OUT, with Space-type mask 0 and no CGS Space (asked of a title match too, see
+  `isInTheStateOfAnInactiveTab`: a window on another Space or in the Dock can share a tab's title);
 - not minimized, top-level (no parent) and at the visible tab's level;
 - at the visible tab's position, with its width, and a height within the tab bar's of it.
 

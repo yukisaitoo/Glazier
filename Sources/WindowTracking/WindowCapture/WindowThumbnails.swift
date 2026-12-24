@@ -137,7 +137,8 @@ enum WindowThumbnails {
 
     /// Dispatch screenshot requests off the main-thread. Captures are thumbnail-scale, so idle
     /// RAM stays small and a show doesn't burst full-size captures at the system capture path.
-    /// Returns the wids sent for capture.
+    /// Returns the wids sent for capture. Each is answered later by `TrackingHooks.pictureArrived` or, when it is known
+    /// that nothing will come, by `pictureFailed`.
     @discardableResult
     static func refreshAsync(_ windows: [Window], _ source: RefreshCausedBy, prioritizedIds: Set<CGWindowID>? = nil) -> Set<CGWindowID> {
         guard !windows.isEmpty && isPermitted && !ScreenLockEvents.isScreenLocked else { return [] }

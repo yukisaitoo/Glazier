@@ -7,8 +7,8 @@ import DesktopModel
 final class AppWindowsPresenter {
     /// The longest a preview waits for its app's icon and for fresh pictures of all the windows it will show. A window that changed since
     /// it was last captured, as one that plays a video has, would otherwise show the old picture and then jump.
-    /// One picture lands in about 45 ms, and more take about 40 ms each, so this is only reached by a picture that
-    /// never comes. See docs/research/window-tracking/WindowCaptureSpecs.md "Dock previews".
+    /// One picture lands in about 45 ms, and more take about 40 ms each, so this is only reached when macOS answers
+    /// late or not at all. See docs/research/window-tracking/WindowCaptureSpecs.md "Dock previews".
     static let longestWait = DispatchTimeInterval.milliseconds(750)
     /// How long changes to the windows are gathered before the panel is laid out again.
     static let refreshDelay = DispatchTimeInterval.milliseconds(50)
@@ -105,6 +105,11 @@ final class AppWindowsPresenter {
         if wait.isOn {
             if wait.landed(.picture(windowID)) { reveal() }
         } else if shownWindowIDs.contains(windowID) { requestRefresh() }
+    }
+
+    /// A picture the preview may be waiting for will not come.
+    func pictureFailed(of windowID: CGWindowID) {
+        if wait.landed(.picture(windowID)) { reveal() }
     }
 
     private func iconArrived(of processID: pid_t, _ hasIcon: Bool) {

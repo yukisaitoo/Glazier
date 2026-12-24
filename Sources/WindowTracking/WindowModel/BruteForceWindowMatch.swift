@@ -94,9 +94,15 @@ enum BruteForceWindowMatch {
             $0.wid != requester.wid && $0.pid == requester.pid && $0.level == requester.level && $0.parentWid == 0
                 && samePosition($0.bounds, requester.bounds) && sizeFits($0.bounds, requester.bounds)
         }
-        let tabShaped = sameFrame.filter { !WsWindowState.isVisible($0) && !WsWindowState.isMinimized($0) && $0.spaceTypeMask == 0 }
+        let tabShaped = sameFrame.filter(isInTheStateOfAnInactiveTab)
         guard tabShaped.count == tabCount - 1, !sameFrame.contains(where: { $0.spaceTypeMask != 0 }) else { return [] }
         return tabShaped.map { $0.wid }.filter { !tracked.contains($0) }
+    }
+
+    /// Ordered out, not minimized and on no Space: what the WindowServer says of a background tab
+    /// (BruteForceWindowMatchSpecs.md), and not of a window on another Space or in the Dock.
+    static func isInTheStateOfAnInactiveTab(_ row: WsRawWindow) -> Bool {
+        !WsWindowState.isVisible(row) && !WsWindowState.isMinimized(row) && row.spaceTypeMask == 0
     }
 
     /// Rounded exact equality, the same test `TabGroupResolver.samePosition` applies — tabs of one window are

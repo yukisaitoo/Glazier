@@ -14,4 +14,6 @@ enum TrackingHooks {
     static var dockHoverChanged: () -> Void = {}
     /// A capture of this window landed and is now its picture.
     static var pictureArrived: (CGWindowID) -> Void = { _ in }
+    /// A capture that was asked for will bring no picture.
+    static var pictureFailed: (CGWindowID) -> Void = { _ in }
 }

@@ -19,7 +19,7 @@ testable without real clocks or queues:
   WindowServer surface it has repeatedly failed to find an AX element for?
 - **`InactiveTabScanPolicy`** — may we brute-force an app's AX tree for the inactive tabs its AXTabGroup named
   but we hold no window for, and WHERE should that sweep start? That walk is the ONLY way to adopt an
-  inactive tab (it appears in no per-Space CGS list) and it is expensive, so it is gated per app on the
+  inactive tab (it appears in no per-Space CGS list) and it is expensive, so it is gated per requesting window on the
   SITUATION: the untracked titles plus the app's window count, which is what says whether anything has
   changed since we last looked. Used by `InactiveTabDiscovery.scan`.
 - **`AxTraversalPolicy`** — the 250ms time budget and start anchor for private AXUIElementID sweeps. Used by
@@ -102,7 +102,10 @@ adopted nothing, against 57 adoptions in a run whose first attempt happened to l
   fruitless is ORDINARY, not an error: Finder destroys a backgrounded tab's window, so its AXTabGroup
   routinely names tabs with no window to find.
 - Any change to the app's window set (a tab adopted, opened or closed) moves the titles or the count, and
-  makes the app eligible again however exhausted the last situation was.
+  makes the window eligible again however exhausted the last situation was. It starts from the anchor then: after a few
+  fruitless sweeps the cursor is far above the ids where a new tab's element is.
+- The budget and the cursor belong to the window whose tab bar named the tabs. With one record per app, two tabbed
+  windows would overwrite each other's on every turn, and neither would reach its cap or keep its cursor.
 - A scan that adopted something spends no budget; only a fruitless attempt consumes it, and a fresh
   situation restarts it.
 - The sweep starts near the app's own elements, not at 0. It walks AXUIElementIDs one by one under a
@@ -110,12 +113,12 @@ adopted nothing, against 57 adoptions in a run whose first attempt happened to l
   ids `0..<30000` (~9.7k per 250ms) while Finder's window elements sat at ~31000. A tab's window element is
   minted when the tab is, so an app's windows cluster in a narrow band that a window we already track
   names; anchoring a margin below it finds them in a single attempt.
-- A retry resumes from the cursor of the last fruitless attempt, which beats the anchor. An adoption clears
+- A retry in the same situation resumes from the cursor of the last fruitless attempt, which beats the anchor. An adoption clears
   the cursor, so the next sweep re-anchors on the windows tracked by then.
 - A sweep stops once it has as many title matches as there are untracked tabs, and the caller drops the
-  ones parked on another window of the same app. A deferred candidate rewinds the cursor onto itself:
-  stepping past it makes two tab groups of one app uncrossable (measured on a cold launch with Finder
-  holding two 3-tab groups: six tabs came back as the two active ones). The attempt budget still bounds it.
+  ones parked on another window of the same app. The cursor steps over them. With a cursor shared by the app that made
+  two tab groups uncrossable (measured on a cold launch with Finder holding two 3-tab groups: six tabs came back as the
+  two active ones); with one per window, the other window's own sweep starts from the anchor and finds them.
 
 ## SurfaceAcquisitionPolicy
 

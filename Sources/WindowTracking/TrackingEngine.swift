@@ -47,6 +47,7 @@ public enum TrackingEngine {
         case windows
         case focus
         case picture(CGWindowID)
+        case noPicture(CGWindowID)
         case dockHover
     }
 
@@ -91,6 +92,7 @@ public enum TrackingEngine {
             MainActor.assumeIsolated { onChange(.windows) }
         }
         TrackingHooks.pictureArrived = { windowID in MainActor.assumeIsolated { onChange(.picture(windowID)) } }
+        TrackingHooks.pictureFailed = { windowID in MainActor.assumeIsolated { onChange(.noPicture(windowID)) } }
         TrackingHooks.dockHoverChanged = { MainActor.assumeIsolated { onChange(.dockHover) } }
         TrackingHooks.focusedWindowChanged = { MainActor.assumeIsolated { onChange(.focus) } }
         BackgroundWork.start()

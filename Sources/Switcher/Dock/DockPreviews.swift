@@ -88,6 +88,7 @@ public final class DockPreviews {
         switch change {
         case .dockHover: dockHoverChanged()
         case .picture(let windowID): presenter.pictureArrived(of: windowID)
+        case .noPicture(let windowID): presenter.pictureFailed(of: windowID)
         case .windows, .focus: presenter.requestRefresh()
         }
     }

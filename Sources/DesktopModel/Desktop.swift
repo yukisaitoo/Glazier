@@ -102,6 +102,9 @@ public enum DesktopChange: Sendable, Equatable {
     case focus
     /// A new picture of this window is there to be read with `Desktop.picture(of:)`.
     case picture(CGWindowID)
+    /// The picture last asked for with `Desktop.capturePictures` will not come. macOS does not list the window as one
+    /// that can be captured, or the capture failed.
+    case noPicture(CGWindowID)
     /// The pointer went onto an icon of the Dock, or off one. Only announced while `Desktop.watchesDockHover` is set.
     case dockHover
 }
@@ -143,6 +146,7 @@ public enum Desktop {
             case .windows: .windows
             case .focus: .focus
             case .picture(let id): .picture(id)
+            case .noPicture(let id): .noPicture(id)
             case .dockHover: .dockHover
             }
             for observer in observers.values { observer(change) }

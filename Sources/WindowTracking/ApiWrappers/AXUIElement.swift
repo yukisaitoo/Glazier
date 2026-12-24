@@ -320,7 +320,7 @@ extension AXUIElement {
     /// title; stops once `titles.count` are found.
     ///
     /// `from` / the returned `nextId` let successive attempts RESUME (see `bruteForceElements`); this scan is
-    /// retried per app (`InactiveTabScanPolicy`), and the caller owns the cursor.
+    /// retried per window (`InactiveTabScanPolicy`), and the caller owns the cursor.
     static func untrackedWindowsByBruteForce(_ pid: pid_t, excluding: Set<CGWindowID>, matching titles: [String],
                                              from startId: AXUIElementID)
                                              -> (found: [(CGWindowID, AXUIElement, String)], nextId: AXUIElementID) {

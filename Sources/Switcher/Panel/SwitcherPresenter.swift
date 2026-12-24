@@ -101,6 +101,11 @@ final class SwitcherPresenter {
         return true
     }
 
+    /// A picture the invisible panel may be waiting for will not come.
+    func pictureFailed(of windowID: CGWindowID) {
+        if wait.landed(.picture(windowID)) { reveal() }
+    }
+
     /// The largest size, in pixels, a tile draws a picture at on any display with the size setting as it is.
     var maxPicturePixelSize: CGSize {
         desktop.displays().reduce(.zero) { largest, display in
