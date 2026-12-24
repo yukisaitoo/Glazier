@@ -206,13 +206,15 @@ final class TabGroupResolverTests: XCTestCase {
     }
 
     func testDifferentAppsNotGrouped() {
-        let a = tw(pid: 1, wid: 1, spaceIds: [1])
+        // The tab count would confirm a second window of the same app.
+        let a = tw(pid: 1, wid: 1, spaceIds: [1], tabCount: 2)
         let b = tw(pid: 2, wid: 2, spaceIds: [])
         XCTAssertEqual(TabGroupResolver.geometryGroups([a, b]), [])
     }
 
     func testMinimizedSpacelessNotGrouped() {
-        let visible = tw(wid: 1, spaceIds: [1])
+        // The tab count would confirm the other window were it not minimized.
+        let visible = tw(wid: 1, spaceIds: [1], tabCount: 2)
         let minimized = tw(wid: 2, spaceIds: [], isMinimized: true)
         XCTAssertEqual(TabGroupResolver.geometryGroups([visible, minimized]), [])
     }

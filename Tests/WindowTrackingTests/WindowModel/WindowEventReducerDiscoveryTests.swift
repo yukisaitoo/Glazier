@@ -208,6 +208,10 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
         XCTAssertNil(state.carried.pendingFocusPromotion[Self.incoming])
         XCTAssertNil(state.carried.pendingHandoverEdge[Self.incoming])
         XCTAssertNil(state.carried.pendingGroupInheritance[Self.incoming])
+        // Dropped, and not used up: used, they would leave the same entries gone.
+        XCTAssertNil(state.window(Self.incoming)?.replacedWid)
+        XCTAssertNil(state.window(Self.outgoing)?.replacedByWid)
+        XCTAssertNil(state.groups.siblingWids(of: Self.incoming))
     }
 
     /// Attention placed the new tab when the app named it; the user then moved to another app's window. The

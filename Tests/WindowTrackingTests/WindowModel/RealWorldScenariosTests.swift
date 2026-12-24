@@ -949,17 +949,26 @@ final class RealWorldScenariosTests: XCTestCase {
         return w
     }
 
+    /// The Terminal window as a new tab lands in it: the group is still the one it had, without the new tab. The
+    /// capture has no token. The two tabs that have been in front are given one here, because titles alone claim
+    /// nothing from a group with a visible window of its own, which a second window at the same frame would be too.
+    private static func terminalNewTab(oldActive: CapturedWindow) -> (active: TabWindow, old: TabWindow, settled: [TabWindow]) {
+        let group: [CGWindowID] = [67085, 67081, 67075]
+        var active = terminalNewTabActive.tabWindow(), old = oldActive.tabWindow(tabbedSiblingWids: group)
+        active.tabGroupToken = 1
+        old.tabGroupToken = 1
+        return (active, old, terminalNewTabSettledTabs.map { $0.tabWindow(isTabbed: true, tabbedSiblingWids: group) })
+    }
+
     func testNewTabRaceBothInterleavingsGroupTheOldActive() {
         // The non-fullscreen creation race, both worlds. Whichever lands first, the old active must end up
         // claimed into the new tab's group — never left as a 2nd tile.
-        let group: [CGWindowID] = [67088, 67081, 67075]
-        let active = Self.terminalNewTabActive.tabWindow()
         let titles = Self.terminalNewTabActive.axTabTitles!
-        let settled = Self.terminalNewTabSettledTabs.map { $0.tabWindow(isTabbed: true, tabbedSiblingWids: group) }
         for (world, oldActive) in [("C→R: old still holds its stale Space", Self.terminalNewTabStaleOldActive),
                                    ("R→C: old already Space-less", Self.terminalNewTabBackgroundedOldActive)] {
+            let (active, old, settled) = Self.terminalNewTab(oldActive: oldActive)
             let m = TabGroupResolver.matchSiblings(active: active, axTitles: titles,
-                sameAppWindows: [active, oldActive.tabWindow()] + settled, activeIsNewlyDiscovered: true)
+                sameAppWindows: [active, old] + settled, activeIsNewlyDiscovered: true)
             XCTAssertTrue(m.matchedWids.contains(67085), "\(world): the old active must be claimed")
             XCTAssertEqual(m.untrackedTitles, [], "\(world): every tab accounted for")
         }
@@ -1071,7 +1080,9 @@ final class RealWorldScenariosTests: XCTestCase {
 
     func testWindowLinkedOnlyToItselfConfirmsNoTabCluster() {
         let visible = Self.finderSelfOnlyLinkNewTabGapVisible.tabWindow()
-        let backgrounding = Self.finderSelfOnlyLinkNewTabGapBackgrounding.tabWindow(tabbedSiblingWids: [74626])
+        var backgrounding = Self.finderSelfOnlyLinkNewTabGapBackgrounding.tabWindow(tabbedSiblingWids: [74626])
+        // At the captured positions the frames alone keep the two apart. One frame leaves it to the link.
+        backgrounding.position = visible.position
         XCTAssertEqual(TabGroupResolver.geometryGroups([visible, backgrounding]), [],
                        "74626's link names only itself — it confirms nothing about 74625")
     }
@@ -1095,10 +1106,7 @@ final class RealWorldScenariosTests: XCTestCase {
         // The captured race: the brand-new active tab must claim the previous active even though it still
         // holds its stale Space — same app, same size, same title — so the group is ONE tile from the first
         // render instead of flashing two.
-        let group: [CGWindowID] = [67088, 67081, 67075]
-        let active = Self.terminalNewTabActive.tabWindow()
-        let stale = Self.terminalNewTabStaleOldActive.tabWindow()
-        let settled = Self.terminalNewTabSettledTabs.map { $0.tabWindow(isTabbed: true, tabbedSiblingWids: group) }
+        let (active, stale, settled) = Self.terminalNewTab(oldActive: Self.terminalNewTabStaleOldActive)
         let m = TabGroupResolver.matchSiblings(active: active, axTitles: Self.terminalNewTabActive.axTabTitles!,
             sameAppWindows: [active, stale] + settled, activeIsNewlyDiscovered: true)
         XCTAssertTrue(m.matchedWids.contains(67085), "the not-yet-backgrounded old active must be claimed")
@@ -1109,10 +1117,7 @@ final class RealWorldScenariosTests: XCTestCase {
     func testStaleOldActiveNotClaimedOnAPlainReview() {
         // The same facts on a REVIEW (not a fresh discovery) must NOT claim the on-screen window — that path
         // can't tell it from a genuine new same-title window (the Finder cmd-N guard).
-        let group: [CGWindowID] = [67088, 67081, 67075]
-        let active = Self.terminalNewTabActive.tabWindow()
-        let stale = Self.terminalNewTabStaleOldActive.tabWindow()
-        let settled = Self.terminalNewTabSettledTabs.map { $0.tabWindow(isTabbed: true, tabbedSiblingWids: group) }
+        let (active, stale, settled) = Self.terminalNewTab(oldActive: Self.terminalNewTabStaleOldActive)
         let m = TabGroupResolver.matchSiblings(active: active, axTitles: Self.terminalNewTabActive.axTabTitles!,
             sameAppWindows: [active, stale] + settled)
         XCTAssertFalse(m.matchedWids.contains(67085))

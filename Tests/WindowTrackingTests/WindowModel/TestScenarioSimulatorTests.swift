@@ -68,11 +68,12 @@ final class TestScenarioSimulatorTests: XCTestCase {
 
     /// A superseded incoming tab never becomes the representative: switching TO a tab arms its focus
     /// promotion (untracked visible-Space join), and opening another tab supersedes it before discovery.
-    /// `WindowEventReducer` drains `pendingFocusPromotion` when an untracked wid backgrounds, so the stale
-    /// promotion cannot put it over the real active.
+    /// The switch has to mint a window: a reused one is tracked by then. Two rules keep it back, and either is enough
+    /// here: a promotion counts from when it was earned, and `pendingFocusPromotion` is drained when an untracked wid
+    /// backgrounds. The drain is pinned by `testASecondTabBackgroundedBeforeDiscoveryIsNotHeldBesideTheFirst`.
     func testSupersededIncomingTabDoesNotBecomeRepresentative() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .switchTab(window: 0, tab: 0),
-                       .openTab(window: 0), .show])
+                       .openTab(window: 0), .show], reusesTabWindows: false)
     }
 
     /// A fullscreen tab handover is valid in either notification order. When the outgoing representative

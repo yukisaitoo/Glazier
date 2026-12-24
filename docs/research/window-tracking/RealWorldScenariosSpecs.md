@@ -80,7 +80,10 @@ move up to the coarser layer.
   STALE Space and aren't tabbed ⇒ unclaimable. Un-tabbing is irreversible, hence never dissolve on nil.
 - **`terminalNewTabActive` / `StaleOldActive` / `SettledTabs`** — the creation race: the old active's 1326 lags
   the new tab's discovery ⇒ 2 tiles unless the new active claims it (`activeIsNewlyDiscovered`). The claim
-  fires exactly when the active is newly CREATED, never on a plain review.
+  fires exactly when the active is newly CREATED, never on a plain review. When the old window has several tabs its
+  links name a group with a visible window, which titles alone never claim from: Terminal stacks separate windows at
+  one frame under one title. The shared `AXTabGroup` token claims it, so the tests add one the capture does not have.
+  Without a token on either tab the two tiles stay until the 1326 lands.
 - **`fullscreenTerminalNewTab` / `OldActive` / `SettledTabs`** — fullscreen Cmd-T: no AX titles, the new tab's
   own fullscreen flag lags, both actives hold the ONE fullscreen Space for a beat.
 - **`fullscreenTabSwitchEvents`** — a fullscreen tab switch emits NO focus event and no add-for-a-tracked-wid;

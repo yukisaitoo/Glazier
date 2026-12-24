@@ -74,13 +74,15 @@ struct WindowEventReducerInstantSwitchTests {
             .input(.spaceChangeSettled), .input(.spaceTransitionEnded)
         ])
         #expect(runner.requests.contains(.discoverWindow(wid: Self.born)))
+        // Tracked with the Space guessed when it was made, and not known to be on screen: the discovery says both.
         runner.run([
-            .track(trackedWindow(Self.born, Self.pid, order: 1, spaceIds: [2], isOrderedIn: true)),
+            .track(trackedWindow(Self.born, Self.pid, order: 1, spaceIds: [1], isOrderedIn: false)),
             .input(.discoveryLanded(
                 wid: Self.born, accepted: true, newlyTracked: true, adoptedAsInactiveTab: false, spaceMembership: .known([2]),
                 isOrderedIn: true, tabGroup: .standalone))
         ])
         #expect(runner.state.window(Self.born)?.spaceIds == [2])
+        #expect(runner.state.window(Self.born)?.isOrderedIn == true)
         #expect(runner.violations.isEmpty)
     }
 
@@ -88,6 +90,8 @@ struct WindowEventReducerInstantSwitchTests {
     /// notification, so none of it is marked as part of a transition.
     @Test func windowsLeavingAndArrivingAheadOfTheSpaceChangeMoveNothingInTheFocusOrder() {
         var state = state()
+        // The same app's window on the Space being arrived at.
+        state.windows.append(trackedWindow(Self.born, Self.pid, order: 1, spaceIds: [2]))
         let before = state.windows
         _ = WindowEventReducer.reduce(&state, .windowOrderedOut(wid: Self.tracked, inSpaceTransition: false))
         _ = WindowEventReducer.reduce(&state, .windowOrderedIn(wid: Self.born, now: 10, inSpaceTransition: false))

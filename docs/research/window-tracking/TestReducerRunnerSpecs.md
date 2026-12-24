@@ -104,7 +104,7 @@ is decoration. Add one when adding an invariant.
 6. **The representative is the most recently focused presentable member** — focus is authoritative, read
    order is not evidence.
 7. **Reconcile is at a fixed point** — running `reconcile` once more on a copy changes nothing (compared by a
-   group-id-independent fingerprint). A reducer that re-forms a group with a fresh id every pass is valid
+   group-id-independent fingerprint, which leaves out the phantom latch). A reducer that re-forms a group with a fresh id every pass is valid
    frame by frame and still churns the open switcher forever. Not checked after a bare shell step (any step
    other than `.input`), whose reconcile is legitimately pending. A Space JOIN may be the first half
    of a swap whose leave lands a millisecond later, so its check is owed instead: a driver that knows no leave

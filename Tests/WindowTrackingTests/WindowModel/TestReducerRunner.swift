@@ -252,7 +252,8 @@ final class TestReducerRunner {
 
     /// A normalized, group-id-independent fingerprint of everything `reconcile` reads or writes — the group
     /// PARTITION (each group as its sorted member set + representative, the whole thing sorted) plus the
-    /// per-window facts reconcile mutates. Two states with the same fingerprint are the same as far as tab
+    /// per-window facts reconcile mutates, but for one: the phantom latch, which the reducer leaves standing on a
+    /// group's shown tab until the next `reconcile`, by design. Two states with the same fingerprint are the same as far as tab
     /// detection is concerned, regardless of the `nextGroupId` counter.
     private func reconcileFingerprint(_ s: TrackedWindowState) -> String {
         let groups = s.groups.membersByGroup.values.map { wids -> String in
@@ -261,7 +262,7 @@ final class TestReducerRunner {
             return "{\(wids.sorted().map(String.init).joined(separator: ","))}=\(rep)"
         }.sorted().joined(separator: " ")
         let windows = s.windows.sorted { ($0.wid ?? 0) < ($1.wid ?? 0) }.map { w in
-            "\(w.wid ?? 0):sp\(w.spaceIds.sorted())b\(w.spaceIsBorrowed ? 1 : 0)f\(w.isFullscreen ? 1 : 0)m\(w.isFullscreenMirrored ? 1 : 0)"
+            "\(w.wid ?? 0):sp\(w.spaceIds.sorted())b\(w.spaceIsBorrowed ? 1 : 0)f\(w.isFullscreen ? 1 : 0)m\(w.isFullscreenMirrored ? 1 : 0)z\(w.isMinimized ? 1 : 0)"
         }.joined(separator: " ")
         return "G[\(groups)] W[\(windows)]"
     }

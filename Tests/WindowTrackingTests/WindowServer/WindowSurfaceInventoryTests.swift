@@ -33,8 +33,11 @@ final class WindowSurfaceInventoryTests: XCTestCase {
         WindowSurfaceInventory.remove(1)
         WindowSurfaceInventory.remove(pid: 20)
         XCTAssertTrue(WindowSurfaceInventory.isDiscoveryPending)
+        WindowSurfaceInventory.finishAcquisition(3)
+        XCTAssertFalse(WindowSurfaceInventory.isDiscoveryPending, "a closed window and an exited app release their own entries")
+        WindowSurfaceInventory.beginAcquisitions([3])
         replace([])
-        XCTAssertFalse(WindowSurfaceInventory.isDiscoveryPending)
+        XCTAssertFalse(WindowSurfaceInventory.isDiscoveryPending, "a window missing from a full snapshot releases its entry")
     }
 
     func testRepeatedAcquisitionRequestsDoNotKeepAResolvedWindowPending() {
