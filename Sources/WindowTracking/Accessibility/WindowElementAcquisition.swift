@@ -36,16 +36,20 @@ enum WindowElementAcquisition {
     /// and tags: a repeatedly-unresolved surface is triaged by what it IS, and those two fields separate
     /// desktop furniture from a window the sweep is failing to reach.
     ///
+    /// Throws when the app timed out: nothing was learned, and asking for its elements one by one would time out too.
+    ///
     /// Where the traversal starts depends on `attemptsSpent` and on the lowest of `knownIds` and the published
     /// elements' ids (`SurfaceAcquisitionPolicy.traversalStart`).
     static func elements(for rows: [WsRawWindow], pid: pid_t, route: Route, knownIds: [AXUIElementID],
-                         attemptsSpent: Int) -> [CGWindowID: AXUIElement] {
+                         attemptsSpent: Int) throws -> [CGWindowID: AXUIElement] {
         let wids = Set(rows.map { $0.wid })
         guard !wids.isEmpty else { return [:] }
         let app = AXUIElementCreateApplication(pid)
         // The wid match is an AX read too, so it shares the list read's one own-process hop.
-        let published = AXUIElement.onCorrectThread(pid: pid) {
-            ((try? app.windowsIncludingKeyAndMain()) ?? []).map { ($0, try? $0.cgWindowId(pid: pid)) }
+        let published = try AXUIElement.onCorrectThread(pid: pid) {
+            let windows: [AXUIElement]
+            do { windows = try app.windowsIncludingKeyAndMain() } catch AxError.noAnswer { windows = [] }
+            return windows.map { ($0, try? $0.cgWindowId(pid: pid)) }
         }
         var found = [CGWindowID: AXUIElement]()
         found.reserveCapacity(wids.count)

@@ -78,9 +78,12 @@ struct ThrottleSlot<Work> {
 /// Why an AX call produced no answer, which decides what `AxCallScheduler` does next (`RetryPolicy`). See
 /// `AXUIElement.throwIfNotSuccess`.
 enum AxError: Error {
-    /// `.cannotComplete`: the messaging timeout expired on a busy app. Retried with backoff, and the only
-    /// failure that marks the app unresponsive.
+    /// `.cannotComplete`: the messaging timeout expired on a busy app. Retried with backoff, and marks the app
+    /// unresponsive.
     case appUnresponsive
+    /// The same timeout in a call that must not be asked again here: its owner has a retry of its own, or the
+    /// question has moved on. Marks the app unresponsive all the same.
+    case appUnresponsiveDoNotRetry
     /// Nothing could be learned now, which says nothing about the app: the screen is locked, a subscription
     /// failed in a way that may pass, or the app refused a read whose answer is still owed (the liveness
     /// second opinion, `WindowCloseConfirmation.confirmAbsentFromApp`). Retried with backoff; never marks the app
@@ -114,7 +117,10 @@ enum RetryPolicy {
     /// call's first attempt.
     static func step(after failure: Error?, elapsedNs: UInt64, retryCount: Int, hasPending: Bool) -> Step {
         guard let failure else { return .complete }
-        if case AxError.noAnswer = failure { return .complete }
+        switch failure {
+        case AxError.noAnswer, AxError.appUnresponsiveDoNotRetry: return .complete
+        default: break
+        }
         // A newer request for the key replaces the call that failed and starts now, not after the backoff.
         if hasPending { return .complete }
         if elapsedNs >= giveUpAfterNs { return .giveUp }
@@ -123,8 +129,10 @@ enum RetryPolicy {
 
     /// Whether `failure` moves its app's calls to the quarantine lane until one of them succeeds.
     static func marksUnresponsive(_ failure: Error) -> Bool {
-        guard case AxError.appUnresponsive = failure else { return false }
-        return true
+        switch failure {
+        case AxError.appUnresponsive, AxError.appUnresponsiveDoNotRetry: true
+        default: false
+        }
     }
 }
 

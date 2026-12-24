@@ -105,6 +105,7 @@ final class SchedulingPolicyTests: XCTestCase {
 
     func testOnlyATimeoutMarksTheAppUnresponsive() {
         XCTAssertTrue(RetryPolicy.marksUnresponsive(AxError.appUnresponsive))
+        XCTAssertTrue(RetryPolicy.marksUnresponsive(AxError.appUnresponsiveDoNotRetry))
         XCTAssertFalse(RetryPolicy.marksUnresponsive(AxError.retryLater), "a screen lock quarantined a healthy app")
         XCTAssertFalse(RetryPolicy.marksUnresponsive(AxError.noAnswer))
     }
@@ -117,6 +118,7 @@ final class SchedulingPolicyTests: XCTestCase {
         XCTAssertEqual(step(AxError.appUnresponsive), .retry(delayNs: 1_000_000_000))
         XCTAssertEqual(step(AxError.retryLater), .retry(delayNs: 1_000_000_000))
         XCTAssertEqual(step(AxError.noAnswer), .complete, "a permanent refusal was retried as a timeout")
+        XCTAssertEqual(step(AxError.appUnresponsiveDoNotRetry), .complete, "a call with its own retry was retried twice")
     }
 
     func testAFailedCallWithANewerRequestBehindItLetsThatRequestStartNow() {

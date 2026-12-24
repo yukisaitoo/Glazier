@@ -181,6 +181,8 @@ enum WindowCloseConfirmation {
                 receiveAxElementEnd(wid: wid, token: token, outcome: outcome, sessionIsLocked: sessionIsLocked,
                                     groupShrank: groupShrank, groupGone: groupGone)
             }
+            // The answer is given, and `axEndAnswerBudget` leaves no time for a second one.
+            if outcome == .busy { throw AxError.appUnresponsiveDoNotRetry }
         }
     }
 

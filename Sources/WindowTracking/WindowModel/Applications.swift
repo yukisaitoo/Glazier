@@ -23,6 +23,8 @@ class Applications {
     private static var acquisitionRetries = [CGWindowID: Int]()
     private static let acquisitionRetryLimit = 3
     private static let acquisitionRetryDelay = 0.25
+    /// Longer than any app that answers takes, and short enough that a window has rarely been moved since.
+    private static let acquisitionRowLifetime: TimeInterval = 1
     private struct PendingAxCreation {
         let pid: pid_t
         let element: AXUIElement
@@ -288,14 +290,21 @@ class Applications {
             }.max() ?? 0
             let knownIds = Windows.list.filter { $0.application.pid == pid }.compactMap { $0.axUiElement?.id() }
             AxCallScheduler.shared.schedule(key: "pid-\(pid)-surface-acquire", context: app.debugId, pid: pid, scan: true) {
-                let elements = WindowElementAcquisition.elements(for: rows, pid: pid,
-                    route: .otherSpaceViaBruteForce, knownIds: knownIds, attemptsSpent: attemptsSpent)
-                DispatchQueue.main.async {
+                var elements = [CGWindowID: AXUIElement](), timeout: AxError?
+                do {
+                    elements = try WindowElementAcquisition.elements(for: rows, pid: pid,
+                        route: .otherSpaceViaBruteForce, knownIds: knownIds, attemptsSpent: attemptsSpent)
+                } catch { timeout = .appUnresponsiveDoNotRetry }
+                // An app that answers accessibility and hangs now would spend its attempts on the hang and be given
+                // up on. One that has never answered is counted: giving up is what drops the windows it never
+                // described, and its first answer clears the count.
+                let isHung = timeout != nil && AxObserverRegistry.hasAnswered(pid)
+                DispatchQueue.main.async { [elements] in
                     for request in batch {
                         guard elements[request.raw.wid] != nil else {
                             // Recorded against the situation the batch was ISSUED at, not the one current
                             // when its shared 250ms traversal finished.
-                            noteAcquisitionFailed(request.raw.wid, pid, request.situation)
+                            if !isHung { noteAcquisitionFailed(request.raw.wid, pid, request.situation) }
                             WindowSurfaceInventory.finishAcquisition(request.raw.wid)
                             continue
                         }
@@ -316,6 +325,7 @@ class Applications {
                     guard let element = elements[request.raw.wid] else { continue }
                     addDiscoveredWindow(element, request.raw, request.app)
                 }
+                if let timeout { throw timeout }
             }
         }
     }
@@ -592,14 +602,24 @@ class Applications {
         // here then kept a surface admission rejects on its subrole, e.g. Little Arc's `AXSystemDialog`.
         guard Windows.byWindowId[raw.wid]?.semanticSurface == nil,
               let app = findOrCreate(raw.pid) else { return }
+        let issuedAt = ProcessInfo.processInfo.systemUptime
         AxCallScheduler.shared.schedule(key: "wid-\(raw.wid)-acquire", context: app.debugId, pid: raw.pid, scan: true) {
-            guard let element = WindowElementAcquisition.element(for: raw.wid, pid: raw.pid,
-                route: .currentSpaceViaApplicationWindows) else {
+            switch WindowElementAcquisition.outcome(for: raw.wid, pid: raw.pid, route: .currentSpaceViaApplicationWindows) {
+            case .found(let element):
+                DispatchQueue.main.async { acquisitionRetries[raw.wid] = nil }
+                // The app hung first, so `raw` is from before. It answers now: start over with a fresh row.
+                guard ProcessInfo.processInfo.systemUptime - issuedAt < acquisitionRowLifetime else {
+                    return DispatchQueue.main.async { discoverWindow(raw.wid) }
+                }
+                addDiscoveredWindow(element, raw, app)
+            // A hung app gets the scheduler's minute. The few quick retries are for an app that is still setting
+            // its window up, and would run out during the hang.
+            case .busy where AxObserverRegistry.hasAnswered(raw.pid): throw AxError.appUnresponsive
+            case .busy:
                 DispatchQueue.main.async { retryAcquisition(raw.wid) }
-                return
+                throw AxError.appUnresponsiveDoNotRetry
+            case .absent, .noAnswer: DispatchQueue.main.async { retryAcquisition(raw.wid) }
             }
-            DispatchQueue.main.async { acquisitionRetries[raw.wid] = nil }
-            addDiscoveredWindow(element, raw, app)
         }
     }
 

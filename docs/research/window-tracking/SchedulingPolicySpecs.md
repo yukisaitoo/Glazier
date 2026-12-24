@@ -56,6 +56,10 @@ What an attempt's outcome does:
   quarantine as it was.
 - A timeout (`.appUnresponsive`) is retried, and is the only outcome that quarantines the app: its calls move
   to the retry lane until one succeeds. Unhealthy is a property of the app, learned only from a real timeout.
+- A timeout in a call that must not be asked again (`.appUnresponsiveDoNotRetry`) quarantines and completes. A
+  notification subscription has its own retry schedule, a title read asks a question that has moved on, and the
+  inventory sweep comes again with the next opening of the switcher. A block that swallows its timeout and returns
+  normally counts as a success and lifts the quarantine of an app that is still hung.
 - A "retry later" (`.retryLater`: the screen is locked, a subscription failed in a way that may pass, or the
   app refused the liveness second opinion's window-list read) is retried the same way but never quarantines.
   The liveness refusal is retried rather than dropped because giving up could leave a closed window listed for

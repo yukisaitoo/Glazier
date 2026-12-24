@@ -28,6 +28,8 @@ class AxObserverRegistry {
     /// path, so the one bit main needs is mirrored here. An app missing from it is simply read the old way,
     /// which is why losing an entry can never lose a title.
     private static let titleCapablePids = Locked<[pid_t: Bool]>([:])
+    /// `AxProcessObserverHealth.hasAnswered`, mirrored for the same reason.
+    private static let answeredPids = Locked<Set<pid_t>>([])
 
     private static let destroyCorrelations = Locked<[pid_t: AxDestroyCorrelation]>([:])
 
@@ -122,6 +124,11 @@ class AxObserverRegistry {
     private static func hasTrackedElement(pid: pid_t, wid: CGWindowID) -> Bool {
         trackedElements.withLock { $0[pid]?[wid] != nil }
     }
+
+    /// Counts the focused-window and main-window notifications of every app, on the observer thread.
+    private var focusNotifications: UInt64 = 0
+    /// Per process, the place in that count of the last notification whose window was published.
+    private var publishedFocusOrder = [pid_t: UInt64]()
 
     private struct ObserverEntry {
         let process: ProcessGeneration
@@ -249,6 +256,12 @@ class AxObserverRegistry {
             self.onAxThread {
                 self.applySubscriptionResult(process, observerGeneration, capability, Self.error(from: result))
             }
+            // The scheduler hears what the result says of the app. The retry is `AxObserverHealth`'s.
+            switch result {
+            case .cannotComplete: throw AxError.appUnresponsiveDoNotRetry
+            case .success, .notificationAlreadyRegistered, .notificationUnsupported: break
+            default: throw AxError.noAnswer
+            }
         }
     }
 
@@ -319,9 +332,15 @@ class AxObserverRegistry {
         _ = AxObserverHealth.reduce(&health, .teardown(process))
         releaseObserver(pid)
         dropQueuedSubscriptions(pid)
+        publishedFocusOrder[pid] = nil
+        Self.answeredPids.withLock { _ = $0.remove(pid) }
         Self.forgetTrackedElements(pid: pid)
         Self.destroyCorrelations.withLock { $0[pid] = nil }
     }
+
+    /// Whether this app has ever answered accessibility, so that silence from it now is a hang and not an app that
+    /// never answers.
+    static func hasAnswered(_ pid: pid_t) -> Bool { answeredPids.withLock { $0.contains(pid) } }
 
     private static func setTitleCapability(_ pid: pid_t, _ delivers: Bool) {
         titleCapablePids.withLock { $0[pid] = delivers ? true : nil }
@@ -354,16 +373,17 @@ class AxObserverRegistry {
         guard capability != .titleChanged else { return refreshTitle(entry.process, element) }
         guard capability != .elementDestroyed else { return windowDestroyed(entry.process, element) }
         guard capability != .windowCreated else { return windowCreated(entry.process, element) }
-        resolveWid(entry.process, element, capability: capability)
+        focusNotifications += 1
+        resolveWid(entry.process, element, capability: capability, order: focusNotifications)
     }
 
     /// **The title, straight from the app that changed it.** Reads the wid and the title in one scheduled
     /// block and hands both to the model, which is what lets `Applications.refreshWindowTitleAndTabs` stop
     /// asking for a title the app has already told us.
     ///
-    /// Both reads are `try?`, so this never throws and the scheduler's retry/backoff never engages. A retry
-    /// would re-ask a question that has moved on (the title changed again, or the window is gone), and
-    /// `TabReadPolicy`'s rolling cursor re-reads the title for anything this missed. The per-key hold in
+    /// Every read goes through `withoutRetry`. A retry would re-ask a question that has moved on (the title
+    /// changed again, or the window is gone), and `TabReadPolicy`'s rolling cursor re-reads the title for
+    /// anything this missed. The per-key hold in
     /// `AxCallScheduler` plus the per-wid throttle on the apply side are what bound an app that renames its
     /// window continuously.
     ///
@@ -382,22 +402,29 @@ class AxObserverRegistry {
         AxCallScheduler.shared.schedule(key: Self.perElementKey("axobs-title", process.pid, element),
                                         context: "axSemantics", pid: process.pid) {
             if let wid = trackedWid {
-                guard let axTitle = try? element.attributes([kAXTitleAttribute], pid: process.pid).title else { return }
-                return Self.pushTitle(wid: wid, axTitle: axTitle)
+                let axTitle = try Self.withoutRetry { try element.attributes([kAXTitleAttribute], pid: process.pid).title }
+                if let axTitle { Self.pushTitle(wid: wid, axTitle: axTitle) }
+                return
             }
-            guard let attributes = try? element.attributes([kAXTitleAttribute, kAXRoleAttribute], pid: process.pid)
-                else { return }
+            let attributes = try Self.withoutRetry {
+                try element.attributes([kAXTitleAttribute, kAXRoleAttribute], pid: process.pid)
+            }
             switch AxTitleNotificationPolicy.verdict(role: attributes.role, title: attributes.title) {
                 case .ignoreNotTheWindow:
                     Self.noteNonWindow(element, pid: process.pid)
                     Logger.debug { "axTitle pid=\(process.pid) named role=\(attributes.role ?? "nil"); ignored" }
                 case .ignoreNoTitle: break
                 case .apply(let axTitle):
-                    guard let wid = try? element.cgWindowId(pid: process.pid), wid != 0 else { return }
+                    let wid = try Self.withoutRetry { try element.cgWindowId(pid: process.pid) }
+                    guard wid != 0 else { return }
                     Self.offerElement(process, wid, element, source: "axTitle")
                     Self.pushTitle(wid: wid, axTitle: axTitle)
             }
         }
+    }
+
+    private static func withoutRetry<Answer>(_ read: () throws -> Answer) throws -> Answer {
+        do { return try read() } catch AxError.appUnresponsive { throw AxError.appUnresponsiveDoNotRetry }
     }
 
     private static func pushTitle(wid: CGWindowID, axTitle: String) {
@@ -473,7 +500,11 @@ class AxObserverRegistry {
     /// considers the same, and their `CFHash` is not unique, so a cache keyed either way can hand back
     /// another window's id. `_AXUIElementGetWindow` is the cheapest AX call there is and a semantic edge is
     /// rare — a focus change, not a stream — so it is read each time, on the bounded pool.
-    private func resolveWid(_ process: ProcessGeneration, _ element: AXUIElement, capability: AxNotificationCapability) {
+    ///
+    /// `order` is the notification's place among the focused-window and main-window ones. Their reads run side by
+    /// side, so an answer can land after that of a later notification, and `publishSemantic` drops it then.
+    private func resolveWid(_ process: ProcessGeneration, _ element: AXUIElement, capability: AxNotificationCapability,
+                            order: UInt64) {
         // **Keyed per capability, not per pid.** `AxCallScheduler` keeps one pending block per key, and
         // focused-window and main-window changes arrive together on almost every switch, so a shared key
         // would let the focus read swallow the main-window one and the tab-group read only it performs.
@@ -481,6 +512,13 @@ class AxObserverRegistry {
                                         context: "axSemantics", pid: process.pid) {
             let wid = try element.cgWindowId(pid: process.pid)
             Self.offerElement(process, wid, element, source: capability.logName)
+            // Before the tab read below, which can take a quarter of a second: a focus answer that waited for it
+            // would be stamped as newer than what the user did meanwhile.
+            self.onAxThread {
+                // The process may have died, or been replaced by a new generation, while the read was out.
+                guard self.observers[process.pid]?.process == process else { return }
+                self.publishSemantic(process, wid, order: order)
+            }
             // **The tab switch, carrying its group.** `AXMainWindowChanged` is what the OS emits when the
             // selected tab changes, and the element it hands over answers for its `AXTabGroup` right here —
             // the group's own identity, rather than the arrival-time pairing plus title matching the reducer
@@ -493,21 +531,18 @@ class AxObserverRegistry {
                         observation: group, source: "axMainWindow")
                 }
             }
-            self.onAxThread {
-                // The process may have died, or been replaced by a new generation, while the read was out.
-                guard self.observers[process.pid]?.process == process else { return }
-                self.publishSemantic(process, wid)
-            }
         }
     }
 
-    private func publishSemantic(_ process: ProcessGeneration, _ wid: CGWindowID) {
-        guard wid != 0 else { return }
+    private func publishSemantic(_ process: ProcessGeneration, _ wid: CGWindowID, order: UInt64) {
+        guard wid != 0, order > publishedFocusOrder[process.pid] ?? 0 else { return }
+        publishedFocusOrder[process.pid] = order
         DispatchQueue.main.async { AttentionEngine.axSemanticFocus(pid: process.pid, wid: wid) }
     }
 
     private func publishHealth(_ process: ProcessGeneration) {
         guard let entry = health.entry(for: process) else { return }
+        if entry.hasAnswered { Self.answeredPids.withLock { _ = $0.insert(process.pid) } }
         Self.setTitleCapability(process.pid, entry.capabilities.contains(.titleChanged))
     }
 
