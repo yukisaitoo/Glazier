@@ -97,7 +97,7 @@ Two steps were never tried without: the wait of 0.05 seconds, which every render
 
 Before AppKit draws a control it asks the window `hasKeyAppearance`. A window that is never shown answers no, and its switches come out grey and its default button without the accent colour. A subclass that answers yes gets the look of the front window. The method is not in the SDK: declare an `@objc` method of that name.
 
-Overriding `isKeyWindow` and `isMainWindow` changes nothing, and neither does posting the did-become-key notifications. SwiftUI's `appearsActive` turns only the default button blue.
+Overriding `isKeyWindow` and `isMainWindow` changes nothing, and neither does posting the did-become-key notifications, nor answering `_hasKeyAppearance`, `_hasActiveAppearance`, `_hasActiveControls` or `_hasMainAppearance`. SwiftUI's `appearsActive` turns only the default button blue.
 
 - **Checked:** By test (test: OffscreenRendererTests.drawsControlsAsInTheFrontWindow).
 - **Used by:** `OffscreenRenderer`. The app itself never replaces this method.

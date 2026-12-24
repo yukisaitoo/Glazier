@@ -6,7 +6,7 @@ The main thread is one budget shared by all three features. Event taps do not ru
 
 A call that changes the first responder, orders a window or resizes one may wait on another process. AltTab measured a text field that gave up first responder freezing the main thread for 3.0 seconds. Keep such calls off the path between a key press and what the user sees.
 
-- **Checked:** Not checked here, `AltTab: AGENTS.md` "Main-thread IPC". Its measurements are in `docs/research/window-tracking/main-thread-ipc.md`.
+- **Checked:** Not checked here, `AltTab: AGENTS.md` and `src/main-thread-ipc.md`, which has the measurements and the calls it looked at.
 - **Used by:** `SwitcherPresenter`, `SwitcherPanel`.
 
 ## Visible work first, bookkeeping after
