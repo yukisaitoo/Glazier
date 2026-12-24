@@ -255,7 +255,7 @@ enum DoctorProbe {
 
     /// Passes on any answer. Whether the answer is the UUID of a connected display is only written down: what the call
     /// says with one display, or with "Displays have separate Spaces" off, is not known.
-    /// See docs/research/private-api-inventory.md.
+    /// See docs/research/private-api.md.
     private static func activeMenuBarDisplay() -> Check {
         let name = "active menu bar display call answers"
         guard MenuBarDisplayCallIsAvailable() else { return Check(name: name, passed: false, detail: "the call is missing") }

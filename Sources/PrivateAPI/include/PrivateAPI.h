@@ -1,5 +1,5 @@
 // Every private macOS symbol Glazier calls is declared in this module and nowhere else.
-// What each one does and how it was checked: docs/research/private-api-inventory.md.
+// What each one does and how it was checked: docs/research/private-api.md.
 
 #ifndef GLAZIER_PRIVATE_API_H
 #define GLAZIER_PRIVATE_API_H

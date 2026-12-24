@@ -44,7 +44,7 @@ Each is written the same way everywhere, so that it can be searched for.
 | [permissions.md](permissions.md) | Accessibility and Screen Recording: how they are granted, checked and lost. |
 | [main-thread.md](main-thread.md) | What blocks the main thread, and when a frame is sent. |
 | [dock.md](dock.md) | The Dock's row of icons, as Accessibility shows it. |
-| [private-api-inventory.md](private-api-inventory.md) | Every private symbol Glazier calls. |
+| [private-api.md](private-api.md) | Every private symbol Glazier calls, and how `scripts/doctor.sh` checks it. |
 | [swiftui.md](swiftui.md) | SwiftUI views that had to be worked around. |
 | [app-icon.md](app-icon.md) | The icon format, and compiling it from the command line. |
 | [preferences.md](preferences.md) | Where macOS stores settings. |

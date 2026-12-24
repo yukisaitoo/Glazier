@@ -80,7 +80,7 @@ extension AXUIElement {
     /// **Private layout.** Reads an undocumented field at offset 0x20 of the private `__AXUIElement` struct: a
     /// CFData whose first 8 bytes are taken as the id. The type and length checks only filter a nil or foreign
     /// CF value; they do not detect a moved layout, so a crash in `CFGetTypeID` or a retain after a macOS
-    /// update points here. See docs/research/private-api-inventory.md "An Accessibility element holds its ID at
+    /// update points here. See docs/research/private-api.md "An Accessibility element holds its ID at
     /// offset 0x20".
     func id() -> AXUIElementID? {
         let pointer = UnsafeRawPointer(Unmanaged.passUnretained(self).toOpaque()).advanced(by: 0x20)
