@@ -229,7 +229,7 @@ enum DoctorProbe {
 
     /// How long the two window list calls take that the Space core makes on the tap thread, one
     /// at the start of a swipe and one on every instant switch.
-    /// See docs/research/main-thread.md "Work done inside a tap callback delays the user's input".
+    /// See docs/research/input.md "Listing the windows on screen is fast enough for a tap".
     private static func windowListTimes() -> Check {
         let calls: [(String, CGWindowListOption)] = [
             ("on screen", [.optionOnScreenOnly]), ("on screen without the desktop", [.optionOnScreenOnly, .excludeDesktopElements])

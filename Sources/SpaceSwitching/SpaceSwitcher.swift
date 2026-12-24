@@ -243,7 +243,7 @@ private func coreWillSwitch(_ target: UInt32) {
 }
 
 /// One listing of the windows on screen, at the start of each trackpad swipe.
-/// See docs/research/main-thread.md "Work done inside a tap callback delays the user's input".
+/// See docs/research/input.md "Listing the windows on screen is fast enough for a tap".
 private func coreAsksWhetherAppExposeIsUp() -> Bool {
     MissionControl.gesture() == .appExpose
 }

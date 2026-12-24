@@ -4,11 +4,11 @@ import Synchronization
 
 /// The app's only owner of event taps. Every tap runs on this service's one thread, never on the main run loop:
 /// a tap that can swallow events stalls them system-wide while its callback waits.
-/// See docs/research/main-thread.md "A stalled main thread kills every tap that runs on it".
+/// See docs/research/input.md "A tap that can swallow events stalls them while its callback runs".
 @MainActor
 public final class EventTapService {
     /// Called on the tap thread for every event the tap sees. Return the event to let it through, or nil to
-    /// swallow it. It must return fast: see docs/research/input.md "An active event tap is disabled by macOS if its callback is slow".
+    /// swallow it. It must return fast, or macOS switches the tap off.
     /// It is also called, with what it returns ignored, when macOS has disabled the tap and the service has
     /// switched it back on: the type is then `.tapDisabledByTimeout` or `.tapDisabledByUserInput`.
     public typealias Handler = @Sendable (CGEventType, CGEvent) -> CGEvent?
