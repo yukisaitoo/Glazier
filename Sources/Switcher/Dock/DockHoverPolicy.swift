@@ -75,7 +75,7 @@ struct DockHoverPolicy {
             shown = preview
             return cancelLeaveCheck() + [.watchPointer]
         case .hid: return panelHasGone()
-        case .pointerMoved(let pointer, let panel): return pointerIsAt(pointer, panel, now)
+        case .pointerMoved(let pointer, let panel): return pointerIsAt(pointer, panel)
         case .leaveCheckDue(let pointer, let panel):
             awaitsLeaveCheck = false
             guard keepsPreview(pointer, panel, now) else { return [.hide] }
@@ -118,10 +118,12 @@ struct DockHoverPolicy {
         return cancelLeaveCheck() + stopWatchingUnlessDismissed()
     }
 
-    private mutating func pointerIsAt(_ pointer: CGPoint, _ panel: CGRect, _ now: TimeInterval) -> [Effect] {
+    private mutating func pointerIsAt(_ pointer: CGPoint, _ panel: CGRect) -> [Effect] {
         if let dismissed, !DockPreviewsPolicy.isPointer(pointer, onItem: dismissed.icon) { self.dismissed = nil }
-        guard shown != nil else { return stopWatchingUnlessDismissed() }
-        guard !keepsPreview(pointer, panel, now) else { return cancelLeaveCheck() }
+        guard let shown else { return stopWatchingUnlessDismissed() }
+        // From where the pointer is alone. A hover still being read keeps the preview when the check comes due, but must
+        // not call the check off: the read can come back with nothing, or never, once the pointer has stopped.
+        guard !keepsOpen(shown, pointer, panel, hoverPending: false) else { return cancelLeaveCheck() }
         return awaitsLeaveCheck ? [] : scheduleLeaveCheck()
     }
 
@@ -131,8 +133,12 @@ struct DockHoverPolicy {
 
     private func keepsPreview(_ pointer: CGPoint, _ panel: CGRect, _ now: TimeInterval) -> Bool {
         guard let shown else { return false }
-        return DockPreviewsPolicy.keepsOpen(
-            pointer: pointer, icon: shown.hover.icon, panel: panel, edge: shown.edge, hoverPending: isHoverPending(now))
+        return keepsOpen(shown, pointer, panel, hoverPending: isHoverPending(now))
+    }
+
+    private func keepsOpen(_ shown: Preview, _ pointer: CGPoint, _ panel: CGRect, hoverPending: Bool) -> Bool {
+        DockPreviewsPolicy.keepsOpen(
+            pointer: pointer, icon: shown.hover.icon, panel: panel, edge: shown.edge, hoverPending: hoverPending)
     }
 
     private mutating func scheduleLeaveCheck() -> [Effect] {

@@ -166,10 +166,20 @@ import Testing
         previews.comeBack(older, on: nil)
         // The newer hover is still being read, so a pointer off the icon and the panel does not take the preview away.
         previews.move(to: Previews.away)
-        #expect(previews.leaveChecks == 0)
+        previews.letLeaveCheckComeDue(at: Previews.away)
+        #expect(previews.shownApp == Previews.mail && previews.leaveChecks == 1)
         previews.comeBack(older + 1, on: nil)
+        previews.letLeaveCheckComeDue(at: Previews.away)
+        #expect(previews.shownApp == nil && previews.leaveChecks == 0)
+    }
+
+    @Test func aPointerThatStopsOffTheIconBeforeTheDockIsReadLosesThePreview() throws {
+        try previews.rest(on: Previews.mail)
+        previews.handle(.hovered)
         previews.move(to: Previews.away)
-        #expect(previews.leaveChecks == 1)
+        previews.comeBack(try #require(previews.lastRead), on: nil)
+        previews.letLeaveCheckComeDue(at: Previews.away)
+        #expect(previews.shownApp == nil)
     }
 
     @Test func theLeaveCheckIsMadeAgainWhileAHoverIsPending() throws {

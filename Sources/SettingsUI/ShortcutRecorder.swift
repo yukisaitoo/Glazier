@@ -58,7 +58,7 @@ final class ShortcutRecorderControl: NSButton {
         // Stays drawn as pressed for as long as it is recording.
         setButtonType(.pushOnPushOff)
         target = self
-        action = #selector(startRecordingFromClick)
+        action = #selector(pressed)
         refresh()
     }
 
@@ -79,9 +79,9 @@ final class ShortcutRecorderControl: NSButton {
         if window == nil { isRecording = false }
     }
 
-    // A click while recording never gets here: the monitor takes it and cancels.
-    @objc private func startRecordingFromClick() {
-        isRecording = true
+    // A click while recording never gets here: the monitor takes it and cancels. A press by VoiceOver does.
+    @objc private func pressed() {
+        isRecording.toggle()
     }
 
     private func startRecording() {

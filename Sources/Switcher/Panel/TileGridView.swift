@@ -25,6 +25,8 @@ final class TileGridView: NSView {
     /// Each tile's window buttons, in the document view's coordinates as `grid.frames` are.
     private(set) var buttons: [[PointerMap.Button]] = []
     private var selected: Int?
+    /// Whether the user has scrolled the list since `followSelection`.
+    private(set) var isScrolledByUser = false
     private var hovered: Int?
     private var hoveredButton: DesktopWindow.Command?
     private lazy var toolTipSet = TileToolTips(in: document)
@@ -67,6 +69,9 @@ final class TileGridView: NSView {
         scrollView.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
+        // Posted for the user's own scrolling only, not for `scrollToVisible`.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(userScrolled), name: NSScrollView.didLiveScrollNotification, object: scrollView)
     }
 
     @available(*, unavailable)
@@ -186,6 +191,11 @@ final class TileGridView: NSView {
         hover(nil)
     }
 
+    /// The list goes where the selection is again, wherever the user had scrolled it to.
+    func followSelection() { isScrolledByUser = false }
+
+    @objc private func userScrolled() { isScrolledByUser = true }
+
     @objc private func scrolled() {
         showMore()
         hoverUnderPointer()
@@ -208,10 +218,10 @@ final class TileGridView: NSView {
     /// How many tiles the "+N more" under them stands for.
     var moreText: String? { moreLabel.isHidden ? nil : moreLabel.stringValue }
 
-    /// Tiles move under a pointer that is still when the list is laid out again or scrolled.
-    private func hoverUnderPointer() {
+    /// Tiles move under a pointer that is still when the list is laid out again or scrolled, and when the panel moves.
+    func hoverUnderPointer() {
         guard hoverPolicy.isAwake, let window else { return }
-        let point = document.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        let point = document.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
         let index = document.visibleRect.contains(point) ? grid.frames.firstIndex { $0.contains(point) } : nil
         hover(index, button: index.flatMap { buttons[$0].first { $0.frame.contains(point) }?.command })
     }

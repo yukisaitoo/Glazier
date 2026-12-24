@@ -29,6 +29,17 @@ import Testing
         #expect(heard == [true, false])
     }
 
+    @Test func aSecondPressThroughAccessibilityCancels() {
+        var heard: [Bool] = []
+        let (control, window) = recorder { heard.append($0) }
+        control.performClick(nil)
+        #expect(control.state == .on)
+        control.performClick(nil)
+        #expect(heard == [true, false])
+        #expect(control.state == .off && control.title == "Record Shortcut")
+        _ = window
+    }
+
     @Test func anotherWindowLosingTheKeyboardDoesNotEndIt() {
         var heard: [Bool] = []
         let (control, _) = recorder { heard.append($0) }

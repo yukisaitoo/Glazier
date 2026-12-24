@@ -2,8 +2,9 @@ import XCTest
 @testable import Switcher
 
 final class QuitPolicyTests: XCTestCase {
-    private func action(isForced: Bool = false, isOwnProcess: Bool = false, isRestartedByMacos: Bool = false) -> QuitPolicy.Action {
-        QuitPolicy.action(isForced: isForced, isOwnProcess: isOwnProcess, isRestartedByMacos: isRestartedByMacos)
+    private func action(isForced: Bool = false, isOwnProcess: Bool = false, isFinder: Bool = false,
+                        isRestartedByMacos: Bool = false) -> QuitPolicy.Action {
+        QuitPolicy.action(isForced: isForced, isOwnProcess: isOwnProcess, isFinder: isFinder, isRestartedByMacos: isRestartedByMacos)
     }
 
     // MARK: - What a press does
@@ -26,12 +27,18 @@ final class QuitPolicyTests: XCTestCase {
         XCTAssertEqual(action(isForced: true, isRestartedByMacos: true), .refuse)
     }
 
+    /// An ordinary quit would not bring it back, and would take the desktop's icons away.
+    func testFinderIsRefusedEitherWay() {
+        XCTAssertEqual(action(isFinder: true), .refuse)
+        XCTAssertEqual(action(isForced: true, isFinder: true), .refuse)
+    }
+
     // MARK: - Which apps macOS restarts
 
     private static let finder = "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"
 
-    private func restarts(_ job: [String: Any], _ path: String = finder) -> Bool {
-        QuitPolicy.restartsAfterKill(job, executablePath: path)
+    private func restarts(_ job: [String: Any], _ path: String = finder, afterKill: Bool = true) -> Bool {
+        QuitPolicy.restarts(job, executablePath: path, afterKill: afterKill)
     }
 
     /// Finder's own job file, as read on macOS 27.
@@ -40,8 +47,14 @@ final class QuitPolicyTests: XCTestCase {
                                 "KeepAlive": ["SuccessfulExit": false, "AfterInitialDemand": true]]))
     }
 
-    func testKeepAliveTrueRestarts() {
+    func testKeepAliveTrueRestartsAfterEveryExit() {
         XCTAssertTrue(restarts(["Program": Self.finder, "KeepAlive": true]))
+        XCTAssertTrue(restarts(["Program": Self.finder, "KeepAlive": true], afterKill: false))
+    }
+
+    func testRestartOnlyAfterAnUncleanExitLeavesAnOrdinaryQuitAlone() {
+        XCTAssertTrue(restarts(["Program": Self.finder, "KeepAlive": ["SuccessfulExit": false]]))
+        XCTAssertFalse(restarts(["Program": Self.finder, "KeepAlive": ["SuccessfulExit": false]], afterKill: false))
     }
 
     func testTheProgramCanBeTheFirstArgument() {
@@ -54,8 +67,9 @@ final class QuitPolicyTests: XCTestCase {
     }
 
     /// Restarted only after a clean exit, which a kill is not.
-    func testRestartOnlyAfterACleanExitDoesNotCount() {
+    func testRestartOnlyAfterACleanExitCountsForAnOrdinaryQuit() {
         XCTAssertFalse(restarts(["Program": Self.finder, "KeepAlive": ["SuccessfulExit": true]]))
+        XCTAssertTrue(restarts(["Program": Self.finder, "KeepAlive": ["SuccessfulExit": true]], afterKill: false))
     }
 
     func testTheOtherConditionsDoNotCount() {

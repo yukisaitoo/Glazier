@@ -187,7 +187,7 @@ public final class SpaceSwitcher {
         tap.map(taps.remove)
         tap = nil
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
-        observers.forEach(DistributedNotificationCenter.default().removeObserver)
+        DistributedNotificationCenter.default().removeObserver(self)
         observers = []
     }
 
@@ -211,11 +211,15 @@ public final class SpaceSwitcher {
         })
         // System Settings posts this when the natural scrolling switch is changed.
         // See docs/research/spaces.md "Swipe direction follows the natural scrolling setting".
-        observers.append(DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("SwipeScrollDirectionDidChangeNotification"), object: nil, queue: .main
-        ) { _ in
-            MainActor.assumeIsolated { taps.perform { ssc_natural_scrolling_changed() } }
-        })
+        // At once: without that macOS holds it back until this app is the active one.
+        // See docs/research/input.md "A distributed notification is held back from an inactive app".
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(naturalScrollingChanged), name: Notification.Name("SwipeScrollDirectionDidChangeNotification"),
+            object: nil, suspensionBehavior: .deliverImmediately)
+    }
+
+    @objc private func naturalScrollingChanged() {
+        taps.perform { ssc_natural_scrolling_changed() }
     }
 }
 

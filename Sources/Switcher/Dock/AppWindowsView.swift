@@ -74,7 +74,7 @@ final class AppWindowsView: NSView {
         map = PointerMap(isOpen: true, panel: bounds, viewport: bounds, scrollOffset: 0, tiles: placed)
         showOverflow(grid.hiddenCount, at: origins.last)
         toolTips.show(shown, layouts, at: origins, look)
-        showHover(under: window?.mouseLocationOutsideOfEventStream)
+        hoverUnderPointer()
         return (size, grid.shownCount)
     }
 
@@ -104,6 +104,11 @@ final class AppWindowsView: NSView {
         overflowLabel.frame = CGRect(
             x: origin.x, y: origin.y + (AppWindowsPanelLayout.tileHeight - height) / 2,
             width: AppWindowsPanelLayout.overflowTileWidth, height: height)
+    }
+
+    /// Tiles move under a pointer that is still when they are laid out again, and when the panel moves.
+    func hoverUnderPointer() {
+        showHover(under: window?.convertPoint(fromScreen: NSEvent.mouseLocation))
     }
 
     /// The tile under the pointer is filled softly and has its buttons in colour, and the button under it shows

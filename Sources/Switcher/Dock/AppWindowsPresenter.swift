@@ -173,7 +173,10 @@ final class AppWindowsPresenter {
         let (size, shownCount) = view.show(
             contents, windowSizes: windows.map { $0.frame?.size }, look: .dockPreview(isDark: isDark, scale: scale), room: room)
         let frame = NSRect(origin: AppWindowsPanelLayout.panelOrigin(panelSize: size, anchor: anchor), size: size)
-        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        if panel.frame != frame {
+            panel.setFrame(frame, display: true)
+            view.hoverUnderPointer()
+        }
         let shown = Array(windows.prefix(shownCount))
         shownWindowIDs = Set(shown.map(\.id))
         return shown

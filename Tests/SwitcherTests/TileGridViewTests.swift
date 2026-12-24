@@ -64,6 +64,20 @@ import TestSupport
 
     private func areAllDifferent(_ some: [Data], _ others: [Data]) -> Bool { zip(some, others).allSatisfy { $0 != $1 } }
 
+    /// The presenter stops bringing the selected tile into view then, so a picture that lands does not undo the scroll.
+    @Test func onlyTheUsersOwnScrollingCounts() throws {
+        let view = TileGridView()
+        _ = view.show(contents(60), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        view.select(59, scrollsIntoView: true)
+        #expect(view.scrollOffset > 0 && !view.isScrolledByUser)
+        func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+        let scrollView = try #require(views(in: view).first { $0 is NSScrollView })
+        NotificationCenter.default.post(name: NSScrollView.didLiveScrollNotification, object: scrollView)
+        #expect(view.isScrolledByUser)
+        view.followSelection()
+        #expect(!view.isScrolledByUser)
+    }
+
     @Test func thePanelGrowsWithTheTilesUntilTheRowIsFull() throws {
         let view = TileGridView()
         let one = view.show(contents(1), TileStyle(metrics: metrics, isDark: false, scale: 2))

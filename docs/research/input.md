@@ -149,7 +149,7 @@ The taps of the running app. A probe in the test copy may make its own.
 - **How verified:** `VERIFIED (command)` for delivery with the flag, on 2026-12-17, with a control channel and a script the repo no longer has: a request posted by one copy of the app ran an action in another and its reply came back. `UNVERIFIED (inferred)` for the held-back half: posting without the flag was not tried.
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Recheck when:** any macOS update.
-- **Relied on by:** nothing. No code posts or hears a distributed notification.
+- **Relied on by:** `SpaceSwitching` (`SpaceSwitcher`, the natural scrolling setting) and `WindowTracking` (`ScreenLockEvents`), which both register with `suspensionBehavior: .deliverImmediately`.
 
 ## Keyboard layout lookups are main-thread only
 

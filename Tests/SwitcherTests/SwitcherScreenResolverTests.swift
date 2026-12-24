@@ -39,6 +39,14 @@ import Testing
         #expect(display(.activeScreen, window: CGRect(x: 9000, y: 9000, width: 10, height: 10), menuBar: 2) == 2)
     }
 
+    @Test func theLitMenuBarSaysTheUserHasLeftTheLastFocusedWindow() {
+        let onTheMain = CGRect(x: 100, y: 100, width: 400, height: 300)
+        #expect(display(.activeScreen, window: onTheMain, menuBar: 2) == 2)
+        #expect(display(.activeScreen, window: onTheMain, menuBar: 1) == 1)
+        // across both displays, the larger part still decides
+        #expect(display(.activeScreen, window: CGRect(x: 1400, y: 100, width: 400, height: 300), menuBar: 2) == 1)
+    }
+
     @Test func failingAllThatItIsTheMainDisplay() {
         #expect(display(.activeScreen) == 1)
         #expect(display(.activeScreen, menuBar: 77) == 1)

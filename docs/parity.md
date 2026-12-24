@@ -90,7 +90,7 @@ Glazier is built from three apps: InstantSpaceSwitcher for Space switching, Rect
 | What letting go of Command does | "Keep the switcher open after releasing Command", on by default: the panel stays, and Return or a click chooses. Off: letting go chooses the selected window. |
 | The panel waits for fresh pictures | Of every window in view that is not minimised or hidden, at most 0.3 seconds. AltTab waits for the selected window only, at most a tenth of a second. |
 | Keys inside the switcher | Tab and the arrow keys move, Shift Tab goes back, Return chooses, Escape closes, W closes the window, M minimises or restores it, F enters or exits full screen, Q quits its app, and Option Q force quits it. They work with Command held or let go. They cannot be changed: the Shortcuts page lists them. |
-| Option Q ends the app | It ends the app without asking it, so its unsaved work is lost. Q only ever asks, however often it is pressed. In AltTab a second Q ends the app. Finder and the other apps macOS starts again are left alone by both keys. |
+| Option Q ends the app | It ends the app without asking it, so its unsaved work is lost. Q only ever asks, however often it is pressed. In AltTab a second Q ends the app. Finder is left alone by both keys, and so is an app that macOS starts again after such an exit: most of those come back after being ended, and quit normally with Q. |
 | Putting right a lost release of Command | Only a check, at each key, of whether Command is really still down. |
 | The list of windows | Every window: on every Space and screen, minimised, of hidden apps and in full screen. Background tabs are left out. Ordered by app name, then title, then the older window first. |
 | Size setting | Small, Medium or Large. |

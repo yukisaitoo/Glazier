@@ -30,6 +30,8 @@ final class SwitcherPresenter {
     private var panelOrigin = CGPoint.zero
     /// True from `show` until the panel is let go.
     private var isShowing = false
+    /// Whether the panel can be seen. It is up and invisible while it waits for pictures.
+    private var isRevealed = false
     /// The fresh pictures the invisible panel is waiting for.
     private var wait = PreviewWait()
 
@@ -51,8 +53,9 @@ final class SwitcherPresenter {
         self.display = display
         metrics = metrics(on: display)
         selection = SwitcherSelection()
-        isShowing = true
+        (isShowing, isRevealed) = (true, false)
         grid.restHover()
+        grid.followSelection()
         panel.present(at: fill(windows, hasFrontmostApp: hasFrontmostApp), isDark: isDark)
         revealOnceThePicturesAreFresh()
     }
@@ -83,11 +86,13 @@ final class SwitcherPresenter {
     private func reveal() {
         let missing = wait.missingPictures
         wait.end()
-        panel.setFrame(fill(list, hasFrontmostApp: hasFrontmostApp), display: true)
+        layOut(list, hasFrontmostApp: hasFrontmostApp)
         reveal(missingPictures: missing)
     }
 
     private func reveal(missingPictures: Int) {
+        isRevealed = true
+        publishPointerMap()
         panel.reveal()
         onReveal(list.count, missingPictures)
     }
@@ -123,7 +128,17 @@ final class SwitcherPresenter {
     /// Shows another list in the panel that is up, the selection following its window.
     func update(_ windows: [DesktopWindow], hasFrontmostApp: Bool) {
         guard panel.holdsKeyboard else { return }
-        panel.setFrame(fill(windows, hasFrontmostApp: hasFrontmostApp), display: true)
+        layOut(windows, hasFrontmostApp: hasFrontmostApp)
+    }
+
+    /// The displays have changed. A panel that is up on one that is gone or has another size or place now moves: to
+    /// that display as it is now, or to the one it would open on. False when there is none left to be on.
+    func displaysChanged() -> Bool {
+        guard isShowing, let display, !desktop.displays().contains(display) else { return true }
+        guard let next = desktop.displays().first(where: { $0.id == display.id }) ?? chosenDisplay() else { return false }
+        (self.display, metrics) = (next, metrics(on: next))
+        update(list, hasFrontmostApp: hasFrontmostApp)
+        return true
     }
 
     func move(_ direction: SwitcherKeyPolicy.Direction, isRepeat: Bool) {
@@ -136,6 +151,7 @@ final class SwitcherPresenter {
             selection.pick(target, in: list)
         }
         grid.restHover()
+        grid.followSelection()
         grid.select(selection.index, scrollsIntoView: true)
     }
 
@@ -171,6 +187,13 @@ final class SwitcherPresenter {
         return fronted
     }
 
+    /// Lays the windows out and puts the panel round them. The panel is centred, so its corner moves when it changes
+    /// size, and which tile is under the pointer is only known once it has.
+    private func layOut(_ windows: [DesktopWindow], hasFrontmostApp: Bool) {
+        panel.setFrame(fill(windows, hasFrontmostApp: hasFrontmostApp), display: true)
+        grid.hoverUnderPointer()
+    }
+
     /// The windows as tiles, laid out, with the selection brought in line. Returns the panel's frame in AppKit's
     /// coordinates.
     private func fill(_ windows: [DesktopWindow], hasFrontmostApp: Bool) -> NSRect {
@@ -195,29 +218,32 @@ final class SwitcherPresenter {
         }
         icons.keep(only: Set(list.map(\.processID)))
         let size = grid.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: display.scale))
-        grid.select(selection.index, scrollsIntoView: !selection.isUsersPick)
+        grid.select(selection.index, scrollsIntoView: !selection.isUsersPick && !grid.isScrolledByUser)
         panelOrigin = Self.origin(ofPanel: size, on: display)
         publishPointerMap()
         return Self.frame(ofPanel: size, on: display)
     }
 
+    /// Without tiles until the panel can be seen, so that a click never acts on a window the user has not been shown.
     private func publishPointerMap() {
         guard isShowing else { return }
+        let placed = isRevealed ? list.indices.map {
+            PointerMap.Tile(windowID: list[$0].id, frame: grid.grid.frames[$0], buttons: grid.buttons[$0])
+        } : []
         onPointerMap(PointerMap(
             isOpen: true, panel: CGRect(origin: panelOrigin, size: grid.frame.size),
             viewport: grid.viewport.offsetBy(dx: panelOrigin.x, dy: panelOrigin.y), scrollOffset: grid.scrollOffset,
-            tiles: list.indices.map { PointerMap.Tile(windowID: list[$0].id, frame: grid.grid.frames[$0], buttons: grid.buttons[$0]) }))
+            tiles: placed))
     }
 
     private func iconArrived() {
-        guard panel.holdsKeyboard else { return }
-        panel.setFrame(fill(list, hasFrontmostApp: hasFrontmostApp), display: true)
+        update(list, hasFrontmostApp: hasFrontmostApp)
     }
 
     private func release() {
         list = []
         selection = SwitcherSelection()
-        isShowing = false
+        (isShowing, isRevealed) = (false, false)
         wait.end()
         grid.clear()
         onPointerMap(PointerMap())
@@ -230,9 +256,11 @@ final class SwitcherPresenter {
         // AppKit measures the pointer from the bottom left of the main display, a window's frame from its top left.
         let mainHeight = displays.first?.frame.height ?? 0
         let pointer = CGPoint(x: NSEvent.mouseLocation.x, y: mainHeight - NSEvent.mouseLocation.y)
+        // Only with a menu bar on each display does the lit one say anything.
+        let displayWithActiveMenuBar = NSScreen.screensHaveSeparateSpaces ? desktop.displayWithActiveMenuBar() : nil
         return SwitcherScreenResolver.display(
             settings.showOn, displays: displays, focusedWindowFrame: desktop.lastFocusedWindow()?.frame, pointer: pointer,
-            displayWithActiveMenuBar: desktop.displayWithActiveMenuBar())
+            displayWithActiveMenuBar: displayWithActiveMenuBar)
     }
 
     /// The display's width in millimetres as it reports it. Nil when it reports none, or one that does not have

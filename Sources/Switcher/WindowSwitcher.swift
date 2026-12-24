@@ -74,16 +74,22 @@ public final class WindowSwitcher {
             self?.session?.shown(at: ProcessInfo.processInfo.systemUptime, windows: windows, missingPictures: missing)
         }
         desktop.setPictureMaxPixelSize(.switcher, presenter.maxPicturePixelSize)
-        // A display added, taken away or set to another resolution changes how large a picture can be drawn.
+        // A display added, taken away or set to another resolution changes how large a picture can be drawn, and can
+        // leave an open panel where there is no screen.
         screenObservation = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self.map { $0.desktop.setPictureMaxPixelSize(.switcher, $0.presenter.maxPicturePixelSize) } }
+            MainActor.assumeIsolated { self?.displaysChanged() }
         }
         keys.start { [weak self] press in self?.takes(press) ?? false }
         endFocusObservation = desktop.observeFocus { [weak self] in self?.frontAppChanged() }
         // The app in front when the switcher starts has not announced itself.
         frontAppChanged()
+    }
+
+    private func displaysChanged() {
+        desktop.setPictureMaxPixelSize(.switcher, presenter.maxPicturePixelSize)
+        if !presenter.displaysChanged() { close() }
     }
 
     private func frontAppChanged() {

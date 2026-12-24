@@ -74,4 +74,7 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | The built-in exceptions hide FaceTime and leave Command Tab to remote desktop and virtual machine apps. | FaceTime's call window is not a window to switch to, and Command Tab pressed in a remote session is meant for the other computer. |
 | The exceptions list is stored only when it differs from the built-in one. | Otherwise the first change freezes that day's built-in list into the settings. |
 | Dock previews work with the switcher off, and their settings stay on its page. | Someone who wants macOS's Command Tab may still want them. They share the app exceptions with the switcher, and a page of their own would hold two settings. |
+| Running the same app twice is not supported in Dock previews: both of its icons show the windows of one copy. | It is too rare, and what can be read from the Dock does not say which copy an icon stands for. |
+| Q leaves Finder alone. | A quit Finder takes the desktop's icons with it until it is opened again. |
+| A click in the moment before the switcher can be seen picks nothing. | It would act on a window the user has not been shown. Keys typed ahead do count, since they do not depend on where a tile is. |
 | Dock previews follow the pointer with a global monitor that runs only while a preview is up. | It adds no event tap and polls nothing. |
