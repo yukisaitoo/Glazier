@@ -64,12 +64,10 @@ class CgsCallScheduler {
     }
 }
 
-// Raw SkyLight / CGWindowList calls — fileprivate so the only way to reach them is through a use-case.
-/// nil = the call answered nothing at all (it returns NULL for an empty input array, and a force-cast of that
-/// would trap). An EMPTY array is a different thing entirely and the caller must not confuse the two: CGS
-/// answers non-NULL empty for a wid it has no record of at all — measured on macOS 26 for wid 0, 1, 999999
-/// and UINT32_MAX — so "no Space" and "no such window" arrive here as the same value, and neither is
-/// evidence on its own. `Applications.syncSpacesState` corroborates before acting on an empty.
+// Raw SkyLight / CGWindowList calls, fileprivate so the only way to reach them is through a use-case. nil = the call
+// answered nothing at all (it returns NULL for an empty input array, and a force-cast of that would trap). An EMPTY
+// array is a different thing, and is not evidence on its own either: docs/research/window-tracking-facts.md "An empty
+// list of Spaces does not say why". `Applications.syncSpacesState` corroborates before acting on one.
 fileprivate func rawWindowSpaces(_ wid: CGWindowID) -> [CGSSpaceID]? {
     return CGSCopySpacesForWindows(CGS_CONNECTION, Int32(kCGSAllSpacesMask), [wid] as CFArray) as? [CGSSpaceID]
 }

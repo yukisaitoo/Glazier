@@ -78,15 +78,11 @@ enum WindowEventReducer {
                 inSpaceTransition: inSpaceTransition)
         case .spaceTransitionStarted:
             state.carried.moveDiscoveryAt.removeAll()
-            // The Space-switch reaction's CHEAP half, on the leading edge of the 1329/1401 burst: re-read the
-            // Space topology. Everything else waits for the burst to settle, and a summon lands inside that wait
-            // routinely — a Space switch and the Cmd+Tab that follows it are one gesture (50ms apart in a
-            // reporter's capture, against a 250ms debounce). The split is what the debounce is FOR — the
-            // per-window Space membership and the WS state re-query are expensive and would be re-run by every
-            // event of the burst, while the topology is one CGS round-trip (0.1ms p50, measured) and is the only
-            // part a summon needs. Deliberately NO `.refreshUi`: a repaint fired the instant the Space flips
-            // draws the transition's window storm mid-churn, filtered and sorted against facts that are about to
-            // change; the repaint is the settled pass's job, 250ms later.
+            // The Space-switch reaction's CHEAP half, on the leading edge of the 1329/1401 burst: re-read the Space
+            // topology, which is one CGS round-trip and the only part a summon needs. Everything per window waits for
+            // the burst to settle. Deliberately NO `.refreshUi`: a repaint now would draw the transition's window
+            // storm mid-churn. See docs/window-tracking/spaces-and-visibility.md "A Space change is handled in two
+            // halves".
             return [.refreshSpacesTopology]
         case .spaceChangeSettled:
             return spaceChangeSettled(&state)
@@ -249,34 +245,22 @@ enum WindowEventReducer {
             }
             if orderedIn {
                 effects.append(.readTitleAndTabs(wid: wid, readTabs: false))
-                // An order-in of a window we believe is MINIMIZED is the un-minimize, and this event is the
-                // only timely witness of it. Measured live (macOS 26, Finder and Chrome alike): a Dock
-                // restore emits this 815 ~30ms in, while the app keeps answering kAXMinimized=true for
-                // ~530ms, and the WindowServer's minimized bit is LATE on the way out too (see
-                // `WsWindowSnapshot.isMinimized`). A read landing inside that window writes `true` back, and a
-                // stale flag dims the tile, sinks the window to the end of a Dock preview and hides it from
-                // `LastFocusedWindowResolver`. Restoring through AX instead flips the flag in ~35ms.
-                //
-                // Deriving it from the event needs no timing at all: a minimized window is off-screen by
-                // definition, and the OS never orders one in for any other reason — a Space re-show brings
-                // back the Space's ON-screen windows and leaves its minimized ones minimized.
+                // An order-in of a window we believe is MINIMIZED is the un-minimize, and this event is the only
+                // timely witness of it: the app and the WindowServer both go on saying minimized for half a second or
+                // more, and a stale flag dims the tile and hides the window from `LastFocusedWindowResolver`. It needs
+                // no timing, because the OS never orders a minimized window in for any other reason. See
+                // docs/window-tracking/spaces-and-visibility.md "Minimising and coming back".
                 if let i = state.windowIndex(wid), state.windows[i].isMinimized {
                     state.windows[i].isMinimized = false
                     effects.append(.log("unminimized #\(wid) (ws orderedIn while flagged minimized)"))
                     // inactive tabs mirror their active tab's minimized state, so the group must re-derive
                     effects.append(contentsOf: reconcile(&state))
-                    // ...and REPAINT, because the switcher may be open right now: minimizing from the panel
-                    // (the "m" shortcut) leaves it open, so the un-minimize that follows has to clear the
-                    // minimized indicator on a tile the user is looking at. Nothing else on this event does
-                    // it: the WS query queued above ends up a no-op (the frame is unchanged and its late
-                    // `isMinimized=true` is rejected once the wid left `offScreen`), the title read reports
-                    // no change, and an 815 moves no MRU. So the tile kept the indicator until the panel was
-                    // closed and reopened.
-                    // No wids to re-capture HERE: the window comes back with the frame and content it had,
-                    // and the restore animation is still running, so a capture now grabs a partial frame —
-                    // the OS draws the window scaled down mid-animation, which lands in the switcher as a
-                    // mini window in a transparent tile. The capture is deferred to the end of the animation
-                    // instead, and every capture asked for meanwhile is held back with it.
+                    // ...and REPAINT, because the switcher may be open: minimizing from the panel leaves it open, and
+                    // the tile the user is looking at has to lose its minimized indicator. Nothing else on this event
+                    // does it: the WS query queued above ends up a no-op (the frame is unchanged and its late
+                    // `isMinimized=true` is rejected once the wid left `offScreen`), the title read reports no change,
+                    // and an 815 moves no MRU. No wids to re-capture HERE: the OS draws the window scaled down for the
+                    // length of the restore animation, so every capture of it is held until that is over.
                     effects.append(.refreshUi(wids: [], onlyWhileSwitcherOpen: true))
                     effects.append(.deferCaptureUntilRestoreEnds(wid: wid))
                 }
@@ -314,13 +298,11 @@ enum WindowEventReducer {
         // them here would leave the re-show indistinguishable from a raise, which is the whole point.
         state.carried.offScreen.insert(wid)
         state.carried.orderedInUntracked.remove(wid)
-        // Same reason `offScreen` is recorded above the transition guard: the bit describes the WHOLE
-        // order-out stream, including the ones a Space switch causes, so it stays true to the
-        // WindowServer rather than to our interpretation of it. Tab-grouping READS this bit, so the pass
-        // that owns grouping runs on every tracked order-out, flipped or not — leaving the bit changed
-        // without reconciling is a state no later input converges from (the harness's fixed-point check
-        // catches exactly that). This is the
-        // geometry/normalize pass, NOT the AX tab re-read the comment below rules out.
+        // Before the transition guard too, for the same reason: the bit describes the WHOLE order-out stream, so it
+        // stays true to the WindowServer rather than to our interpretation of it. Tab-grouping READS this bit, so the
+        // pass that owns grouping runs on every tracked order-out, flipped or not: a bit changed without reconciling
+        // is a state no later input converges from. This is the geometry/normalize pass, NOT the AX tab re-read the
+        // comment below rules out.
         var orderedOutEffects = [ReducerEffect]()
         if state.windowIndex(wid) != nil {
             orderedOutEffects = orderedInPhantomEdge(&state, wid: wid) { $0.windows[$1].isOrderedIn = false }
@@ -333,15 +315,12 @@ enum WindowEventReducer {
         // a Space transition — then an order-out is just the leaving Space's windows going off
         // -screen, not a close, and the post-transition syncSpacesState reconcile covers it.
         guard state.window(wid) != nil, !inSpaceTransition else { return orderedOutEffects }
-        // Minimize has no dedicated WS event — it surfaces as an order-out that isn't a close — so ASK
-        // the WindowServer what state the window is in now. `WsWindowState.minimizedTag` answers it and
-        // sets ~35ms after the minimize, while this order-out arrives ~500ms in (the animation), so the
-        // bit is long settled by the time the query runs. Don't read AX `kAXMinimized` instead: it is a
-        // call into the window's OWN app, which stalls for exactly as long as that app is busy
-        // animating; the window then stays unflagged and the show's phantom pass, seeing it absent from
-        // the CGS visible list, latches it and drops it from the switcher entirely.
-        // Do NOT reconcile tabs on an order-out (see `movedResizedOrOrderedIn`); order-out never changes
-        // tab membership anyway.
+        // Minimize has no dedicated WS event: it surfaces as an order-out that isn't a close, ~500ms in, when the
+        // WindowServer's minimized bit is long settled. So ASK the WindowServer. Don't read AX `kAXMinimized` instead:
+        // that is a call into the window's OWN app, which stalls for as long as it is busy animating; the window then
+        // stays unflagged, and the show's phantom pass, seeing it absent from the CGS visible list, latches it and
+        // drops it from the switcher entirely. Do NOT reconcile tabs on an order-out (see `movedResizedOrOrderedIn`);
+        // order-out never changes tab membership anyway.
         return orderedOutEffects + [.probeWindowLiveness(wid), .queryWindowServerState(wids: [wid]),
                 .readTitleAndTabs(wid: wid, readTabs: false)]
     }
@@ -1476,17 +1455,14 @@ enum WindowEventReducer {
         var rereads = [CGWindowID]()
         for snap in snapshots {
             guard let i = state.windowIndex(snap.wid) else { continue }
-            // **Refuse only the stale PAIR, not every `false`.** On a Dock restore the WindowServer's bits
-            // settle when the animation ends (~644ms, measured), later than the 815 that already put the
-            // window back on screen: the snapshot then says minimized AND off-screen together, both stale.
-            // The minimized write below already refuses its half; believing the other half undid the
-            // order-in, and since `PhantomWindowDetector` reads this bit that did not merely delay a tab
-            // decision, it flagged the restored window phantom and hid it
+            // **Refuse only the stale PAIR, not every `false`.** On a Dock restore the WindowServer's bits settle
+            // later than the 815 that already put the window back on screen: the snapshot then says minimized AND
+            // off-screen together, both stale. The minimized write below refuses its half; believing the other half
+            // would undo the order-in and hide the restored window as a phantom
             // (`testAStaleMinimizedSnapshotAfterADockRestoreKeepsTheOnScreenBit`).
             //
-            // Narrow on purpose. A plain `isVisible: false` with no minimized claim is the query doing the
-            // job only it can do — correcting a window whose order-OUT we never saw — and that must still
-            // land (`testTheWindowServerQueryResyncsTheOnScreenBit`).
+            // Narrow on purpose. A plain `isVisible: false` with no minimized claim corrects a window whose order-OUT
+            // we never saw, and that must still land (`testTheWindowServerQueryResyncsTheOnScreenBit`).
             let staleRestorePair = !snap.isVisible && snap.isMinimized
                 && !state.carried.offScreen.contains(snap.wid)
             // A mirrored flag confirmed by the answer still changes: it becomes genuine, which grouping reads.
@@ -1533,12 +1509,9 @@ enum WindowEventReducer {
                 }
                 changed = true
             }
-            // Minimized comes from this query, not from an AX read into the window's own app.
-            // The bit is prompt on the way IN (~35ms) but LATE on the way OUT — on a Dock restore it only
-            // clears when the animation ends, ~644ms after the order-in that already put the window back on
-            // screen. So a `true` is believed only while the WindowServer still says the window is off
-            // screen; once it has come back, `movedResizedOrOrderedIn` has already ruled and this query is
-            // reporting the state it is replacing. A `false` is always believed — that direction is never
+            // Minimized comes from this query, not from an AX read into the window's own app. The bit is LATE to clear
+            // on a Dock restore, so a `true` is believed only while the window is off screen; once it has come back,
+            // `movedResizedOrOrderedIn` has already ruled. A `false` is always believed: that direction is never
             // stale, so no un-minimize can be missed here.
             if state.windows[i].isMinimized != snap.isMinimized,
                !snap.isMinimized || state.carried.offScreen.contains(snap.wid) {
@@ -1563,20 +1536,13 @@ enum WindowEventReducer {
         return effects
     }
 
-    /// The off-main Spaces re-query landed (the apply-side of `Applications.syncSpacesState`): backfill the
-    /// Space membership from every completed scoped answer, then regroup if anything moved.
+    /// The off-main Spaces re-query landed (the apply-side of `Applications.syncSpacesState`): backfill the Space
+    /// membership from every completed scoped answer, then regroup if anything moved.
     ///
-    /// Windows outside `queried` are skipped unless the all-Space enumeration positively names them. A wid
-    /// inside `queried` but outside `answered` is skipped too: the direct query failed, which is not the same
-    /// fact as a completed `[]`. Flattening either silence into empty asserted the strong phantom signal about
-    /// a window for which CGS had supplied no answer.
-    ///
-    /// UNLESS the map places it anyway, in which case we hold an answer and it would be daft to drop it. The
-    /// map is NOT built from `queried`: `Spaces.query` enumerates every Space and takes whatever windows CGS
-    /// lists (the same call the summon's discovery sweep reads), so a window appended mid-flight usually IS in
-    /// it, and it is the fresher fact — a discovery whose own per-window query came back empty leaves the
-    /// window on `Window.init`'s current-Space GUESS, which is wrong the moment the window is on another
-    /// Space. Only SILENCE is ambiguous; an answer is an answer whoever it was asked for.
+    /// A window outside `queried`, or inside it but outside `answered`, keeps what it has, UNLESS the map places it:
+    /// only SILENCE is ambiguous. The map is built by enumerating every Space, so a window appended mid-flight usually
+    /// IS in it, and skipping that would leave the window on `Window.init`'s current-Space GUESS. See
+    /// docs/window-tracking/spaces-and-visibility.md "An empty answer is not a verdict".
     private static func spacesSynced(_ state: inout TrackedWindowState, windowToSpaces: [CGWindowID: [UInt64]],
                                      queried: Set<CGWindowID>, answered: Set<CGWindowID>,
                                      placedByWindowServer: Set<CGWindowID>,
@@ -1589,12 +1555,10 @@ enum WindowEventReducer {
             let scopedAnswer = queried.contains(wid) && answered.contains(wid)
             let positiveEnumeration = ids?.isEmpty == false
             guard scopedAnswer || positiveEnumeration else { continue }
-            // Two OS reads disagree: CGS named no Space for this wid, the WindowServer says it is on one.
-            // An empty CGS answer is also what a wid it has never heard of returns, so on its own it cannot
-            // carry the weight the strong phantom signal puts on it. Keep the last membership CGS itself
-            // reported — stale at worst, and the window stays reachable instead of disappearing with no way
-            // back. The wids the WindowServer does NOT know fall through and are wiped;
-            // those are the corpses, and `discardDeadPhantomWindows` removes them outright.
+            // CGS named no Space for this wid and the WindowServer says it is on one. Keep the last membership CGS
+            // itself reported: stale at worst, and the window stays reachable. The wids the WindowServer does NOT know
+            // fall through and are wiped; those are the corpses, and `discardDeadPhantomWindows` removes them
+            // outright.
             if ids?.isEmpty == true, placedByWindowServer.contains(wid) {
                 effects.append(.log("spacesSync keepPlaced #\(wid) sp\(w.spaceIds) (WindowServer places it, CGS named none)"))
                 continue

@@ -132,21 +132,16 @@ class Applications {
                 backfillProbe.append("#\(wid)→\(spaces.map { "\($0)" } ?? "noAnswer")")
                 if let spaces { windowToSpacesMap[wid] = spaces }
             }
-            // CORROBORATE the wids both reads left unplaced, because "no Space" is not what an empty answer
-            // means. CGS returns a non-NULL EMPTY array for a wid it has no record of at all (measured on
-            // macOS 26: wid 0, 1, 999999, UINT32_MAX all answer `[]`), so dead-wid, genuinely-unplaced and
-            // failed-read are one value here, and hiding on it hides the window in all three cases. A
-            // WindowServer row with a Space type is a SECOND read that disagrees, and a window two OS reads
-            // disagree about is not one to hide: the reducer keeps its last known membership. One
-            // batched IPC, only for the misses — usually none.
+            // CORROBORATE the wids both reads left unplaced: a WindowServer row with a Space type is a second read
+            // that disagrees with the empty answer, and the reducer then keeps the last known membership
+            // (docs/window-tracking/spaces-and-visibility.md "An empty answer is not a verdict"). One batched IPC,
+            // only for the misses, usually none.
             //
-            // Deliberately not read as "this window is definitely alive and definitely on a Space". Measured:
-            // the WindowServer keeps a full row, `spaceTypeMask` unchanged, for a window CLOSED while its app
-            // keeps running — so this says "the WindowServer has not forgotten this wid", which is weaker.
-            // It is enough here because it only ever RETAINS a membership CGS itself reported earlier, and
-            // because the strong-signal phantoms it must not resurrect (Joplin / Sprig / `show:false`
-            // Electron) are caught by a separate pipeline that this cannot reach: `cgsWindowListsRead` latches
-            // them from the two CGS window lists, and that latch hides a window whatever its `spaceIds` say.
+            // Deliberately not read as "this window is alive and on a Space". Measured: the WindowServer keeps a full
+            // row, `spaceTypeMask` unchanged, for a window CLOSED while its app keeps running. That is enough here
+            // because it only ever RETAINS a membership CGS itself reported earlier, and because the phantoms it must
+            // not resurrect (Joplin / Sprig / `show:false` Electron) are latched from the two CGS window lists by
+            // `cgsWindowListsRead`, whatever their `spaceIds` say.
             let stillUnplaced = trackedWids.filter { windowToSpacesMap[$0]?.isEmpty != false }
             let placedByWindowServer = Set(WindowServerQuery.query(stillUnplaced)
                 .filter { $0.spaceTypeMask != 0 }.map { $0.wid })
@@ -218,15 +213,11 @@ class Applications {
                 // Same reconcile for the opt-in dedup set: this enumeration is the only place that sees which
                 // wids still exist, and destroy events don't erase reliably.
                 WindowServerEvents.pruneSubscriptions(allWids)
-                // **Nothing is asked in the dark, and nothing is concluded from it.** A locked screen makes
-                // every app publish zero windows, so a sweep that runs then acquires nothing at all
-                // and spends the surface budget on every window on the machine. That budget is keyed to the
-                // app's window set, which a quiescent background app never moves, so verdicts reached in the
-                // dark outlive the lock and the windows stay icon placeholders once the screen is back.
-                // Measured 2026-09-13 with the screen locked: every app whose window AltTab had to
-                // acquire was a placeholder, while the two it already held elements for were untouched.
-                // Read once, so the whole pass judges against one verdict rather than a flag that can flip
-                // mid-enumeration.
+                // **Nothing is asked in the dark, and nothing is concluded from it.** A locked screen makes every app
+                // publish zero windows, so a sweep that runs then acquires nothing and spends the surface budget on
+                // every window on the machine. A quiescent background app never moves its window set to earn another
+                // try, so its windows would stay icon placeholders once the screen is back (measured 2026-09-13). Read
+                // once, so the whole pass judges against one verdict rather than a flag that can flip mid-enumeration.
                 let screenIsDark = ScreenLockEvents.isScreenLocked
                 var acquisitionRequests = [(raw: WsRawWindow, app: Application, situation: UInt64)]()
                 for raw in acceptedRawWindows {

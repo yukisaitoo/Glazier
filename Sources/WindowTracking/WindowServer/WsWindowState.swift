@@ -30,13 +30,12 @@ enum WsWindowState {
     /// OUT — which happens for minimize, app-hide, moving to another Space, AND a closing window mid-teardown.
     /// So this is an ordered-in / on-screen signal, NOT a minimized signal.
     static let visibleAttribute: UInt64 = 0x2
-    /// `tags` bit set exactly while the window is MINIMIZED, and cleared the moment it is restored. It stays
-    /// clear for the states that otherwise look alike from CGS.
+    /// `tags` bit set while the window is MINIMIZED. It stays clear for the states that otherwise look alike from CGS,
+    /// and clears late on a restore (`isMinimized`).
     ///
-    /// Preferred over AX `kAXMinimized`, which is a call INTO the window's own app and stalls for as long as
-    /// that app is busy. This is a field of the batched WindowServer query we already issue, so it costs
-    /// nothing extra and cannot be blocked by an app. The state matrix and timings are in
-    /// docs/research/window-tracking-facts.md.
+    /// Preferred over AX `kAXMinimized`, a call INTO the window's own app that stalls for as long as that app is busy.
+    /// All states: docs/research/window-tracking-facts.md "Minimised is one bit of the window server's row, and no
+    /// other state sets it".
     static let minimizedTag: UInt64 = 1 << 60
     /// `tags` bit set while the window's APP is hidden (Cmd+H), and also on a fullscreen window whose app isn't,
     /// so it is no app-hidden signal by itself. Not read today — `ApplicationState.isHidden`

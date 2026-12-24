@@ -64,21 +64,16 @@ enum ReducerInput: Equatable {
                           reconcileTabs: Bool, changedSoFar: Bool)
     /// A batched WS state query landed (`Applications.updateWindowStatesViaWindowServer`).
     case windowServerStateRead([WsWindowSnapshot])
-    /// The off-main Spaces re-query landed (`Applications.syncSpacesState`): the authoritative per-window
-    /// Space map, the wids it actually ASKED about, plus whether the topology snapshot changed anything.
+    /// The off-main Spaces re-query landed (`Applications.syncSpacesState`): the per-window Space map, and whether the
+    /// topology snapshot changed anything.
     ///
-    /// `queried` is the issue-time scope; `answered` distinguishes a completed empty answer from a failed
-    /// query. A wid outside the scope, or inside it without an answer, is silence and keeps its last fact. A
-    /// positive all-Space enumeration may still place a window that entered the model mid-flight because it
-    /// is an explicit answer rather than an inference from absence.
+    /// `queried` is the issue-time scope; `answered` distinguishes a completed empty answer from a failed query. A wid
+    /// outside the scope, or inside it without an answer, is silence and keeps its last fact.
     ///
-    /// `placedByWindowServer` names the wids the pass could not place but the WindowServer says ARE on a
-    /// Space — a contradiction between two OS reads, and the one case where an empty answer is not evidence.
-    /// It exists because CGS answers a non-NULL EMPTY array for a wid it has no record of (measured: 0, 1,
-    /// 999999, UINT32_MAX), so "this window is on no Space" and "there is no such window" are the same value
-    /// coming back. Such a window keeps the last membership CGS itself reported, which beats both wiping it
-    /// (hidden with no recovery path) and inventing a Space for it (a fabricated fact other rules read
-    /// as truth). Empty for every window in the ordinary case.
+    /// `placedByWindowServer` names the wids the pass could not place but the WindowServer says ARE on a Space: the
+    /// one case where an empty answer is not evidence, and the window keeps the last membership CGS itself reported.
+    /// Empty in the ordinary case. See docs/window-tracking/spaces-and-visibility.md "An empty answer is not a
+    /// verdict".
     case spacesSynced(windowToSpaces: [CGWindowID: [UInt64]], queried: Set<CGWindowID>,
                       answered: Set<CGWindowID>,
                       placedByWindowServer: Set<CGWindowID>, topologyChanged: Bool)

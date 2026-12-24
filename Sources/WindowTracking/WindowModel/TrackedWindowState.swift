@@ -718,11 +718,9 @@ struct TrackedWindowState: Equatable {
         return (true, unphantomed)
     }
 
-    /// **Focusing a window proves it is real.** The CGS verdict is only recomputed on a show, so a stale
-    /// "phantom" latch can outlive the moment the window came to the front. Focus is genuine evidence, so it
-    /// clears the latch exactly as a Space delta does — the "never clears a phantom" invariant governs the
-    /// SYNCHRONOUS re-derivation, not new evidence. Returns whether a real window just un-phantomed, so the
-    /// caller can drop the stale placeholder.
+    /// **Focusing a window proves it is real**, so it clears the CGS latch, which is otherwise only recomputed on a
+    /// show and can outlive the moment the window came to the front. Returns whether a real window just un-phantomed,
+    /// so the caller can drop the stale placeholder.
     mutating func clearPhantomOnFocus(_ wid: CGWindowID) -> Bool {
         guard let i = windowIndex(wid) else { return false }
         let wasPhantom = isPhantom(windows[i])

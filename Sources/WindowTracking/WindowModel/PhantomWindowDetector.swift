@@ -1,18 +1,10 @@
 import Foundation
 
-/// Detects whether a window is a "phantom": present in macOS APIs (AX hands it back with a valid
-/// `CGWindowID`) but not something the app actually means to show the user — alpha=0 Outlook reminders,
-/// `orderOut:` / `show:false` Electron windows, WeChat/Teams hidden windows, etc. The pixel content may
-/// be absent, black, or anything; what matters is that Glazier shouldn't offer it as a switch target.
+/// Detects whether a window is a "phantom": present in macOS APIs but not something the app means to show the user, so
+/// Glazier shouldn't offer it. The two families (ordered out, alpha 0), who makes them and why each signal is trusted
+/// as far as it is: docs/window-tracking/spaces-and-visibility.md "Phantom windows".
 ///
-/// There are two phantom families, ordered out (`orderOut:` / `show:false`) and alpha 0, and the batched
-/// WindowServer query states each one as an exact fact: the ordered-in bit and the alpha. Those two facts
-/// are the primary signals. The Space-based inference ("absent from every Space") remains only as a fallback
-/// for windows that are ordered out, and the ordered-in bit overrides it. Families, producers and the
-/// disambiguation order are in docs/window-tracking/spaces-and-visibility.md "Phantom windows".
-///
-/// Pure kernel over the test-constructible `WindowState` + `ApplicationState` records (no SkyLight, no
-/// `@testable`).
+/// Pure kernel over the test-constructible `WindowState` + `ApplicationState` records.
 enum PhantomWindowDetector {
     /// Synchronous, cheap — evaluated on every read (the derived `Window.isPhantom`). It sees the two exact
     /// facts, plus the latched CGS verdict fed in through `s.isPhantom` (`TrackedWindow.cgsPhantomLatch`,
@@ -29,25 +21,17 @@ enum PhantomWindowDetector {
     }
 
     /// Authoritative: the reducer's `.cgsWindowListsRead` runs it with the two CGS lists that
-    /// `Applications.refreshWindowsViaWindowServer` fetches over every Space, and latches the answer. Owns the
-    /// full verdict, including clearing. Disambiguation order is in
-    /// docs/window-tracking/spaces-and-visibility.md "Phantom windows".
+    /// `Applications.refreshWindowsViaWindowServer` fetches over every Space, and latches the answer. Owns the full
+    /// verdict, including clearing. The first rule that matches wins.
     ///
-    /// The two CGS lists stay, and are NOT redundant with the WindowServer bits. `inAllList` answers the one
-    /// question the query cannot: whether CGS has any record of the wid at all. `inVisibleList` is kept as a
-    /// CLEARING signal only — it can exempt a window, never flag one — because it corrects cases the
-    /// ordered-in bit does not reach in our model: the bit is maintained by 815/816, the batched query and
-    /// the Space deltas, and a window whose Space becomes current again is not guaranteed to produce any of
-    /// them. Without it a fullscreen window's own tile goes behind a phantom flag on the summon right after
-    /// switching back to its Space.
+    /// The two CGS lists are NOT redundant with the WindowServer bits. `inAllList` answers whether CGS has any record
+    /// of the wid at all. `inVisibleList` only ever CLEARS a window: it corrects the ordered-in bit for a window whose
+    /// Space becomes current again without an event.
     static func cgsVerdict(_ s: WindowState, _ app: ApplicationState,
                            inVisibleList: Bool, inAllList: Bool, isOrderedIn: Bool, alpha: Float,
                            visibleSpaceIds: [UInt64]) -> Bool {
-        // Legitimate windows CGS may not list in any Space — an inactive tab (CGS lists no background tab,
-        // so its spaceIds are backfilled from the active sibling), a minimized window, a hidden app's
-        // window. They must be cleared BEFORE anything else, else "absent from every Space" flags them
-        // phantom even though they're real. A true phantom
-        // is none of these.
+        // Windows CGS may legitimately list in no Space: an inactive tab, a minimized window, a hidden app's window.
+        // They must be cleared BEFORE anything else, else "absent from every Space" flags them phantom.
         if s.isTabbed || s.isMinimized || app.isHidden { return false }
         // CGS dropped the wid from every Space AND every list: gone, whatever anything else says.
         if !inAllList { return true }
