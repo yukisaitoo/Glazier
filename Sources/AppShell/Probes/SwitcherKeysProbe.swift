@@ -5,13 +5,8 @@ import DesktopModel
 import Input
 import Switcher
 
-/// Runs the window switcher for a while in this short-lived copy, with Command Tab taken from macOS, and writes
-/// out what its keys did: each Command Tab, each Tab coming up, each change of Command and each key in the panel
-/// it heard, whether Command read as down, and what the key policy decided. The panel is the real one on the real
-/// windows, and picking a window brings it forward. The first half runs with "the panel stays open", the second,
-/// after a double beep, with "letting go of Command picks". macOS's own app switcher must not appear in between.
-/// Command Tab is given back at the end. Whoever runs it presses the keys themselves.
-/// Run through `scripts/probe-switcher-keys.sh`.
+/// Runs the real window switcher for a while and writes out each key it heard and what the key policy decided.
+/// Run through `scripts/probe-switcher-keys.sh`, which says what to press.
 @MainActor
 enum SwitcherKeysProbe {
     struct Heard: Encodable {

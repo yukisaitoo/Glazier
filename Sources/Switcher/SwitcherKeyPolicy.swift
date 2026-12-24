@@ -3,12 +3,10 @@ import Settings
 
 /// What the switcher does with each key it hears: open, move, pick, close, or act on the selected window.
 ///
-/// Three sources feed it. The hotkey reports Command Tab going down and Tab coming up. A tap reports Command
-/// going down and coming up. A key monitor reports every other key, and only while the panel has the keyboard.
-/// macOS can deliver the three late, in another order than the keys were pressed, or drop a Command release
-/// altogether. So before and after each event the policy looks at whether Command is down right now, and picks
-/// for a release that never came: before, so that the pick is the window the user was looking at and not the one
-/// this event moves to, and after, for a panel this event opened with Command already up.
+/// A Command release can come late or never. So before and after each event the policy looks at whether Command is
+/// down right now, and picks for a release that never came: before, so that the pick is the window the user was
+/// looking at and not the one this event moves to, and after, for a panel this event opened with Command already up.
+/// See docs/research/input.md "A modifier's release can come late, out of order, or not at all".
 public struct SwitcherKeyPolicy: Equatable, Sendable {
     public enum Direction: Equatable, Sendable {
         case next

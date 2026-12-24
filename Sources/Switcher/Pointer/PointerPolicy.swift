@@ -6,9 +6,8 @@ import DesktopModel
 /// thread, for every button anywhere on screen. A Dock preview asks it on the main thread, for the left button on its
 /// own view, and has no use for what it says of swallowing.
 ///
-/// A button coming up is swallowed exactly when its going down was. An up whose down was never seen ends a drag
-/// that began in another app before the panel showed, and swallowing it would leave what is being dragged stuck
-/// to the pointer.
+/// A button coming up is swallowed exactly when its going down was: any other ends a drag begun in another app.
+/// See docs/research/input.md "A tap that swallows mouse buttons sits in front of every click".
 struct PointerPolicy: Equatable, Sendable {
     enum Button: Hashable, Sendable {
         case left

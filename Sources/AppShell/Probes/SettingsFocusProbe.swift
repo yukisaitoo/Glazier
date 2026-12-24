@@ -5,12 +5,9 @@ import ScreenCaptureKit
 import SettingsUI
 import Synchronization
 
-/// Shows the real settings window in front, as the key window of the active app, and for a while writes down
-/// everything that could change how its sidebar looks: whether the app is active and the window key, which of the
-/// window manager's gestures is up, every change to the window's layers, and what the screen showed where the
-/// sidebar is. Whoever runs it opens and closes Mission Control in that time. It is the only check that sees the
-/// window's active look: a window shown at the back is drawn as a background window.
-/// It takes focus, so the owner starts it. Run through `scripts/probe-settings-focus.sh`.
+/// Shows the real settings window as the key window of the active app, and writes down everything that could change
+/// how its sidebar looks while Mission Control opens and closes. It is the only check that sees the window's active
+/// look. It takes focus, so the owner starts it, through `scripts/probe-settings-focus.sh`.
 @MainActor
 enum SettingsFocusProbe {
     struct Result: Encodable {
