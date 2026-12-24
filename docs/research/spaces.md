@@ -21,9 +21,10 @@ How macOS Spaces are read and switched. All entries: **Verified on:** not yet. *
 
 ## A switch is only finished when the active-space notification arrives
 
-- **Rule:** After posting the swipe, the switch counts as done only when `NSWorkspace.activeSpaceDidChangeNotification` fires. Until then a new switch request is refused, for up to 1 second.
+- **Rule:** After posting the swipe, the switch counts as done only when `NSWorkspace.activeSpaceDidChangeNotification` fires. Until then a new switch request is refused, for up to 1 second. After that second the switch is taken for dropped, and a Space change that comes later is counted as the user's own. The notification does not say which display changed: a landing is read from the display the pointer was on when the swipe was posted.
 - **Evidence:** `ISS: ISS.c:39-47, 484-493`.
 - **How verified:** `UNVERIFIED (read in source)`.
+- **Not known:** with two displays, whether the Dock switches the one the pointer is on when the swipe is posted, or when it handles it.
 - **Relied on by:** `SpaceSwitching`. Hazard: any Space change clears the pending switch, including one caused by the switcher focusing a window on another Space, or by the direct switch (`ssc_space_did_change` in `SpaceSwitchCore.c`). The time from swipe to notification is measured in "The window server announces a Space change three times, as NSWorkspace does once".
 
 ## A window that shows on every Space can break the instant switch

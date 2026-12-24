@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// The space state of the display under the cursor
+// The space state of one display
 typedef struct {
     unsigned int currentIndex;
     unsigned int spaceCount;
@@ -46,6 +46,9 @@ static SSCExposeQuery exposeQuery = NULL;
 // See docs/research/spaces.md "A switch is only finished when the active-space notification arrives".
 static const CFTimeInterval kPendingSwitchTimeout = 1.0;
 static CFAbsoluteTime pendingSwitchTime = 0; // 0 when no switch is in flight
+// The display the last switch was made on, the one the pointer was on. The pointer can be on another by the time the
+// switch lands. NULL when macOS doesn't name one.
+static CFStringRef switchDisplay = NULL;
 
 static bool cgs_symbols_available(void) {
     return (&CGSMainConnectionID != NULL) &&
@@ -160,7 +163,7 @@ static CFDictionaryRef find_display_dict(CFArrayRef displays, CFStringRef identi
     return firstDisplay;
 }
 
-static bool load_space_info(SSCSpaceInfo *info) {
+static bool load_space_info(CFStringRef displayIdentifier, SSCSpaceInfo *info) {
     memset(info, 0, sizeof(*info));
 
     if (!cgs_symbols_available()) {
@@ -180,8 +183,6 @@ static bool load_space_info(SSCSpaceInfo *info) {
         os_log_debug(swipeLog, "CGSGetActiveSpace returned 0");
     }
 
-    CFStringRef displayIdentifier = copy_cursor_display_uuid();
-
     CFArrayRef displays = CGSCopyManagedDisplaySpaces(connection);
 
     bool success = false;
@@ -189,9 +190,6 @@ static bool load_space_info(SSCSpaceInfo *info) {
         CFDictionaryRef display = find_display_dict(displays, displayIdentifier);
         success = display && extract_space_info_from_display(display, activeSpace, info);
         CFRelease(displays);
-    }
-    if (displayIdentifier) {
-        CFRelease(displayIdentifier);
     }
     return success;
 }
@@ -410,8 +408,13 @@ bool ssc_switch(SSCDirection direction) {
         pendingSwitchTime = 0;
     }
 
+    if (switchDisplay) {
+        CFRelease(switchDisplay);
+    }
+    switchDisplay = copy_cursor_display_uuid();
+
     SSCSpaceInfo info;
-    if (!load_space_info(&info)) {
+    if (!load_space_info(switchDisplay, &info)) {
         os_log_error(swipeLog, "switch %{public}s: no space info", name);
         return decline(SSCDeclineReasonFailed);
     }
@@ -564,15 +567,19 @@ void ssc_set_overlay_detection_enabled(bool enabled) {
 }
 
 void ssc_space_did_change(void) {
-    SSCSpaceInfo info;
-    bool loaded = load_space_info(&info);
-    bool confirmsSwitch = pendingSwitchTime != 0;
-    os_log_debug(swipeLog, "space changed: cgs=%d %{public}s", loaded ? (int)info.currentIndex : -1,
-                 confirmsSwitch ? "confirms switch" : "external");
+    // A switch the Dock dropped leaves its time behind. The change that comes after it is the user's own.
+    bool confirmsSwitch = pendingSwitchTime != 0 && CFAbsoluteTimeGetCurrent() - pendingSwitchTime < kPendingSwitchTimeout;
     pendingSwitchTime = 0;
+    if (!confirmsSwitch) {
+        os_log_debug(swipeLog, "space changed: external");
+        return;
+    }
 
-    if (confirmsSwitch && loaded && switchCallback) {
-        switchCallback(info.currentIndex);
+    SSCSpaceInfo info;
+    bool loaded = load_space_info(switchDisplay, &info);
+    os_log_debug(swipeLog, "space changed: cgs=%d confirms switch", loaded ? (int)info.currentIndex : -1);
+    if (loaded && switchCallback) {
+        switchCallback(info.currentIndex, switchDisplay);
     }
 }
 

@@ -39,7 +39,7 @@ enum SpaceNumberProbe {
         }
         ProbeRun.current.windowIsUp(untilOwnerIsBack: untilOwnerIsBack)
         let screens = NSScreen.screens.map { SpaceNumberLayout.Screen(frame: $0.frame, visibleFrame: $0.visibleFrame) }
-        let layout = SpaceNumberLayout.frame(pointer: NSEvent.mouseLocation, screens: screens, fallback: screens.first)
+        let layout = SpaceNumberLayout.frame(display: nil, pointer: NSEvent.mouseLocation, screens: screens, fallback: screens.first)
         (result.frame, result.layoutFrame) = ("\(window.frame)", layout.map { "\($0)" } ?? "none")
         (result.level, result.isOnActiveSpace, result.isKey) = (window.level.rawValue, window.isOnActiveSpace, window.isKeyWindow)
         // The window server takes longer to list a new window than a number stays up, so the box is kept up the way

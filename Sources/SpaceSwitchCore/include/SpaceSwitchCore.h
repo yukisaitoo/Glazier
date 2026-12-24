@@ -36,8 +36,9 @@ bool ssc_switch(SSCDirection direction);
 void ssc_set_swipe_override(bool enabled);
 
 // Called once each switch is confirmed, on the thread that calls ssc_space_did_change;
-// newSpaceIndex is zero-based. Pass NULL to clear.
-typedef void (*SSCSwitchCallback)(unsigned int newSpaceIndex);
+// newSpaceIndex is zero-based. displayIdentifier is the UUID of the display the pointer was on when the switch was
+// made, or NULL. Pass NULL to clear.
+typedef void (*SSCSwitchCallback)(unsigned int newSpaceIndex, CFStringRef displayIdentifier);
 void ssc_set_switch_callback(SSCSwitchCallback callback);
 
 // Called on the calling thread just before a switch is posted, with the zero-based index of the Space it goes to.
@@ -55,7 +56,8 @@ typedef enum {
 typedef void (*SSCSwitchDeclinedCallback)(SSCDeclineReason reason);
 void ssc_set_switch_declined_callback(SSCSwitchDeclinedCallback callback);
 
-// Call from activeSpaceDidChangeNotification to confirm the in-flight switch.
+// Call from activeSpaceDidChangeNotification to confirm the in-flight switch. A change that comes more than a second
+// after the switch was posted confirms nothing.
 void ssc_space_did_change(void);
 
 // Asked when a trackpad swipe begins, on the thread that handles events: whether App Exposé is on screen.

@@ -34,10 +34,12 @@ public struct DesktopDisplay: Sendable, Equatable {
         let displays = all
         guard displays.count > 1, MenuBarDisplayCallIsAvailable(),
             let active = CGSCopyActiveMenuBarDisplayIdentifier(CGSMainConnectionID()) as String? else { return nil }
-        return displays.first { display in
-            guard let uuid = CGDisplayCreateUUIDFromDisplayID(display.id)?.takeRetainedValue() else { return false }
-            return CFUUIDCreateString(nil, uuid) as String? == active
-        }?.id
+        return displays.first { identifier(of: $0.id) == active }?.id
+    }
+
+    /// The name macOS's Space calls give a display: its UUID.
+    public static func identifier(of id: CGDirectDisplayID) -> String? {
+        CGDisplayCreateUUIDFromDisplayID(id).flatMap { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String? }
     }
 
     /// `rect` measured from the other corner of the main display: from its top left when AppKit measured it from the

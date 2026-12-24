@@ -186,7 +186,7 @@ extension AppDelegate {
         let spaceNumber = spaceNumber
         switcher.onWillSwitch = { spaceNumber.switchWillStart() }
         switcher.onEnded = { [outcomes] in outcomes.spaceSwitchEnded($0) }
-        switcher.onDidSwitch = { spaceNumber.switchDidLand(index: $0, isMissionControlOpen: $1) }
+        switcher.onDidSwitch = { spaceNumber.switchDidLand(index: $0, isMissionControlOpen: $1, display: $2) }
         dispatcher.setHandler(for: .previousSpace) { switcher.switchSpace(.left) }
         dispatcher.setHandler(for: .nextSpace) { switcher.switchSpace(.right) }
         spacesLog.info("space switching started")

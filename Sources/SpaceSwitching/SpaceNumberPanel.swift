@@ -1,4 +1,5 @@
 import AppKit
+import DesktopModel
 
 /// The Space number box: a small panel in the middle of the screen that shows a Space's number for a moment after
 /// a switch. `SpaceNumberPolicy` decides what it does and this carries it out. It never takes focus or the pointer.
@@ -10,6 +11,8 @@ public final class SpaceNumberPanel {
     /// Made when the setting is first on, so an app that never shows the box has no window for it.
     private var panel: NSPanel?
     private var timer: Timer?
+    /// The display of the switch that landed last.
+    private var display: String?
 
     public init(settings: SpaceSettings) {
         self.settings = settings
@@ -27,8 +30,11 @@ public final class SpaceNumberPanel {
         handle(.willSwitch)
     }
 
-    /// Call when a switch has landed on the Space at `index`, counted from the left, starting at 0.
-    public func switchDidLand(index: Int, isMissionControlOpen: Bool) {
+    /// Call when a switch has landed on the Space at `index`, counted from the left, starting at 0. `display` is
+    /// macOS's identifier of the display that switched. Without one, or with one no screen has, the box goes to the
+    /// screen the pointer is on.
+    public func switchDidLand(index: Int, isMissionControlOpen: Bool, display: String? = nil) {
+        self.display = display
         handle(.didSwitch(index: index, isMissionControlOpen: isMissionControlOpen))
     }
 
@@ -80,7 +86,8 @@ public final class SpaceNumberPanel {
         timer?.invalidate()
         view.number = number
         let screens = NSScreen.screens.map(Self.plain)
-        if let frame = SpaceNumberLayout.frame(pointer: NSEvent.mouseLocation, screens: screens, fallback: NSScreen.main.map(Self.plain)) {
+        if let frame = SpaceNumberLayout.frame(
+            display: display, pointer: NSEvent.mouseLocation, screens: screens, fallback: NSScreen.main.map(Self.plain)) {
             panel.setFrameOrigin(frame.origin)
         }
         drawNow()
@@ -90,7 +97,10 @@ public final class SpaceNumberPanel {
     }
 
     private static func plain(_ screen: NSScreen) -> SpaceNumberLayout.Screen {
-        SpaceNumberLayout.Screen(frame: screen.frame, visibleFrame: screen.visibleFrame)
+        let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+        return SpaceNumberLayout.Screen(
+            frame: screen.frame, visibleFrame: screen.visibleFrame,
+            display: id.flatMap { DesktopDisplay.identifier(of: $0.uint32Value) })
     }
 
     // A window's alpha changes on screen at once, but its views are drawn on the next display pass. Without this the

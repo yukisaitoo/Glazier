@@ -21,7 +21,9 @@ public final class SpaceSwitcher {
     public var onWillSwitch: () -> Void = {}
     /// Runs when a switch this app made has landed, with the new Space's position from the left, starting at 0.
     /// `isMissionControlOpen` is only worked out while `SpaceSettings.showsNumber` is on, and is false otherwise.
-    public var onDidSwitch: (Int, _ isMissionControlOpen: Bool) -> Void = { _, _ in }
+    /// `display` is macOS's identifier of the display that switched: its UUID, or "Main" when all displays share one set
+    /// of Spaces.
+    public var onDidSwitch: (Int, _ isMissionControlOpen: Bool, _ display: String?) -> Void = { _, _, _ in }
     /// Runs when a switch has ended, and when one that was asked for was not made.
     public var onEnded: (SpaceSwitchReport) -> Void = { _ in }
 
@@ -125,10 +127,12 @@ public final class SpaceSwitcher {
         }
     }
 
-    fileprivate func switchLanded(on index: Int, at time: ContinuousClock.Instant, isMissionControlOpen: Bool) {
-        onDidSwitch(index, isMissionControlOpen)
+    fileprivate func switchLanded(
+        on index: Int, of display: String?, at time: ContinuousClock.Instant, isMissionControlOpen: Bool
+    ) {
         guard let posted = postedStep else { return }
         postedStep = nil
+        onDidSwitch(index, isMissionControlOpen, display)
         onEnded(SpaceSwitchReport(
             way: .step, ending: index == posted.target ? .landed : .landedElsewhere, space: index,
             seconds: (time - posted.time) / .seconds(1)))
@@ -176,7 +180,7 @@ public final class SpaceSwitcher {
         // The focus compares the window's Space with the current one, to tell whether it is leaving a Space. The
         // tracking hears of the change by its own route, which may not have come round yet.
         Desktop.rereadSpaces()
-        if isThere { onDidSwitch(jump.index, false) }
+        if isThere { onDidSwitch(jump.index, false, jump.displayIdentifier) }
         waiting.focus()
         onEnded(SpaceSwitchReport(
             way: .jump, ending: isThere ? .landed : .notAnnounced, space: isThere ? jump.index : nil, seconds: took / .seconds(1)))
@@ -248,8 +252,8 @@ private func coreDeclinedSwitch(_ reason: SSCDeclineReason) {
     DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.switchWasDeclined(reason) } }
 }
 
-private func coreDidSwitch(_ index: UInt32) {
-    let landed = ContinuousClock.now
+private func coreDidSwitch(_ index: UInt32, _ display: CFString?) {
+    let landed = ContinuousClock.now, display = display as String?
     var isMissionControlOpen = false
     if checksMissionControl {
         // Looked at when the swipe is posted and again now: a switch made inside Mission Control may only land as
@@ -266,7 +270,8 @@ private func coreDidSwitch(_ index: UInt32) {
     switchStart = nil
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
-            SpaceSwitcher.active?.switchLanded(on: Int(index), at: landed, isMissionControlOpen: isMissionControlOpen)
+            SpaceSwitcher.active?.switchLanded(
+                on: Int(index), of: display, at: landed, isMissionControlOpen: isMissionControlOpen)
         }
     }
 }
