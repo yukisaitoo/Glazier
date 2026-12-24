@@ -1,6 +1,7 @@
 import ApplicationServices
 import CoreGraphics
 import Foundation
+import OSLog
 import PrivateAPI
 import ScreenCaptureKit
 import Synchronization
@@ -9,12 +10,13 @@ import Synchronization
 enum PermissionReader {
     struct Reading: Sendable {
         var accessibility: PermissionStatus
-        /// Nil when macOS gave no answer in time. That is unknown, not a denial.
+        /// Nil when macOS gave no answer in time or failed to give one. That is unknown, not a denial.
         var screenRecording: PermissionStatus?
     }
 
     static let accessibilityService = "kTCCServiceAccessibility"
     static let screenRecordingService = "kTCCServiceScreenCapture"
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "permissions")
 
     @concurrent
     static func read() async -> Reading {
@@ -58,17 +60,25 @@ enum PermissionReader {
         }
     }
 
-    /// Whether ScreenCaptureKit lists content, which it only does with the permission. Nil when it has not
-    /// answered within 6 seconds: the call can hang, and it cannot be cancelled.
+    /// Whether ScreenCaptureKit lists content, which it only does with the permission. Nil when it failed for another
+    /// reason, or has not answered within 6 seconds: the call can hang, and it cannot be cancelled.
     private static func shareableContentIsReadable() async -> Bool? {
         await askForShareableContent().value()
+    }
+
+    /// Only one error is about the permission (docs/research/live-testing.md "Capturing a window by ID needs Screen
+    /// Recording"). The others say that the capture service was interrupted or found no display.
+    static func isReadable(hasContent: Bool, error: Error?) -> Bool? {
+        guard let error else { return hasContent ? true : nil }
+        return (error as? SCStreamError)?.code == .userDeclined ? false : nil
     }
 
     // Not async: the awaitable form of the ScreenCaptureKit call would have to finish before a timeout could be reported.
     private static func askForShareableContent() -> FirstAnswer {
         let answer = FirstAnswer()
         SCShareableContent.getExcludingDesktopWindows(true, onScreenWindowsOnly: false) { content, error in
-            answer.give(error == nil && content != nil)
+            if let error { log.notice("ScreenCaptureKit listed nothing: \(error)") }
+            answer.give(isReadable(hasContent: content != nil, error: error))
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + 6) { answer.give(nil) }
         return answer

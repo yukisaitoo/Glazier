@@ -72,7 +72,7 @@ What the app must be granted, and how macOS decides whether it has been. All ent
 - **Rule:** Calling `SCShareableContent` while Screen Recording is not granted shows the system prompt, and puts the app back in the Screen Recording list the moment the user removed it. The call can also fail to answer for a long time, and it cannot be cancelled. A check that has not answered in 6 seconds is unknown, not a denial.
 - **Evidence:** `AltTab: src/macos/SystemPermissions.swift:214-215, 256, 309-323`, and `PermissionCheckRetrySpecs.md`.
 - **How verified:** `UNVERIFIED (read in source)`.
-- **Relied on by:** `Permissions` (`PermissionReader` skips the call when the app has no entry, and reports a timeout as unknown. `PermissionCheckRetry` retries an unknown).
+- **Relied on by:** `Permissions` (`PermissionReader` skips the call when the app has no entry, and reports a timeout, or an error that is not a refusal, as unknown. `PermissionCheckRetry` retries an unknown).
 
 ## An event tap cannot be created before Accessibility is granted
 

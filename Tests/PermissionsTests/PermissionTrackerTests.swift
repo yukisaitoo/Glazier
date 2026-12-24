@@ -82,6 +82,26 @@ import Testing
         #expect(await fake.reads == 2)
     }
 
+    private func announcements(of readings: [Reading]) async -> [[PermissionStatus]] {
+        let tracker = PermissionTracker(system: FakeSystem(readings).system)
+        var announced: [[PermissionStatus]] = []
+        tracker.onReading = { announced.append([tracker.accessibility, tracker.screenRecording]) }
+        tracker.checkSoon()
+        await tracker.settled()
+        return announced
+    }
+
+    @Test func aFirstReadingWithoutAnAnswerWaitsForTheRetries() async {
+        let unknown = Reading(accessibility: .granted, screenRecording: nil)
+        #expect(await announcements(of: [unknown, Reading(accessibility: .granted, screenRecording: .granted)]) == [[.granted, .granted]])
+        #expect(await announcements(of: [unknown]) == [[.granted, .notGranted]])
+    }
+
+    @Test func missingAccessibilityIsAnnouncedAtOnce() async {
+        let readings = [nil, PermissionStatus.granted].map { Reading(accessibility: .notGranted, screenRecording: $0) }
+        #expect(await announcements(of: readings) == [[.notGranted, .notGranted], [.notGranted, .granted]])
+    }
+
     @Test func requestsMadeDuringAReadShareOneMoreRead() async {
         let fake = FakeSystem([Reading(accessibility: .notGranted, screenRecording: .notGranted)])
         let tracker = PermissionTracker(system: fake.system)

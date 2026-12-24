@@ -21,10 +21,14 @@ public final class PermissionTracker {
     /// Both read as not granted until the first reading arrives.
     public private(set) var accessibility = PermissionStatus.notGranted
     public private(set) var screenRecording = PermissionStatus.notGranted
-    /// Runs after every reading, changed or not.
+    /// Runs after every reading, changed or not. Not after one that leaves Screen Recording unknown before it was ever
+    /// known, while a retry is still to come: `screenRecording` would read as a denial, and setup would open for a
+    /// permission the app has. When no retry brings an answer it runs after the last one, so that the user gets the
+    /// setup window and not a silent app.
     public var onReading: () -> Void = {}
 
     private let system: System
+    private var knowsScreenRecording = false
     private var retry = PermissionCheckRetry()
     private var checkRequested = false
     private var checking: Task<Void, Never>?
@@ -99,9 +103,10 @@ public final class PermissionTracker {
     private func check() async {
         let reading = await system.read()
         accessibility = reading.accessibility
-        if let known = reading.screenRecording { screenRecording = known }
-        onReading()
-        guard let delay = retry.nextDelay(unknown: reading.screenRecording == nil) else { return }
+        if let known = reading.screenRecording { (screenRecording, knowsScreenRecording) = (known, true) }
+        let delay = retry.nextDelay(unknown: reading.screenRecording == nil)
+        if knowsScreenRecording || accessibility == .notGranted || delay == nil { onReading() }
+        guard let delay else { return }
         let generation = retry.generation
         retrying = Task {
             await system.sleep(delay)
