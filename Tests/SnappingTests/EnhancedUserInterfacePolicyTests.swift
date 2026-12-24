@@ -1,7 +1,6 @@
 @testable import Snapping
 import Testing
 
-/// The cases of Rectangle's `EnhancedUITests` for its automatic mode, which is the only one here.
 struct EnhancedUserInterfacePolicyTests {
     @Test(arguments: [
         "com.google.Chrome", "com.google.Chrome.canary", "org.chromium.Chromium", "com.microsoft.edgemac",

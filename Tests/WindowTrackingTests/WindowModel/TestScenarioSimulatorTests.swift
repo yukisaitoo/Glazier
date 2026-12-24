@@ -185,7 +185,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// tab. `inferTabGroupsByGeometry`'s membership union can then bridge in the rest, which is the shape of
     /// the 14-member group seen live.
     ///
-    /// Separated by `lastLeftSpaceId` (TestScenarioSimulatorSpecs.md, "Design facts the generator forced").
+    /// Separated by `lastLeftSpaceId` (TestScenarioSimulatorSpecs.md, "Design facts the generator forced (don't re-simplify)").
     /// Disabling the `settledOnAnotherWindowsSpace` clause also fails
     /// `testNewFullscreenTabInheritsTheTileFromTheTabItReplaced`.
     func testFullscreenTabBackgroundingIsNotStolenByAnotherFullscreenWindow() {

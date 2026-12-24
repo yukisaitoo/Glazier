@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build, lint and test. Run before every commit. Touches nothing outside the repo and shows no windows.
+# Build, lint, check the docs and test. Run before every commit. Touches nothing outside the repo and shows no windows.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,6 +21,9 @@ if command -v swiftlint >/dev/null; then
 else
   echo "swiftlint not installed, skipping (brew install swiftlint)"
 fi
+
+echo "== docs"
+scripts/check-docs.py
 
 echo "== test"
 output=$(swift test --disable-sandbox 2>&1) || {

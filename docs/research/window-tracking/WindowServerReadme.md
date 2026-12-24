@@ -36,8 +36,8 @@ attention plane is documented in [`AttentionOrderSpecs.md`](AttentionOrderSpecs.
 
 ## Pure vs impure
 
-Pure kernels are triads: `Foo.swift` in `Sources/WindowTracking`, `FooTests.swift` in `Tests/WindowTrackingTests`
-and `FooSpecs.md` in this folder. The test target imports the module. A kernel holds no state and does no IPC. `WindowSurfaceInventory` shares the layout but
+Pure kernels are triads: a source file in `Sources/WindowTracking`, its tests in `Tests/WindowTrackingTests`
+and its `*Specs.md` in this folder. The test target imports the module. A kernel holds no state and does no IPC. `WindowSurfaceInventory` shares the layout but
 holds the main-thread snapshot state; only its helpers are pure. Impure executors (the tap, the query) do the
 IPC and are verified at runtime. Getting an accessibility element for a wid is `Sources/WindowTracking/Accessibility/`
 (`WindowElementAcquisition`, `PublishedWindowsSpecs.md`).

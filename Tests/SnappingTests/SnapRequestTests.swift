@@ -70,7 +70,7 @@ struct SnapRequestTests {
         #expect(press(.leftHalf, window) == .placed(rect(0, 0, 1120, 1050)))
     }
 
-    /// Rectangle's `testEdgesAndCornersCentersConstrainedHalfCycles`: a window that keeps its 16 to 9 shape.
+    /// The window keeps a 16 to 9 shape.
     @Test func aWindowThatKeepsItsShapeCyclesOnBothSidesInTheMiddleOfTheHeight() {
         let screen = rect(-2400, -600, 2400, 1400)
         let window = MadeUpWindow(rect(-2000, -200, 800, 450))

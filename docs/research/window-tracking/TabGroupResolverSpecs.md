@@ -183,7 +183,9 @@ Several independent signals locate tabs, used at different times:
   - Returns the group's wids (active first), the matched+kept wids, `untrackedTitles` (titles with no window →
     inactive tabs to discover; each kept, token or token-group match cancels one title, its own when listed),
     and `toUntabWids` (windows that were in this group but are no longer tabbed).
-- **Merge All Windows: the tabs never converge on a frame.** "Tabs of one window share its frame" — the premise
+### Merge All Windows
+
+- **The tabs never converge on a frame.** "Tabs of one window share its frame" — the premise
   every position rule here rests on — is false after Window ▸ Merge All Windows. The merged window is a
   BRAND-NEW wid one cascade step past the last of the windows it absorbed, and those keep the positions they
   had, frozen (no geometry event reaches an ordered-out tab). Measured live 2026-07-30 in Finder and Terminal

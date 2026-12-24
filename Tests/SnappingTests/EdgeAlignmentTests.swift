@@ -2,7 +2,6 @@ import CoreGraphics
 @testable import Snapping
 import Testing
 
-/// The cases of Rectangle's `ClampedWindowAlignerTests` for its default alignment, and some more.
 struct EdgeAlignmentTests {
     private let screen = rect(0, 0, 2000, 1200)
 

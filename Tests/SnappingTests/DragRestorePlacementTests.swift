@@ -2,7 +2,6 @@ import CoreGraphics
 @testable import Snapping
 import Testing
 
-/// Rectangle's `DragRestorePlacementTests`, with its numbers.
 struct DragRestorePlacementTests {
     private let current = rect(-1983, -950, 1920, 1016)
     private let size = CGSize(width: 1100, height: 650)

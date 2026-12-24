@@ -2,7 +2,6 @@ import CoreGraphics
 @testable import Snapping
 import Testing
 
-/// With the cases of Rectangle's `WindowDragGeometryTests` that are about one source of frames.
 struct DragMotionTests {
     private let initial = rect(-1983, -964, 1920, 1016)
 
