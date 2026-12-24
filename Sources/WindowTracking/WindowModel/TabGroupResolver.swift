@@ -398,7 +398,7 @@ enum TabGroupResolver {
     ///
     /// Every clause is doing work. The group-mate's Space must be GENUINE and SETTLED. And the visible must hold at
     /// least one Space of its own: a brand-new tab is Space-less for a beat, and must still claim the old active it is
-    /// taking over from (`testFullscreenNewTabGroupsWithOldActiveOnSameSpace`).
+    /// taking over from (`testFullscreenNewTabRaceBothInterleavingsGroupTheOldActive`).
     private static func settledOnAnotherWindowsSpace(_ candidate: TabWindow, among members: [TabWindow],
                                                      visible: TabWindow) -> Bool {
         guard !visible.spaceIds.isEmpty else { return false }
@@ -821,7 +821,7 @@ enum TabGroupResolver {
             return replaced != previousRepresentative.wid && !groupMembers.contains(replaced)
         }
         // The absence of a leave is only evidence once the pairing window has passed — before that the 1326
-        // may simply be in flight (it is routinely the later of the two, `fullscreenTabSwitchEvents`). The
+        // may simply be in flight (it is routinely the later of the two). The
         // caller owns that clock: `dragOutCheck` re-fires on a timer and knows how long it has been.
         // "Never left" needs a GENUINE Space: a switched-out tab is lent its group's Space by normalize, or
         // held, the moment its 1326 lands, and that annotation is not the tab still standing there.

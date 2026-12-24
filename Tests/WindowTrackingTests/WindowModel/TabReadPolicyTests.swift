@@ -91,7 +91,7 @@ class TabReadPolicyTests: XCTestCase {
             appWindowsChangedSinceLastUnknown: changedSinceUnknown)
     }
 
-    // MARK: - A. Always read (rules 1-3)
+    // MARK: - Always read (rules 1-3)
     // The backstop reads any lone candidate, so each runs beside `settledFiller`: more settled windows than the
     // backstop takes, each at least as stale as the candidate and with a lower wid. Only the rule under test can
     // elect wid 100.
@@ -117,14 +117,7 @@ class TabReadPolicyTests: XCTestCase {
             .contains(100))
     }
 
-    // MARK: - B. Settled windows are skipped
-
-    /// a settled window of an app that has never shown tabs is skipped once the backstop budget is spent
-    func testSettledNonTabbingWindowIsSkipped() {
-        let candidates = (1...10).map { candidate(CGWindowID($0), .neverSeenTabGroup, lastRead: UInt64(100 + $0)) }
-        let read = TabReadPolicy.windowsToRead(candidates)
-        XCTAssertFalse(read.contains(10))
-    }
+    // MARK: - Settled windows are skipped
 
     /// the same for a tabbing app: capability alone never forces a read, which keeps Finder and Terminal
     /// cheap on the shows where their window set has not changed
@@ -134,7 +127,7 @@ class TabReadPolicyTests: XCTestCase {
         XCTAssertFalse(read.contains(10))
     }
 
-    // MARK: - C. The rolling backstop
+    // MARK: - The rolling backstop
 
     /// exactly `backstopReadsPerPass` windows are re-read, stalest first
     func testBackstopReadsTheStalestOnly() {
@@ -151,7 +144,7 @@ class TabReadPolicyTests: XCTestCase {
         XCTAssertEqual(read, [1, 2, 3])
     }
 
-    // MARK: - D. Reads that end unknown
+    // MARK: - Reads that end unknown
 
     /// a window whose reads keep ending unknown stops being read on every show: it waits in the backstop
     func testRepeatedlyUnknownWindowIsNotForcedEveryShow() {
@@ -193,7 +186,7 @@ class TabReadPolicyTests: XCTestCase {
         XCTAssertEqual(TabReadPolicy.windowsToRead(candidates), [1, 2, 3])
     }
 
-    // MARK: - E. Edges
+    // MARK: - Edges
 
     /// no candidates, nothing read
     func testEmptyInput() {

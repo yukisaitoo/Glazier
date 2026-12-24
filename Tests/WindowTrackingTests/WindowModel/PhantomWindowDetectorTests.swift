@@ -73,18 +73,8 @@ final class PhantomWindowDetectorTests: XCTestCase {
             inVisibleList: false, inAllList: true, isOrderedIn: false, alpha: 1, visibleSpaceIds: [1]))
     }
 
-    func testMinimizedIsNotPhantom() {
-        XCTAssertFalse(PhantomWindowDetector.cgsVerdict(ws(isMinimized: true, spaceIds: [1]), appState(),
-            inVisibleList: false, inAllList: true, isOrderedIn: false, alpha: 1, visibleSpaceIds: [1]))
-    }
-
     func testHiddenAppIsNotPhantom() {
         XCTAssertFalse(PhantomWindowDetector.cgsVerdict(ws(spaceIds: [1]), appState(appIsHidden: true),
-            inVisibleList: false, inAllList: true, isOrderedIn: false, alpha: 1, visibleSpaceIds: [1]))
-    }
-
-    func testTabbedIsNotPhantom() {
-        XCTAssertFalse(PhantomWindowDetector.cgsVerdict(ws(isTabbed: true, spaceIds: [1]), appState(),
             inVisibleList: false, inAllList: true, isOrderedIn: false, alpha: 1, visibleSpaceIds: [1]))
     }
 

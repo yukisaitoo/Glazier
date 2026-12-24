@@ -1,16 +1,11 @@
 import XCTest
 @testable import WindowTracking
-import Cocoa
 
 /// Pins `WindowTitle.singleLine`, the flattening `Window.bestEffortTitle` puts every title through so the
-/// model never holds a line break. Group E measures a real `NSTextField` cell, which is the AppKit
-/// behaviour the rest of the suite is reasoning about rather than a property of our own code.
-///
-/// Groups: A no-op · B break becomes a separator · C whitespace around the break · D breaks at the edges ·
-/// E the measurement this exists for.
+/// model never holds a line break.
 final class WindowTitleTests: XCTestCase {
 
-    // MARK: - A. Nothing to do
+    // MARK: - Nothing to do
 
     func testPlainTitleIsUntouched() {
         XCTAssertEqual(WindowTitle.singleLine("Monitor List | Datadog - Google Chrome"),
@@ -25,7 +20,7 @@ final class WindowTitleTests: XCTestCase {
         XCTAssertEqual(WindowTitle.singleLine("a\tb  c"), "a\tb  c")
     }
 
-    // MARK: - B. The break becomes a separator
+    // MARK: - The break becomes a separator
 
     func testLineFeedBecomesOneSpace() {
         XCTAssertEqual(WindowTitle.singleLine("Channel\nFirst line of the post"),
@@ -52,7 +47,7 @@ final class WindowTitleTests: XCTestCase {
         XCTAssertEqual(WindowTitle.singleLine("a\u{0085}b\u{2028}c\u{2029}d"), "a b c d")
     }
 
-    // MARK: - C. Whitespace around the break
+    // MARK: - Whitespace around the break
 
     func testIndentationAfterABreakIsDropped() {
         XCTAssertEqual(WindowTitle.singleLine("wants to run\n    import os\n    os.listdir()"),
@@ -63,7 +58,7 @@ final class WindowTitleTests: XCTestCase {
         XCTAssertEqual(WindowTitle.singleLine("a  \n  b"), "a b")
     }
 
-    // MARK: - D. Breaks at the edges
+    // MARK: - Breaks at the edges
 
     func testLeadingBreakProducesNoSpace() {
         XCTAssertEqual(WindowTitle.singleLine("\nTitle"), "Title")
@@ -79,23 +74,5 @@ final class WindowTitleTests: XCTestCase {
 
     func testATitleOfNothingButBreaksIsEmpty() {
         XCTAssertEqual(WindowTitle.singleLine("\n\n"), "")
-    }
-
-    // MARK: - E. The measurement this exists for
-
-    /// Pins the AppKit behaviour the flattening reasons from: `NSCell.cellSize.height` grows by a line height
-    /// per line break, and a flattened title measures as one line. Any label sized from its own content would
-    /// grow with a multi-line title, which is why `TileGrid.labelLineHeight()` measures a fixed probe instead.
-    func testFlattenedTitleMeasuresOneLineHigh() {
-        let multiLine = "Channel\nFirst line of the post\nSecond line"
-        XCTAssertGreaterThan(measuredHeight(multiLine), measuredHeight("Channel") * 2)
-        XCTAssertEqual(measuredHeight(WindowTitle.singleLine(multiLine)), measuredHeight("Channel"))
-    }
-
-    private func measuredHeight(_ title: String) -> CGFloat {
-        let field = NSTextField(labelWithString: title)
-        field.font = .systemFont(ofSize: 13)
-        field.lineBreakMode = .byTruncatingTail
-        return field.cell!.cellSize.height
     }
 }

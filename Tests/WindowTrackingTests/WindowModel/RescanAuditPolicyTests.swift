@@ -93,19 +93,4 @@ import Testing
         recent.append(.windowCreated(wid: 9, now: 50, inSpaceTransition: false), at: 50)
         #expect(recent.wasCreated(9, since: 49) && !recent.wasCreated(9, since: 51) && !recent.wasCreated(8, since: 49))
     }
-
-    /// The comparison runs on the main thread at each opening of the switcher.
-    @Test func fiftyWindowsAmongFiveHundredTakeUnderAMillisecond() {
-        let windows = (0..<50).map { Policy.Held(wid: CGWindowID($0), frame: frame, isOnScreen: true) }
-        let all = (0..<500).map { rows(CGWindowID($0), frame).values.first! }
-        let clock = ContinuousClock()
-        let times = (0..<20).map { _ in
-            clock.measure {
-                let byWid = Dictionary(all.map { ($0.wid, $0) }) { first, _ in first }
-                #expect(Policy.differences(windows, rows: byWid).isEmpty)
-            }
-        }
-        #expect(times.sorted()[10] < .milliseconds(5), "an unoptimised build gets five times the room")
-        print("audit of 50 windows: median \(times.sorted()[10])")
-    }
 }

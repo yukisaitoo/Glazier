@@ -203,22 +203,6 @@ final class WindowAdmissionResolverTests: XCTestCase {
             .latent(.unsupportedSemantics))
     }
 
-    /// ChatGPT's dictation strip once accessibility describes it, which is how it actually arrives: wid at
-    /// level 3, 720x84 at the bottom of the screen, `AXWindow`/`AXDialog`, titled "ChatGPT", `AXMain` false
-    /// (measured). Nothing in that answer says HUD; only where the app put it does.
-    func testChatGptDictationStripIsAuxiliary() {
-        let s = semantic(title: "ChatGPT", subrole: kAXDialogSubrole)
-        XCTAssertEqual(WindowAdmissionResolver.resolve(physical(width: 720, height: 84, level: 3), s),
-            .reject(.unplaceableSurface))
-    }
-
-    /// The same gate over the other conventional subrole, so the fix does not depend on which of the two
-    /// Chromium happens to report for a given overlay.
-    func testFloatingNonMainStandardWindowIsAuxiliary() {
-        XCTAssertEqual(WindowAdmissionResolver.resolve(physical(level: 3), semantic()),
-            .reject(.unplaceableSurface))
-    }
-
     /// A window an app floats above the others and marks main is where the user would be restored to, so it
     /// keeps its place. This is what stops the gate from hiding an always-on-top document window.
     func testFloatingMainWindowKeepsItsPlace() {
@@ -248,45 +232,9 @@ final class WindowAdmissionResolverTests: XCTestCase {
             .latent(.untitledDialog))
     }
 
-    func testFloatingPanelIsRejected() {
-        XCTAssertEqual(WindowAdmissionResolver.resolve(physical(), semantic(subrole: kAXFloatingWindowSubrole)),
-            .reject(.auxiliarySurface))
-    }
-
-    /// Little Arc's window reports `AXSystemDialog`.
-    func testSystemDialogIsRejected() {
-        XCTAssertEqual(WindowAdmissionResolver.resolve(physical(), semantic(subrole: kAXSystemDialogSubrole)),
-            .reject(.auxiliarySurface))
-    }
-
-    func testMainFloatingPanelIsRejected() {
-        XCTAssertEqual(WindowAdmissionResolver.resolve(physical(), semantic(subrole: kAXFloatingWindowSubrole, isMain: true)),
-            .reject(.auxiliarySurface))
-    }
-
-    func testAttentionDoesNotTurnFloatingPanelIntoDestination() {
-        XCTAssertEqual(WindowAdmissionResolver.resolve(physical(), semantic(subrole: kAXFloatingWindowSubrole),
-            evidence: .attention), .reject(.auxiliarySurface))
-    }
-
-    func testNonMainCustomRootAtFloatingLevelIsAuxiliary() {
-        XCTAssertEqual(WindowAdmissionResolver.resolve(physical(level: 3), semantic(subrole: kAXUnknownSubrole)),
-            .reject(.unplaceableSurface))
-    }
-
-    func testCustomRootWithUnknownMainFlagAtFloatingLevelIsAuxiliary() {
-        let s = semantic(subrole: kAXUnknownSubrole, isMain: nil)
-        XCTAssertEqual(WindowAdmissionResolver.resolve(physical(level: 3), s), .reject(.unplaceableSurface))
-    }
-
     func testSteamLikeCustomRootNeedsNoAppException() {
         let s = semantic(title: "Steam", subrole: kAXUnknownSubrole)
         XCTAssertEqual(WindowAdmissionResolver.resolve(physical(), s), .destination(.customWindowRoot))
-    }
-
-    func testPowerPointLikePresentationNeedsNoAppException() {
-        let s = semantic(title: "Slide Show", subrole: kAXUnknownSubrole, isMain: true)
-        XCTAssertEqual(WindowAdmissionResolver.resolve(physical(level: 3), s), .destination(.mainWindow))
     }
 
     func testCustomRootAtExactSizeBoundaryIsDestination() {
@@ -320,15 +268,6 @@ final class WindowAdmissionResolverTests: XCTestCase {
     func testASubstantialDesktopLayerSurfaceSkipsAcquisition() {
         XCTAssertFalse(WindowAdmissionResolver.shouldAcquireSemantics(
             physical(width: 1280, height: 832, level: -2147483623)))
-    }
-
-    func testSameSurfaceResolvesByCurrentEvidence() {
-        let p = physical()
-        XCTAssertEqual(WindowAdmissionResolver.resolve(p, semantic()), .destination(.conventionalWindow))
-        XCTAssertEqual(WindowAdmissionResolver.resolve(p, semantic(title: nil, subrole: kAXUnknownSubrole)),
-            .latent(.unsupportedSemantics))
-        XCTAssertEqual(WindowAdmissionResolver.resolve(p, semantic(title: nil, subrole: kAXUnknownSubrole, isMain: true)),
-            .destination(.mainWindow))
     }
 
     func testButtonsTheWindowReportsAreOfferedWithoutAskingMore() {

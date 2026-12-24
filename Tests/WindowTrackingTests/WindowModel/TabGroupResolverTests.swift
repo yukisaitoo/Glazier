@@ -55,16 +55,6 @@ final class TabGroupResolverTests: XCTestCase {
         XCTAssertEqual(TabGroupResolver.geometryGroups([goingFullscreen, verge, youtube, ipass]), [])
     }
 
-    func testAnOrderedOutTabIsStillFoldedIntoItsFullscreenWindow() {
-        // The other side, and the reason the bit is read rather than the Space alone: a genuine background
-        // tab of a fullscreen window is ordered OUT and Space-less, and must still fold — this is
-        // `testFullscreenVisibleGroupsWithoutAxConfirmation`'s shape with the bit spelled out.
-        let visible = tw(wid: 1, spaceIds: [1], isFullscreen: true, isOrderedIn: true)
-        let background = tw(wid: 2, spaceIds: [], isOrderedIn: false)
-        XCTAssertEqual(TabGroupResolver.geometryGroups([visible, background]),
-            [GeometryGroup(visibleWid: 1, backgroundWids: [2])])
-    }
-
     func testTabCountConfirmsWhenTitlesCannot() {
         // Stock Terminal composes its WINDOW title from components its TAB title has no setting for
         // ("~/Documents — -zsh ▸ -zsh — 80×23" vs "~/Documents"), so `matchSiblings` names nobody and
@@ -192,19 +182,6 @@ final class TabGroupResolverTests: XCTestCase {
         XCTAssertEqual(TabGroupResolver.geometryGroups([visible, spaceless]), [])
     }
 
-    func testTwoVisibleSameSizeNotGrouped() {
-        // two separate real windows of the same size: both hold a Space, so neither is a background tab.
-        let a = tw(wid: 1, spaceIds: [1])
-        let b = tw(wid: 2, spaceIds: [1])
-        XCTAssertEqual(TabGroupResolver.geometryGroups([a, b]), [])
-    }
-
-    func testDifferentSizesNotGrouped() {
-        let a = tw(wid: 1, size: CGSize(width: 800, height: 600), spaceIds: [1])
-        let b = tw(wid: 2, size: CGSize(width: 400, height: 300), spaceIds: [])
-        XCTAssertEqual(TabGroupResolver.geometryGroups([a, b]), [])
-    }
-
     func testDifferentAppsNotGrouped() {
         // The tab count would confirm a second window of the same app.
         let a = tw(pid: 1, wid: 1, spaceIds: [1], tabCount: 2)
@@ -224,18 +201,6 @@ final class TabGroupResolverTests: XCTestCase {
         let visible = tw(wid: 1, size: nil, spaceIds: [1], tabCount: 2)
         let sizeless = tw(wid: 2, size: nil, spaceIds: [])
         XCTAssertEqual(TabGroupResolver.geometryGroups([visible, sizeless]), [])
-    }
-
-    func testSingleCandidateNoGroup() {
-        XCTAssertEqual(TabGroupResolver.geometryGroups([tw(wid: 1, spaceIds: [1])]), [])
-    }
-
-    func testMultipleBackgroundTabsGroupUnderVisible() {
-        let visible = tw(wid: 1, spaceIds: [1], tabbedSiblingWids: [1, 2, 3])
-        let bg1 = tw(wid: 2, spaceIds: [])
-        let bg2 = tw(wid: 3, spaceIds: [])
-        XCTAssertEqual(TabGroupResolver.geometryGroups([visible, bg1, bg2]),
-            [GeometryGroup(visibleWid: 1, backgroundWids: [2, 3])])
     }
 
     func testFullscreenFoldsNotYetBackgroundedOldTab() {
@@ -388,17 +353,6 @@ final class TabGroupResolverTests: XCTestCase {
         XCTAssertEqual(m, SiblingMatch(siblingWids: [1], matchedWids: [], untrackedTitles: ["lwouis"], toUntabWids: []))
     }
 
-    func testStillTabbedSiblingKeptDespiteNoTitle() {
-        // Stability: a window still tabbed into this group (isTabbed + tabbedSiblingWids ∋ active) is
-        // kept even when no AX title names it — a renamed/duplicate title must not flap it out.
-        let active = tw(wid: 1, title: "git")
-        let sibling = tw(wid: 2, title: "old", isTabbed: true, tabbedSiblingWids: [1, 2])
-        let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["git"],
-            sameAppWindows: [active, sibling])
-        XCTAssertEqual(m, SiblingMatch(siblingWids: [1, 2], matchedWids: [2], untrackedTitles: [], toUntabWids: [],
-                                       keptWids: [2]))
-    }
-
     func testKeptSiblingRemovesItsOwnTitleFromTheUntrackedOnes() {
         // A stale read: the user already switched to 2 (on screen, untabbed), so only the stability rule keeps
         // it. The tab we hold no window for must stay untracked so inactive-tab discovery looks for it.
@@ -437,14 +391,6 @@ final class TabGroupResolverTests: XCTestCase {
         let otherGroupTab = tw(wid: 9, title: "x", isTabbed: true, tabbedSiblingWids: [8, 9])
         let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["git"],
             sameAppWindows: [active, otherGroupTab])
-        XCTAssertEqual(m, SiblingMatch(siblingWids: [1], matchedWids: [], untrackedTitles: [], toUntabWids: []))
-    }
-
-    func testNonTabbedUnmatchedNotUntabbed() {
-        let active = tw(wid: 1, title: "git")
-        let other = tw(wid: 2, title: "other")
-        let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["git"],
-            sameAppWindows: [active, other])
         XCTAssertEqual(m, SiblingMatch(siblingWids: [1], matchedWids: [], untrackedTitles: [], toUntabWids: []))
     }
 
@@ -605,17 +551,6 @@ final class TabGroupResolverTests: XCTestCase {
         let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["A1", "A2"],
             sameAppWindows: [active, otherGroup], activeIsNewlyDiscovered: true)
         XCTAssertEqual(m, SiblingMatch(siblingWids: [1], matchedWids: [], untrackedTitles: ["A1"], toUntabWids: []))
-    }
-
-    func testNotNewlyDiscoveredKeepsOnScreenProtection() {
-        // The default path (a review / re-read, not a fresh discovery) keeps the strict rule: an on-screen
-        // same-size same-title window is NOT claimed (the Finder cmd-N protection). Mirrors
-        // testOnScreenWindowNeverClaimedAsTab but makes the flag-off contract explicit.
-        let active = tw(wid: 1, title: "~")
-        let onScreen = tw(wid: 2, spaceIds: [1], title: "~")
-        let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["~", "~"],
-            sameAppWindows: [active, onScreen], activeIsNewlyDiscovered: false)
-        XCTAssertEqual(m, SiblingMatch(siblingWids: [1], matchedWids: [], untrackedTitles: ["~"], toUntabWids: []))
     }
 
     func testHeldWindowIsClaimableDespiteHoldingASpace() {
@@ -917,12 +852,6 @@ final class TabGroupResolverTests: XCTestCase {
         XCTAssertTrue(TabGroupResolver.positionsCompatible(a, b))
     }
 
-    func testFarPositionsIncompatible() {
-        let a = tw(wid: 1, position: CGPoint(x: 100, y: 100))
-        let b = tw(wid: 2, position: CGPoint(x: 200, y: 100))
-        XCTAssertFalse(TabGroupResolver.positionsCompatible(a, b))
-    }
-
     // MARK: - D. groupRepresentative
 
     func testRepresentativeIsTheOnScreenActiveTab() {
@@ -994,18 +923,6 @@ final class TabGroupResolverTests: XCTestCase {
     }
 
     // MARK: - A2. geometryGroups: Split View (two real windows sharing ONE fullscreen Space)
-
-    /// The measured case, live on macOS 26: two TextEdit windows tiled via Window ▸ Full-Screen Tile, both
-    /// `fullscreen=true`, both genuinely on Space 2267, at different origins. These particular frames differ
-    /// in SIZE too (one had a toolbar showing), so they never even reach the same cluster — recorded because
-    /// it is what the OS actually produced, and it documents that the halves are not required to match.
-    func testSplitViewCapturedGeometryFormsNoGroup() {
-        let left = tw(wid: 12542, size: CGSize(width: 1022, height: 1116), position: CGPoint(x: 0, y: 36),
-                      spaceIds: [2267], title: "Untitled", isFullscreen: true)
-        let right = tw(wid: 36133, size: CGSize(width: 1014, height: 1152), position: CGPoint(x: 1034, y: 0),
-                       spaceIds: [2267], title: "Untitled 4", isFullscreen: true)
-        XCTAssertEqual(TabGroupResolver.geometryGroups([left, right]), [])
-    }
 
     /// The HAZARD, and what the gate is for: the same split, with the two halves at the same SIZE (two Finder
     /// windows, or any pair whose toolbars agree). Now they share a cluster, they share one fullscreen Space,

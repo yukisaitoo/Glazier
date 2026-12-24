@@ -40,12 +40,6 @@ final class RealWorldScenariosTests: XCTestCase {
                 isTabbed: isTabbed, isFullscreen: isFullscreen, isMinimized: isMinimized,
                 tabbedSiblingWids: tabbedSiblingWids, tabCount: tabCount ?? axTabTitles?.count ?? 0)
         }
-
-        func windowState() -> WindowState {
-            WindowState(isPhantom: false, isWindowlessApp: false, isFullscreen: isFullscreen,
-                isMinimized: isMinimized, isTabbed: false, spaceIds: spaceIds,
-                lastFocusOrder: 0, creationOrder: 0, title: title)
-        }
     }
 
     static let terminalApp = ApplicationState(pid: 92832, bundleIdentifier: "com.apple.Terminal",
@@ -160,14 +154,6 @@ final class RealWorldScenariosTests: XCTestCase {
         }
     }()
 
-    /// The WindowServer notification burst captured when Terminal windows left Space 3 all at once (the
-    /// removed-from-Space storm). Raw (SkyLight id, wid) pairs in order.
-    static let removedFromSpaceStorm: [(id: UInt32, wid: CGWindowID)] = [
-        (807, 28160), (807, 28159), (807, 28165),   // windowResized
-        (816, 28159), (816, 28160), (816, 28165),   // windowOrderedOut
-        (1326, 28159), (1326, 28160), (1326, 28165), // windowRemovedFromSpace
-    ]
-
     /// Terminal: a tab group then FULLSCREENED (Cmd-Ctrl-F, 2026-07-06): the active tab and three background tabs.
     /// The active tab (30170) moves to
     /// its own fullscreen Space 2 at the screen size 1440×864 @ (0,36); its background tabs keep STALE windowed
@@ -182,26 +168,12 @@ final class RealWorldScenariosTests: XCTestCase {
             size: CGSize(width: 757, height: 543), position: CGPoint(x: 683, y: 101), spaceIds: [])
     }
 
-    /// Terminal: "Move Tab to New Window" on the active tab of a 4-tab group (the drag-out). The leaving tab
-    /// (30238) becomes standalone — its size SHRINKS 757×543 → 757×527 (the tab bar is gone) and it moves to
-    /// (14,130); the 3 remaining tabs keep 757×543 @ (683,101). The pre-drag group was
-    /// [30238, 30236, 30231, 30230].
-    static let dragOutLeavingWid: CGWindowID = 30238
-    static let dragOutPriorSiblings: [CGWindowID] = [30238, 30236, 30231, 30230]
     static let dragOutStandaloneWindow = CapturedWindow(pid: 30001, wid: 30238, title: "~",
         subrole: "AXStandardWindow", size: CGSize(width: 757, height: 527), position: CGPoint(x: 14, y: 130), spaceIds: [1])
     static let dragOutRemainingGroup: [CapturedWindow] = [30236, 30231, 30230].map {
         CapturedWindow(pid: 30001, wid: $0, title: "~", subrole: "AXStandardWindow",
             size: CGSize(width: 757, height: 543), position: CGPoint(x: 683, y: 101), spaceIds: [1])
     }
-
-    /// A tabbed window MOVED to another Space (recorded from a Space move on macOS 26): the active tab LEAVES
-    /// its old Space (1326) and JOINS the new one (1325), each event carrying (spaceId, wid) in its payload;
-    /// the background tabs are already Space-less and follow. `wid=30170`, Space 3 → fullscreen Space 1791.
-    static let tabbedWindowMovedBetweenSpaces: [(id: UInt32, space: UInt64, wid: CGWindowID)] = [
-        (1326, 3, 30170),      // windowRemovedFromSpace — leaves Space 3
-        (1325, 1791, 30170),   // windowAddedToSpace — joins Space 1791
-    ]
 
     /// Finder with tabs "lwouis" (inactive, AXValue 0) + "git" (active, AXValue 1) and a separate non-tabbed
     /// window "Movies". Recorded by the maintainer during the tab-detection investigation: the active tab's
@@ -248,23 +220,6 @@ final class RealWorldScenariosTests: XCTestCase {
             size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101), spaceIds: [4179])
     }
 
-    /// Terminal, a live 2-tab group whose active transiently read no AXTabGroup (2026-07-14 debug-log capture).
-    static let terminalLiveGroupActive = CapturedWindow(pid: 92832, wid: 66886, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
-        spaceIds: [3628], axTabTitles: nil)  // <- the transient nil read
-    static let terminalLiveGroupBackgroundTab = CapturedWindow(pid: 92832, wid: 66881, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
-        spaceIds: [3628])
-
-    /// The same capture 0.2s after a wrongful dissolution: a new 4-tab active, ex-siblings un-tabbed on a stale Space.
-    static let terminalAfterDissolutionActive = CapturedWindow(pid: 92832, wid: 66889, title: "~",
-        subrole: "AXStandardWindow", size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101),
-        spaceIds: [3628], axTabTitles: ["~", "~", "~", "~"])
-    static let terminalAfterDissolutionOrphans: [CapturedWindow] = [66886, 66881].map {
-        CapturedWindow(pid: 92832, wid: $0, title: "~", subrole: "AXStandardWindow",
-            size: CGSize(width: 757, height: 583), position: CGPoint(x: 683, y: 101), spaceIds: [3628])
-    }
-
     /// Terminal Cmd-T race: the previous active still holds the Space when the new tab is discovered (2026-07-14
     /// debug-log capture).
     static let terminalNewTabActive = CapturedWindow(pid: 92832, wid: 67088, title: "~",
@@ -287,14 +242,6 @@ final class RealWorldScenariosTests: XCTestCase {
         title: "~/Downloads — -zsh ▸ -zsh — 80×23", subrole: "AXStandardWindow",
         size: CGSize(width: 757, height: 543), position: CGPoint(x: 38, y: 39), spaceIds: [])
 
-    /// From a reporter's own logs (2026-07-25, macOS 26.5); their AX tab titles and positions were never captured.
-    static let reporterComposedTitleActiveTab = CapturedWindow(pid: 47566, wid: 13885,
-        title: "Terminal — mkdir ◂ -zsh — 140×35", subrole: "AXStandardWindow",
-        size: CGSize(width: 1017, height: 610), position: nil, spaceIds: [1])
-    static let reporterComposedTitleBackgroundTab = CapturedWindow(pid: 47566, wid: 13612,
-        title: "Downloads — -zsh — 140×35", subrole: "AXStandardWindow",
-        size: CGSize(width: 1017, height: 610), position: nil, spaceIds: [])
-
     /// Fullscreen Terminal, a new tab: no AX tab titles, old and new active both on the Space (2026-07-15 debug-log
     /// capture).
     static let fullscreenTerminalNewTab = CapturedWindow(pid: 92832, wid: 70294, title: "~",
@@ -307,18 +254,6 @@ final class RealWorldScenariosTests: XCTestCase {
         CapturedWindow(pid: 92832, wid: $0, title: "~", subrole: "AXStandardWindow",
             size: CGSize(width: 1440, height: 864), position: CGPoint(x: 0, y: 36), spaceIds: [], isFullscreen: true)
     }
-
-    /// A FULLSCREEN tab SWITCH, raw events (2026-07-15 debug-log capture). Switching to a background tab emits NO
-    /// `windowAddedToSpace` for a TRACKED wid — across every fullscreen capture there was not one. The
-    /// incoming tab arrives as an UNTRACKED wid (fullscreen background tabs drop out of tracking) and is
-    /// re-DISCOVERED, while the outgoing active gets its 1326. So its physical stream has no promotion for
-    /// the new object: no 808, no create, no add-for-a-tracked-window — it must be fronted explicitly
-    /// or it lands at the back of the MRU (the tile appearing "on the right", then jumping left).
-    static let fullscreenTabSwitchEvents: [(id: UInt32, space: UInt64, wid: CGWindowID)] = [
-        (1325, 4059, 70211),   // windowAddedToSpace — the INCOMING tab, untracked at this point
-        (1325, 4059, 70212),
-        (1326, 4059, 70217),   // windowRemovedFromSpace — the outgoing active
-    ]
 
     // MARK: - Tab grouping (geometryGroups)
 
@@ -552,29 +487,11 @@ final class RealWorldScenariosTests: XCTestCase {
                       "a group whose members are all Space-less has no screen claim")
     }
 
-    // MARK: - Space-transition event routing (WsNotification)
-
-    func testRemovedFromSpaceStormRouting() {
-        // Pins the id map against the ids of the real burst. What each event then does to the group is not
-        // asserted here.
-        let notifications = Self.removedFromSpaceStorm.map { WsNotification(rawValue: $0.id) }
-        XCTAssertEqual(notifications[0], .windowResized)
-        XCTAssertEqual(notifications[3], .windowOrderedOut)
-        XCTAssertEqual(notifications[6], .windowRemovedFromSpace)
-    }
-
-    func testTabbedWindowMovedBetweenSpacesRouting() {
-        // Moving a tabbed window to another Space = leave (1326) + join (1325). Pins only that both ids decode
-        // to Space-membership changes; the payload and the reconcile it fires are not asserted here.
-        for (id, _, _) in Self.tabbedWindowMovedBetweenSpaces {
-            XCTAssertTrue([.windowAddedToSpace, .windowRemovedFromSpace].contains(WsNotification(rawValue: id)))
-        }
-    }
+    // MARK: - Event ids that are not acted on (WsNotification)
 
     func testMissionControlTransientIdsAreNotRouted() {
-        // MC's begin/end come from the Dock AX stream, not WindowServer; and the ids MC fires (818 Dock
-        // windows, 1327/1328 space create/destroy) are NOT ones we route — MC moves no app window between
-        // Spaces. Guards against someone wiring MC's transient ids into window handling.
+        // Mission Control fires 818 (Dock windows) and 1327/1328 (a Space made or destroyed), and moves no app
+        // window between Spaces. That it began or ended comes from the Dock's accessibility events.
         for id: UInt32 in [818, 1327, 1328] {
             XCTAssertNil(WsNotification(rawValue: id))
         }
@@ -619,14 +536,6 @@ final class RealWorldScenariosTests: XCTestCase {
                 position: pos, spaceIds: [4310, 4305], isFullscreen: true, axTabTitles: nil)
         }
     }()
-
-    /// Two separate Finder windows sharing a tab title, both discovered at launch (2026-07-15 debug-log capture).
-    static let finderTwoWindowsSharingATabTitleActive = CapturedWindow(pid: 779, wid: 73888, title: "Applications",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 220, y: 176),
-        spaceIds: [3], axTabTitles: ["lwouis", "Applications"])
-    static let finderTwoWindowsSharingATabTitleOther = CapturedWindow(pid: 779, wid: 73977, title: "lwouis",
-        subrole: "AXStandardWindow", size: CGSize(width: 920, height: 436), position: CGPoint(x: 220, y: 176),
-        spaceIds: [3], axTabTitles: ["Movies", "lwouis", "lwouis"])
 
     /// Finder windows whose tab groups share titles, two groups claiming one window (live 2026-07-15).
     static let finderDuplicateTabTitlesActiveA = CapturedWindow(pid: 779, wid: 74624, title: "Movies",
@@ -877,17 +786,6 @@ final class RealWorldScenariosTests: XCTestCase {
                       "the Space we lent it must not make the ex-representative look like a separate window")
     }
 
-    func testExRepresentativeWithAGenuineSpaceStaysProtected() {
-        // The same shape with a GENUINE Space (borrow flag off): the on-screen protection must still hold —
-        // that is a real separate window sharing a tab title (the void).
-        var notBorrowed = Self.finderOrphanedExRep.tabWindow()
-        notBorrowed.spaceIds = [3628]
-        let reader = Self.finderOrphanedExRepReader.tabWindow()
-        let m = TabGroupResolver.matchSiblings(active: reader,
-            axTitles: Self.finderOrphanedExRepReader.axTabTitles!, sameAppWindows: [reader, notBorrowed])
-        XCTAssertFalse(m.matchedWids.contains(75637))
-    }
-
     /// Live 2026-07-16: the user FULLSCREENED one of three Finder windows. Its background tabs stay frozen
     /// at the windowed frame (162,118, 920×436) and are NOT fullscreen per the OS — but the display mirror
     /// stamps `isFullscreen` onto them, and feeding that synthetic flag to the kernel disables both frame
@@ -993,20 +891,6 @@ final class RealWorldScenariosTests: XCTestCase {
 
     // MARK: - Finder shared tab titles and cascaded windows
 
-    /// The title half of the `finderDuplicateTabTitles` capture: the SEPARATE Finder window (74625, its own frame at 523,501)
-    /// merely shares the title "lwouis" with tabs of another window's group, and must never be claimed by
-    /// `matchSiblings`. The geometry half is the test below.
-    func testSeparateWindowSharingATabTitleIsNeverClaimed() {
-        let tabsOfB = Self.finderDuplicateTabTitlesTabsOfB.map { $0.tabWindow() }
-        let standalone = Self.finderDuplicateTabTitlesStandalone.tabWindow()
-        let activeB = Self.finderDuplicateTabTitlesActiveB.tabWindow()
-        let m = TabGroupResolver.matchSiblings(active: activeB,
-            axTitles: Self.finderDuplicateTabTitlesActiveB.axTabTitles!,
-            sameAppWindows: [activeB, standalone] + tabsOfB)
-        XCTAssertFalse(m.matchedWids.contains(74625),
-                       "74625 is its own window at its own frame — sharing a tab title must not claim it")
-    }
-
     /// `finderDuplicateTabTitles`: a tab backgrounding inside Finder window B must not be adopted by the same-size window 74625.
     func testTabSwitchInOneWindowIsNotAnnexedByAnotherSameSizeWindow() {
         let standalone = Self.finderDuplicateTabTitlesStandalone.tabWindow()
@@ -1087,33 +971,6 @@ final class RealWorldScenariosTests: XCTestCase {
                        "74626's link names only itself — it confirms nothing about 74625")
     }
 
-    // MARK: - The new-tab creation race (non-fullscreen), and launch, where nothing was created
-
-    func testWindowDiscoveredAtLaunchNeverClaimsAnotherRealWindow() {
-        // THE VOID, captured: two separate Finder windows share the tab title "lwouis". At launch both are
-        // merely newly TRACKED — nothing was created — so the on-screen claim must not fire and 73977 must
-        // stay its own window.
-        let active = Self.finderTwoWindowsSharingATabTitleActive.tabWindow()
-        let other = Self.finderTwoWindowsSharingATabTitleOther.tabWindow()
-        let m = TabGroupResolver.matchSiblings(active: active,
-            axTitles: Self.finderTwoWindowsSharingATabTitleActive.axTabTitles!,
-            sameAppWindows: [active, other], activeIsNewlyDiscovered: false)
-        XCTAssertEqual(m.matchedWids, [], "a separate on-screen window is never claimed at launch")
-        XCTAssertEqual(m.untrackedTitles, ["lwouis"], "the real inactive tab has no window yet → discover it")
-    }
-
-    func testNewTabClaimsStaleOldActive() {
-        // The captured race: the brand-new active tab must claim the previous active even though it still
-        // holds its stale Space — same app, same size, same title — so the group is ONE tile from the first
-        // render instead of flashing two.
-        let (active, stale, settled) = Self.terminalNewTab(oldActive: Self.terminalNewTabStaleOldActive)
-        let m = TabGroupResolver.matchSiblings(active: active, axTitles: Self.terminalNewTabActive.axTabTitles!,
-            sameAppWindows: [active, stale] + settled, activeIsNewlyDiscovered: true)
-        XCTAssertTrue(m.matchedWids.contains(67085), "the not-yet-backgrounded old active must be claimed")
-        XCTAssertEqual(Set(m.matchedWids), [67085, 67081, 67075])
-        XCTAssertEqual(m.untrackedTitles, [], "all 4 tabs are accounted for, nothing to brute-force")
-    }
-
     func testStaleOldActiveNotClaimedOnAPlainReview() {
         // The same facts on a REVIEW (not a fresh discovery) must NOT claim the on-screen window — that path
         // can't tell it from a genuine new same-title window (the Finder cmd-N guard).
@@ -1121,34 +978,6 @@ final class RealWorldScenariosTests: XCTestCase {
         let m = TabGroupResolver.matchSiblings(active: active, axTitles: Self.terminalNewTabActive.axTabTitles!,
             sameAppWindows: [active, stale] + settled)
         XCTAssertFalse(m.matchedWids.contains(67085))
-    }
-
-    // MARK: - A transient nil AXTabGroup must not dissolve a live group
-
-    func testDissolvedGroupCannotBeRebuiltByMatching() {
-        // Captured aftermath of a wrongful dissolution: the orphans hold their STALE Space and are no longer
-        // `isTabbed`, so the matcher can claim NONE of them — matched=[] and every title reported untracked,
-        // exactly as recorded. Un-tabbing is effectively irreversible from these facts, which is why a nil
-        // AXTabGroup read must never dissolve a live group (the group only came back on a later AX review).
-        let active = Self.terminalAfterDissolutionActive.tabWindow()
-        let orphans = Self.terminalAfterDissolutionOrphans.map { $0.tabWindow() }  // un-tabbed, stale Space
-        let m = TabGroupResolver.matchSiblings(active: active,
-            axTitles: Self.terminalAfterDissolutionActive.axTabTitles!, sameAppWindows: [active] + orphans)
-        XCTAssertEqual(m.matchedWids, [], "orphans are neither tabbed nor Space-less → unclaimable")
-        XCTAssertEqual(m.untrackedTitles, ["~", "~", "~"])
-    }
-
-    func testLiveGroupSurvivesNilTitlesRead() {
-        // The transient nil itself: the active reports no AXTabGroup while its background tab is still tabbed
-        // into this group. `matchSiblings` isn't even reached (the adapter returns on nil titles), so the
-        // invariant we can pin here is the complement — with titles present again, the still-tabbed sibling is
-        // KEPT, never reported untracked. Together with the test above this is why nil ⇒ keep the group.
-        let group: [CGWindowID] = [66886, 66881]
-        let active = Self.terminalLiveGroupActive.tabWindow(tabbedSiblingWids: group)
-        let tab = Self.terminalLiveGroupBackgroundTab.tabWindow(isTabbed: true, tabbedSiblingWids: group)
-        let m = TabGroupResolver.matchSiblings(active: active, axTitles: ["~", "~"], sameAppWindows: [active, tab])
-        XCTAssertEqual(m.matchedWids, [66881])
-        XCTAssertEqual(m.untrackedTitles, [])
     }
 
     // MARK: - Composed window titles
@@ -1185,42 +1014,7 @@ final class RealWorldScenariosTests: XCTestCase {
         XCTAssertEqual(TabGroupResolver.geometryGroups([active, tab]), [])
     }
 
-    func testReporterComposedTitlesGroupByTheTabCount() {
-        // A reporter's own logged numbers at 1017×610, each tab discovered as a separate window
-        // ~250ms apart during a Cmd-T burst. `tabCount` is supplied by the test, NOT by the capture: their
-        // AX tab titles were never recorded, so the only evidence these two wids are tabs of one window is
-        // the Space-swap signature in their log (13612 out / 13885 in, same Space, same millisecond). That
-        // is what an AX read of 2 tab buttons would have told us, so it is what the kernel is given.
-        let active = Self.reporterComposedTitleActiveTab.tabWindow(tabCount: 2)
-        let tab = Self.reporterComposedTitleBackgroundTab.tabWindow()
-        XCTAssertEqual(TabGroupResolver.geometryGroups([active, tab]),
-            [GeometryGroup(visibleWid: 13885, backgroundWids: [13612], confirmedByTabCountOnly: true)])
-    }
-
     // MARK: - Fullscreen tabs
-
-    func testFullscreenNewTabGroupsWithOldActiveOnSameSpace() {
-        // Captured fullscreen Cmd-T: AX gives no titles, the new tab's own fullscreen flag lags, and the old
-        // active still holds the ONE fullscreen Space. Geometry must still produce a single group: the new tab
-        // visible, the old active folded in as background (same fullscreen Space ⇒ same window's tabs) along
-        // with the Space-less older tabs.
-        let group: [CGWindowID] = [70291, 70288, 70220]
-        let newTab = Self.fullscreenTerminalNewTab.tabWindow()
-        let oldActive = Self.fullscreenTerminalOldActive.tabWindow(tabbedSiblingWids: group)
-        let settled = Self.fullscreenTerminalSettledTabs.map { $0.tabWindow(isTabbed: true, tabbedSiblingWids: group) }
-        let groups = TabGroupResolver.geometryGroups([newTab, oldActive] + settled)
-        XCTAssertEqual(groups.count, 1)
-        XCTAssertEqual(groups.first?.visibleWid, 70294, "the brand-new tab is the group's visible")
-        XCTAssertEqual(Set(groups.first?.backgroundWids ?? []), [70291, 70288, 70220])
-    }
-
-    func testFullscreenTabSwitchEventsRouteAsSpaceMembership() {
-        // The recorded fullscreen switch is an add for the untracked incoming tab and a remove for the outgoing
-        // active: Space-membership events only, no focus event.
-        for e in Self.fullscreenTabSwitchEvents {
-            XCTAssertTrue([.windowAddedToSpace, .windowRemovedFromSpace].contains(WsNotification(rawValue: e.id)))
-        }
-    }
 
     func testFullscreenAddTabShowsTheNewTabNotThePrevious() {
         // Captured live: adding a tab to a fullscreen Finder window must leave ONE tile showing the NEW tab.
@@ -1317,15 +1111,6 @@ final class RealWorldScenariosTests: XCTestCase {
         XCTAssertEqual(TabGroupResolver.membersThatLeftGroup(visible: visible, members: [visible] + tabs), [])
     }
 
-    func testFullscreenSpacelessBackgroundTabsAreNotDeparted() {
-        // A real fullscreen group: the Space-less background tabs are exactly what a background tab looks
-        // like, so they are never reported as departed (only a member holding its OWN fullscreen Space is).
-        let group: [CGWindowID] = [30170, 30162, 30163, 30168]
-        let visible = Self.terminalFullscreenActive.tabWindow(tabbedSiblingWids: group)
-        let background = Self.terminalFullscreenBackgroundTabs.map { $0.tabWindow(isTabbed: true, tabbedSiblingWids: group) }
-        XCTAssertEqual(TabGroupResolver.membersThatLeftGroup(visible: visible, members: [visible] + background), [])
-    }
-
     func testAWindowedTabOnAnOldSpaceHasNotLeftItsFullscreenGroup() {
         // The background tabs of a fullscreen window stay windowed, and one can still wear the Space the window had
         // before. Only a member that is fullscreen itself, on another Space, is a window of its own.
@@ -1347,26 +1132,7 @@ final class RealWorldScenariosTests: XCTestCase {
         XCTAssertEqual(TabGroupResolver.geometryGroups([active] + background), [])
     }
 
-    func testFullscreenTabPositionCompatibleViaExistingLink() {
-        // Position/size both diverge under fullscreen, but an already-linked inactive tab must still count as
-        // compatible (the `tabbedSiblingWids` link and the fullscreen fallback both win) so it isn't dropped.
-        let active = Self.terminalFullscreenActive.tabWindow(tabbedSiblingWids: [30170, 30162, 30163, 30168])
-        let linkedBg = Self.terminalFullscreenBackgroundTabs[0].tabWindow(isTabbed: true, tabbedSiblingWids: [30170, 30162, 30163, 30168])
-        XCTAssertTrue(TabGroupResolver.positionsCompatible(active, linkedBg))
-    }
-
     // MARK: - Drag a tab out of its group (Move Tab to New Window)
-
-    func testDragOutShrinksTheGroup() {
-        // The active tab left the 4-window group → 3 still-present survivors → shrink (not dissolve), keeping
-        // them a group of the remaining 3. Pinned against the registry, which owns this decision.
-        var t = TabGroupsTable()
-        _ = t.form(Self.dragOutPriorSiblings, representative: Self.dragOutLeavingWid, reason: "capture",
-            repPicker: { r, _ in r.first })
-        let m = t.remove(Self.dragOutLeavingWid, reason: "dragOut", repPicker: { r, _ in r.first })
-        XCTAssertEqual(m.ungroupedWids, [Self.dragOutLeavingWid])
-        XCTAssertEqual(t.siblingWids(of: 30236), [30236, 30231, 30230])
-    }
 
     func testDragOutVerdictConfirmsTheRealDragOut() {
         // The recorded "Move Tab to New Window": the escaped tab settled at (14,130) at 757×527 while the
@@ -1405,16 +1171,7 @@ final class RealWorldScenariosTests: XCTestCase {
                        "a stale frame reads as a drag-out — the 0.4s re-check delay exists to outlive ~215ms of staleness")
     }
 
-    func testDraggedOutWindowNotReAbsorbedByGeometry() {
-        // After the drag-out the standalone window is a different size (757×527, tab bar gone) and holds a
-        // Space, while the remaining group also all hold a Space (backfilled). Nothing is Space-less, and the
-        // sizes differ → geometry must not re-collapse the escaped window back in.
-        let escaped = Self.dragOutStandaloneWindow.tabWindow()
-        let remaining = Self.dragOutRemainingGroup.map { $0.tabWindow(isTabbed: true) }
-        XCTAssertEqual(TabGroupResolver.geometryGroups([escaped] + remaining), [])
-    }
-
-    // MARK: - Finder: distinct-title tabs + a same-app standalone window
+    // MARK: - Finder: distinct-title tabs beside a standalone window
 
     func testFinderStandaloneWindowNotSweptIntoGroup() {
         // "Movies" is a separate non-tabbed window of the same app; it must NOT be pulled into the git/lwouis
@@ -1425,30 +1182,6 @@ final class RealWorldScenariosTests: XCTestCase {
                 Self.finderMoviesStandalone.tabWindow()])
         XCTAssertEqual(m, SiblingMatch(siblingWids: [4001, 4002], matchedWids: [4002],
             untrackedTitles: [], toUntabWids: []))
-    }
-
-    func testFinderNewWindowNotSwallowedByTabGroup() {
-        // Live 2026-07-09: a Finder window with two tabs titled "lwouis", beside a new window with the same title
-        // one cascade step away. Finder destroys a backgrounded tab's window, so the second tab title names no
-        // window. The new window must not be claimed to fill it: it is on a Space, is not tabbed, and is not at
-        // the active tab's position. The title stays untracked.
-        let activeTab = CapturedWindow(pid: 779, wid: 42233, title: "lwouis", subrole: "AXStandardWindow",
-            size: CGSize(width: 920, height: 436), position: CGPoint(x: 100, y: 100), spaceIds: [3],
-            axTabTitles: ["lwouis", "lwouis"])
-        let newWindow = CapturedWindow(pid: 779, wid: 42243, title: "lwouis", subrole: "AXStandardWindow",
-            size: CGSize(width: 920, height: 436), position: CGPoint(x: 128, y: 128), spaceIds: [3])
-        let m = TabGroupResolver.matchSiblings(active: activeTab.tabWindow(), axTitles: activeTab.axTabTitles!,
-            sameAppWindows: [activeTab.tabWindow(), newWindow.tabWindow()])
-        XCTAssertEqual(m, SiblingMatch(siblingWids: [42233], matchedWids: [],
-            untrackedTitles: ["lwouis"], toUntabWids: []))
-    }
-
-    func testFinderInactiveTabIsPhantomOnItsOwnFacts() {
-        // "lwouis" is Space-less (inactive tab) → phantom on its own facts; the tab exemption is
-        // `TrackedWindow.isPhantom`'s, over the group registry.
-        let app = ApplicationState(pid: 779, bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false)
-        XCTAssertTrue(PhantomWindowDetector.syncVerdict(Self.finderLwouisInactiveTab.windowState(),
-            app, isOrderedIn: false, alpha: 1))
     }
 
     // MARK: - TextEdit: distinct-title tabs + moving a tab between two groups

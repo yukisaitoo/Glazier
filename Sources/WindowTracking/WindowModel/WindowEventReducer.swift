@@ -1285,7 +1285,7 @@ enum WindowEventReducer {
         }
         // EVERY completed standalone answer arms the confirmation, not just the first one to follow a group answer: a
         // tab that was displaced and only then dragged out has already been recorded standalone
-        // (`testStandaloneAnswerSplitsEvenWhenTheWindowWasAlreadyRecordedStandalone`). `standaloneSplitSibling` is the
+        // (`testATabTornIntoItsOwnWindowLeavesTheGroupOnceItsFrameSettles`). `standaloneSplitSibling` is the
         // gate instead, and an inactive tab does not pass it: it is ordered OUT.
         if reconcileTabs, tabGroup == .standalone, state.groups.groupId(of: wid) != nil {
             let siblingWid = standaloneSplitSibling(state, wid: wid)
@@ -1839,7 +1839,7 @@ enum WindowEventReducer {
         var changed = false
         guard let titles = siblingTitles else {
             // The active tab reported no AXTabGroup. NEVER dissolve on that: docs/window-tracking/tabs.md "A group
-            // shrinks only on a positive sign" (`testDissolvedGroupCannotBeRebuiltByMatching`). The positive signs are
+            // shrinks only on a positive sign" (`testUnheldOnScreenWindowStillProtectedInTheSameShape`). The positive signs are
             // a window removed (`removeFromGroup` on 804 / order-out) and a tear-out confirmed by `dragOutCheck` /
             // `standaloneTabCheck`. Any member that genuinely left is also dropped by the next read that DOES return
             // titles (`form` is exact-set).

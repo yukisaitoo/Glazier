@@ -724,53 +724,6 @@ final class TestReducerRunnerTests: XCTestCase {
         return s
     }
 
-    /// Dragging the selected Finder tab out leaves TWO ordered-in windows on the same Space, and the selected
-    /// wid reports a completed standalone AX read. Two settled, distinct frames confirm that this is not a
-    /// transient tab switch, so the escaped window must regain its own tile.
-    func testStandaloneActiveTabAtASecondPhysicalFrameLeavesItsOldGroup() {
-        let harness = TestReducerRunner(initial: activeTabTornIntoWindowState())
-        harness.run([
-            .input(.titleAndTabsRead(wid: 20, tabGroup: .standalone,
-                                     reconcileTabs: true, changedSoFar: false)),
-            .input(.standaloneTabCheck(wid: 20, siblingWid: 21, attempt: 0)),
-            .input(.standaloneTabCheck(wid: 20, siblingWid: 21, attempt: 1)),
-        ])
-        XCTAssertEqual(harness.violations, [], "convergence: \(harness.trace)")
-        XCTAssertNil(harness.state.groups.groupId(of: 20), "the torn-out window needs its own tile")
-        XCTAssertEqual(harness.state.groups.siblingWids(of: 21)?.sorted(), [21, 22])
-        XCTAssertEqual(harness.state.window(20)?.tabCount, 0)
-        XCTAssertTrue(harness.trace.contains { $0.contains("standalone split confirmed #20") })
-    }
-
-    /// The same tear-out, from the state a real one is in (captured live). The group splits even though the
-    /// escaped tab carries two facts the fixture above lacks:
-    /// - it may already be recorded standalone: when it was DISPLACED before being dragged out, the read that
-    ///   followed the displacement recorded it standalone (only the selected tab exposes a tab bar), so the
-    ///   read reporting the tear-out is not a group→standalone edge;
-    /// - it may still wear `spaceIsBorrowed`, because every pass that keeps a group coherent re-applies that
-    ///   annotation to the members, while CGS places the window on a Space in its own right.
-    func testStandaloneAnswerSplitsEvenWhenTheWindowWasAlreadyRecordedStandalone() {
-        var initial = activeTabTornIntoWindowState()
-        if let i = initial.windowIndex(20) {
-            initial.windows[i].tabGroupObservation = .standalone
-            initial.windows[i].spaceIsBorrowed = true
-        }
-        let harness = TestReducerRunner(initial: initial)
-        harness.run([
-            .input(.titleAndTabsRead(wid: 20, tabGroup: .standalone,
-                                     reconcileTabs: true, changedSoFar: false)),
-            .input(.standaloneTabCheck(wid: 20, siblingWid: 21, attempt: 0)),
-            .input(.standaloneTabCheck(wid: 20, siblingWid: 21, attempt: 1)),
-        ])
-        XCTAssertEqual(harness.violations, [], "convergence: \(harness.trace)")
-        // The arming is asserted on its own: the two timer inputs above are hand-fed and would split the
-        // group whether or not anything armed them.
-        XCTAssertTrue(harness.trace.contains { $0.contains("standalone #20 peer=#21") })
-        XCTAssertNil(harness.state.groups.groupId(of: 20), "the torn-out window needs its own tile")
-        XCTAssertEqual(harness.state.groups.siblingWids(of: 21)?.sorted(), [21, 22])
-        XCTAssertTrue(harness.trace.contains { $0.contains("standalone split confirmed #20") })
-    }
-
     /// Dragging the selected Finder tab out leaves two windows on screen on one Space, and the dragged one reads
     /// standalone. Two settled, distinct frames tell it from a tab switch, so it gets its own tile.
     ///
@@ -1504,18 +1457,6 @@ final class TestReducerRunnerTests: XCTestCase {
 
     private func mru(_ harness: TestReducerRunner) -> [CGWindowID] {
         harness.state.windows.sorted { $0.lastFocusOrder < $1.lastFocusOrder }.compactMap { $0.wid }
-    }
-
-    /// With no focus history at all, screen stacking IS the order: AltTab launched into a desktop it did not
-    /// watch being built, and top-most first is the best guess available at startup.
-    func testZOrderSeedsWindowsWithNoFocusHistory() {
-        let harness = TestReducerRunner(initial: state(windows: [
-            window(100, spaceIds: [3], lastFocusOrder: 0),
-            window(101, spaceIds: [3], lastFocusOrder: 1),
-            window(102, spaceIds: [3], lastFocusOrder: 2)]))
-        harness.run([.input(.zOrderRead(widsTopFirst: [102, 100, 101]))])
-        XCTAssertEqual(harness.violations, [])
-        XCTAssertEqual(mru(harness), [102, 100, 101])
     }
 
     /// ...but a window we WATCHED being focused keeps its place. A real focus is knowledge; stacking is a

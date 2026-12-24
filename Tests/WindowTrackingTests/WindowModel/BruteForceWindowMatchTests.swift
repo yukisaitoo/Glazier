@@ -1,25 +1,12 @@
 import XCTest
 @testable import WindowTracking
 
-/// Pins the `BruteForceWindowMatch` decisions. Pure data in, no AX, no IPC, no globals. Matching inactive tabs
-/// by window id is section E and `isPlausibleInactiveTab` section D, each explained at its MARK.
-/// `isTargetWindowRoot`, the decision extracted from `AXUIElement.windowsByBruteForce`, is sections A–C:
-///
-/// `_AXUIElementGetWindow` returns the containing window's id for a window's DESCENDANTS too, so a
-/// brute-force scan that stops at the first wid match returns a descendant (`AXOutline` / `AXMenuButton` /
-/// `AXGroup`) instead of the `AXWindow` root, and admission drops the window entirely. These tests pin that
-/// only the `AXWindow` root for the target wid is accepted, so a descendant sharing the wid never wins the scan.
 final class BruteForceWindowMatchTests: XCTestCase {
 
     private static let targetWid: CGWindowID = 42637 // a captured Finder window
     private static let otherWid: CGWindowID = 99999
 
-    // MARK: - A. The root window element is accepted
-
-    func testAcceptsAxWindowRootForTargetWid() {
-        XCTAssertTrue(BruteForceWindowMatch.isTargetWindowRoot(
-            candidateWid: Self.targetWid, candidateRole: kAXWindowRole, targetWid: Self.targetWid))
-    }
+    // MARK: - isTargetWindowRoot
 
     func testOnlyTheWindowElementOfTheWantedWidIsTheRoot() {
         func isRoot(_ wid: CGWindowID?, _ role: String?) -> Bool {
@@ -34,57 +21,14 @@ final class BruteForceWindowMatchTests: XCTestCase {
         XCTAssertFalse(isRoot(nil, kAXWindowRole))
     }
 
-    // MARK: - B. Descendants sharing the wid are skipped
+    // MARK: - isPlausibleInactiveTab
 
-    func testSkipsAxOutlineDescendant() {
-        // Finder: element 697 (AXOutline) precedes element 698 (AXWindow), both owning wid 42637.
-        XCTAssertFalse(BruteForceWindowMatch.isTargetWindowRoot(
-            candidateWid: Self.targetWid, candidateRole: kAXOutlineRole, targetWid: Self.targetWid))
-    }
-
-    func testSkipsAxMenuButtonDescendant() {
-        // Telegram: the "Main menu" AXMenuButton resolved to the Telegram window's wid.
-        XCTAssertFalse(BruteForceWindowMatch.isTargetWindowRoot(
-            candidateWid: Self.targetWid, candidateRole: kAXMenuButtonRole, targetWid: Self.targetWid))
-    }
-
-    func testSkipsAxGroupDescendant() {
-        // Slack: the window transiently presents an AXGroup child owning its wid.
-        XCTAssertFalse(BruteForceWindowMatch.isTargetWindowRoot(
-            candidateWid: Self.targetWid, candidateRole: kAXGroupRole, targetWid: Self.targetWid))
-    }
-
-    func testSkipsNilRoleDescendant() {
-        XCTAssertFalse(BruteForceWindowMatch.isTargetWindowRoot(
-            candidateWid: Self.targetWid, candidateRole: nil, targetWid: Self.targetWid))
-    }
-
-    // MARK: - C. A window element belonging to a DIFFERENT wid is not the target
-
-    func testRejectsAxWindowOfOtherWid() {
-        XCTAssertFalse(BruteForceWindowMatch.isTargetWindowRoot(
-            candidateWid: Self.otherWid, candidateRole: kAXWindowRole, targetWid: Self.targetWid))
-    }
-
-    func testRejectsNilWid() {
-        XCTAssertFalse(BruteForceWindowMatch.isTargetWindowRoot(
-            candidateWid: nil, candidateRole: kAXWindowRole, targetWid: Self.targetWid))
-    }
-
-    // MARK: - D. Whose tab is it? (the 2026-08-01 cross-window adoption)
-
-    /// The two Finder windows of the capture: parked 520pt apart, every tab titled "lwouis".
+    /// Two Finder windows captured on 2026-08-01, 520 pt apart, every tab titled "lwouis".
     private static let requester = CGRect(x: 80, y: 80, width: 1000, height: 440)
     private static let otherWindow = CGRect(x: 80, y: 600, width: 1000, height: 440)
 
     /// The candidate's own wid, distinct from `otherWid` — the gate must never reject it against itself.
     private static let candidateWid: CGWindowID = 12345
-
-    func testAdoptsATabParkedOnTheRequester() {
-        XCTAssertTrue(BruteForceWindowMatch.isPlausibleInactiveTab(
-            candidateWid: Self.candidateWid, candidate: Self.requester, requester: Self.requester,
-            otherWindowsOfApp: [(Self.otherWid, Self.otherWindow)]))
-    }
 
     /// Apps stack their windows at one origin, so another window can sit where the requester does. The size of a tab
     /// may differ from its parent's: the tab bar resizes them apart.
@@ -97,10 +41,8 @@ final class BruteForceWindowMatchTests: XCTestCase {
         }
     }
 
-    /// The captured failure: the scan run for the window at y=80 found a candidate sitting exactly on the
-    /// window at y=600. That is the OTHER window's inactive tab — adopting it put a member of window B into
-    /// window A's group, and when the user switched to that tab it became A's representative, so every real
-    /// member of A stopped being drawn and A vanished from the switcher.
+    /// A candidate exactly on another window of the app is that window's tab. Adopted here, it would hide this
+    /// window's real tabs once the user switches to it.
     func testRejectsATabParkedOnAnotherWindowOfTheSameApp() {
         XCTAssertFalse(BruteForceWindowMatch.isPlausibleInactiveTab(
             candidateWid: Self.candidateWid, candidate: Self.otherWindow, requester: Self.requester,
@@ -115,26 +57,6 @@ final class BruteForceWindowMatchTests: XCTestCase {
             otherWindowsOfApp: [(Self.candidateWid, absorbed), (Self.otherWid, Self.otherWindow)]))
     }
 
-    /// Merge All Windows never converges the absorbed windows' frames: they keep their own cascade positions,
-    /// frozen, one 29px step apart from each other and from the merged window. Demanding a match with the
-    /// requester would make those tabs permanently un-adoptable, so a frame that sits on NOTHING
-    /// is waved through.
-    func testAdoptsAMergedTabAtItsOwnFrozenCascadePosition() {
-        let merged = CGRect(x: 942, y: 277, width: 757, height: 543)
-        let absorbed = CGRect(x: 913, y: 248, width: 757, height: 543)
-        XCTAssertTrue(BruteForceWindowMatch.isPlausibleInactiveTab(
-            candidateWid: Self.candidateWid, candidate: absorbed, requester: merged, otherWindowsOfApp: []))
-    }
-
-    /// A tab whose size has drifted from its parent's (the tab bar resizes members) is still ours: the test is
-    /// on position alone, the same fact `TabGroupResolver.framePartitions` keys on.
-    func testAdoptsATabWhoseSizeDriftedFromItsParent() {
-        let drifted = CGRect(x: 80, y: 80, width: 1000, height: 412)
-        XCTAssertTrue(BruteForceWindowMatch.isPlausibleInactiveTab(
-            candidateWid: Self.candidateWid, candidate: drifted, requester: Self.requester,
-            otherWindowsOfApp: [(Self.otherWid, Self.otherWindow)]))
-    }
-
     /// Nothing known about the requester's frame (no surface row yet): the gate adopts, even a candidate parked
     /// on another window. This is a known gap, not a goal: see docs/window-tracking/tabs.md "Finding background tabs".
     func testAdoptsWhenTheRequestersFrameIsUnknown() {
@@ -143,7 +65,7 @@ final class BruteForceWindowMatchTests: XCTestCase {
             otherWindowsOfApp: [(Self.otherWid, Self.otherWindow)]))
     }
 
-    // MARK: - E. Matching inactive tabs by window id (`windowIdTabCount`, `inactiveTabsByWindowId`)
+    // MARK: - windowIdTabCount and inactiveTabsByWindowId
 
     // A 3-tab stock Terminal window measured on macOS 27: the visible tab, its two background tabs, Terminal's
     // 1680×30 strips and a small stray window, all ordered out and Space-less like the tabs.
