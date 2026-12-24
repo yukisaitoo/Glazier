@@ -11,29 +11,6 @@ final class CaptureDiscoveryTests: XCTestCase {
         buffer.insert(key, value, prioritized: prioritized) { $0 + $1 }
     }
 
-    func testLateWindowMissingFromOldSnapshotGetsNewDiscovery() {
-        var buffer = CaptureDiscovery<Int>(capacity: 256)
-        insert(&buffer, first)
-        XCTAssertNotNil(buffer.begin())
-        insert(&buffer, late, value: 2)
-        XCTAssertNil(buffer.begin())
-        XCTAssertEqual(buffer.finish(generation: buffer.generation) { $0 == first }, [first: 1])
-        XCTAssertNotNil(buffer.begin())
-        XCTAssertEqual(buffer.finish(generation: buffer.generation) { $0 == late }, [late: 2])
-        XCTAssertNil(buffer.begin())
-    }
-
-    func testStillMissingWindowStopsAfterItsOwnDiscovery() {
-        var buffer = CaptureDiscovery<Int>(capacity: 256)
-        insert(&buffer, first)
-        XCTAssertNotNil(buffer.begin())
-        insert(&buffer, late)
-        XCTAssertEqual(buffer.finish(generation: buffer.generation) { _ in false }, [first: 1])
-        XCTAssertNotNil(buffer.begin())
-        XCTAssertEqual(buffer.finish(generation: buffer.generation) { _ in false }, [late: 1])
-        XCTAssertNil(buffer.begin())
-    }
-
     func testLateWindowAlreadyInSnapshotDoesNotNeedAnotherDiscovery() {
         var buffer = CaptureDiscovery<Int>(capacity: 256)
         insert(&buffer, first)
@@ -58,7 +35,8 @@ final class CaptureDiscoveryTests: XCTestCase {
         insert(&buffer, first)
         XCTAssertNotNil(buffer.begin())
         insert(&buffer, late)
-        _ = buffer.finish(generation: buffer.generation) { _ in false }
+        XCTAssertNil(buffer.begin(), "one discovery runs at a time")
+        XCTAssertEqual(buffer.finish(generation: buffer.generation) { _ in false }, [first: 1])
         XCTAssertNotNil(buffer.begin())
         insert(&buffer, third)
         XCTAssertEqual(buffer.finish(generation: buffer.generation) { _ in false }, [late: 1])

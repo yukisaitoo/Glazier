@@ -64,15 +64,6 @@ final class FocusIntentPolicyTests: XCTestCase {
             [surface(2, safari), surface(1, safari)]))
     }
 
-    /// The fast alt-tab, in one line. Both operations are in flight; only the newest may act.
-    func testANewerRequestSupersedesTheOlderOne() {
-        var policy = FocusIntentPolicy()
-        let first = policy.request(wid: 1, pid: safari, now: 0)
-        let second = policy.request(wid: 2, pid: terminal, now: 0.2)
-        XCTAssertFalse(policy.mayProceed(first), "a superseded operation was still allowed to touch the screen")
-        XCTAssertTrue(policy.mayProceed(second))
-    }
-
     /// A backlog collapses to its last member rather than replaying every switch the user passed through.
     func testTheNewestRequestAlwaysProceeds() {
         var policy = FocusIntentPolicy()

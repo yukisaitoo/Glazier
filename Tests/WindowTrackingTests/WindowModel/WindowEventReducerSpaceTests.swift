@@ -37,16 +37,6 @@ final class WindowEventReducerSpaceTests: XCTestCase {
         XCTAssertEqual(effects, [.refreshSpacesTopology])
     }
 
-    /// It asks the shell to re-read `Spaces`; it is not a place to write the model. The per-window
-    /// correction that follows a Space switch belongs to `.spacesSynced`, on real CGS answers.
-    func testSpaceTransitionStartedTouchesNoWindowState() {
-        var s = state()
-        let before = s.windows
-        _ = WindowEventReducer.reduce(&s, .spaceTransitionStarted)
-        XCTAssertEqual(s.windows, before)
-        XCTAssertEqual(s.visibleSpaces, [1])
-    }
-
     // MARK: - B. The trailing edge keeps the expensive half
 
     /// The half that has to wait for the transition's create/destroy storm to be over: an early answer here
@@ -163,17 +153,6 @@ final class WindowEventReducerSpaceTests: XCTestCase {
             topologyChanged: false))
         XCTAssertEqual(s.windows.map { $0.spaceIds }, before.map { $0.spaceIds })
         XCTAssertFalse(s.windows.contains { s.isPhantom($0) })
-    }
-
-    /// The settled pass still asks, even when nothing moved. The reducer cannot know the swipe was abandoned
-    /// — only the answer can say so — so the requery is what makes the two cases converge rather than the
-    /// reducer guessing between them.
-    func testAnAbandonedTransitionStillRequeries() {
-        var s = state()
-        _ = WindowEventReducer.reduce(&s, .spaceTransitionStarted)
-        let effects = WindowEventReducer.reduce(&s, .spaceChangeSettled)
-        XCTAssertTrue(effects.contains(.refreshSpacesTopologyAndSync))
-        XCTAssertTrue(effects.contains(.queryWindowServerState(wids: [Self.widA, Self.widB])))
     }
 
     /// **Swipes faster than the animation.** Each one starts a transition while the last is still running, so

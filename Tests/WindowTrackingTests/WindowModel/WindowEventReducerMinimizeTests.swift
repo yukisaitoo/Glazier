@@ -80,7 +80,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
     /// The ORDER is deliberately not asserted: an 815 is not a statement about what the user is looking at,
     /// so the restored window reaches the front when its app says it has focus, not because it was ordered
     /// in. That a committed attention decision fronts its window is
-    /// `WindowEventReducerFocusTests.testCommittedAttentionMovesTheOrder`.
+    /// `WindowEventReducerFocusTests.testAFocusCapturesOnlyTheNewAndThePreviousFront`.
     ///
     /// The flag is cleared from the EVENT, not from a read — so it clears even when no read lands at all.
     /// This is the half that no timing can rescue: after a Dock restore the app's `kAXMinimized` stays `true`

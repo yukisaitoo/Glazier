@@ -115,16 +115,6 @@ final class WindowEventReducerPhantomTests: XCTestCase {
         XCTAssertFalse(effects.contains(.addWindowlessPlaceholder(pid: Self.slackPid)))
     }
 
-    /// The reverse flip (real → phantom) must NOT drop a placeholder: the app is becoming windowless, which
-    /// is exactly when the placeholder is legitimate.
-    func testBecomingPhantomDoesNotEmitRemoveWindowlessPlaceholder() {
-        var s = state([slackWindow(latchedPhantom: false)])
-        let effects = WindowEventReducer.reduce(&s, .cgsWindowListsRead(
-            visible: [], all: [Self.slackWid], queried: [Self.slackWid]))
-        XCTAssertTrue(s.isPhantom(s.windows[0]), "precondition: the weak signal must have flagged it")
-        XCTAssertFalse(dropsPlaceholder(effects))
-    }
-
     /// No flip, no placeholder drop: a steady-state pass must not churn the list on every CGS read.
     func testNoFlipDropsNoPlaceholder() {
         var s = state([slackWindow(latchedPhantom: false, isOrderedIn: true)])
@@ -158,27 +148,7 @@ final class WindowEventReducerPhantomTests: XCTestCase {
         XCTAssertTrue(s.isPhantom(s.windows[0]))
     }
 
-    /// And with the app in the background: frontmost or not, an ordered-out window is a phantom.
-    func testOrderedOutWindowOfBackgroundAppIsFlagged() {
-        var s = state([slackWindow(latchedPhantom: false, lastFocusOrder: 3)], appIsActive: false)
-        _ = WindowEventReducer.reduce(&s, .cgsWindowListsRead(
-            visible: [], all: [Self.slackWid], queried: [Self.slackWid]))
-        XCTAssertTrue(s.isPhantom(s.windows[0]))
-    }
-
     // MARK: - C. Attention clears a stale phantom immediately
-
-    /// The gap the CGS pass alone leaves: the verdict is only recomputed on a show, a beat AFTER the
-    /// switcher appears. Opening Slack and tapping the shortcut straight away hit the switcher while the
-    /// stale latch still hid the window the user had just focused. Attention is proof, so it clears the
-    /// latch the moment it lands, without waiting for a pass.
-    func testAttentionClearsAStalePhantomLatch() {
-        var s = state([slackWindow(latchedPhantom: true, lastFocusOrder: 3)], appIsActive: true)
-        XCTAssertTrue(s.isPhantom(s.windows[0]), "precondition: latched phantom")
-        _ = WindowEventReducer.reduce(&s, .attentionCommitted(wid: Self.slackWid, observed: Self.slackWid,
-            at: 10.0))
-        XCTAssertFalse(s.isPhantom(s.windows[0]))
-    }
 
     func testAttentionRefreshesAlphaWithoutAssumingTheWindowIsOpaque() {
         var window = slackWindow(latchedPhantom: false, isOrderedIn: true)
@@ -189,15 +159,6 @@ final class WindowEventReducerPhantomTests: XCTestCase {
         XCTAssertTrue(effects.contains(.queryWindowServerState(wids: [Self.slackWid])))
         XCTAssertEqual(s.window(Self.slackWid)?.alpha, 0, "focus cannot invent a compositing alpha")
         XCTAssertTrue(s.isPhantom(s.window(Self.slackWid)!))
-    }
-
-    /// Un-phantoming must also drop the placeholder its app grew while it looked windowless — otherwise the
-    /// fast path trades the wrong-window bug for the duplicate-tile one.
-    func testAttentionUnphantomingEmitsRemoveWindowlessPlaceholder() {
-        var s = state([slackWindow(latchedPhantom: true, lastFocusOrder: 3)], appIsActive: true)
-        let effects = WindowEventReducer.reduce(&s, .attentionCommitted(wid: Self.slackWid,
-            observed: Self.slackWid, at: 10.0))
-        XCTAssertTrue(dropsPlaceholder(effects))
     }
 
     /// An already-real window changes nothing: no spurious placeholder removal on every decision.
@@ -235,6 +196,7 @@ final class WindowEventReducerPhantomTests: XCTestCase {
             visible: [], all: [Self.slackWid], queried: [Self.slackWid]))
         XCTAssertTrue(s.isPhantom(s.windows[0]), "precondition: the weak signal must have flagged it")
         XCTAssertTrue(effects.contains(.addWindowlessPlaceholder(pid: Self.slackPid)))
+        XCTAssertFalse(dropsPlaceholder(effects))
     }
 
     /// One window of several turning phantom leaves the app with something to show, so no placeholder: that

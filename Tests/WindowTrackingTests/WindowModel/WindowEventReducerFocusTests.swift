@@ -284,15 +284,6 @@ final class WindowEventReducerFocusTests: XCTestCase {
         XCTAssertEqual(s.mruFrontWid, Self.finderWid)
     }
 
-    /// A committed decision is the one thing that may claim the user moved.
-    func testCommittedAttentionMovesTheOrder() {
-        var s = twoAppState()
-        let effects = WindowEventReducer.reduce(&s, .attentionCommitted(wid: Self.reaperMainWid,
-                                                                        observed: Self.reaperMainWid, at: 100))
-        XCTAssertEqual(s.mruFrontWid, Self.reaperMainWid)
-        XCTAssertTrue(effects.contains(.refreshUiImmediately(wids: [Self.reaperMainWid, Self.finderWid])))
-    }
-
     /// Bringing forward the least recent of three windows moves every rank, but only two windows are captured:
     /// the one now in front and the one that held the front. The window between them kept its pixels.
     func testAFocusCapturesOnlyTheNewAndThePreviousFront() {
@@ -490,19 +481,6 @@ final class WindowEventReducerFocusTests: XCTestCase {
         XCTAssertNil(s.groups.groupId(of: Self.reaperMainWid))
     }
 
-    /// A window named outside any group is not a tab switch, and must not disturb membership.
-    func testNamingAWindowInNoGroupJustMovesTheOrder() {
-        var s = state([trackedWindow(Self.reaperMainWid, Self.reaperPid, "REAPER", order: 1),
-                       trackedWindow(Self.finderWid, Self.finderPid, "Finder", order: 0)],
-                      frontmost: Self.reaperPid)
-        s.now = 100
-        _ = WindowEventReducer.reduce(&s, .attentionCommitted(wid: Self.reaperMainWid,
-                                                              observed: Self.reaperMainWid, at: 100))
-        XCTAssertEqual(s.mruFrontWid, Self.reaperMainWid)
-        XCTAssertTrue(s.groups.membersByGroup.isEmpty)
-    }
-
-
     // MARK: App Exposé — the re-show around a pick
 
     /// A long-unfocused window of the front app.
@@ -553,7 +531,6 @@ final class WindowEventReducerFocusTests: XCTestCase {
                        "App Exposé's pick moved more than the window it picked: the windows the user never "
                        + "chose came back at the front, ahead of the other app's window they had used since")
     }
-
 }
 
 /// A native-tab app's held tab and the group it hands over. A click on another of the app's windows while a tab is

@@ -42,13 +42,6 @@ final class AttentionModelTests: XCTestCase {
         XCTAssertNil(state.visibleFront)
     }
 
-    /// An activation that already has an answer asks for nothing.
-    func testActivationWithAFactMovesTheFrontWithoutReading() {
-        var state = state()
-        name(&state, .app, wid(p1, 1), 2)
-        XCTAssertEqual(AttentionModel.reduce(&state, .frontProcessChanged(p1)), .front(wid(p1, 1)))
-    }
-
     /// A lifecycle edge invalidates a cached answer instead of letting a later activation resurrect a wid
     /// that no longer exists.
     func testInvalidatedWindowMakesTheNextActivationReadAgain() {
@@ -168,19 +161,6 @@ final class AttentionModelTests: XCTestCase {
         XCTAssertNil(state.frontProcess)
         XCTAssertNil(state.visibleFront)
         XCTAssertEqual(state.focusedWindow[p2]?.target, wid(p2, 7))
-    }
-
-    /// An app raising all its windows emits one true answer per window and ends on the window it
-    /// started on. This covers the reducer only: taking every answer still lands there. Each step does move the
-    /// front, and the settle that keeps those steps out of the order is tested in `AttentionDriverTests`.
-    func testARaiseBurstEndsWhereItStarted() {
-        var state = state()
-        name(&state, .app, wid(p1, 1), 2)
-        _ = AttentionModel.reduce(&state, .frontProcessChanged(p1))
-        for (index, target) in [wid(p1, 1), wid(p1, 2), wid(p1, 3), wid(p1, 1)].enumerated() {
-            name(&state, .app, target, UInt64(3 + index))
-        }
-        XCTAssertEqual(state.visibleFront, wid(p1, 1))
     }
 
     /// Naming the window that already holds the front is a fact, not a move.

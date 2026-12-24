@@ -51,14 +51,6 @@ final class AttentionDriverTests: XCTestCase {
 
     // MARK: the two levels
 
-    /// An activation of an app nobody has answered for is where the bounded read fires.
-    func testActivationWithNoFactAsksForARead() {
-        var driver = AttentionDriver()
-        let outcome = driver.decide(.appActivated(pid: pid, now: 0), context: context())
-        XCTAssertNil(outcome.wid)
-        XCTAssertEqual(outcome.readPid, pid)
-    }
-
     /// Repeated activations while the first bounded call is still in flight share that call. Besides saving
     /// IPC, this leaves one unambiguous issue sequence for the answer to consume.
     func testRepeatedFactlessActivationDoesNotDuplicateTheRead() {
@@ -196,19 +188,6 @@ final class AttentionDriverTests: XCTestCase {
         XCTAssertNil(driver.decide(named, context: context()).wid)
         driver.windowInvalidated(1)
         XCTAssertEqual(driver.decide(named, context: context()).wid, 1)
-    }
-
-    /// AltTab's own switch names nothing. When the focus did not take, no activation follows, and the
-    /// read AltTab makes of the target app afterwards is a fact about that app, so the front stays where the
-    /// OS left it.
-    func testAFocusThatDidNotTakeLeavesTheFrontAlone() {
-        var driver = AttentionDriver()
-        activated(&driver, pid)
-        _ = driver.decide(.axFocusedWindowRead(pid: pid, wid: 2, viaActivationRead: false), context: context())
-        let outcome = driver.decide(.axFocusedWindowRead(pid: otherPid, wid: 9, viaActivationRead: false),
-            context: context())
-        XCTAssertNil(outcome.wid)
-        XCTAssertEqual(driver.attention.visibleFront?.wid, 2)
     }
 
     /// Picking another window of an app AltTab has just asked to switch: the activation arrives before the

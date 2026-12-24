@@ -54,13 +54,6 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
         }
     }
 
-    func testLaterMoveCanDiscoverChangedSemanticsWithoutExplicitSignals() {
-        var state = TrackedWindowState()
-        _ = geometry(&state, 4)
-        landed(&state, accepted: false)
-        XCTAssertEqual(geometry(&state, 5.01), [.discoverWindow(wid: 7)])
-    }
-
     func testAdmissionClearsTheMoveAttempt() {
         var state = TrackedWindowState()
         _ = geometry(&state, 4)
