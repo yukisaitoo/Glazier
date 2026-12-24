@@ -3,17 +3,19 @@ import notify
 
 /// The one owner of what the app knows about its permissions.
 ///
-/// A reading arrives on the main actor, the two statuses change and `onReading` runs, all in one step.
+/// A reading arrives on the main actor, the statuses change and `onReading` runs, all in one step.
 /// `PermissionChangePolicy` relies on that: what it decides from is what is true when its effect is carried out.
 @MainActor
 public final class PermissionTracker {
     /// Where the statuses come from and how a retry waits. Tests replace both.
     struct System: Sendable {
-        var read: @Sendable () async -> PermissionReader.Reading
+        var accessibility: @Sendable () async -> PermissionStatus
+        var screenRecording: @Sendable () async -> PermissionStatus?
         var sleep: @Sendable (TimeInterval) async -> Void
 
         static let live = System(
-            read: { await PermissionReader.read() },
+            accessibility: { await PermissionReader.accessibility() },
+            screenRecording: { await PermissionReader.screenRecording() },
             sleep: { try? await Task.sleep(for: .seconds($0)) }
         )
     }
@@ -21,10 +23,10 @@ public final class PermissionTracker {
     /// Both read as not granted until the first reading arrives.
     public private(set) var accessibility = PermissionStatus.notGranted
     public private(set) var screenRecording = PermissionStatus.notGranted
-    /// Runs after every reading, changed or not. Not after one that leaves Screen Recording unknown before it was ever
-    /// known, while a retry is still to come: `screenRecording` would read as a denial, and setup would open for a
-    /// permission the app has. When no retry brings an answer it runs after the last one, so that the user gets the
-    /// setup window and not a silent app.
+    /// Runs after every reading, changed or not, and twice for one that finds Accessibility gone.
+    /// Not after one that leaves Screen Recording unknown before it was ever known, while a retry is still to come:
+    /// `screenRecording` would read as a denial, and setup would open for a permission the app has. When no retry brings
+    /// an answer it runs after the last one, so that the user gets the setup window and not a silent app.
     public var onReading: () -> Void = {}
 
     private let system: System
@@ -73,7 +75,12 @@ public final class PermissionTracker {
     public func request(_ step: PermissionFlow.Step) {
         Task {
             let service = step == .accessibility ? PermissionReader.accessibilityService : PermissionReader.screenRecordingService
-            guard await PermissionReader.hasNoEntry(service) ?? true else { return openSettingsPane(for: step) }
+            guard await PermissionReader.hasNoEntry(service) ?? true else {
+                openSettingsPane(for: step)
+                // The app may have the permission already, after a check that got no answer. The user finds the switch
+                // on then and changes nothing, so no notification comes.
+                return checkSoon()
+            }
             switch step {
             // The literal is the value of kAXTrustedCheckOptionPrompt, which Swift 6 rejects as shared mutable state.
             case .accessibility: _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
@@ -101,10 +108,16 @@ public final class PermissionTracker {
     }
 
     private func check() async {
-        let reading = await system.read()
-        accessibility = reading.accessibility
-        if let known = reading.screenRecording { (screenRecording, knowsScreenRecording) = (known, true) }
-        let delay = retry.nextDelay(unknown: reading.screenRecording == nil)
+        let hasAccessibility = await system.accessibility()
+        // Not kept until the slow half is there, as a grant is: without the permission the event taps have to go.
+        if accessibility == .granted, hasAccessibility == .notGranted {
+            accessibility = .notGranted
+            onReading()
+        }
+        let recording = await system.screenRecording()
+        accessibility = hasAccessibility
+        if let recording { (screenRecording, knowsScreenRecording) = (recording, true) }
+        let delay = retry.nextDelay(unknown: recording == nil)
         if knowsScreenRecording || accessibility == .notGranted || delay == nil { onReading() }
         guard let delay else { return }
         let generation = retry.generation

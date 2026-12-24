@@ -8,20 +8,9 @@ import Synchronization
 
 /// Reads the two permissions from macOS. Every read can wait on another process, so none runs on the main thread.
 enum PermissionReader {
-    struct Reading: Sendable {
-        var accessibility: PermissionStatus
-        /// Nil when macOS gave no answer in time or failed to give one. That is unknown, not a denial.
-        var screenRecording: PermissionStatus?
-    }
-
     static let accessibilityService = "kTCCServiceAccessibility"
     static let screenRecordingService = "kTCCServiceScreenCapture"
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "permissions")
-
-    @concurrent
-    static func read() async -> Reading {
-        Reading(accessibility: accessibility(), screenRecording: await screenRecording())
-    }
 
     /// Whether the app has no entry at all in a permission's list in System Settings, or nil if macOS cannot say.
     /// See docs/research/permissions.md "The permission prompt only shows while the app has no entry".
@@ -31,7 +20,8 @@ enum PermissionReader {
         return answer == TccUnavailable ? nil : answer == 2
     }
 
-    private static func accessibility() -> PermissionStatus {
+    @concurrent
+    static func accessibility() async -> PermissionStatus {
         // The public AXIsProcessTrusted can go on giving the old answer after a change. The private call asks the
         // permission daemon each time. See docs/research/permissions.md "AXIsProcessTrusted can hold a stale answer".
         let answer = TccCheckOwnAccess(accessibilityService as CFString)
@@ -39,7 +29,9 @@ enum PermissionReader {
         return AXIsProcessTrusted() ? .granted : .notGranted
     }
 
-    private static func screenRecording() async -> PermissionStatus? {
+    /// Nil when macOS gave no answer in time or failed to give one. That is unknown, not a denial. It can take 6 seconds.
+    @concurrent
+    static func screenRecording() async -> PermissionStatus? {
         if otherAppsWindowTitlesAreVisible() { return .granted }
         // No entry means not granted. Asking anyway would show the prompt and put the app back in the list the
         // moment the user removed it. Prompting is for the Grant button.

@@ -4,26 +4,34 @@ import Testing
 
 @MainActor
 @Suite struct PermissionTrackerTests {
+    private struct Reading {
+        var accessibility: PermissionStatus
+        var screenRecording: PermissionStatus?
+    }
+
     /// Stands in for macOS: answers reads from a script and records what was asked of it.
     private actor FakeSystem {
-        private var answers: [PermissionReader.Reading]
+        private var answers: [Reading]
         private(set) var reads = 0
         private(set) var sleeps: [TimeInterval] = []
         private var held: CheckedContinuation<Void, Never>?
         private var holdsNextRead = false
 
         /// The last answer repeats once the script runs out.
-        init(_ answers: [PermissionReader.Reading]) {
+        init(_ answers: [Reading]) {
             self.answers = answers
         }
 
-        func read() async -> PermissionReader.Reading {
+        func accessibility() -> PermissionStatus { answers[0].accessibility }
+
+        /// The second half of a read, and the slow one.
+        func screenRecording() async -> PermissionStatus? {
             reads += 1
             if holdsNextRead {
                 holdsNextRead = false
                 await withCheckedContinuation { held = $0 }
             }
-            return answers.count > 1 ? answers.removeFirst() : answers[0]
+            return (answers.count > 1 ? answers.removeFirst() : answers[0]).screenRecording
         }
 
         func slept(_ seconds: TimeInterval) {
@@ -40,11 +48,11 @@ import Testing
         }
 
         nonisolated var system: PermissionTracker.System {
-            PermissionTracker.System(read: { await self.read() }, sleep: { await self.slept($0) })
+            PermissionTracker.System(
+                accessibility: { await self.accessibility() }, screenRecording: { await self.screenRecording() },
+                sleep: { await self.slept($0) })
         }
     }
-
-    private typealias Reading = PermissionReader.Reading
 
     @Test func aReadingSetsBothStatusesAndIsAnnouncedOnce() async {
         let fake = FakeSystem([Reading(accessibility: .granted, screenRecording: .notGranted)])
@@ -100,6 +108,25 @@ import Testing
     @Test func missingAccessibilityIsAnnouncedAtOnce() async {
         let readings = [nil, PermissionStatus.granted].map { Reading(accessibility: .notGranted, screenRecording: $0) }
         #expect(await announcements(of: readings) == [[.notGranted, .notGranted], [.notGranted, .granted]])
+    }
+
+    /// The app's event taps have to go at once, and the Screen Recording check can take six seconds.
+    @Test func losingAccessibilityIsAnnouncedBeforeTheScreenRecordingCheckEnds() async {
+        let fake = FakeSystem([
+            Reading(accessibility: .granted, screenRecording: .granted), Reading(accessibility: .notGranted, screenRecording: .granted)
+        ])
+        let tracker = PermissionTracker(system: fake.system)
+        tracker.checkSoon()
+        await tracker.settled()
+        var announced: [PermissionStatus] = []
+        tracker.onReading = { announced.append(tracker.accessibility) }
+        await fake.holdNextRead()
+        tracker.checkSoon()
+        while await fake.reads == 1 { await Task.yield() }
+        #expect(announced == [.notGranted])
+        await fake.release()
+        await tracker.settled()
+        #expect(announced == [.notGranted, .notGranted] && tracker.screenRecording == .granted)
     }
 
     @Test func requestsMadeDuringAReadShareOneMoreRead() async {
