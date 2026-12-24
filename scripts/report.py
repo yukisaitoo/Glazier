@@ -48,7 +48,8 @@ def kept_lines():
 def logged_lines(start):
     """The app's lines of the levels macOS keeps on disk, from `start` on."""
     command = ["/usr/bin/log", "show", "--style", "ndjson", "--predicate", f'subsystem == "{SUBSYSTEM}"']
-    command += ["--start", start.strftime("%Y-%m-%d %H:%M:%S")]
+    # With its zone: without one, log reads the time in the zone the Mac is in now.
+    command += ["--start", start.strftime("%Y-%m-%d %H:%M:%S%z")]
     done = subprocess.run(command, capture_output=True, text=True)
     if done.returncode:
         sys.exit(f"log show failed: {done.stderr.strip()}")
@@ -70,7 +71,7 @@ def identity(line):
 def harvest(now):
     """Adds what is new in the log to build/field. Returns every kept line, and whether lines were lost in between."""
     kept = kept_lines()
-    last = kept[-1] if kept else None
+    last = max(kept, key=lambda line: parse_time(line["time"]), default=None)
     start = parse_time(last["time"]) - datetime.timedelta(seconds=1) if last else now - datetime.timedelta(days=7)
     logged = logged_lines(start)
     known = {identity(line) for line in kept}
@@ -99,7 +100,7 @@ def asleep(since):
         time = datetime.datetime.strptime(found[1], "%Y-%m-%d %H:%M:%S %z")
         if found[2] == "Wake":
             if began and time > since:
-                spans.append((began, time))
+                spans.append((began, time + datetime.timedelta(seconds=1)))
             began = None
         elif began is None:
             began = time - datetime.timedelta(seconds=1)
@@ -107,11 +108,14 @@ def asleep(since):
 
 
 def crashes(since):
+    """Those of the installed app. macOS hides the folder names of a program that runs from a home folder, so the test copy
+    cannot be told by its path. Only /Applications is written out."""
     for path in sorted((pathlib.Path.home() / "Library/Logs/DiagnosticReports").glob("Glazier*.ips")):
         header, _, body = path.read_text(errors="replace").partition("\n")
         header = json.loads(header)
-        if header.get("bundleID") == SUBSYSTEM and "/build/test/" not in body.replace("\\/", "/"):
-            if parse_time(header["timestamp"]) > since:
+        if header.get("bundleID") == SUBSYSTEM and re.search(r'"procPath"\s*:\s*"/Applications/', body.replace("\\/", "/")):
+            # A crash report has a space before the zone, and the log has none.
+            if datetime.datetime.strptime(header["timestamp"], "%Y-%m-%d %H:%M:%S.%f %z") > since:
                 yield path
 
 
@@ -184,8 +188,12 @@ REPORTS = {
 
 def report_faults(faults):
     """What window tracking had wrong: lines of RescanAudit in Sources/WindowTracking."""
-    kinds = counts(re.search(r"rescan fault (\w+)", line["text"])[1] for line in faults)
-    print(f"\nWindow tracking was wrong {len(faults)} times: {kinds}")
+    # A check that finds many writes out a few and then how many more there were.
+    more = [re.search(r"rescan fault more=(\d+)", line["text"]) for line in faults]
+    untold = sum(int(found[1]) for found in more if found)
+    kinds = counts(re.search(r"rescan fault (\w+)", line["text"])[1] for line, found in zip(faults, more) if not found)
+    total = more.count(None) + untold
+    print(f"\nWindow tracking was wrong {total} times: {kinds}" + (f", {untold} more of kinds not logged" if untold else ""))
     for line in faults[-20:]:
         print(f"  {line['time'][:19]} {line['text'].split('rescan fault ')[1]}")
 

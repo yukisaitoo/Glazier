@@ -53,6 +53,12 @@ if [[ "${CONFIG}" == "debug" && "${CODESIGN_IDENTITY}" == "-" ]]; then
   exit 1
 fi
 
+# For scripts that build only what is out of date: ${APP}.built has the time the last complete build began. It appears
+# once everything has worked, so a build that failed half-way, or a file saved during it, leads to another.
+mkdir -p "$(dirname "${APP}")"
+rm -f "${APP}.built"
+touch "${APP}.built.new"
+
 echo "Building (${CONFIG})..."
 # --disable-sandbox and the release build's own folder: see scripts/check.sh.
 FLAGS=(-c "${CONFIG}" --disable-sandbox)
@@ -89,4 +95,5 @@ codesign -d -r- "${APP}" 2>&1 | grep designated | sed 's/^/  /'
 if [[ "${CODESIGN_IDENTITY}" == "-" ]]; then
   echo "  Ad-hoc signature: macOS will forget permission grants after each rebuild."
 fi
+mv "${APP}.built.new" "${APP}.built"
 echo "Built ${APP}"

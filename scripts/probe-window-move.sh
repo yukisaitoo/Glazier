@@ -11,4 +11,4 @@ new_result window-move
 start_fixture "$@"
 run_probe window-move --when-away --pid "$FIXTURE"
 show_result
-echo "Capture: $OUT.png"
+show_capture

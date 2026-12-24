@@ -15,10 +15,18 @@ find "$OUT" -maxdepth 1 -type f ! -name 'window-*.png' ! -name 'windows.tsv' -de
 if [[ "${1:-}" == "--captures" ]]; then
   source scripts/lib/probe.sh
   build_test_copy
-  rm -f "$OUT"/window-*.png "$OUT/windows.tsv"
-  open -n -g -W "$APP" --args --probe window-captures --when-away --dir "$OUT" --out "$OUT/window-captures.json"
-  # For an array, "raw" prints how many items it holds.
-  if [[ "$(plutil -extract errors raw -o - "$OUT/window-captures.json")" != "0" ]]; then cat "$OUT/window-captures.json" >&2; fi
+  NEW="$(mktemp -d "$PWD/build/captures.XXXXXX")"
+  trap 'rm -rf "$NEW"' EXIT
+  open -n -g -W "$APP" --args --probe window-captures --when-away --dir "$NEW" --out "$OUT/window-captures.json"
+  # For an array, "raw" prints how many items it holds. The key `run.inconclusive` is only there when the run counts for nothing.
+  if [[ "$(plutil -extract errors raw -o - "$OUT/window-captures.json" 2>/dev/null)" == "0" ]] \
+    && ! plutil -extract run.inconclusive raw -o - "$OUT/window-captures.json" >/dev/null 2>&1; then
+    rm -f "$OUT"/window-*.png "$OUT/windows.tsv"
+    mv "$NEW"/window-*.png "$NEW/windows.tsv" "$OUT/"
+  else
+    cat "$OUT/window-captures.json" >&2
+    echo "The window was not captured on every page. The captures of the last good run are kept." >&2
+  fi
 elif [[ $# -gt 0 ]]; then
   echo "Usage: $0 [--captures]" >&2
   exit 1

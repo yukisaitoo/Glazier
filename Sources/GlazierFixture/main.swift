@@ -44,12 +44,14 @@ final class FilledView: NSView {
 }
 
 @MainActor
-final class Fixture: NSObject, NSApplicationDelegate {
+final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let options = Set(CommandLine.arguments.dropFirst())
     private var window: NSWindow?
     /// Releasing this object removes the display, so it is held for the life of the process.
     private var virtualDisplay: CGVirtualDisplay?
     private var signals: [DispatchSourceSignal] = []
+    private var isChangingFullScreen = false
+    private var isStopping = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         listen(for: SIGUSR1) { fixture.toggleFullScreen() }
@@ -86,17 +88,39 @@ final class Fixture: NSObject, NSApplicationDelegate {
     }
 
     func toggleFullScreen() {
-        window?.toggleFullScreen(nil)
+        guard let window, !isChangingFullScreen, !isStopping else { return }
+        isChangingFullScreen = true
+        window.toggleFullScreen(nil)
     }
 
+    /// A transition that is running is waited for. Killed in full screen, the window can leave its Space behind.
+    /// See docs/research/virtual-display.md "Killing a full-screen fixture on a virtual display leaves its Space behind".
     func leaveFullScreenThenExit() {
-        guard let window, window.styleMask.contains(.fullScreen) else { exit(0) }
-        let left = NSWindow.didExitFullScreenNotification
-        NotificationCenter.default.addObserver(forName: left, object: window, queue: .main) { _ in exit(0) }
-        window.toggleFullScreen(nil)
-        // If the transition never reports back, exiting anyway beats a fixture that cannot be stopped.
+        guard !isStopping else { return }
+        isStopping = true
+        // If the transition never reports back, exiting anyway beats a fixture that cannot be stopped. The scripts wait
+        // for longer than this.
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { exit(0) }
+        if !isChangingFullScreen { leaveOrExit() }
     }
+
+    private func leaveOrExit() {
+        guard let window, window.styleMask.contains(.fullScreen) else { exit(0) }
+        isChangingFullScreen = true
+        window.toggleFullScreen(nil)
+    }
+
+    private func transitionEnded() {
+        isChangingFullScreen = false
+        guard isStopping else { return }
+        // Not from inside AppKit's own call.
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.leaveOrExit() } }
+    }
+
+    func windowDidEnterFullScreen(_ notification: Notification) { transitionEnded() }
+    func windowDidExitFullScreen(_ notification: Notification) { transitionEnded() }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { transitionEnded() }
+    func windowDidFailToExitFullScreen(_ window: NSWindow) { isChangingFullScreen = false }
 
     private func makeVirtualDisplay() -> CGVirtualDisplay? {
         let descriptor = CGVirtualDisplayDescriptor()
@@ -131,6 +155,7 @@ final class Fixture: NSObject, NSApplicationDelegate {
         window.isReleasedWhenClosed = false
         window.contentView = FilledView()
         window.collectionBehavior = [.fullScreenPrimary]
+        window.delegate = self
         self.window = window
         if !options.contains("--wait") { putOnScreen() }
         if let screen { await moveOntoScreenIfNeeded(window, screen) }

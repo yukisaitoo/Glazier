@@ -60,11 +60,12 @@ enum SettingsFocusProbe {
         NSSound.beep()
         var state = State()
         var outlines = 0
+        var timeline: [Moment] = []
         while ContinuousClock.now < deadline {
             let now = sample(window)
             let milliseconds = Int(CMTimeSubtract(CMClockGetTime(clock), start).seconds * 1000)
             if (now.isActive, now.isKey, now.isMain, now.frontmost) != (state.isActive, state.isKey, state.isMain, state.frontmost) {
-                result.timeline.append(String(format: "%05d ms: %@", milliseconds, now.description))
+                timeline.append(Moment(milliseconds: milliseconds, what: now.description))
             }
             // An animation that never settles would fill the disk, so the outlines kept are capped.
             if now.layers != state.layers, outlines < 200 {
@@ -73,16 +74,23 @@ enum SettingsFocusProbe {
                 do { try now.layers.write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8) } catch {
                     result.errors.append("\(error)")
                 }
-                result.timeline.append(String(format: "%05d ms: layers changed, %@", milliseconds, name))
+                timeline.append(Moment(milliseconds: milliseconds, what: "layers changed, \(name)"))
             }
             state = now
             try? await Task.sleep(for: .milliseconds(4))
         }
         try? await stream?.stopCapture()
-        result.timeline = (result.timeline + (await gestures.value)).sorted()
+        result.timeline = (timeline + (await gestures.value)).sorted { $0.milliseconds < $1.milliseconds }.map {
+            String(format: "%05d ms: %@", $0.milliseconds, $0.what)
+        }
         (result.screenFrames, result.errors) = (frames.count, result.errors + frames.errors)
         NSSound.beep()
         return result
+    }
+
+    private struct Moment {
+        let milliseconds: Int
+        let what: String
     }
 
     /// Makes this process the active app with `window` as its key window, and says what it took.
@@ -119,15 +127,15 @@ enum SettingsFocusProbe {
 
     /// Each change of the window manager's gesture until the deadline. Off the main thread: every look is a round
     /// trip to the window server, and the main thread is what draws the window being watched.
-    private static func gestureChanges(since start: CMTime, until deadline: ContinuousClock.Instant) async -> [String] {
-        var changes: [String] = []
+    private static func gestureChanges(since start: CMTime, until deadline: ContinuousClock.Instant) async -> [Moment] {
+        var changes: [Moment] = []
         var last = MissionControlOverlay.Gesture.none
         while ContinuousClock.now < deadline {
             let gesture = MissionControl.gesture()
             if gesture != last {
                 last = gesture
                 let milliseconds = Int(CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), start).seconds * 1000)
-                changes.append(String(format: "%05d ms: window manager gesture %@", milliseconds, "\(gesture)"))
+                changes.append(Moment(milliseconds: milliseconds, what: "window manager gesture \(gesture)"))
             }
             try? await Task.sleep(for: .milliseconds(4))
         }

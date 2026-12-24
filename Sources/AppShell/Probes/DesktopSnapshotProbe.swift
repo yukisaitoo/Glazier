@@ -58,6 +58,7 @@ enum DesktopSnapshotProbe {
 
     // The dictionary keys are the window server's own: docs/research/spaces.md "The Space list is an array of per-display dictionaries".
     private static func displaySpaces() -> [DesktopSnapshot.DisplaySpaces] {
+        guard SpaceCallsAreAvailable() else { return [] }
         let raw = CGSCopyManagedDisplaySpaces(CGSMainConnectionID()) as? [[String: Any]] ?? []
         return raw.map { display in
             let spaces = (display["Spaces"] as? [[String: Any]] ?? []).map(space)

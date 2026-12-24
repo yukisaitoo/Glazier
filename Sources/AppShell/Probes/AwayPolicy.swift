@@ -4,7 +4,7 @@ enum AwayPolicy {
     enum Verdict: Equatable {
         case show
         case wait
-        /// Somebody was there the whole time.
+        /// There was no moment for it.
         case giveUp
     }
 
@@ -16,6 +16,12 @@ enum AwayPolicy {
         /// Behind a locked screen apps show no windows and nothing can be learnt.
         var isScreenLocked = false
         var secondsWaited = 0.0
+
+        /// What stood in the way when these were read.
+        var obstacle: String {
+            if isScreenLocked { return "the screen was locked" }
+            return isAppInFullScreen ? "an app was in full screen" : "the Mac was in use"
+        }
     }
 
     static let quietTime = 20.0

@@ -9,4 +9,4 @@ build_test_copy
 new_result space-number
 run_probe space-number --when-away
 show_result
-echo "Capture: $OUT.png"
+show_capture

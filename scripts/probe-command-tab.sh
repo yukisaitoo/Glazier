@@ -30,6 +30,16 @@ is_on() {
 }
 wait_for() { for _ in $(seq 50); do [ -s "$1" ] && return 0; sleep 0.1; done; return 1; }
 
+# A step that never took Command Tab says nothing about giving it back.
+require_taken() {
+  local taken
+  taken="$(field "$OUT-$1.json" isOnAfterTaking 2>/dev/null || true)"
+  [ "$taken" = False ] && return
+  echo "FAILED: $1 did not take Command Tab, so giving it back was not tested: $(field "$OUT-$1.json" error 2>/dev/null || echo "no result")"
+  step repair -W
+  exit 1
+}
+
 FAILED=0
 report() { # what happened, the state read afterwards
   if [ "$2" = True ]; then echo "ok:     $1, and macOS answers Command Tab again"; else echo "FAILED: $1, and Command Tab is still off"; FAILED=1; fi
@@ -40,12 +50,18 @@ if [ "$(is_on)" != True ]; then
   exit 1
 fi
 
+if [ "$(field "$OUT-state.json" callsExist)" != True ]; then
+  echo "macOS lacks the calls that take Command Tab: there is nothing to check."
+  exit 1
+fi
+
 step take-quit -W
-echo "        while taken, macOS answered Command Tab: $(field "$OUT-take-quit.json" isOnAfterTaking) (False is right)"
+require_taken take-quit
 report "took it and quit" "$(is_on)"
 
 step take-wait
-wait_for "$OUT-take-wait.json"
+wait_for "$OUT-take-wait.json" || true
+require_taken take-wait
 kill -TERM "$(field "$OUT-take-wait.json" processID)"
 sleep 1
 report "took it and was ended by SIGTERM" "$(is_on)"
@@ -53,6 +69,7 @@ report "took it and was ended by SIGTERM" "$(is_on)"
 if [ "${1:-}" = "--with-crash" ]; then
   step take-trap -W || true
   sleep 1
+  require_taken take-trap
   report "took it and crashed" "$(is_on)"
 fi
 

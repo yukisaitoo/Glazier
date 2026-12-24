@@ -54,7 +54,8 @@ enum SwitcherListProbe {
         let listed = Set(list.map(\.id)), ownProcess = ProcessInfo.processInfo.processIdentifier
         result.onScreenButNotListed = DesktopModelProbe.systemWindows().filter { window in
             let bundleID = NSRunningApplication(processIdentifier: window.processID)?.bundleIdentifier
-            return DesktopComparison.isOrdinary(window, ownProcess) && !listed.contains(window.id) && !isHidden(bundleID, exceptions)
+            return DesktopComparison.isOrdinary(window, among: windows, ownProcess) && !listed.contains(window.id)
+                && !isHidden(bundleID, exceptions)
         }
         result.isInOrder = zip(list, list.dropFirst()).allSatisfy { earlier, later in
             (earlier.appName ?? "").localizedStandardCompare(later.appName ?? "") != .orderedDescending

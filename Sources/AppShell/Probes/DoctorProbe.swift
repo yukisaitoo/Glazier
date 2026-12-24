@@ -61,11 +61,27 @@ enum DoctorProbe {
         ] + WindowTrackingDoctorChecks.all()
         if keyTap { checks.append(listenOnlyKeyTap()) }
         Desktop.capturesPictures = CGPreflightScreenCaptureAccess()
-        let tracked = await trackedDesktop()
+        let tracked = spaceListIsReadable() ? await trackedDesktop()
+            : Check(name: trackedName, passed: false, detail: "not started: the Space list is missing or has changed")
         checks.append(tracked)
         // These two need the windows the check before has waited for.
         if tracked.verdict != .failed { checks += [switcherList(), await pictureTimes()] }
         return Result(permissions: await PermissionProbe.run(request: false), checks: checks)
+    }
+
+    private static let trackedName = "tracked windows and spaces agree with macOS"
+
+    /// Whether every part of the Space list is there that `Spaces` in `WindowTracking` reads without asking. Tracking
+    /// would crash on another list, and this report would be lost with it.
+    private static func spaceListIsReadable() -> Bool {
+        guard SpaceCallsAreAvailable(), let displays = CGSCopyManagedDisplaySpaces(CGSMainConnectionID()) as? [[String: Any]] else {
+            return false
+        }
+        func hasNumber(_ space: Any?) -> Bool { (space as? [String: Any])?["id64"] is UInt64 }
+        return displays.allSatisfy { display in
+            display["Display Identifier"] is String && hasNumber(display["Current Space"])
+                && (display["Spaces"] as? [Any])?.allSatisfy(hasNumber) == true
+        }
     }
 
     private static func switcherList() -> Check {
@@ -83,9 +99,10 @@ enum DoctorProbe {
         let name = "pictures of ordinary windows land"
         guard Desktop.capturesPictures else { return Check(name: name, .inconclusive, detail: "Screen Recording is not granted") }
         let times = await PictureTimesProbe.measure(rounds: 2)
-        let missing = times.apps.filter { $0.rounds.contains { $0.missing.contains("ordinary") } }.map(\.app)
+        // The first round warms ScreenCaptureKit up.
+        let missing = times.apps.filter { $0.rounds.last?.missing.contains("ordinary") == true }.map(\.app)
         let detail = "\(times.apps.count) apps, the slowest waited \(times.slowestLast) ms for its last picture"
-            + (missing.isEmpty ? "" : ", never landed for: \(missing)")
+            + (missing.isEmpty ? "" : ", did not land in the last round for: \(missing)")
         guard !times.apps.isEmpty else { return Check(name: name, .inconclusive, detail: "no window") }
         return Check(name: name, passed: missing.isEmpty, detail: detail)
     }
@@ -94,13 +111,15 @@ enum DoctorProbe {
         guard SpaceCallsAreAvailable() else { return [Check(name: "space calls exist", passed: false, detail: "at least one is missing")] }
         let connection = CGSMainConnectionID()
         let displays = CGSCopyManagedDisplaySpaces(connection) as? [[String: Any]] ?? []
-        let listed = Set(displays.flatMap { $0["Spaces"] as? [[String: Any]] ?? [] }.compactMap { $0["ManagedSpaceID"] as? UInt64 })
-        let current = Set(displays.compactMap { ($0["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? UInt64 })
+        let listed = Set(displays.flatMap { $0["Spaces"] as? [[String: Any]] ?? [] }.compactMap { $0["id64"] as? UInt64 })
+        let current = Set(displays.compactMap { ($0["Current Space"] as? [String: Any])?["id64"] as? UInt64 })
         let active = CGSGetActiveSpace(connection)
         return [
             Check(name: "space calls exist", passed: true, detail: "all four"),
             Check(name: "window server connection", passed: connection != 0, detail: "\(connection)"),
-            Check(name: "space list", passed: !listed.isEmpty, detail: "\(displays.count) displays, \(listed.count) Spaces"),
+            Check(
+                name: "space list", passed: !listed.isEmpty && spaceListIsReadable(),
+                detail: "\(displays.count) displays, \(listed.count) Spaces"),
             Check(name: "active space is a current space", passed: current.contains(active), detail: "\(active) of \(current.sorted())"),
             spacesOfAWindow(connection, among: listed)
         ]
@@ -138,10 +157,9 @@ enum DoctorProbe {
         if !comparison.gone.isEmpty { detail += ", gone from macOS: \(comparison.gone)" }
         if !comparison.misplaced.isEmpty { detail += ", frame differs: \(comparison.misplaced)" }
         if !comparison.spacesAgree { detail += ", Spaces differ" }
-        let name = "tracked windows and spaces agree with macOS"
         let passed = result.started && result.clickTapCreated && comparison.passed
-        if passed, result.model.isEmpty { return Check(name: name, .inconclusive, detail: detail) }
-        return Check(name: name, passed: passed, detail: detail)
+        if passed, result.model.isEmpty { return Check(name: trackedName, .inconclusive, detail: detail) }
+        return Check(name: trackedName, passed: passed, detail: detail)
     }
 
     /// A Space switch is a faked swipe with extra bytes appended to its serialized form. That only works for the

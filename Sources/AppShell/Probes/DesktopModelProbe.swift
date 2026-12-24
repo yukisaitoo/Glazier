@@ -99,6 +99,7 @@ enum DesktopModelProbe {
     static func systemWindows() -> [DesktopComparison.SystemWindow] {
         let listed = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
         var regularApps = [pid_t: Bool]()
+        let parents = parentIDs(of: listed.compactMap { $0[kCGWindowNumber as String] as? CGWindowID })
         return listed.compactMap { window in
             guard let id = window[kCGWindowNumber as String] as? CGWindowID, let pid = window[kCGWindowOwnerPID as String] as? pid_t,
                 let frame = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })
@@ -109,15 +110,26 @@ enum DesktopModelProbe {
                 id: id, processID: pid, owner: window[kCGWindowOwnerName as String] as? String ?? "",
                 title: window[kCGWindowName as String] as? String ?? "", frame: frame,
                 layer: window[kCGWindowLayer as String] as? Int ?? 0, alpha: window[kCGWindowAlpha as String] as? Double ?? 1,
-                isOnScreen: window[kCGWindowIsOnscreen as String] as? Bool ?? false, isOfRegularApp: isRegular)
+                isOnScreen: window[kCGWindowIsOnscreen as String] as? Bool ?? false, isOfRegularApp: isRegular, parentID: parents[id] ?? 0)
         }
     }
 
+    /// The public window list does not say which window another is attached to.
+    private static func parentIDs(of windows: [CGWindowID]) -> [CGWindowID: CGWindowID] {
+        guard WindowTrackingCallsAreAvailable(), SpaceCallsAreAvailable() else { return [:] }
+        let rows = SLSWindowQueryResultCopyWindows(SLSWindowQueryWindows(CGSMainConnectionID(), windows as CFArray, 0))
+        var parents = [CGWindowID: CGWindowID]()
+        while SLSWindowIteratorAdvance(rows) { parents[SLSWindowIteratorGetWindowID(rows)] = SLSWindowIteratorGetParentID(rows) }
+        return parents
+    }
+
     private static func systemSpaces() -> DesktopSpaces {
+        // Tracking does not start either then, which is what fails the check.
+        guard SpaceCallsAreAvailable() else { return DesktopSpaces(current: 0, visible: [], all: []) }
         let connection = CGSMainConnectionID()
         let displays = CGSCopyManagedDisplaySpaces(connection) as? [[String: Any]] ?? []
-        let all = displays.flatMap { $0["Spaces"] as? [[String: Any]] ?? [] }.compactMap { $0["ManagedSpaceID"] as? UInt64 }
-        let visible = displays.compactMap { ($0["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? UInt64 }
+        let all = displays.flatMap { $0["Spaces"] as? [[String: Any]] ?? [] }.compactMap { $0["id64"] as? UInt64 }
+        let visible = displays.compactMap { ($0["Current Space"] as? [String: Any])?["id64"] as? UInt64 }
         return DesktopSpaces(current: CGSGetActiveSpace(connection), visible: visible, all: all)
     }
 }

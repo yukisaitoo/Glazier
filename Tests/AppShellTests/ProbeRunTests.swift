@@ -21,6 +21,12 @@ import Testing
         #expect(verdict(quietFor: 25) { $0.secondsWaited = 600 } == .show)
     }
 
+    @Test func givingUpNamesWhatWasInTheWay() {
+        #expect(AwayPolicy.Facts(isAppInFullScreen: true, isScreenLocked: true).obstacle == "the screen was locked")
+        #expect(AwayPolicy.Facts(isAppInFullScreen: true).obstacle == "an app was in full screen")
+        #expect(AwayPolicy.Facts(secondsWithoutInput: 5).obstacle == "the Mac was in use")
+    }
+
     private struct Sample: Encodable {
         let snapshot = "kept"
     }

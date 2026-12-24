@@ -57,10 +57,11 @@ enum SwitcherKeysProbe {
                 seconds: ProcessInfo.processInfo.systemUptime - began, staysOpenOnRelease: settings.staysOpenOnRelease,
                 event: String(describing: event), commandReadAsDown: commandIsDown, decided: effects.map { String(describing: $0) }))
         }
-        let trigger = Action.showSwitcher
-        registry.onFire = { _ in switcher.triggerPressed() }
+        registry.onFire = { id in
+            if id == Action.showSwitcherBackward.rawValue { switcher.backTriggerPressed() } else { switcher.triggerPressed() }
+        }
         registry.onRelease = { _ in switcher.triggerReleased() }
-        registry.table = HotkeyTable(fixed: trigger.fixedShortcut.map { [trigger.rawValue: $0] } ?? [:])
+        registry.table = HotkeyPlan.table(features: [.switcher]) { _ in nil }
         result.hotkeyRegistered = registry.failures.isEmpty
         guard result.hotkeyRegistered else { return fail(&result, "macOS refused the hotkey: \(registry.failures)") }
         SystemCommandTab.take()

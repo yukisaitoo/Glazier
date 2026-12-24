@@ -27,8 +27,11 @@ final class ProbeRun {
     private(set) var ownerIsBack = false
     private let began = Date()
     private let before = DesktopSnapshotProbe.snapshot()
-    private var gaveUp = false
+    /// Why nobody's absence was waited out.
+    private var gaveUp: String?
     private var fixture: pid_t?
+    /// Whether the window goes with the end of this probe. A script that shows it for longer ends its fixture itself.
+    private var endsFixture = false
     private var windowShown: TimeInterval?
     private var windowGone: TimeInterval?
 
@@ -38,7 +41,7 @@ final class ProbeRun {
         CGEventType(rawValue: ~0).map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) } ?? 0
     }
 
-    /// Waits until nobody is using the Mac. False when somebody was for `AwayPolicy.longestWait`.
+    /// Waits until a window may be shown. False when none could be for `AwayPolicy.longestWait`.
     func waitUntilAway() async -> Bool {
         let start = Self.now
         while true {
@@ -48,7 +51,7 @@ final class ProbeRun {
             switch AwayPolicy.verdict(facts) {
             case .show: return true
             case .giveUp:
-                gaveUp = true
+                gaveUp = facts.obstacle
                 return false
             case .wait: try? await Task.sleep(for: .seconds(1))
             }
@@ -58,7 +61,7 @@ final class ProbeRun {
     /// The probe's window is on screen from now on. `fixture` is the process that shows it, if it is not this one. With
     /// `untilOwnerIsBack` the window goes at the first input.
     func windowIsUp(of fixture: pid_t? = nil, untilOwnerIsBack: Bool) {
-        (windowShown, self.fixture) = (Self.now, fixture)
+        (windowShown, self.fixture, endsFixture) = (Self.now, fixture, untilOwnerIsBack)
         guard untilOwnerIsBack else { return }
         Task {
             while windowGone == nil {
@@ -82,7 +85,7 @@ final class ProbeRun {
     func takeWindowAway() {
         guard windowShown != nil, windowGone == nil else { return }
         windowGone = Self.now
-        fixture.map { _ = kill($0, SIGTERM) }
+        if endsFixture { fixture.map { _ = kill($0, SIGTERM) } }
         NSApp.windows.forEach { $0.orderOut(nil) }
     }
 
@@ -92,8 +95,8 @@ final class ProbeRun {
             commit: Bundle.main.infoDictionary?["GitCommitHash"] as? String ?? "not bundled",
             macOS: ProcessInfo.processInfo.operatingSystemVersionString, date: began, arguments: Array(CommandLine.arguments.dropFirst()),
             seconds: Date().timeIntervalSince(began), windowSeconds: windowShown.map { (windowGone ?? Self.now) - $0 },
-            inconclusive: gaveUp ? "the Mac was in use for ten minutes, so nothing was shown"
-                : ownerIsBack ? "somebody used the Mac while the window was up" : nil,
+            inconclusive: gaveUp.map { "gave up after ten minutes and showed nothing: \($0)" }
+                ?? (ownerIsBack ? "somebody used the Mac while the window was up" : nil),
             changedOnTheDesktop: DesktopSnapshotProbe.snapshot().differences(from: before, ignoringProcesses: ownProcesses))
     }
 

@@ -10,7 +10,7 @@
 # First half, the mode where the panel stays open:
 #   1. hold Command, press Tab three times, let go of Command: the panel stays
 #   2. move with the arrow keys and Tab, then press Return: the selected window comes forward
-#   3. Command Tab again, then Escape: the panel goes and nothing else changes
+#   3. Command Tab again, then Escape: the panel goes and nothing else changes. The same with Command Shift Tab
 # Second half, after the double beep, the mode where letting go picks:
 #   4. hold Command, press Tab twice, let go of Command: the selected window comes forward
 #   5. hold Command, press Tab, press Escape with Command still down: the panel should go without picking

@@ -79,6 +79,8 @@ enum SnapProbe {
         // The first inventory is over before the window comes up, so that the window is not up for it and the log around
         // each step holds what the step caused and not the start-up.
         await DesktopModelProbe.settle()
+        // Somebody may have come back during those seconds.
+        if untilOwnerIsBack, !(await ProbeRun.current.waitUntilAway()) { return result }
         ProbeRun.current.showFixture(pid, untilOwnerIsBack: untilOwnerIsBack)
         guard let waited = await waitUntilTracked(windowID), let before = Desktop.window(windowID)?.frame,
             let display = Desktop.displays.first(where: { $0.frame.intersects(before) })

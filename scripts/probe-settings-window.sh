@@ -12,6 +12,5 @@ build_test_copy
 new_result settings-window
 run_probe settings-window --when-away --page "${1:-general}"
 show_result
-[[ -f "$OUT.png" ]] || { echo "Nothing was captured: see the result." >&2; exit 1; }
-echo "Capture: $OUT.png"
+show_capture
 echo "Layers: $OUT.png.layers.txt"

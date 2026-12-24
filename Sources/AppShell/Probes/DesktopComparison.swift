@@ -18,6 +18,8 @@ struct DesktopComparison: Encodable, Equatable {
         let alpha: Double
         let isOnScreen: Bool
         let isOfRegularApp: Bool
+        /// The window it is attached to, as a sheet is to its window. 0 for none.
+        var parentID: CGWindowID = 0
     }
 
     let untracked: [CGWindowID]
@@ -29,7 +31,7 @@ struct DesktopComparison: Encodable, Equatable {
     init(model: [DesktopWindow], system: [SystemWindow], modelSpaces: DesktopSpaces, systemSpaces: DesktopSpaces, ownProcess: pid_t) {
         let tracked = Dictionary(model.map { ($0.id, $0) }) { first, _ in first }
         let listed = Dictionary(system.map { ($0.id, $0) }) { first, _ in first }
-        untracked = system.filter { Self.isOrdinary($0, ownProcess) && tracked[$0.id] == nil }.map(\.id).sorted()
+        untracked = system.filter { Self.isOrdinary($0, among: model, ownProcess) && tracked[$0.id] == nil }.map(\.id).sorted()
         gone = model.filter { listed[$0.id] == nil }.map(\.id).sorted()
         misplaced = model.filter { window in
             guard let theirs = listed[window.id], theirs.isOnScreen, let ours = window.frame else { return false }
@@ -39,9 +41,22 @@ struct DesktopComparison: Encodable, Equatable {
         passed = untracked.isEmpty && gone.isEmpty && misplaced.isEmpty && spacesAgree
     }
 
-    /// A window a person would call a window: at the ordinary level, visible, of an app with a Dock icon.
-    static func isOrdinary(_ window: SystemWindow, _ ownProcess: pid_t) -> Bool {
+    /// A window a person would call a window: at the ordinary level, visible, of an app with a Dock icon, and no part of
+    /// another window. `model` are the tracked windows.
+    static func isOrdinary(_ window: SystemWindow, among model: [DesktopWindow], _ ownProcess: pid_t) -> Bool {
         window.layer == 0 && window.isOnScreen && window.alpha > 0 && window.isOfRegularApp && window.processID != ownProcess
+            && window.parentID == 0 && !isFullScreenToolbar(window, among: model)
+    }
+
+    /// AppKit gives a full-screen window's toolbar a window of its own, a strip across the full width at the top. The
+    /// tracking tells it by the same shape: `WindowAdmissionResolver.fullscreenChromeOwner`.
+    private static func isFullScreenToolbar(_ strip: SystemWindow, among model: [DesktopWindow]) -> Bool {
+        model.contains { window in
+            guard window.isFullscreen, window.processID == strip.processID, let frame = window.frame, frame != strip.frame
+            else { return false }
+            return frame.intersects(strip.frame) && frame.minX == strip.frame.minX && frame.width == strip.frame.width
+                && strip.frame.minY < frame.minY + strip.frame.height
+        }
     }
 
     private static func isWithinAPoint(_ one: CGRect, _ other: CGRect) -> Bool {

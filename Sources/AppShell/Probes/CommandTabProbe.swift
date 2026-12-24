@@ -39,6 +39,7 @@ enum CommandTabProbe {
             }
             SystemCommandTab.take()
             result.isOnAfterTaking = SystemCommandTab.isOn
+            if SystemCommandTab.isOn { result.error = "macOS still answers Command Tab: nothing was taken" }
             write(result)
             // "take-quit" returns, and the probe runner then quits the app the ordinary way.
             if step == "take-wait" { try? await Task.sleep(for: .seconds(20)) }

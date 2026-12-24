@@ -17,6 +17,5 @@ new_result settings-focus
 DIR="${OUT%.json}.pictures"
 mkdir "$DIR"
 echo "Building is done. The settings window opens now. Watching starts at the beep, for ${1:-20} seconds."
-# Not `run_probe`: that starts the app in the background, and this probe is about the window in front.
-open -n -W "$APP" --args --probe settings-focus --seconds "${1:-20}" --dir "$DIR" --out "$OUT"
+run_probe_in_front settings-focus --seconds "${1:-20}" --dir "$DIR"
 show_result

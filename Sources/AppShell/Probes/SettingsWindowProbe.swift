@@ -60,7 +60,9 @@ enum SettingsWindowProbe {
         PreviewState().show(in: window.model)
         let number = window.showAtBack()
         ProbeRun.current.windowIsUp(untilOwnerIsBack: untilOwnerIsBack)
+        var captured: [SettingsPage] = []
         for page in SettingsPage.allCases where !ProbeRun.current.ownerIsBack {
+            let errorsBefore = result.errors.count
             window.model.page = page
             // Right after a page change, a capture shows the row chosen before still in bold. A change of appearance
             // makes the whole window draw again, so the page starts in the appearance that is not captured first.
@@ -77,8 +79,9 @@ enum SettingsWindowProbe {
                     result.errors.append("\(page.rawValue) \(suffix): \(error)")
                 }
             }
+            if result.errors.count == errorsBefore { captured.append(page) }
         }
-        let list = SettingsPage.allCases.map { "window-\($0.rawValue)\t\($0.title)\n" }.joined()
+        let list = captured.map { "window-\($0.rawValue)\t\($0.title)\n" }.joined()
         do { try list.write(to: folder.appendingPathComponent("windows.tsv"), atomically: true, encoding: .utf8) } catch {
             result.errors.append("\(error)")
         }

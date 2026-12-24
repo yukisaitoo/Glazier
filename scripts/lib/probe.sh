@@ -3,10 +3,14 @@
 
 APP="build/test/Glazier.app"
 
-# Builds the test copy unless it is newer than everything it is made from.
+# Builds the test copy unless it is newer than everything it is made from and names the commit and state of now.
 build_test_copy() {
-  if [[ -d "$APP" ]] && [[ -z "$(find Sources Resources Package.swift scripts/build.sh -newer "$APP/Contents/Info.plist" -print -quit)" ]]; then
-    return
+  local built commit
+  if [[ -f "$APP.built" ]] && [[ -z "$(find Sources Resources Package.swift scripts/build.sh -newer "$APP.built" -print -quit)" ]]; then
+    built="$(plutil -extract GitCommitHash raw -o - "$APP/Contents/Info.plist" 2>/dev/null || true)"
+    # The same command as in build.sh.
+    commit="$(git describe --always --dirty --exclude '*' 2>/dev/null || echo unknown)"
+    if [[ "$built" == "$commit" ]]; then return; fi
   fi
   scripts/build.sh --test >/dev/null
 }
@@ -18,14 +22,22 @@ new_result() {
   mkdir -p "$dir"
   while read -r stamp; do
     rm -rf "${dir:?}/$stamp".*
-  done < <(find "$dir" -name '*.json' -maxdepth 1 -exec basename {} .json \; | sort -r | tail -n +10)
+  done < <(find "$dir" -mindepth 1 -maxdepth 1 -exec basename {} \; | cut -d. -f1 | sort -ru | tail -n +10)
   OUT="$dir/$(date +%Y%m%d-%H%M%S).json"
 }
 
 # run_probe <name> [arguments...]: runs it in the background, waits for it to end, and checks that it wrote OUT.
+run_probe() { start_probe background "$@"; }
+
+# run_probe_in_front <name> [arguments...]: the same for a probe about the window in front.
+run_probe_in_front() { start_probe front "$@"; }
+
 # An app started through `open` has no terminal, so what it says of a bad argument goes to a file.
-run_probe() {
-  open -n -g -W --stderr "$OUT.stderr" "$APP" --args --probe "$@" --out "$OUT"
+start_probe() {
+  local flags=(-n -W --stderr "$OUT.stderr")
+  [[ "$1" == front ]] || flags+=(-g)
+  shift
+  open "${flags[@]}" "$APP" --args --probe "$@" --out "$OUT"
   if [[ ! -s "$OUT" ]]; then
     cat "$OUT.stderr" >&2
     echo "The probe wrote no result." >&2
@@ -38,6 +50,15 @@ show_result() {
   cat "$OUT"
   echo
   echo "Result: ${OUT#"$PWD/"}"
+}
+
+# show_capture: says where the picture is, and fails when there is none.
+show_capture() {
+  if [[ ! -f "$OUT.png" ]]; then
+    echo "Nothing was captured: see the result." >&2
+    exit 1
+  fi
+  echo "Capture: $OUT.png"
 }
 
 # start_fixture [arguments...]: starts the fixture with its window off screen until a probe asks for it, and sets

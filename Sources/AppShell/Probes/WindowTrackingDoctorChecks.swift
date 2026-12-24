@@ -17,7 +17,7 @@ enum WindowTrackingDoctorChecks {
         let windows = ordinaryWindowsOnScreen()
         return [
             Check(name: "window tracking calls exist", passed: true, detail: "all 23"),
-            windowQuery(connection, windows), currentSpaceOfTheMainDisplay(connection), windowsOfTheActiveSpace(connection, windows),
+            windowQuery(connection, windows), currentSpaceOfTheMainDisplay(connection), windowsOfTheCurrentSpaces(connection, windows),
             windowProperty(connection, windows), processSerialNumber(), windowOfAnAccessibilityElement(windows)
         ]
     }
@@ -61,21 +61,24 @@ enum WindowTrackingDoctorChecks {
             let uuid = CGDisplayCreateUUIDFromDisplayID(number).map({ CFUUIDCreateString(nil, $0.takeRetainedValue()) }) ?? nil
         else { return Check(name: name, passed: false, detail: "no main screen") }
         let displays = CGSCopyManagedDisplaySpaces(connection) as? [[String: Any]] ?? []
-        let listed = displays.first { $0["Display Identifier"] as? String == uuid as String }
-        let expected = (listed?["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? UInt64
+        // "Main" is the one entry for all displays while "Displays have separate Spaces" is off.
+        let listed = displays.first { [uuid as String, "Main"].contains($0["Display Identifier"] as? String) }
+        let expected = (listed?["Current Space"] as? [String: Any])?["id64"] as? UInt64
         let answered = CGSManagedDisplayGetCurrentSpace(connection, uuid)
         let detail = "\(answered), the list says \(expected.map(String.init) ?? "nothing")"
         return Check(name: name, passed: expected == answered, detail: detail)
     }
 
-    private static func windowsOfTheActiveSpace(_ connection: CGSConnectionID, _ listed: [ListedWindow]) -> Check {
+    /// The Space each display is showing: the public list has the windows of all displays.
+    private static func windowsOfTheCurrentSpaces(_ connection: CGSConnectionID, _ listed: [ListedWindow]) -> Check {
         var mustHave: UInt64 = 0, mustNotHave: UInt64 = 0
-        let spaces = [CGSGetActiveSpace(connection)] as CFArray
+        let displays = CGSCopyManagedDisplaySpaces(connection) as? [[String: Any]] ?? []
+        let spaces = displays.compactMap { ($0["Current Space"] as? [String: Any])?["id64"] as? UInt64 } as CFArray
         let options = UInt32(kCGSCopyWindowsScreenSaverLevel)
         let numbers = CGSCopyWindowsWithOptionsAndTags(connection, 0, spaces, options, &mustHave, &mustNotHave) as? [CGWindowID] ?? []
         let missing = listed.map(\.number).filter { !numbers.contains($0) }
         let detail = "\(numbers.count) windows" + (missing.isEmpty ? "" : ", without the on-screen windows \(missing)")
-        let name = "windows of the active space include those on screen"
+        let name = "windows of the current spaces include those on screen"
         return Check(name: name, passed: !numbers.isEmpty && missing.isEmpty, detail: detail)
     }
 
@@ -99,7 +102,8 @@ enum WindowTrackingDoctorChecks {
     }
 
     /// Reads the window list of the app that owns the frontmost ordinary window, through Accessibility, and asks
-    /// for the window number behind each element. Waits on that app for at most a second.
+    /// for the window number behind each element, which must be that of a window of the app. An app can have a surface
+    /// that Accessibility leaves out, such as a full-screen window's toolbar. Waits on that app for at most a second.
     private static func windowOfAnAccessibilityElement(_ listed: [ListedWindow]) -> Check {
         let name = "window number of an accessibility element"
         guard let front = listed.first else { return Check(name: name, .inconclusive, detail: "no window on screen") }
@@ -110,13 +114,19 @@ enum WindowTrackingDoctorChecks {
         guard status == .success, let elements = value as? [AXUIElement] else {
             return Check(name: name, passed: false, detail: "could not read the windows of process \(front.pid): \(status.rawValue)")
         }
+        guard !elements.isEmpty else {
+            return Check(name: name, .inconclusive, detail: "process \(front.pid) lists no window")
+        }
         let numbers = elements.map { element in
             var number = CGWindowID(0)
             return _AXUIElementGetWindow(element, &number) == .success ? number : 0
         }
-        let ofThatApp = Set(listed.filter { $0.pid == front.pid }.map(\.number))
-        let detail = "\(numbers) for process \(front.pid), whose on-screen windows are \(ofThatApp.sorted())"
-        return Check(name: name, passed: ofThatApp.isSubset(of: numbers), detail: detail)
+        let all = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+        let ofThatApp = Set(all.filter { $0[kCGWindowOwnerPID as String] as? pid_t == front.pid }
+            .compactMap { $0[kCGWindowNumber as String] as? CGWindowID })
+        let onScreen = listed.filter { $0.pid == front.pid }.map(\.number).sorted()
+        let detail = "\(numbers) for process \(front.pid), whose on-screen windows are \(onScreen)"
+        return Check(name: name, passed: !ofThatApp.isDisjoint(with: numbers), detail: detail)
     }
 }
 #endif
