@@ -264,25 +264,19 @@ enum WindowEventReducer {
                     effects.append(.refreshUi(wids: [], onlyWhileSwitcherOpen: true))
                     effects.append(.deferCaptureUntilRestoreEnds(wid: wid))
                 }
-                // **An 815 is not a raise the user made.** It is emitted for every window of a Space being
-                // re-shown, for every window of an app being activated, and for a genuine Cmd+` alike, and
-                // measurement found no way to tell them apart from the event: on an in-app raise the app
-                // posts `AXFocusedWindowChanged` FIRST and the 815 arrives 0.5-4ms later, so the answer was
-                // always going to come from the app. What is left here is the un-minimize bookkeeping above,
-                // which is about window STATE rather than about the user's attention.
+                // **An 815 is not a raise the user made.** It is emitted for every window of a Space being re-shown,
+                // for every window of an app being activated, and for a genuine Cmd+` alike, and nothing in the event
+                // tells them apart. What is left here is the un-minimize bookkeeping above, which is about window
+                // STATE.
             }
             return effects
         }
         guard !inSpaceTransition else { return [] }
-        // A re-show of a window we do not track YET: the one 815 that can move the order, as a discovery-gap
-        // repair (docs/window-tracking/focus.md). An app that hides its window instead of
-        // closing it (WeChat to the tray) has that window removed from the model, keeps the CGWindow, and on
-        // reopen the OS re-shows the SAME wid: no create event, no 808, just this order-in. Discovery then
-        // takes ~80ms, and if the user alt-tabs inside that gap the window lands at the very BACK of the
-        // MRU, behind even the windowless placeholders (Weixin on the last tile). Remember the signal
-        // with the time it happened so discovery can place it where it belongs. The frontmost pid is carried
-        // along because an untracked wid has no pid: we keep whoever was frontmost at this instant and let
-        // discovery confirm the window is that app's.
+        // A re-show of a window we do not track YET: the one 815 that can move the order. WeChat puts its window away
+        // instead of closing it, and on reopen the OS re-shows the SAME wid with no create event and no 808. Remember
+        // the signal with the time it happened, so discovery (~80ms later) can place it where it belongs. The
+        // frontmost pid is carried along because an untracked wid has no pid: discovery confirms the window is that
+        // app's. See docs/window-tracking/focus.md "Only two things may move a window to the front of the order".
         if orderedIn, state.carried.pendingFocusPromotion[wid] == nil, let frontmostPid = state.frontmostPid {
             state.carried.pendingFocusPromotion[wid] = .circumstantial(at: now, frontmostPid: frontmostPid)
         }
@@ -325,13 +319,9 @@ enum WindowEventReducer {
                 .readTitleAndTabs(wid: wid, readTabs: false)]
     }
 
-    /// **An 808 is not attention.** Measured across twelve scenarios: the WindowServer never names a window
-    /// accessibility had not already named, it always names it later, and on an activation it fires once per
-    /// on-Space window, which is a set rather than an answer. The order comes from the app itself, through
-    /// `AttentionDriver`.
-    ///
-    /// It stays as evidence that a window EXISTS, which is the one thing it is authoritative about: an 808
-    /// for a wid we do not track yet discovers just that window, rather than a whole inventory.
+    /// **An 808 is not attention** (docs/window-tracking/focus.md "Only two things may move a window to the front of
+    /// the order"). It stays as evidence that a window EXISTS: an 808 for a wid we do not track yet discovers just
+    /// that window, rather than a whole inventory.
     private static func windowFocused(_ state: inout TrackedWindowState, wid: CGWindowID) -> [ReducerEffect] {
         guard state.window(wid) != nil else { return [.discoverWindow(wid: wid)] }
         state.carried.recentlyCreated.remove(wid)
@@ -367,11 +357,9 @@ enum WindowEventReducer {
         }
     }
 
-    /// Closing or minimizing the window that holds MRU slot 0 hands the front to whoever held slot 1, which can
-    /// belong to a DIFFERENT app than the one still frontmost. macOS never moves focus across apps because a
-    /// window closed, so re-front the frontmost app's own next window instead. No later event is sure to correct
-    /// it: re-focusing the already-focused window of the frontmost app emits nothing
-    /// (docs/window-tracking/focus.md "When the first window goes").
+    /// Closing or minimizing the window that holds MRU slot 0 hands the front to whoever held slot 1, which can belong
+    /// to a DIFFERENT app than the one still frontmost. Re-front the frontmost app's own next window instead; no later
+    /// event is sure to correct it. See docs/window-tracking/focus.md "When the first window goes".
     private static func refrontAfterFocusedWindowBecomesUnavailable(_ state: inout TrackedWindowState,
                                                                     wid: CGWindowID) -> [ReducerEffect] {
         guard let window = state.window(wid), window.lastFocusOrder == 0,
@@ -470,28 +458,22 @@ enum WindowEventReducer {
         return abs(ts.width - hs.width) < 1 && abs(tp.x - hp.x) < 1 && abs(tp.y - hp.y) < 1
     }
 
-    /// **The one place the window order is written.** The pair every focus-bump site fires (focusedWindow +
-    /// shortcut re-check — one effect), then the MRU promotion, a repaint, and a capture of at most two
-    /// windows. `at` is the time the OS brought the window forward: the input's own `now` wherever the input
-    /// carries one, and `state.now` (the time of the input being reduced) for the branches that move the MRU
-    /// without an event of their own.
+    /// **The one place the window order is written.** The pair every focus-bump site fires (focusedWindow + shortcut
+    /// re-check, one effect), then the MRU promotion, a repaint, and a capture of at most two windows. `at` is the
+    /// time the OS brought the window forward: the input's own `now` wherever the input carries one, and `state.now`
+    /// for the branches that move the MRU without an event of their own.
     ///
     /// The captures run with the switcher closed too:
     /// - `wid`, because a tab can only be captured while it is the active one (docs/window-tracking/captures.md), and
     ///   it must have a thumbnail by the time a new tab takes its place and its tile is held visible;
-    /// - the window that held the front, when this call moved it: the next summon waits for fresh pictures only
-    ///   for a while (docs/window-tracking/captures.md "Opening the switcher"), and without a capture now this
-    ///   window's tile could open on pixels from before the user worked in it.
-    /// Every other window whose rank moved kept its pixels, and a new rank changes no picture, so they are not
-    /// captured: a new window starts at the back, and promoting it moves the rank of every window there is (the
-    /// cost of a capture: `widsOnVisibleSpaces`).
+    /// - the window that held the front, when this call moved it: the next summon waits for fresh pictures only for a
+    ///   while, and without a capture now this window's tile could open on pixels from before the user worked in it.
     ///
-    /// `source` says what entitles this call to write, and only two things do: an attention decision, which
-    /// is the model saying the user is now looking at this window, and a structural repair, which is not a
-    /// claim about the user at all (the front window closed, or a tab group changed which member it draws).
-    /// A raw physical event cannot use this as an attention claim. Physical evidence reaches it only through
-    /// a narrowly-named structural repair, where the model is preserving a replacement/representative rather
-    /// than asserting that an 808, order-in, or activation raise revealed key focus.
+    /// Every other window whose rank moved kept its pixels, so they are not captured: promoting a new window moves the
+    /// rank of every window there is.
+    ///
+    /// `source` says what entitles this call to write: an attention decision, or a structural repair, which is not a
+    /// claim about the user at all. A raw physical event is neither.
     private static func applyFocusAndBump(_ state: inout TrackedWindowState, wid: CGWindowID,
                                           at: TimeInterval?,
                                           _ source: AttentionWriteSource) -> [ReducerEffect] {
@@ -921,11 +903,9 @@ enum WindowEventReducer {
         state.windows.filter { $0.spaceIds.contains { state.visibleSpaces.contains($0) } }.compactMap { $0.wid }
     }
 
-    /// An app became frontmost (NSWorkspace — no WS equivalent). It names an app and nothing else: the 808s
-    /// macOS emits alongside it fire once per on-Space window, which is a set rather than an answer, so which
-    /// window the user landed on can only come from the app. `AttentionModel` reuses that app's last answer,
-    /// or requests one bounded `kAXFocusedWindow` read when it has no answer yet — unless an answer is
-    /// already on its way because Glazier asked this app for the switch, and then it waits for that one.
+    /// An app became frontmost (NSWorkspace, no WS equivalent). It names an app and nothing else, so which window the
+    /// user landed on can only come from the app: `AttentionModel` reuses its last answer, asks once when it has none,
+    /// or waits when an answer is already on its way.
     private static func appActivated(_ state: inout TrackedWindowState, pid: pid_t, now: TimeInterval) -> [ReducerEffect] {
         state.frontmostPid = pid
         guard let changed = state.noteWindowlessFocus(pid, at: now) else { return [] }

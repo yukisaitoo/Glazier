@@ -88,7 +88,7 @@ When a click activates a window, AppKit posts an event of type 13 that carries t
 - **It covers one case: a click on a window of another app, subtype 9.** For a click inside the app in front and for Command ` there is none, in two apps, with every filter off. 22 and 23 mean that a window gives focus up. They come in pairs, and one was seen naming the window that had just got it, so they say nothing about who has focus.
 - **Only a tap at `kCGAnnotatedSessionEventTap` sees it.** A tap at `kCGSessionEventTap` sees no event addressed to another process. `CGEventTapCreateForPid` does, with one tap per app.
 - **It is a prediction.** Nothing confirms it. A hung app never takes the focus the click announced. The window server has raised its window all the same.
-- **A hung app delays it only while a focus request to that app is open.** Then every source is late: this event, 808, `NSWorkspace` and Accessibility all come when the app recovers, within 14 ms. Otherwise a hung app delays only Accessibility. So this event is never early while another source is stuck, and no rule may count on that.
+- **A hung app delays it only while a focus request to that app is open.** Then every source is late: this event, 808, `NSWorkspace` and Accessibility all come when the app recovers, within 14 ms. Otherwise a hung app delays only Accessibility: this event came within 1 to 25 ms and the window server's within 30 to 41. So this event is never early while another source is stuck, and no rule may count on that.
 
 - **Checked:** AltTab, macOS 26.6, all twelve ways of moving focus, eight trials with a hung app, and five minutes of ordinary use (17 events: 2 of subtype 9, 7 of 22, 8 of 23).
 - **Used by:** `WindowAttentionEvents`.

@@ -1,19 +1,16 @@
 import Foundation
 
-/// **Attention is two facts, not one, and they come from different places.**
-///
-/// Which app has attention comes from `NSWorkspace` and from the click's pid. Which window inside that app
-/// normally comes from that app, over Accessibility. Modelled separately, a late answer from app X is only a
-/// fact about X; it cannot compete with whichever process is now in front.
+/// **Attention is two facts, not one, and they come from different places.** Which app has it comes from `NSWorkspace`
+/// and from the click's pid. Which window inside that app comes from that app, over Accessibility. A late answer from
+/// app X is only a fact about X. Why, with the measurements: docs/window-tracking/focus.md "Attention is two facts".
 ///
 ///     frontProcess                <- NSWorkspace, and the click's pid
 ///     focusedWindow[process]      <- that app's own answer, the click's wid, one bounded read
 ///     the visible front           == focusedWindow[frontProcess]
 ///
-/// Accessibility is the primary source and 808/815 are not attention inputs; the measurements behind both are
-/// in docs/window-tracking/focus.md. Physical lifecycle may invalidate a cached wid, but it can never name attention.
-///
-/// `AttentionDriver` feeds it, and its `.front` decisions are the only attention-driven writes to the order.
+/// 808 and 815 are not attention inputs. Physical lifecycle may invalidate a cached wid, but it can never name
+/// attention. `AttentionDriver` feeds the model, and its `.front` decisions are the only attention-driven writes to
+/// the order.
 enum AttentionModel {
     static func reduce(_ state: inout AttentionModelState,
                        _ input: AttentionModelInput) -> AttentionModelDecision {
@@ -37,12 +34,12 @@ enum AttentionModel {
             let before = state.visibleFront
             state.frontProcess = process
             state.awaitingAnswer.remove(process)
-            // One bounded read, one trigger (docs/window-tracking/focus.md).
+            // One bounded read, one trigger.
             guard let fact = state.focusedWindow[process] else { return .readFocusedWindow(process) }
             guard fact.target != before else { return .none }
             return .front(fact.target)
         case let .frontProcessChangedAwaitingAnswer(process):
-            // An answer already on its way beats the one already here (docs/window-tracking/focus.md).
+            // An answer already on its way beats the one already here.
             guard isLive(state, process) else { return .ignored(.staleGeneration) }
             state.frontProcess = process
             state.awaitingAnswer.insert(process)
@@ -51,7 +48,7 @@ enum AttentionModel {
             guard isLive(state, observed.process) else { return .ignored(.staleGeneration) }
             guard let target = eligible(observed, representative) else { return .ignored(.ineligible) }
             let process = target.process
-            // Per-process monotonicity, and nothing else is compared (docs/window-tracking/focus.md).
+            // Per-process monotonicity, and nothing else is compared.
             if let existing = state.focusedWindow[process], sequence < existing.sequence {
                 return .ignored(.staleSequence)
             }
@@ -63,7 +60,7 @@ enum AttentionModel {
             state.focusedWindow[process] = FocusedWindowFact(observed: observed, target: target,
                 sequence: sequence)
             if namer.carriesTheFrontProcess { state.frontProcess = process }
-            // Every namer writes a fact, never a command (docs/window-tracking/focus.md).
+            // Every namer writes a fact, never a command.
             guard state.frontProcess == process, owesFront || !repeats(before, observed, target) else {
                 return .recorded(target)
             }

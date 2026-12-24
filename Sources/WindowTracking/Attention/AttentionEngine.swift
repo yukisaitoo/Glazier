@@ -1,23 +1,16 @@
 import Cocoa
 
-/// **The live shell around `AttentionModel`: the one place the running app decides which window the user is
-/// looking at.** Main-thread only, like the model it feeds.
+/// **The live shell around `AttentionModel`: the one place the running app decides which window the user is looking
+/// at.** Main-thread only, like the model it feeds. See docs/window-tracking/focus.md "The way of a decision".
 ///
-/// Three channels carry attention evidence (inputs that can put a window in front), and they are the only three:
-/// - **the reducer's input stream** (`dispatched`), for an app activation and the `kAXFocusedWindow` reads
-///   (the per-app seed, the bounded read on activation, and the read after Glazier's own switch);
+/// Three channels carry evidence that can put a window in front, and they are the only three:
+/// - **the reducer's input stream** (`dispatched`), for an app activation and the `kAXFocusedWindow` reads (the
+///   per-app seed, the bounded read on activation, and the read after Glazier's own switch);
 /// - **the app's own accessibility observer** (`axSemanticFocus`), settled per process;
 /// - **the click channel** (`directedAttention`), the type-13 tap in `WindowAttentionEvents`.
 ///
-/// The reducer's input stream also carries window destroy and confirmed-dead invalidations, and
-/// `processStarted`/`processExited` change which facts stay alive; none of these fronts a window.
-///
-/// A decision that arrives outside the reducer's input stream is committed back into the model here, as
-/// `.attentionCommitted`. This owns real-window attention; windowless entries follow confirmed process
-/// activations in `WindowEventReducer`. See docs/window-tracking/focus.md.
-///
-/// Deciding is `AttentionModel`'s, translating is `AttentionDriver`'s; what lives here is the impure part:
-/// which process generation a pid currently has, the settle timer, and the commit.
+/// Deciding is `AttentionModel`'s, translating is `AttentionDriver`'s; what lives here is the impure part: which
+/// process generation a pid currently has, the settle timer, and the commit (`.attentionCommitted`).
 class AttentionEngine {
     private static var driver = AttentionDriver()
     private static var generations = [pid_t: UInt64]()

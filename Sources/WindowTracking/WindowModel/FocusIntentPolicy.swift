@@ -36,20 +36,14 @@ struct FocusOutcomePolicy {
     }
 }
 
-/// **Which of several in-flight focus operations may still touch the screen.**
+/// **Which of several in-flight focus operations may still touch the screen.** `Window.focus()` puts the whole
+/// activate-key-raise sequence on a shared queue and returns without waiting, so two quick switches are two concurrent
+/// operations that finish in any order. Checking here before each step stops an older one; one that already moved the
+/// z-order owes a repair, which re-asserts the current intent. See docs/window-tracking/focus.md "Two switches at
+/// once".
 ///
-/// `Window.focus()` puts the whole activate-key-raise sequence on the shared 4-wide
-/// `accessibilityCommandsQueue` and returns without waiting, so two quick alt-tabs are two concurrent
-/// operations that start in order and finish in any order. Only `_SLPSSetFrontProcessWithOptions` sets the
-/// front process; `makeKeyWindow` and `kAXRaiseAction` only move the z-order. When the older operation's
-/// z-order call lands after the newer one's front-switch, the menu bar names the new app while the old app's
-/// window sits on top.
-///
-/// Checking here before each step stops an operation blocked in the 1s AX messaging timeout from spending its
-/// retry budget on a target the user has left. But a z-order call is a post to another process and
-/// cannot be recalled, so a bail alone still leaves the screen wrong for an operation that already acted —
-/// hence the repair, which re-asserts the current intent. This is that rule as a pure function; `FocusIntents`
-/// holds it behind a lock and `Window.focus()` does the actual calls.
+/// This is that rule as a pure function; `FocusIntents` holds it behind a lock and `Window.focus()` does the actual
+/// calls.
 struct FocusIntentPolicy {
     /// The process-wide AX messaging timeout (`AXUIElement.globalMessagingTimeoutInSeconds`), which is the
     /// longest a stale operation can plausibly have been blocked. Past it, the front the user is looking at is
@@ -65,11 +59,9 @@ struct FocusIntentPolicy {
 
     private var nextGeneration = UInt64(1)
     private(set) var current: Intent?
-    /// **The switch Glazier has asked for and not yet heard about.** Once an operation has run, it reads the
-    /// app's focused window back (`FocusedWindowReads.afterFocusing`); until that answer lands, what the app
-    /// would say about its focused window is about the window the user is LEAVING. Readers go through
-    /// `awaitedAnswer`, and none writes the order from the request either: attention refuses to reuse that
-    /// previous answer on the activation this focus provokes, and waits for the real one.
+    /// **The switch Glazier has asked for and not yet heard about.** Until the read after it answers
+    /// (`FocusedWindowReads.afterFocusing`), what the app would say about its focused window is about the window the
+    /// user is LEAVING. Readers go through `awaitedAnswer`, and none writes the order from the request either.
     private var awaited: Intent?
     /// When each live operation LAST moved the z-order — every such call reports, so the newest stamp is
     /// the one the one-repair rule compares against. Absent means the operation bailed before touching
@@ -105,14 +97,10 @@ struct FocusIntentPolicy {
         return awaited
     }
 
-    /// **Is the read after a switch too early to believe?** The focus calls return before the app has moved its
-    /// key window, so a read that lands first names the window being LEFT, and believing it walks that window
-    /// up the order the way the activation's cached answer would. Measured in a macOS 27 VM (2026-10-04): the
-    /// read 7ms after the switch named Finder's previous window, Finder's own answer naming the target was
-    /// committed 240ms later, and the stale window was left second in the order, above the one the user came
-    /// from.
-    /// An answer naming another window of the awaited app is asked again; one that still names it after
-    /// `earlyAnswerRereads` is the truth, a switch that did not take.
+    /// **Is the read after a switch too early to believe?** The focus calls return before the app has moved its key
+    /// window, so a read that lands first names the window being LEFT. An answer naming another window of the awaited
+    /// app is asked again; one that still names it after `earlyAnswerRereads` is the truth, a switch that did not
+    /// take. Measured: docs/window-tracking/focus.md "Hearing where the focus landed".
     func answeredTooEarly(pid: pid_t, wid: CGWindowID?, attempt: Int, now: TimeInterval) -> Bool {
         guard let wid, attempt < Self.earlyAnswerRereads, let awaited = awaitedAnswer(now: now) else { return false }
         return awaited.pid == pid && awaited.wid != wid
@@ -121,12 +109,10 @@ struct FocusIntentPolicy {
     static let earlyAnswerRereads = 3
     static let earlyAnswerRereadDelay: TimeInterval = 0.1
 
-    /// **An app too busy to answer has not answered.** The focused-window read's 250ms cap expiring is
-    /// `.appUnresponsive`. Read as "no window", the answer would be lost: attention is waiting on an
-    /// activation read, the activation a focus provoked has deferred to the read after that focus, and a busy
-    /// app that recovers posts no focus change. It propagates,
-    /// so `AxCallScheduler` asks again within its 60-second retry budget
-    /// (`testFocusedWindowReadPropagatesOnlyBusyErrors`). Any other failure is the app's answer: no window.
+    /// **An app too busy to answer has not answered.** The read's 250ms cap expiring is `.appUnresponsive`, and it
+    /// propagates, so `AxCallScheduler` asks again within its 60-second retry budget
+    /// (`testFocusedWindowReadPropagatesOnlyBusyErrors`). Read as "no window" the answer would be lost for good, since
+    /// a busy app that recovers posts no focus change. Any other failure is the app's answer: no window.
     static func focusedWindowAnswer<T>(_ read: () throws -> T?) throws -> T? {
         do { return try read() } catch AxError.appUnresponsive { throw AxError.appUnresponsive } catch { return nil }
     }

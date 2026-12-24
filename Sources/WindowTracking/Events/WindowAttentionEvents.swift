@@ -1,46 +1,19 @@
 import Cocoa
 
-/// **The one channel that names the window the user just clicked, before the app has reacted to anything.**
+/// **The one channel that names the window the user just clicked, before the app has reacted to anything**: a type-13
+/// `CGSEvent` that carries the target window id. What it covers and what was measured:
+/// docs/research/window-tracking-facts.md "A click on another app's window is announced before anyone reacts to it".
 ///
-/// When a click activates a window, AppKit posts a type-13 `CGSEvent` carrying the target window id. Measured
-/// on macOS 26.6: it arrives ~66ms after the click and **12ms before the WindowServer changes any key
-/// appearance** — earlier than anyone else in the system knows, and it works even when the clicked app is
-/// wedged and never takes key at all.
+/// **It covers exactly one scenario: the cross-app click, subtype 9.** Anything else that needs naming has to come
+/// from the app's own Accessibility answer.
 ///
-/// **It covers exactly one scenario: the cross-app click, subtype 9.** Driving all twelve focus scenarios
-/// with the mask removed entirely (no record-length gate, no subtype filter, every click hit-tested first)
-/// found no acquire subtype of any value for an in-app click or for Cmd+`, on two different apps — only the
-/// 22/23 resign pair afterwards. Five minutes of ordinary use produced 17 type-13 events: 2 x sub 9, 7 x sub
-/// 22, 8 x sub 23. Treat this channel as the click channel and nothing more; anything else that needs naming
-/// has to come from the app's own Accessibility answer.
+/// **Listen-only, and masked to type 13 alone.** It is not in the HID stream and it absorbs nothing, so it cannot gate
+/// or delay input. It reads three integer fields and forwards them; keyboard events carry `field 51 = 0` and were
+/// verified to expose no key content through this accessor.
 ///
-/// Three placements were compared with the same mask; only the annotated session tap sees events addressed to
-/// other processes:
-///
-/// | placement | sees another app's appearance events |
-/// |---|---|
-/// | `kCGSessionEventTap` | no |
-/// | `kCGAnnotatedSessionEventTap` | yes |
-/// | `CGEventTapCreateForPid` | yes, but one tap per app |
-///
-/// **Listen-only, and masked to type 13 alone.** It is not in the HID stream and it absorbs nothing, so it
-/// cannot gate or delay input. It reads three integer fields and forwards them;
-/// keyboard events carry `field 51 = 0` and were verified to expose no key content through this accessor.
-///
-/// **A stalled app delays this tap only when it is mid-activation.** Eight trials, one variable at a time:
-/// an app that simply wedges delays nothing but Accessibility — the tap lands in 1-25 ms
-/// and the WindowServer in 30-41 ms while AX waits out the whole stall. But an app that wedges while holding
-/// an outstanding key-window request defers **every** source together: tap, 808, NSWorkspace and AX all land
-/// at the unwedge, within ~14 ms of each other. `makeKeyWindow` with no raise behaves the same as
-/// `makeKeyAndOrderFront`, so it is the focus request and not the ordering. This is reassuring rather than
-/// alarming: there is no regime in which the tap goes quiet while another source stays fast, so no rule may
-/// be written on "the tap arrived first, therefore nothing else can be pending".
-///
-/// **This is a prediction, not a transcription.** The acquire side is the app's own private RPC and the
-/// WindowServer does not echo it, so nothing confirms the winner. A click on a hung app fires subtype 9 for a
-/// window that then never takes key — and stamping it anyway is the deliberate product decision: the
-/// WindowServer has already raised that window and made its process frontmost, which is what the user just
-/// asked for. Correction, when the app disagrees, is one transaction being corrected rather than two.
+/// **This is a prediction, not a transcription.** A click on a hung app names a window that then never takes key, and
+/// stamping it anyway is the deliberate product decision: the WindowServer has already raised that window and made its
+/// process frontmost, which is what the user just asked for.
 ///
 /// Results reach the model through `AttentionEngine.directedAttention`.
 class WindowAttentionEvents {

@@ -9,15 +9,13 @@ struct SemanticAttentionOffer: Equatable {
     let sequence: IngressSequence
 }
 
-/// **Drives `AttentionModel` from the reducer's input stream.** It holds the model's state and allocates
-/// arrival sequences; every decision itself belongs to the pure kernel.
+/// **Drives `AttentionModel` from the reducer's input stream.** It holds the model's state and allocates arrival
+/// sequences; every decision itself belongs to the pure kernel.
 ///
-/// Its real job is translation, and the translation IS the architecture. The reducer's vocabulary is shaped
-/// by where an event came from (the WindowServer, accessibility, `NSWorkspace`). The model's is shaped by
-/// what the evidence MEANS: a plain activation names an app and nothing else, an app's answer is a fact about
-/// that app rather than a bid for the global front, and the WindowServer's order and focus family maps to
-/// nothing at all. Physical lifecycle can erase a dead cached wid but cannot name attention, which is why the
-/// mapping below otherwise has a long list of cases that return an empty array.
+/// Its real job is translation: the reducer's inputs say where an event came from, the model's say what it MEANS. A
+/// plain activation names an app and nothing else, an app's answer is a fact about that app rather than a bid for the
+/// global front, and the WindowServer's order and focus family maps to nothing at all, which is why so many cases
+/// below return an empty array.
 struct AttentionDriver {
     /// Resolves the facts the model needs but a reducer input does not carry. Closures because the live
     /// answers come from `Applications`/`TabGroups`, and tests supply their own.

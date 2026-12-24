@@ -310,27 +310,24 @@ class Window {
         }
     }
 
-    /// Focusing another app's window reliably takes the steps below. The public APIs alone don't move key
-    /// focus across apps (macOS 14 downgraded NSRunningApplication.activate to an advisory "request").
-    ///   0. a minimized target is de-minimized first (an AX write).
-    ///   1. _SLPSSetFrontProcessWithOptions fronts the process + the target window (passing the wid raises
-    ///      only that window, not all the app's windows). For a cross-Space target it also makes macOS switch
-    ///      to a Space showing it. The global front clobbers the front process of other Spaces where the app
-    ///      has windows (they pop on Space entry); step 4 repairs the origin Space for a cross-Space
-    ///      focus.
-    ///   2. makeKeyWindow: make it key, via a synthetic mouse-down/up aimed just outside the window, so it
-    ///      becomes key without clicking its content (a top-left click would hit fullscreen UI).
-    ///   3. raiseWindow (kAXRaiseAction): raise it within the app's own window stack. If our cached element
-    ///      went stale (the app silently rebuilt the window's a11y node), this returns
-    ///      .invalidUIElement and no-ops, so re-resolve the live element by wid, retry, and heal the cache;
-    ///      _SLPS/makeKeyWindow above use the wid/psn directly so they're unaffected.
-    ///   4. cross-Space only: restore the origin Space's front process (snapshotted by the caller).
+    /// Focusing another app's window reliably takes the steps below. The public APIs alone don't move key focus across
+    /// apps (macOS 14 downgraded NSRunningApplication.activate to an advisory "request").
+    /// - 0: a minimized target is de-minimized first (an AX write).
+    /// - 1: _SLPSSetFrontProcessWithOptions fronts the process + the target window (passing the wid raises only that
+    ///   window, not all the app's windows). For a cross-Space target it also makes macOS switch to a Space showing
+    ///   it. The global front clobbers the front process of other Spaces where the app has windows (they pop on Space
+    ///   entry); step 4 repairs the origin Space.
+    /// - 2: makeKeyWindow makes it key, via a synthetic mouse-down/up aimed outside the window, so it becomes key
+    ///   without clicking its content.
+    /// - 3: raiseWindow (kAXRaiseAction) raises it within the app's own window stack. If our cached element went
+    ///   stale, this returns .invalidUIElement and no-ops, so re-resolve the live element by wid, retry, and heal the
+    ///   cache.
+    /// - 4: cross-Space only, restore the origin Space's front process (snapshotted by the caller).
     ///
-    /// This queue runs 4 operations at once, and steps 0 and 3 each block for up to the 1s AX messaging
-    /// timeout, so a second alt-tab starts a second operation while this one is still inside a step. Each step
-    /// is therefore skipped once a newer focus exists, and a superseded operation that already moved the
-    /// z-order re-asserts the newer intent on its way out — see docs/window-tracking/focus.md "Two switches at once".
-    /// The target is captured on main; AX work cannot read state that the main-thread reducer adopts.
+    /// This queue runs 4 operations at once, and steps 0 and 3 can each block for 1s, so each step is skipped once a
+    /// newer focus exists, and a superseded operation that already moved the z-order re-asserts the newer intent on
+    /// its way out: docs/window-tracking/focus.md "Two switches at once". The target is captured on main; AX work
+    /// cannot read state that the main-thread reducer adopts.
     private func applyFocus(_ target: FocusTarget, _ generation: FocusGeneration, _ originSpaceId: CGSSpaceID, _ originFrontPid: pid_t?, _ onFronted: @escaping () -> Void) {
         guard FocusIntents.shared.mayProceed(generation) else { return }
         if target.isMinimized, let element = target.element {
@@ -354,10 +351,9 @@ class Window {
         verifyNotCovered(target, generation)
     }
 
-    /// Steps 1 to 3 can all report success and still leave another app's window over the target, and nothing
-    /// moves it on its own (docs/window-tracking/focus.md "Checking that it worked"). So the on-screen order is read
-    /// once the switch has settled, and only the raise is repeated: step 1 has landed (the app is front), and
-    /// step 2's synthetic click must not be posted twice.
+    /// Steps 1 to 3 can all report success and still leave another app's window over the target. So the on-screen
+    /// order is read once the switch has settled, and only the raise is repeated: step 1 has landed, and step 2's
+    /// synthetic click must not be posted twice. See docs/window-tracking/focus.md "Checking that it worked".
     private func verifyNotCovered(_ target: FocusTarget, _ generation: FocusGeneration) {
         let deadline = ProcessInfo.processInfo.systemUptime + FocusIntentPolicy.repairHorizon
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
@@ -447,12 +443,9 @@ class Window {
         SLSSpaceSetFrontPSN(CGS_CONNECTION, originSpaceId, originPsn)
     }
 
-    /// A z-order call is a post to another process, so it can land after a newer focus already switched and
-    /// leave the menu bar naming the new app while the old window sits on top. Re-assert the newer intent.
-    /// The wid goes in so the policy can tell that apart from a stale operation aiming at the SAME window as
-    /// the newer one, whose late raise puts exactly the right window on top and owes nothing.
-    /// Steps 1 and 2 only: step 3 would need that window's AX element, and `Windows` is main-thread state,
-    /// while the wid and psn are enough to front it and make it key again.
+    /// A z-order call can land after a newer focus already switched. Re-assert the newer intent. The wid goes in so
+    /// the policy can tell a stale operation aiming at the SAME window, which owes nothing. Steps 1 and 2 only: step 3
+    /// would need that window's AX element, and `Windows` is main-thread state.
     private func repairIfSuperseded(_ generation: FocusGeneration, _ wid: CGWindowID) {
         guard let intent = FocusIntents.shared.finish(generation, wid: wid) else { return }
         var psn = ProcessSerialNumber()

@@ -101,16 +101,11 @@ enum ReducerInput: Equatable {
     /// Glazier has never seen focused.
     case zOrderRead(widsTopFirst: [CGWindowID])
 
-    /// **The attention reducer committed a real-window decision.** A click or Cmd+` naming its target, or an
-    /// app answering which of its windows it considers focused.
-    /// Glazier's own switch is not on that list: it moves the order when the OS reports it, like any other
-    /// switch.
-    /// Physical events reach the model through their own cases and change visibility, geometry, membership
-    /// and Space — never this.
-    /// `wid` is where attention lands — the tile the user ends up on. `observed` is the window the provider
-    /// actually named, which differs when that window is a background TAB: the driver maps a tab to the
-    /// tile that stands for it, and the fact that the app named a different member is precisely the tab
-    /// switch. Carrying both lets the representative move to the named tab before the order does.
+    /// **The attention model committed a real-window decision.** A click naming its target, or an app answering which
+    /// of its windows it considers focused. Glazier's own switch is not on that list, and physical events never are.
+    /// `wid` is where attention lands: the tile the user ends up on. `observed` is the window the provider actually
+    /// named, which differs when that window is a background TAB: that the app named a different member is precisely
+    /// the tab switch. Carrying both lets the representative move to the named tab before the order does.
     case attentionCommitted(wid: CGWindowID, observed: CGWindowID, at: TimeInterval)
 
     // timer checks firing
