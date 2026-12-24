@@ -74,7 +74,7 @@ The last one exists for Terminal, whose titles never match. **Then the count is 
 
 ### Newly created is not newly found
 
-When the user opens a tab, the old one may still be on its Space for a moment. The new tab may then take one window that is on screen: the one the handover names, or else the one focused last. One only, because a new tab replaces one tab, while the titles often outnumber the windows.
+When the user opens a tab, the old one may still be on its Space for a moment. The new tab may then take one window that is on screen, if it has the same frame and a title from the bar: the one the handover names, or else the one focused last. One only, because a new tab replaces one tab, while the titles often outnumber the windows.
 
 This holds only for windows the user has just made. At launch every window is newly found, and two real windows that share a tab title would swallow each other.
 
