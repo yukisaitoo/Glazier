@@ -18,6 +18,8 @@ final class AppWindowsPresenter {
     var onHide: () -> Void = {}
     /// Called when windows are about to be listed and captured for a panel that was not up.
     var onShow: () -> Void = {}
+    /// Called when an app's preview has been made visible, with how many pictures it did not wait for.
+    var onReveal: (_ missingPictures: Int) -> Void = { _ in }
 
     private let desktop: SwitcherDesktop
     private let view = AppWindowsView()
@@ -113,10 +115,14 @@ final class AppWindowsPresenter {
 
     /// What landed during the wait is taken up now, in the same frame as the panel shows it.
     private func reveal() {
+        let missing = wait.missingPictures
         wait.end()
-        guard !refresh().isEmpty, !isRevealed else { return }
-        isRevealed = true
-        panel.fadeIn()
+        guard !refresh().isEmpty else { return }
+        if !isRevealed {
+            isRevealed = true
+            panel.fadeIn()
+        }
+        onReveal(missing)
     }
 
     /// The app's windows, in the order the preview lists them.

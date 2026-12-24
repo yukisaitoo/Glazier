@@ -43,7 +43,9 @@ enum DesktopModelProbe {
         defer { Desktop.stopObserving(observation) }
         let started = Desktop.start()
         let taps = EventTapService()
-        let clickTap = taps.add(at: .cgAnnotatedSessionEventTap, events: Desktop.clickEvents, canSwallow: false) { _, event in
+        let clickTap = taps.add(
+            "window clicks", at: .cgAnnotatedSessionEventTap, events: Desktop.clickEvents, canSwallow: false
+        ) { _, event in
             Desktop.handleClickEvent(event)
             return event
         }

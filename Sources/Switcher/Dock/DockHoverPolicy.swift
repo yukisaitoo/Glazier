@@ -50,6 +50,8 @@ struct DockHoverPolicy {
         case cancelLeaveCheck
         case watchPointer
         case stopWatchingPointer
+        /// Nothing shows for this app, though the pointer rests on it: it has not left its icon since the last preview.
+        case keepAway(DockPreviewsPolicy.Hover)
     }
 
     /// Uptime of the latest hover the Dock told of, until its read comes back.
@@ -92,13 +94,14 @@ struct DockHoverPolicy {
         if number == hoverNumber { hoverStart = nil }
         guard let reading else { return [] }
         let hover = reading.preview.hover
+        let isOnIcon = DockPreviewsPolicy.isPointer(reading.pointer, onItem: hover.icon)
         let outcome = DockPreviewsPolicy.outcome(
-            hoveredPid: hover.pid, pointerOnItem: DockPreviewsPolicy.isPointer(reading.pointer, onItem: hover.icon),
+            hoveredPid: hover.pid, pointerOnItem: isOnIcon,
             mouseDownAge: reading.mouseDownAge, waited: waited, buttonHeld: reading.buttonHeld, dismissedPid: dismissed?.pid,
             shownPid: shown?.hover.pid)
         switch outcome {
         case .ignore:
-            return []
+            return isOnIcon && hover.pid == dismissed?.pid && hover.pid != shown?.hover.pid ? [.keepAway(hover)] : []
         case .dismiss:
             dismissed = hover
             return [.watchPointer]

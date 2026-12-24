@@ -20,6 +20,9 @@ public final class EventTapService {
         fileprivate let context: Unmanaged<TapContext>
     }
 
+    /// Called with a tap's name after macOS has switched it off and the service has switched it back on.
+    public var onDisabled: (_ name: String, _ byTimeout: Bool) -> Void = { _, _ in }
+
     private let runLoop: CFRunLoop
     private var taps: [Tap] = []
 
@@ -45,12 +48,16 @@ public final class EventTapService {
 
     /// Starts a tap, or returns nil when macOS will not create it. That is what happens without Accessibility:
     /// see docs/research/permissions.md "An event tap cannot be created before Accessibility is granted".
-    /// With `startsEnabled` false the tap sees nothing until `setEnabled` switches it on.
+    /// With `startsEnabled` false the tap sees nothing until `setEnabled` switches it on. `name` is for `onDisabled`.
     public func add(
-        at location: CGEventTapLocation, events: CGEventMask, canSwallow: Bool, startsEnabled: Bool = true,
+        _ name: String, at location: CGEventTapLocation, events: CGEventMask, canSwallow: Bool, startsEnabled: Bool = true,
         handler: @escaping Handler
     ) -> Tap? {
-        let context = Unmanaged.passRetained(TapContext(handler, isWanted: startsEnabled))
+        // @Sendable: this runs on the tap thread. See docs/architecture.md "Threads".
+        let wasDisabled: @Sendable (Bool) -> Void = { [weak self] byTimeout in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.onDisabled(name, byTimeout) } }
+        }
+        let context = Unmanaged.passRetained(TapContext(handler, isWanted: startsEnabled, wasDisabled: wasDisabled))
         let port = CGEvent.tapCreate(
             tap: location, place: .headInsertEventTap, options: canSwallow ? .defaultTap : .listenOnly,
             eventsOfInterest: events, callback: eventTapCallback, userInfo: context.toOpaque()
@@ -110,14 +117,15 @@ public final class EventTapService {
 /// What the C callback needs: the handler, and the tap's own port so it can switch the tap back on.
 private final class TapContext: @unchecked Sendable {
     let handler: EventTapService.Handler
+    let wasDisabled: @Sendable (_ byTimeout: Bool) -> Void
     /// Written once on the main actor before the tap's source joins the run loop, then only read on the tap thread.
     var port: CFMachPort?
 
     /// False while the tap's owner has it switched off. The callback then leaves it off.
     let isWanted: Atomic<Bool>
 
-    init(_ handler: @escaping EventTapService.Handler, isWanted: Bool) {
-        self.handler = handler
+    init(_ handler: @escaping EventTapService.Handler, isWanted: Bool, wasDisabled: @escaping @Sendable (Bool) -> Void) {
+        (self.handler, self.wasDisabled) = (handler, wasDisabled)
         self.isWanted = Atomic(isWanted)
     }
 }
@@ -136,7 +144,10 @@ private func eventTapCallback(
     // Nothing switches it back on but the tap itself. A tap its owner switched off stays off: the news of a
     // timeout can arrive after the owner's call.
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-        if let port = context.port, context.isWanted.load(ordering: .relaxed) { CGEvent.tapEnable(tap: port, enable: true) }
+        if let port = context.port, context.isWanted.load(ordering: .relaxed) {
+            CGEvent.tapEnable(tap: port, enable: true)
+            context.wasDisabled(type == .tapDisabledByTimeout)
+        }
         _ = context.handler(type, event)
         return Unmanaged.passUnretained(event)
     }

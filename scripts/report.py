@@ -154,7 +154,32 @@ def report_snap(found):
         print(f"  could not be made: {counts((o.get('app'), o['ended']) for o in failed)}")
 
 
-REPORTS = {"switcher": report_switcher, "snap": report_snap}
+def report_space(found):
+    for way in ("step", "jump"):
+        ways = [o for o in found if o["way"] == way]
+        if ways:
+            print(f"  {way}: {counts(o['ended'] for o in ways)}. Landed: {times(o.get('took') for o in ways if o['ended'] == 'landed')}")
+
+
+def report_dock(found):
+    print(f"  ended: {counts(o['ended'] for o in found)}")
+    shown = [o for o in found if o["ended"] == "shown"]
+    print(f"  from the Dock's word to the preview: {times(o['shownAfter'] for o in shown)}")
+    print(f"  shown before every picture had landed: {sum(1 for o in shown if o['missingPictures'])} of {len(shown)}")
+
+
+def report_tap(found):
+    for o in found:
+        print(f"  macOS switched the {o['name']} tap off {o['times']} times, {'for being slow' if o['byTimeout'] else 'on user input'}")
+
+
+def report_stall(found):
+    print(f"  the main thread was busy for 100 ms or more {sum(o['times'] for o in found)} times, at worst {max(o['longest'] for o in found)} ms")
+
+
+REPORTS = {
+    "switcher": report_switcher, "snap": report_snap, "space": report_space, "dock": report_dock, "tap": report_tap,
+    "stall": report_stall}
 
 
 def report_faults(faults):

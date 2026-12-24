@@ -19,6 +19,7 @@ enum DockPreviewsPolicy {
     struct Hover: Equatable {
         let pid: pid_t
         let icon: CGRect
+        var bundleIdentifier: String?
     }
 
     enum Outcome: Equatable {

@@ -17,6 +17,7 @@ import Testing
         private(set) var leaveChecks = 0
         /// The number of the read asked for last.
         private(set) var lastRead: Int?
+        private(set) var keptAway: [pid_t] = []
         var now = 100.0
         private var policy = Policy()
 
@@ -36,6 +37,7 @@ import Testing
             case .cancelLeaveCheck: leaveChecks -= 1
             case .watchPointer: isPointerWatched = true
             case .stopWatchingPointer: isPointerWatched = false
+            case .keepAway(let hover): keptAway.append(hover.pid)
             }
         }
 
@@ -80,6 +82,9 @@ import Testing
     @Test func restingOnAnIconShowsItsAppAndFollowsThePointer() throws {
         try previews.rest(on: Previews.mail)
         #expect(previews.shownApp == Previews.mail && previews.isPointerWatched)
+        // The Dock can say the same twice. The preview is up, so nothing is kept away.
+        try previews.rest(on: Previews.mail)
+        #expect(previews.shownApp == Previews.mail && previews.keptAway.isEmpty)
     }
 
     @Test func stoppingWithAPreviewUpLeavesNothingDismissed() throws {
@@ -99,7 +104,7 @@ import Testing
         try previews.rest(on: Previews.mail)
         previews.move(to: Previews.onIcon(Previews.mail))
         try previews.rest(on: Previews.mail)
-        #expect(previews.shownApp == nil)
+        #expect(previews.shownApp == nil && previews.keptAway == [Previews.mail, Previews.mail])
         previews.move(to: Previews.away)
         #expect(!previews.isPointerWatched)
         try previews.rest(on: Previews.mail)

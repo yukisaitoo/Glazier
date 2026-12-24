@@ -25,6 +25,16 @@ import Testing
             """)
     }
 
+    @Test func theOtherKindsAreOneLineEach() {
+        #expect(ActionOutcome.space(way: "step", ended: "atEdge", space: nil, took: nil).line
+            == #"{"space":{"ended":"atEdge","way":"step"}}"#)
+        #expect(ActionOutcome.dock(ended: "shown", app: "a.b", shownAfter: 310, missingPictures: 1).line
+            == #"{"dock":{"app":"a.b","ended":"shown","missingPictures":1,"shownAfter":310}}"#)
+        #expect(ActionOutcome.tap(name: "swipes", byTimeout: true, times: 2).line
+            == #"{"tap":{"byTimeout":true,"name":"swipes","times":2}}"#)
+        #expect(ActionOutcome.stall(longest: 412, times: 3).line == #"{"stall":{"longest":412,"times":3}}"#)
+    }
+
     /// The log cuts a line at 1,024 bytes.
     @Test func theLongestLineFits() throws {
         let frame = [-10_000, -10_000, 10_000, 10_000]

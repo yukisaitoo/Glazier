@@ -22,6 +22,8 @@ public final class SpaceSwitcher {
     /// Runs when a switch this app made has landed, with the new Space's position from the left, starting at 0.
     /// `isMissionControlOpen` is only worked out while `SpaceSettings.showsNumber` is on, and is false otherwise.
     public var onDidSwitch: (Int, _ isMissionControlOpen: Bool) -> Void = { _, _ in }
+    /// Runs when a switch has ended, and when one that was asked for was not made.
+    public var onEnded: (SpaceSwitchReport) -> Void = { _ in }
 
     // The core's callbacks are plain C function pointers with no context, so they find the switcher here.
     fileprivate static weak var active: SpaceSwitcher?
@@ -32,6 +34,8 @@ public final class SpaceSwitcher {
     private var settings: SpaceSettings
     private var jumps = SpaceJumpPolicy()
     private var waitingJump: WaitingJump?
+    /// The step that was posted and has not landed: when it was, and the position of the Space it goes to.
+    private var postedStep: (time: ContinuousClock.Instant, target: Int)?
 
     /// A jump that has been asked for and not yet counted as over, with the focus that follows it.
     private struct WaitingJump {
@@ -48,10 +52,13 @@ public final class SpaceSwitcher {
         ssc_start(SyntheticEvent.tag, Bundle.main.bundleIdentifier ?? "Glazier")
         ssc_set_switch_will_post_callback(coreWillSwitch)
         ssc_set_switch_callback(coreDidSwitch)
+        ssc_set_switch_declined_callback(coreDeclinedSwitch)
         ssc_set_expose_query(coreAsksWhetherAppExposeIsUp)
         Self.apply(settings)
         let gestures = CGEventMask(1) << CGEventMask(kCGSEventGesture) | CGEventMask(1) << CGEventMask(kCGSEventDockControl)
-        tap = taps.add(at: .cgSessionEventTap, events: gestures, canSwallow: true) { type, event in ssc_handle_event(type, event) }
+        tap = taps.add("swipes", at: .cgSessionEventTap, events: gestures, canSwallow: true) { type, event in
+            ssc_handle_event(type, event)
+        }
         guard tap != nil else { return nil }
         Self.active = self
         observe()
@@ -77,11 +84,17 @@ public final class SpaceSwitcher {
     public func jump(to windowID: CGWindowID, then focus: @escaping @MainActor () -> Void) {
         // A pick that needs no jump is focused at once, so an older jump still waiting must not focus after it.
         cancelJump()
-        guard DirectSpaceSwitchCallsAreAvailable(), let window = Desktop.window(windowID),
+        guard let window = Desktop.window(windowID) else { return focus() }
+        guard DirectSpaceSwitchCallsAreAvailable(),
             let jump = SpaceJumpResolver.jump(
                 to: window, rows: Desktop.spaceRows(), settings: settings, isGestureUp: MissionControl.gesture() != .none),
             MakeSpaceCurrent(jump.displayIdentifier as CFString, jump.space, jump.otherSpaces.map { NSNumber(value: $0) } as CFArray)
-        else { return focus() }
+        else {
+            focus()
+            let isElsewhere = !window.spaceIDs.isEmpty && Set(window.spaceIDs).isDisjoint(with: Desktop.spaces.visible)
+            if isElsewhere { onEnded(SpaceSwitchReport(way: .jump, ending: .leftToMacOS)) }
+            return
+        }
         Desktop.spaceSwitchPosted()
         onWillSwitch()
         waitingJump = WaitingJump(jump: jump, focus: focus)
@@ -92,15 +105,48 @@ public final class SpaceSwitcher {
     /// a window picked a moment ago is not to pull them back.
     private func cancelJump() {
         _ = jumps.effect(of: .cancelled)
+        guard waitingJump != nil else { return }
         waitingJump = nil
+        onEnded(SpaceSwitchReport(way: .jump, ending: .overtaken))
     }
 
     /// The core posted a switch at `time`. This is heard later, on the main thread, and a window picked in between is
     /// the user's newer wish.
-    fileprivate func switchWasPosted(at time: ContinuousClock.Instant) {
+    fileprivate func switchWasPosted(at time: ContinuousClock.Instant, to target: Int) {
         if let waitingJump, waitingJump.start < time { cancelJump() }
         onWillSwitch()
+        postedStep = (time, target)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestLanding) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.postedStep?.time == time else { return }
+                self.postedStep = nil
+                self.onEnded(SpaceSwitchReport(way: .step, ending: .notAnnounced))
+            }
+        }
     }
+
+    fileprivate func switchLanded(on index: Int, at time: ContinuousClock.Instant, isMissionControlOpen: Bool) {
+        onDidSwitch(index, isMissionControlOpen)
+        guard let posted = postedStep else { return }
+        postedStep = nil
+        onEnded(SpaceSwitchReport(
+            way: .step, ending: index == posted.target ? .landed : .landedElsewhere, space: index,
+            seconds: (time - posted.time) / .seconds(1)))
+    }
+
+    fileprivate func switchWasDeclined(_ reason: SSCDeclineReason) {
+        let ending: SpaceSwitchReport.Ending = switch reason {
+        case SSCDeclineReasonBusy: .busy
+        case SSCDeclineReasonAtEdge: .atEdge
+        default: .failed
+        }
+        // Posting can fail after the switch was announced as about to be posted.
+        if ending == .failed { postedStep = nil }
+        onEnded(SpaceSwitchReport(way: .step, ending: ending))
+    }
+
+    /// The Space core gives up on a switch after a second (`kPendingSwitchTimeout` in `SpaceSwitchCore.c`).
+    private static let longestLanding = 1.0
 
     private func run(_ effect: SpaceJumpPolicy.Effect?) {
         switch effect {
@@ -120,7 +166,8 @@ public final class SpaceSwitcher {
         waitingJump = nil
         let jump = waiting.jump
         let isThere = Desktop.spaceRows().contains { $0.current == jump.space }
-        let waited = (ContinuousClock.now - waiting.start).formatted(.units(allowed: [.milliseconds], width: .narrow))
+        let took = ContinuousClock.now - waiting.start
+        let waited = took.formatted(.units(allowed: [.milliseconds], width: .narrow))
         switchLog.info("""
             jump to Space \(jump.index + 1) (id \(jump.space)), \(jump.distance) away: \
             \(isThere ? "there" : "not there", privacy: .public) \(waited, privacy: .public) after the call, \
@@ -131,6 +178,8 @@ public final class SpaceSwitcher {
         Desktop.rereadSpaces()
         if isThere { onDidSwitch(jump.index, false) }
         waiting.focus()
+        onEnded(SpaceSwitchReport(
+            way: .jump, ending: isThere ? .landed : .notAnnounced, space: isThere ? jump.index : nil, seconds: took / .seconds(1)))
     }
 
     public func stop() {
@@ -173,14 +222,14 @@ public final class SpaceSwitcher {
 // The core calls these on the tap thread. They are free functions, not closures written inside the main-actor
 // class, so that Swift does not take them for main-actor code.
 
-private func coreWillSwitch() {
+private func coreWillSwitch(_ target: UInt32) {
     let posted = ContinuousClock.now
     if checksMissionControl { switchStart = (posted, MissionControlLook()) }
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
             // Queued before the Dock has acted on the swipe, so the model hears of the switch before any of its windows move.
             Desktop.spaceSwitchPosted()
-            SpaceSwitcher.active?.switchWasPosted(at: posted)
+            SpaceSwitcher.active?.switchWasPosted(at: posted, to: Int(target))
         }
     }
 }
@@ -191,7 +240,12 @@ private func coreAsksWhetherAppExposeIsUp() -> Bool {
     MissionControl.gesture() == .appExpose
 }
 
+private func coreDeclinedSwitch(_ reason: SSCDeclineReason) {
+    DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.switchWasDeclined(reason) } }
+}
+
 private func coreDidSwitch(_ index: UInt32) {
+    let landed = ContinuousClock.now
     var isMissionControlOpen = false
     if checksMissionControl {
         // Looked at when the swipe is posted and again now: a switch made inside Mission Control may only land as
@@ -206,7 +260,11 @@ private func coreDidSwitch(_ index: UInt32) {
             """)
     }
     switchStart = nil
-    DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.onDidSwitch(Int(index), isMissionControlOpen) } }
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            SpaceSwitcher.active?.switchLanded(on: Int(index), at: landed, isMissionControlOpen: isMissionControlOpen)
+        }
+    }
 }
 
 /// What the window manager had on screen at one moment: the gesture that reads as, and the levels and sizes of its

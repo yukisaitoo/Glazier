@@ -21,7 +21,7 @@ public final class DragSnapper {
         (self.taps, self.snapper) = (taps, snapper)
         let tracker = DragTracker()
         let events = [CGEventType.leftMouseDown, .leftMouseDragged, .leftMouseUp].reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
-        tap = taps.add(at: .cgSessionEventTap, events: events, canSwallow: false) { [inbox, weak self] type, event in
+        tap = taps.add("window drags", at: .cgSessionEventTap, events: events, canSwallow: false) { [inbox, weak self] type, event in
             guard let sample = tracker.sample(type, event), inbox.add(sample) else { return event }
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.drain() } }
             return event

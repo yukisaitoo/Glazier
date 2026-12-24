@@ -10,6 +10,8 @@ import os
 public final class DockPreviews {
     /// Whether the switcher's own panel is up. No preview shows meanwhile.
     public var isSwitcherOpen: () -> Bool = { false }
+    /// Called when the pointer has rested on an app's icon, with what came of it.
+    public var onEnded: (DockPreviewReport) -> Void = { _ in }
 
     private let desktop: SwitcherDesktop
     private let presenter: AppWindowsPresenter
@@ -21,6 +23,11 @@ public final class DockPreviews {
     private var readWork: DispatchWorkItem?
     private var leaveWork: DispatchWorkItem?
     private var hasHeardAHover = false
+    /// The system's uptime when the Dock last told of the pointer.
+    private var hoveredAt = 0.0
+    /// Whether a preview has been asked for and is not visible yet, and the app it is of.
+    private var isRevealAwaited = false
+    private var revealingApp: String?
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "switcher")
 
     public init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
@@ -31,6 +38,7 @@ public final class DockPreviews {
             self?.showingChanged()
         }
         presenter.onShow = { [weak self] in self?.showingChanged() }
+        presenter.onReveal = { [weak self] in self?.revealed(missingPictures: $0) }
         apply()
     }
 
@@ -91,6 +99,7 @@ public final class DockPreviews {
         if !hasHeardAHover { log.info("the Dock reported a hover") }
         hasHeardAHover = true
         guard !isSwitcherOpen() else { return }
+        hoveredAt = ProcessInfo.processInfo.systemUptime
         handle(.hovered)
     }
 
@@ -104,7 +113,8 @@ public final class DockPreviews {
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? NSScreen.main else { return nil }
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
         let listFrame = DesktopDisplay.flipped(item.listFrame, mainHeight: primaryHeight)
-        let hover = DockPreviewsPolicy.Hover(pid: item.processID, icon: DesktopDisplay.flipped(item.iconFrame, mainHeight: primaryHeight))
+        let icon = DesktopDisplay.flipped(item.iconFrame, mainHeight: primaryHeight)
+        let hover = DockPreviewsPolicy.Hover(pid: item.processID, icon: icon, bundleIdentifier: item.bundleIdentifier)
         return DockHoverPolicy.Reading(
             preview: DockHoverPolicy.Preview(
                 hover: hover, edge: DockPreviewsPolicy.dockEdge(listFrame: listFrame, screen: screen.frame), screen: screen.visibleFrame),
@@ -143,6 +153,7 @@ public final class DockPreviews {
             leaveWork = nil
         case .watchPointer: watchPointer()
         case .stopWatchingPointer: pointer.stop()
+        case .keepAway(let hover): onEnded(DockPreviewReport(bundleIdentifier: hover.bundleIdentifier, ending: .keptAway))
         }
     }
 
@@ -161,11 +172,24 @@ public final class DockPreviews {
 
     private func show(_ preview: DockHoverPolicy.Preview) {
         let (hover, gap) = (preview.hover, DockPreviewsPolicy.gap)
+        isRevealAwaited = true
+        revealingApp = hover.bundleIdentifier
         presenter.show(hover.pid, anchor: .dockItem(item: hover.icon, edge: preview.edge, gap: gap, screen: preview.screen))
         // Nothing is listed for an app with no window.
-        guard presenter.processID == hover.pid else { return }
+        guard presenter.processID == hover.pid else {
+            isRevealAwaited = false
+            return onEnded(DockPreviewReport(bundleIdentifier: hover.bundleIdentifier, ending: .noWindow))
+        }
         log.info("Dock preview shown for process \(hover.pid, privacy: .public)")
         handle(.shown(preview))
+    }
+
+    private func revealed(missingPictures: Int) {
+        guard isRevealAwaited else { return }
+        isRevealAwaited = false
+        onEnded(DockPreviewReport(
+            bundleIdentifier: revealingApp, ending: .shown, seconds: ProcessInfo.processInfo.systemUptime - hoveredAt,
+            missingPictures: missingPictures))
     }
 
     /// The pointer is followed only while a preview is up, or an app waits for the pointer to leave its icon.

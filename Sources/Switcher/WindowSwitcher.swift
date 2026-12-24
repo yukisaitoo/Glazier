@@ -53,14 +53,14 @@ public final class WindowSwitcher {
         quitter = AppQuitter(send: desktop.quit)
         if let taps {
             let events = CGEventMask(1) << CGEventType.flagsChanged.rawValue
-            tap = taps.add(at: .cgSessionEventTap, events: events, canSwallow: false) { [watch, weak self] type, event in
+            tap = taps.add("switcher keys", at: .cgSessionEventTap, events: events, canSwallow: false) { [watch, weak self] type, event in
                 guard type == .flagsChanged, let isDown = watch.change(to: event.flags.contains(.maskCommand)) else { return event }
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.handle(.commandChanged(isDown: isDown)) } }
                 return event
             }
             guard tap != nil else { return nil }
             clickTap = taps.add(
-                at: .cgSessionEventTap, events: Self.buttonEvents, canSwallow: true, startsEnabled: false
+                "switcher clicks", at: .cgSessionEventTap, events: Self.buttonEvents, canSwallow: true, startsEnabled: false
             ) { [pointer, weak self] type, event in
                 guard let press = PointerPolicy.Event(type) else { return event }
                 let verdict = pointer.decide(press, at: event.location)

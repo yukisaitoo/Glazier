@@ -35,6 +35,7 @@ static CFAbsoluteTime lastSwipeEventTime = 0;
 
 static SSCSwitchCallback switchCallback = NULL;
 static SSCSwitchWillPostCallback switchWillPostCallback = NULL;
+static SSCSwitchDeclinedCallback switchDeclinedCallback = NULL;
 static SSCExposeQuery exposeQuery = NULL;
 
 // A switch is confirmed by a space-change notification, and only then does CGS
@@ -388,6 +389,13 @@ static bool is_at_edge(const SSCSpaceInfo *info, SSCDirection direction) {
     return direction == SSCDirectionLeft ? info->currentIndex == 0 : info->currentIndex + 1 >= info->spaceCount;
 }
 
+static bool decline(SSCDeclineReason reason) {
+    if (switchDeclinedCallback) {
+        switchDeclinedCallback(reason);
+    }
+    return false;
+}
+
 bool ssc_switch(SSCDirection direction) {
     const char *name = direction == SSCDirectionLeft ? "left" : "right";
 
@@ -396,7 +404,7 @@ bool ssc_switch(SSCDirection direction) {
         if (waited < kPendingSwitchTimeout) {
             os_log_debug(swipeLog, "switch %{public}s: busy, previous switch unconfirmed for %.0fms",
                          name, waited * 1000.0);
-            return false;
+            return decline(SSCDeclineReasonBusy);
         }
         os_log_debug(swipeLog, "switch %{public}s: previous switch was dropped", name);
         pendingSwitchTime = 0;
@@ -405,11 +413,11 @@ bool ssc_switch(SSCDirection direction) {
     SSCSpaceInfo info;
     if (!load_space_info(&info)) {
         os_log_error(swipeLog, "switch %{public}s: no space info", name);
-        return false;
+        return decline(SSCDeclineReasonFailed);
     }
     if (is_at_edge(&info, direction)) {
         os_log_debug(swipeLog, "switch %{public}s: at edge (cgs=%u count=%u)", name, info.currentIndex, info.spaceCount);
-        return false;
+        return decline(SSCDeclineReasonAtEdge);
     }
 
     unsigned int target = direction == SSCDirectionLeft ? info.currentIndex - 1 : info.currentIndex + 1;
@@ -419,11 +427,11 @@ bool ssc_switch(SSCDirection direction) {
     os_log_debug(swipeLog, "switch %{public}s: cgs=%u target=%u count=%u velocity=%.0f progress=%f floatingWindow=%u",
                  name, info.currentIndex, target, info.spaceCount, kFlingVelocity, progress, floatingWindow);
     if (switchWillPostCallback) {
-        switchWillPostCallback();
+        switchWillPostCallback(target);
     }
     if (!perform_switch_gesture(direction, progress, kFlingVelocity)) {
         os_log_error(swipeLog, "switch %{public}s: posting the swipe failed", name);
-        return false;
+        return decline(SSCDeclineReasonFailed);
     }
     pendingSwitchTime = CFAbsoluteTimeGetCurrent();
     return true;
@@ -578,4 +586,8 @@ void ssc_set_expose_query(SSCExposeQuery query) {
 
 void ssc_set_switch_will_post_callback(SSCSwitchWillPostCallback callback) {
     switchWillPostCallback = callback;
+}
+
+void ssc_set_switch_declined_callback(SSCSwitchDeclinedCallback callback) {
+    switchDeclinedCallback = callback;
 }

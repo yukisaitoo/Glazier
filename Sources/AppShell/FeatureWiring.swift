@@ -65,6 +65,7 @@ extension AppDelegate {
             return switcherLog.error("the other Glazier is running, so Dock previews are off")
         }
         dockPreviews = DockPreviews(settings: switcherSettings, desktop: jumpingDesktop)
+        dockPreviews?.onEnded = { [outcomes] in outcomes.dockPreviewEnded($0) }
         dockPreviews?.isSwitcherOpen = { [weak self] in self?.windowSwitcher?.isOpen ?? false }
     }
 
@@ -184,6 +185,7 @@ extension AppDelegate {
         spaceSwitcher = switcher
         let spaceNumber = spaceNumber
         switcher.onWillSwitch = { spaceNumber.switchWillStart() }
+        switcher.onEnded = { [outcomes] in outcomes.spaceSwitchEnded($0) }
         switcher.onDidSwitch = { spaceNumber.switchDidLand(index: $0, isMissionControlOpen: $1) }
         dispatcher.setHandler(for: .previousSpace) { switcher.switchSpace(.left) }
         dispatcher.setHandler(for: .nextSpace) { switcher.switchSpace(.right) }

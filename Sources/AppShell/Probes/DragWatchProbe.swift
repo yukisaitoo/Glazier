@@ -126,7 +126,7 @@ enum DragWatchProbe {
         let mask = [CGEventType.leftMouseDown, .leftMouseDragged, .leftMouseUp].reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
         // The annotated tap: at the plain session tap both of the event's window fields are 0.
         // See docs/research/input.md "A mouse event names its window only at the annotated session tap".
-        return taps.add(at: .cgAnnotatedSessionEventTap, events: mask, canSwallow: false) { type, event in
+        return taps.add("probe", at: .cgAnnotatedSessionEventTap, events: mask, canSwallow: false) { type, event in
             let kind: Kind? = type == .leftMouseDown ? .down : type == .leftMouseDragged ? .dragged : type == .leftMouseUp ? .upped : nil
             guard let kind else { return event }
             var sample = Sample(

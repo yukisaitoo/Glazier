@@ -115,7 +115,7 @@ enum DoctorProbe {
     private static func eventTap() -> Check {
         let service = EventTapService()
         let mask = CGEventMask(1) << CGEventType.tabletProximity.rawValue
-        let tap = service.add(at: .cgSessionEventTap, events: mask, canSwallow: true) { _, event in event }
+        let tap = service.add("doctor", at: .cgSessionEventTap, events: mask, canSwallow: true) { _, event in event }
         tap.map(service.remove)
         return Check(name: "an event tap can be created", passed: tap != nil, detail: tap == nil ? "macOS refused" : "created and removed")
     }
@@ -126,7 +126,7 @@ enum DoctorProbe {
         let heldBefore = CGPreflightListenEventAccess()
         let service = EventTapService()
         let mask = CGEventMask(1) << CGEventType.keyDown.rawValue
-        let tap = service.add(at: .cgSessionEventTap, events: mask, canSwallow: false) { _, event in event }
+        let tap = service.add("doctor", at: .cgSessionEventTap, events: mask, canSwallow: false) { _, event in event }
         tap.map(service.remove)
         // The preflight answers 2 while the app has no entry in the Input Monitoring list.
         let entry = TccPreflight("kTCCServiceListenEvent" as CFString)

@@ -15,6 +15,14 @@ enum ActionOutcome: Encodable, Equatable, Sendable {
     case switcher(
         ended: String, windows: Int, shownAfter: Int?, missingPictures: Int, trigger: String?, app: String?, window: UInt32?,
         focused: Bool?)
+    /// `way` is a step to the next Space or a jump to a picked window's. `space` counts from 0, from the left.
+    case space(way: String, ended: String, space: Int?, took: Int?)
+    case dock(ended: String, app: String?, shownAfter: Int?, missingPictures: Int)
+    /// macOS switched an event tap off, and it was switched back on. The next two are gathered: one line tells how often
+    /// it happened in ten seconds.
+    case tap(name: String, byTimeout: Bool, times: Int)
+    /// The main thread was busy in one go for `longest` at worst, and for a time the user can feel `times` times.
+    case stall(longest: Int, times: Int)
 
     static func milliseconds(_ seconds: Double) -> Int { Int((seconds * 1000).rounded()) }
 

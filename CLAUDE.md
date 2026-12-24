@@ -6,7 +6,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 
 - `scripts/check.sh`: build, lint, test. Run before every commit.
 - `scripts/build.sh`: build and sign the app at `build/Glazier.app`. Start it with `open`, never by running the binary. With `--test` it builds the test copy at `build/test/Glazier.app`: the app with the probes and the preview compiled in, under the app's bundle ID, settings and permissions. The test copy only runs with `--probe` or `--preview`, and the scripts that need it build it.
-- `scripts/report.py`: how the installed app has done in everyday use: each snap and switcher opening with how it ended, warnings, crashes. Starts nothing and shows nothing. Read it first in any investigation, before a probe.
+- `scripts/report.py`: how the installed app has done in everyday use: each snap, switcher opening, Space switch and Dock preview with how it ended, stalls, what window tracking had wrong, warnings, crashes. Starts nothing and shows nothing. Read it first in any investigation, before a probe.
 - `scripts/render.sh <dir>`: write offscreen UI renders as PNGs for review.
 - `scripts/gallery.sh`: draw every preview scenario offscreen and write `build/gallery/index.html`. With `--captures` it also captures the real settings window, which sits behind the other windows for about 20 seconds: say so first.
 - `scripts/build.sh --test`, then `open -n "build/test/Glazier.app" --args --preview`: the real windows on made-up data, with a scenario picker. It brings windows forward, so the owner starts it. A new state worth looking at is a new entry in `PreviewScenario.all`.

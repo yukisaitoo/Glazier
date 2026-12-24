@@ -120,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hasStarted = true
             onboarding.close()
             eventTaps = EventTapService()
+            eventTaps?.onDisabled = { [outcomes] in outcomes.tapDisabled($0, byTimeout: $1) }
             startWindowTracking()
             startSpaceSwitching()
             startSnapping()
@@ -127,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startDockPreviews()
             hotkeys = registerHotkeys()
             matchSystemCommandTab()
+            outcomes.watchMainThread()
         case .showOnboarding:
             offerStep()
         case .relaunch:
@@ -174,7 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tracksWindows = Desktop.start()
         guard tracksWindows else { return }
         // The click tap names the window a click is about to activate. It listens and swallows nothing.
-        _ = eventTaps?.add(at: .cgAnnotatedSessionEventTap, events: Desktop.clickEvents, canSwallow: false) { _, event in
+        _ = eventTaps?.add("window clicks", at: .cgAnnotatedSessionEventTap, events: Desktop.clickEvents, canSwallow: false) { _, event in
             Desktop.handleClickEvent(event)
             return event
         }

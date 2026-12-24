@@ -40,9 +40,20 @@ void ssc_set_swipe_override(bool enabled);
 typedef void (*SSCSwitchCallback)(unsigned int newSpaceIndex);
 void ssc_set_switch_callback(SSCSwitchCallback callback);
 
-// Called on the calling thread just before a switch is posted. Pass NULL to clear.
-typedef void (*SSCSwitchWillPostCallback)(void);
+// Called on the calling thread just before a switch is posted, with the zero-based index of the Space it goes to.
+// Pass NULL to clear.
+typedef void (*SSCSwitchWillPostCallback)(unsigned int targetSpaceIndex);
 void ssc_set_switch_will_post_callback(SSCSwitchWillPostCallback callback);
+
+typedef enum {
+    SSCDeclineReasonBusy = 0,   // the previous switch is unconfirmed
+    SSCDeclineReasonAtEdge = 1, // there is no Space on that side
+    SSCDeclineReasonFailed = 2  // no space info, or posting failed
+} SSCDeclineReason;
+
+// Called on the calling thread each time ssc_switch returns false, a trackpad swipe's included. Pass NULL to clear.
+typedef void (*SSCSwitchDeclinedCallback)(SSCDeclineReason reason);
+void ssc_set_switch_declined_callback(SSCSwitchDeclinedCallback callback);
 
 // Call from activeSpaceDidChangeNotification to confirm the in-flight switch.
 void ssc_space_did_change(void);
