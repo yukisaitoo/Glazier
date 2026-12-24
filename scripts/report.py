@@ -157,6 +157,14 @@ def report_snap(found):
 REPORTS = {"switcher": report_switcher, "snap": report_snap}
 
 
+def report_faults(faults):
+    """What window tracking had wrong: lines of RescanAudit in Sources/WindowTracking."""
+    kinds = counts(re.search(r"rescan fault (\w+)", line["text"])[1] for line in faults)
+    print(f"\nWindow tracking was wrong {len(faults)} times: {kinds}")
+    for line in faults[-20:]:
+        print(f"  {line['time'][:19]} {line['text'].split('rescan fault ')[1]}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--since", default="24h")
@@ -183,10 +191,14 @@ def main():
         if kind in REPORTS:
             REPORTS[kind](found)
 
+    faults = [line for line in lines if "rescan fault " in line["text"]]
+    if faults:
+        report_faults(faults)
+
     spans = asleep(since)
     others = collections.defaultdict(list)
     for line in lines:
-        if line["category"] != "outcomes":
+        if line["category"] != "outcomes" and line not in faults:
             time = parse_time(line["time"])
             is_asleep = any(began <= time <= ended for began, ended in spans)
             others[(line["level"], line["category"], re.sub(r"(?<!Code=)(?<!Code=-)\b\d+", "#", line["text"])[:200])].append(is_asleep)

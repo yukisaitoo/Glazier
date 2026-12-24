@@ -22,6 +22,7 @@ class TrackedWindowStateBridge {
     static func dispatch(_ input: ReducerInput) {
         Applications.invalidateWindowStateReads(input.invalidatedWindowStateReads)
         var state = snapshot()
+        RescanAudit.recentInputs.append(input, at: state.now)
         var effects = WindowEventReducer.reduce(&state, input)
         // **The attention decision lands inside the SAME dispatch.** Deferring it to the next runloop turn
         // would let the switcher draw one frame from the old focus order: a stale preselected tile or group tab.
@@ -31,6 +32,7 @@ class TrackedWindowStateBridge {
             let committed = ReducerInput.attentionCommitted(wid: attention.wid,
                 observed: attention.observed, at: state.now)
             Applications.invalidateWindowStateReads(committed.invalidatedWindowStateReads)
+            RescanAudit.recentInputs.append(committed, at: state.now)
             effects += WindowEventReducer.reduce(&state, committed)
         }
         apply(state)
@@ -77,9 +79,16 @@ class TrackedWindowStateBridge {
     }
 
     /// The input as a short log prefix: the case name and its wid, not the whole associated-value dump.
-    private static func describe(_ input: ReducerInput) -> String {
+    static func describe(_ input: ReducerInput) -> String {
         if case .windowServerStateRead(let snapshots) = input {
             return "windowServerStateRead \(snapshots.map { "#\($0.wid)" }.joined(separator: ","))"
+        }
+        // These carry a row for every window and name none.
+        switch input {
+        case .spacesSynced: return "spacesSynced"
+        case .cgsWindowListsRead: return "cgsWindowListsRead"
+        case .zOrderRead: return "zOrderRead"
+        default: break
         }
         let full = String(describing: input)
         guard let paren = full.firstIndex(of: "(") else { return full }

@@ -47,6 +47,8 @@ The installed app writes one line to the log for each thing the user did, half a
 
 A line holds app bundle IDs, window numbers, frames and times. It never holds a window title or which key was typed. A press that a newer one for the same window replaced before it began writes no line.
 
+Window tracking checks itself as well. Each full rescan, which runs at every opening of the switcher, on wake and on unlock, compares what the model holds with what the window server answers (`RescanAudit`), and a window the model had wrong gets a line with the events that led up to it. The report lists them. A fault is `missed` (a window the rescan had to add), `gone`, `frame`, `onScreen` or `space`. It corrects nothing by itself.
+
 A probe is for what the record cannot show: a window that resists in a certain way, a new version of macOS, a feature that is not in the installed app yet.
 
 ## Tiers

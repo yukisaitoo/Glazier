@@ -107,6 +107,7 @@ class Applications {
     static func syncSpacesState() {
         let mainScreenUuid = Spaces.mainScreenUuid()
         let trackedWids = Windows.list.compactMap { $0.cgWindowId }
+        let spacesHeldWhenAsked = RescanAudit.heldSpaces()
         let querySequence = Spaces.beginQuery()
         CgsCallScheduler.run {
             let snapshot = Spaces.query(mainScreenUuid, includeWindowMap: true)
@@ -155,6 +156,7 @@ class Applications {
                     Logger.debug { "spacesSync drop stale issue=\(querySequence)" }
                     return
                 }
+                RescanAudit.spacesLanded(windowToSpacesMap, asked: spacesHeldWhenAsked)
                 TrackedWindowStateBridge.dispatch(.spacesSynced(windowToSpaces: windowToSpacesMap,
                     queried: Set(trackedWids), answered: Set(windowToSpacesMap.keys),
                     placedByWindowServer: placedByWindowServer,
@@ -237,6 +239,7 @@ class Applications {
                         attempts: previousAttempt?.attempts ?? 0, situation: situation) else { continue }
                     acquisitionRequests.append((raw, app, situation))
                 }
+                RescanAudit.rescanLanded(rawWindows, wanted: acquisitionRequests.map { $0.raw.wid })
                 scheduleSurfaceAcquisitions(acquisitionRequests)
                 // Bound the failure table by the same enumeration that gates everything else here: a wid the
                 // WindowServer no longer lists can never be swept again, so its record is dead weight.

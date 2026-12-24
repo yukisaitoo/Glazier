@@ -389,7 +389,7 @@ class Window {
         let raised = raise(focused, generation)
         repairIfSuperseded(generation, wid)
         // The log distinguishes a repaired switch from one that landed on its first raise.
-        if raised { Logger.debug { "focus verification: raised #\(wid) again over another app's window" } }
+        if raised { Logger.warning { "focus verification: raised #\(wid) again over another app's window" } }
     }
 
     private static func onScreenSurfaces() -> [FocusOutcomePolicy.Surface] {
