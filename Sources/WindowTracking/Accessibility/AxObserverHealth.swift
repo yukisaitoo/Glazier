@@ -141,11 +141,9 @@ struct AxObserverRetryPolicy {
     /// The first sparse wait, doubling toward `sparseCooldown`, so an app that starts answering again is asked
     /// within seconds.
     let initialSparseDelay: UInt64
-    /// **The end of timed retries.** A wait that would reach it schedules nothing: the cooldown is released at
-    /// once and the next `AxRecoveryTrigger` retries. With 1s doubling and 5 minutes, the timed attempts span
-    /// ~8.5 minutes: long enough for a login item still busy launching to answer on its own (its first answer
-    /// owes the rescan that acquires its windows), after which a permanently silent app costs one attempt per
-    /// activation, wake or unlock, so an idle machine with several such apps never wakes for them.
+    /// **The end of timed retries.** A wait that would reach it schedules nothing: the cooldown is released at once
+    /// and the next `AxRecoveryTrigger` retries. The timed tries span ~8.5 minutes, long enough for a login item still
+    /// launching to answer on its own, and an idle machine with several silent apps never wakes for them.
     let sparseCooldown: UInt64
 
     static let `default` = Self(shortRetryLimit: 4, initialRetryDelay: 100_000_000,

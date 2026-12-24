@@ -1,8 +1,10 @@
 import Foundation
 
-/// Main-thread batching with one outstanding operation. Requests during a read form the next batch,
-/// but do not invalidate its answer: apply it before calling `finish`, so continuous input makes progress.
-/// Semantic changes can explicitly invalidate individual keys without discarding the rest of a batch.
+/// Main-thread batching with one outstanding operation. Requests during a read form the next batch, but do not
+/// invalidate its answer: apply it before calling `finish`, so continuous input makes progress. Semantic changes can
+/// explicitly invalidate individual keys without discarding the rest of a batch.
+///
+/// `read` must call `finish` exactly once, on main, even for an empty answer, or nothing is scheduled again.
 final class BatchCoalescer<Key: Hashable> {
     private var pending = Set<Key>()
     private var current = Set<Key>()

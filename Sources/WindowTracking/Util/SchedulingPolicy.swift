@@ -202,14 +202,13 @@ struct AxCallBook<Call> {
     private var entries = [String: Entry]()
     private var lastGeneration: UInt64 = 0
 
-    /// A request starts now when its key is idle or only waiting out a backoff; the old call's delayed retry
-    /// then finds its generation gone. While an attempt is queued or running, the request becomes the key's
-    /// pending call instead, so two calls for one key never run at once (but see `processExited`).
+    /// A request starts now when its key is idle or only waiting out a backoff; the old call's delayed retry then
+    /// finds its generation gone. While an attempt is queued or running, the request becomes the key's pending call
+    /// instead, so two calls for one key never run at once (but see `processExited`).
     ///
-    /// **A quarantined app keeps its backoff.** `quarantined` says whether `pid` is marked unresponsive. A
-    /// request for that same pid then waits as the pending call and replaces the old one at its retry, keeping
-    /// the retry count and budget. Starting at once would let a key that is asked on every summon run 1s
-    /// timeouts back to back against a wedged app and fill the retry lane.
+    /// A request for a pid that is `quarantined` waits out the backoff as the pending call and replaces the old one at
+    /// its retry, keeping the retry count and budget. Why: docs/window-tracking/calls.md "What an answer means for the
+    /// next question".
     mutating func request(_ key: String, _ call: Call, pid: pid_t?, quarantined: Bool = false) -> Start? {
         guard var entry = entries[key], !entry.waitingToRetry || (quarantined && entry.pid == pid) else {
             return start(key, call, pid)
@@ -292,24 +291,10 @@ struct AxCallBook<Call> {
     }
 }
 
-/// May we brute-force this app's AX tree for the inactive tabs its AXTabGroup named but we hold no window for
-/// (`InactiveTabDiscovery.scan`)? An inactive tab appears in no per-Space CGS list, so this scan is the ONLY way
-/// to adopt one — and it is expensive (a full walk of the app's accessibility tree), so it can't simply run on
-/// every tab read.
-///
-/// The gate is per REQUESTER, the window whose tab bar named the tabs, and keyed on the SITUATION (the untracked
-/// titles plus the app's window count), because that is what says whether anything has changed since we last looked:
-/// a tab getting adopted, opened or closed moves the count or the titles. A new situation is always eligible, and
-/// starts over from the anchor. One record for the whole app would let two tabbed windows overwrite each other's on
-/// every turn, so that neither ever reached its cap.
-///
-/// **An attempt that adopted nothing must be RETRYABLE**: the first attempt is often fruitless because the
-/// app's AX tree is not ready yet at launch. Measured live with one shot per situation: 82 tab reads named
-/// untracked tabs and the scan adopted nothing, while a run where the first attempt happened to land
-/// adopted 57. So a situation gets a small number of attempts rather than exactly one. Bounded, because the fruitless case
-/// is ORDINARY and not an error: Finder destroys a backgrounded tab's window, so its AXTabGroup routinely names
-/// tabs that have no window to find (`testFinderTabsAllUntracked`) and no number of scans will ever resolve
-/// them. The cap is what keeps that from re-walking the tree on every show forever.
+/// May we search this app's elements for the inactive tabs its AXTabGroup named but we hold no window for
+/// (`InactiveTabDiscovery.scan`)? Three tries for each requester (the window whose tab bar named the tabs) and
+/// situation (the untracked titles plus the app's window count). Why three, and why per window:
+/// docs/window-tracking/calls.md "Searching an app's elements by number".
 struct InactiveTabScanPolicy {
     static let maxAttemptsPerSituation = 3
 
@@ -317,9 +302,8 @@ struct InactiveTabScanPolicy {
         let pid: pid_t
         let situation: String
         var attempts = 0
-        /// Where the next sweep resumes (`AxTraversalPolicy.scanStart`). The budget is wall-clock and the id space is
-        /// UInt64, so one attempt covers a WINDOW of ids: a retry from the same place would inspect exactly the ids that
-        /// had already failed (measured: 31 fruitless scans in a row).
+        /// Where the next sweep resumes (`AxTraversalPolicy.scanStart`): from the same place it would inspect exactly
+        /// the ids that have already failed.
         var cursor: UInt64?
     }
 
@@ -366,29 +350,18 @@ struct InactiveTabScanPolicy {
     }
 }
 
-/// May the inventory sweep spend a brute-force acquisition on this surface AGAIN
-/// (`Applications.refreshWindowsViaWindowServer`)? Sibling of `InactiveTabScanPolicy`, same shape and for the
-/// same reason: a bounded, situation-keyed budget over a scan that is expensive and routinely fruitless.
+/// May the inventory sweep search for this surface's element AGAIN (`Applications.refreshWindowsViaWindowServer`)?
+/// Three tries for each situation, which is the version of the owning app's window set
+/// (`Windows.appWindowSetVersion`): an app that is still building its accessibility tree at launch moves it
+/// repeatedly, and so keeps getting a fresh budget. See docs/window-tracking/calls.md "Searching an app's elements by
+/// number".
 ///
-/// Measured on a 4-window desktop, twelve WindowServer surfaces with no AX element were not windows at all
-/// (Dock, Spotlight, Control Center, WallpaperAgent, BetterDisplay, CopyQ, a Chrome surface, PAH_Extension).
-/// The inventory shares one wall-clock-capped traversal across all eligible wids of a process, but a
-/// repeatedly unresolved set is ordinary and still needs a finite retry budget.
+/// **Only the SWEEP is gated, never an event.** A surface that changes state reaches `Applications.discoverWindow` on
+/// its own event, by the cheap `kAXWindows` route. So refusing the sweep cannot make a window undiscoverable.
 ///
-/// **Only the inventory SWEEP is gated, never an event.** A surface that changes state (order-in, move, focus,
-/// Space join) reaches `Applications.discoverWindow` on its own event, and that path uses the cheap
-/// `kAXWindows` route with no brute-force at all. So refusing the sweep cannot make a window undiscoverable;
-/// it only stops re-asking a question three attempts have already answered.
-///
-/// The situation is the owning app's window-set version (`Windows.appWindowSetVersion`), because an app
-/// gaining or losing a window is what plausibly makes a previously-unreachable element reachable — an app
-/// still building its accessibility tree at launch moves it repeatedly, so a genuinely-slow app keeps
-/// getting fresh budget rather than being written off on a startup race.
-///
-/// A window set is not the only thing that can move, so the caller drops its records outright at the two
-/// other moments its verdicts stop meaning anything: the process starts answering accessibility after
-/// answering nothing (`Applications.forgetAcquisitionFailures`), and it never records one reached while the
-/// screen is locked, where every app publishes zero windows and the sweep would write off the whole machine.
+/// The caller drops its records when the process starts answering after a silence
+/// (`Applications.forgetAcquisitionFailures`), and records nothing while the screen is locked: every app publishes
+/// zero windows then, and the sweep would write off the whole machine.
 enum SurfaceAcquisitionPolicy {
     static let maxAttemptsPerSituation = 3
 
@@ -412,12 +385,10 @@ enum SurfaceAcquisitionPolicy {
         attempts >= maxAttemptsPerSituation
     }
 
-    /// Where an inventory traversal starts, by the attempts its window set has already spent. The first and
-    /// third walk from id 0: an app's oldest window can sit below every window we know (measured: Firefox's
-    /// only window root at id 43 under descendants up to ~14k), and a repeat also catches a tree that was not
-    /// ready the first time. The second walks from a margin below the lowest known id
-    /// (`AxTraversalPolicy.scanStart`), which reaches a long-lived app's windows past the ids one 250ms walk
-    /// from 0 covers.
+    /// Where an inventory traversal starts, by the tries its window set has already spent: id 0, a margin below the
+    /// lowest known id (`AxTraversalPolicy.scanStart`), then id 0 again. Id 0 reaches a window older than every known
+    /// one, and the repeat catches a tree that was not ready the first time. The margin reaches the ids one 250ms walk
+    /// from 0 does not get to.
     static func traversalStart(attemptsSpent: Int, lowestKnownId: UInt64?) -> UInt64 {
         guard attemptsSpent == 1 else { return 0 }
         return AxTraversalPolicy.scanStart(cursor: nil, lowestKnownId: lowestKnownId)
@@ -434,16 +405,10 @@ enum AxTraversalPolicy {
     /// (~9.7k ids per 250ms budget) so one attempt still covers a good stretch ABOVE the anchor too.
     static let scanMargin: UInt64 = 4000
 
-    /// **Where to begin a brute-force sweep, which is what actually decides whether it finds anything.** The
-    /// scan covers a WINDOW of the id space, never the space, and starting at 0 points that window at wherever
-    /// the app was hours ago. Measured live: three inactive-tab attempts from 0 covered ids 0..<30000 and
-    /// adopted nothing, while Finder's window elements sat at ~31000.
-    ///
-    /// A window element is minted when its window (or tab) is, so an app's windows cluster in a narrow band,
-    /// and a window we already know names that band. Anchor a margin below it (the inactive tabs we are missing
-    /// are usually OLDER than the active tab that named them) and the same 250ms lands on them immediately. A
-    /// `cursor` from a previous fruitless attempt wins, so retries make progress instead of re-walking what
-    /// already failed.
+    /// Where a sweep starts decides whether it finds anything, because it covers a window of the id space and never
+    /// the space: a margin below the app's lowest known element, or where the last fruitless try stopped. The inactive
+    /// tabs we are missing are usually OLDER than the active tab that named them, hence below. The measurements are in
+    /// docs/window-tracking/calls.md "Searching an app's elements by number".
     static func scanStart(cursor: UInt64?, lowestKnownId: UInt64?) -> UInt64 {
         if let cursor { return cursor }
         guard let anchor = lowestKnownId else { return 0 }

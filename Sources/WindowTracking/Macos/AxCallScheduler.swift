@@ -1,19 +1,12 @@
 import Foundation
 
-/// Executor for outgoing AX calls. Two jobs, on purpose nothing else:
-///   1. don't explode threads — calls run on bounded pools (a blocked AX call ties a worker for the 1s
-///      messaging timeout, and the process has a ~64-thread hard limit).
-///   2. don't hang on unresponsive apps — a call that times out is retried with backoff on a quarantine
-///      pool, so one beach-balling app can't starve calls to the responsive ones.
+/// Runs outgoing AX calls on bounded pools, one at a time for each key and at most `maxInFlightPerPid` for each app. A
+/// call that times out is retried with backoff and moves its app to the retry lane, so one beach-balling app can't
+/// starve calls to the responsive ones. How the limits work together: docs/window-tracking/calls.md "One hung app
+/// never holds up the others".
 ///
-/// It does not delay calls against a guessed interval. Its per-key in-flight backpressure lets one call run
-/// while retaining only the latest pending request, so a slow target naturally admits fewer calls without
-/// making a responsive target wait — never two concurrent calls for the same key.
-///
-/// **Per-key dedup is not enough to keep one app off a whole lane**, because keys are per-window: an app
-/// with 12 windows has 12 keys, and one wedged app could hold every worker of a 6-wide lane for the full 1s
-/// messaging timeout each, so every OTHER app's reads would wait behind it. `maxInFlightPerPid` bounds that
-/// directly; the overflow waits in `slots` instead of on a worker.
+/// It does not delay calls against a guessed interval: a slow target admits fewer calls by itself, and a responsive
+/// one is not made to wait.
 class AxCallScheduler {
     static let shared = AxCallScheduler()
 
@@ -23,11 +16,9 @@ class AxCallScheduler {
     let axQueryScanQueue: LabeledOperationQueue
     let axQueryRetryQueue: LabeledOperationQueue
 
-    /// How many calls to ONE process may be in flight at once, across all lanes. Half the narrowest lane
-    /// (6), so a single app can never take more than half of any pool and at least three workers stay
-    /// available to everyone else. Not lower: event-driven reads still arrive per window, and serializing a
-    /// healthy app's legitimate focus/title/action burst too hard makes discovery visibly slow. Periodic
-    /// inventory acquisition is separately grouped into one brute-force traversal per process.
+    /// How many calls to ONE process may be in flight at once, across all lanes: half the narrowest lane (6), so three
+    /// workers always stay free for everyone else. Not lower: event-driven reads arrive per window, and serializing a
+    /// healthy app's focus and title burst makes discovery visibly slow.
     private static let maxInFlightPerPid = 3
 
     private let lock = NSLock()
@@ -43,11 +34,8 @@ class AxCallScheduler {
         let onGiveUp: (() -> Void)?
     }
 
-    /// **The three lanes are separated by QoS, not only by width.** An AX call is a synchronous Mach send,
-    /// and macOS donates the caller's QoS to the receiving process for the duration — so the QoS here does
-    /// not just order our own workers, it decides how fast the app on the other end answers us. With equal
-    /// QoS across the lanes, a bulk scan would ask every app to answer at the same priority as the read a
-    /// summon is waiting on.
+    /// **The three lanes differ in QoS, not only in width.** An AX call is a synchronous Mach send, and macOS lends
+    /// the caller's QoS to the receiving process meanwhile, so the QoS here also decides how fast the app answers.
     private init() {
         // Focus reads and element acquires: the only lane a user is ever waiting on, and the donation is
         // working FOR us here.
@@ -167,11 +155,9 @@ class AxCallScheduler {
                 Logger.warning {
                     "AX call timed out after \(RetryPolicy.giveUpAfterNs / 1_000_000_000)s. \(key) \(call.context)"
                 }
-                // **The quarantine is NOT lifted here.** Giving up on one call says nothing about the app except
-                // that it spent 60s not answering; clearing the flag would declare a permanently-wedged app healthy
-                // every 60s and send its next burst of reads back onto the shared lane, starving every other app.
-                // Only a call that SUCCEEDS releases a pid; until then it stays on the quarantine lane, which
-                // refuses nothing and costs a recovered app one slow call.
+                // **The quarantine is NOT lifted here.** Clearing it would declare a permanently wedged app healthy
+                // every 60s and send its next burst of reads back onto the shared lane. Only a call that SUCCEEDS
+                // releases a pid; until then a recovered app pays one slow call.
                 call.onGiveUp?()
             }
             releaseSlot(call.pid)

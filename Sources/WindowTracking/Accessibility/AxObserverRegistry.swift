@@ -272,11 +272,9 @@ class AxObserverRegistry {
         let decision = AxObserverHealth.reduce(&health, .subscriptionResult(process,
             observerGeneration: observerGeneration, capability, error: error, at: Self.now()))
         publishHealth(process)
-        // **Rescan when an app STARTS ANSWERING, not when we ask it to.** An app that is permanently silent
-        // is asked again on every retry, and firing a whole-machine rescan per attempt cost 903 of
-        // them in 55 minutes of ordinary use — measured, with six such apps on the machine. A rescan is only
-        // owed the first time a process answers (`AxProcessObserverHealth.hasAnswered`): that is the moment
-        // its windows may be acquirable at last. An observer rebuild re-subscribes an app already answering.
+        // **Rescan when an app first ANSWERS, not each time we ask it.** That is the moment its windows may be
+        // acquirable at last. An app that is silent for good is asked again on every retry, and a whole-machine rescan
+        // for each try is what this avoids. An observer rebuild re-subscribes an app already answering.
         if !hadAnswered, decision == .capabilitySubscribed {
             DispatchQueue.main.async {
                 // The rescan is owed a fresh surface budget or it cannot act on what this moment just
@@ -478,18 +476,14 @@ class AxObserverRegistry {
         }
     }
 
-    /// **Every notification arrives holding a live window element, so offer it rather than drop it.** It
-    /// costs nothing here: the wid it is keyed by was just read off this same element, so the binding is
-    /// proven rather than guessed. `Applications.applyObservedElement` owns the decision, including the
-    /// role check that keeps a descendant out of `Window.axUiElement`.
+    /// **Every notification arrives holding a live window element, so offer it rather than drop it.** For a window on
+    /// another Space this is the only way to its element short of a sweep. The wid was just read off this same
+    /// element, so the binding is proven. `Applications.applyObservedElement` decides, including the role check that
+    /// keeps a descendant out of `Window.axUiElement`. `windowCreated` is not routed through here because it hands its
+    /// element over whole, with the tab group it read.
     ///
-    /// The reason to bother is the other Space: the posting path has no Space term, so this is the only
-    /// channel that hands over an element for a window `kAXWindows` hides, short of the brute-force sweep.
-    /// `windowCreated` is not routed through here because it already hands its element over whole, together
-    /// with the tab group it read.
-    ///
-    /// The mirror check is what keeps the ordinary notification off the main queue: almost every window this
-    /// is called for already has an element, and that answer is available right here.
+    /// The mirror check keeps the ordinary notification off the main queue: almost every window already has an
+    /// element.
     private static func offerElement(_ process: ProcessGeneration, _ wid: CGWindowID, _ element: AXUIElement,
                                      source: String) {
         guard wid != 0, !hasTrackedElement(pid: process.pid, wid: wid) else { return }
