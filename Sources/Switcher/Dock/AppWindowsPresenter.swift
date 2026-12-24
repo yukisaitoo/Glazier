@@ -8,7 +8,7 @@ final class AppWindowsPresenter {
     /// The longest a preview waits for its app's icon and for fresh pictures of all the windows it will show. A window that changed since
     /// it was last captured, as one that plays a video has, would otherwise show the old picture and then jump.
     /// One picture lands in about 45 ms, and more take about 40 ms each, so this is only reached when macOS answers
-    /// late or not at all. See docs/research/window-tracking/WindowCaptureSpecs.md "Dock previews".
+    /// late or not at all. See docs/window-tracking/captures.md "Opening a Dock preview".
     static let longestWait = DispatchTimeInterval.milliseconds(750)
     /// How long changes to the windows are gathered before the panel is laid out again.
     static let refreshDelay = DispatchTimeInterval.milliseconds(50)

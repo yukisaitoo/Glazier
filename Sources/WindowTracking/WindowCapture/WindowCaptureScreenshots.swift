@@ -269,7 +269,7 @@ class WindowCaptureScreenshots {
                 Logger.error { "\(window.debugId) noSampleBuffer:\(sampleBuffer == nil) error:\(error)" }
                 return noPicture([window.cgWindowId].compactMap { $0 })
             }
-            // The status never refuses a frame (WindowCaptureSpecs.md). One saying no frame was generated
+            // The status never refuses a frame (docs/window-tracking/captures.md). One saying no frame was generated
             // is logged, so a real capture can show whether refusing it would be safe.
             if let status = sampleBuffer.frameStatus, [.idle, .blank, .suspended].contains(status) {
                 Logger.debug { "\(window.debugId) frameStatus:\(status.rawValue) hasImage:\(sampleBuffer.imageBuffer != nil)" }

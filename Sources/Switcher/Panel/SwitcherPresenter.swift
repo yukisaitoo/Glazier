@@ -14,7 +14,7 @@ final class SwitcherPresenter {
 
     /// The longest the panel waits, invisible, for fresh pictures of the windows in view before it shows with the
     /// pictures it has. One picture lands in about 45 ms, and more take about 40 ms each, so this is room for some
-    /// six. See docs/research/window-tracking/WindowCaptureSpecs.md "Summon".
+    /// six. See docs/window-tracking/captures.md "Opening the switcher".
     static let longestWait = DispatchTimeInterval.milliseconds(300)
 
     private let desktop: SwitcherDesktop

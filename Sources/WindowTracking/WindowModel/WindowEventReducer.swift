@@ -498,7 +498,7 @@ enum WindowEventReducer {
     /// without an event of their own.
     ///
     /// The captures run with the switcher closed too:
-    /// - `wid`, because a tab can only be captured while it is the active one (`WindowCaptureSpecs.md`), and
+    /// - `wid`, because a tab can only be captured while it is the active one (docs/window-tracking/captures.md), and
     ///   it must have a thumbnail by the time a new tab takes its place and its tile is held visible;
     /// - the window that held the front, when this call moved it: the next summon waits for the selected
     ///   tile's capture only (`SwitcherPresenter.revealOnceThePictureIsFresh`), so without a capture now this
