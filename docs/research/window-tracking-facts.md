@@ -2,13 +2,13 @@
 
 What macOS does, as far as `WindowTracking` depends on it. How the engine uses these facts is in `docs/window-tracking/`.
 
-Most were measured by the AltTab fork, with the date and version given. Nobody has repeated those in this project unless the entry says so. Check them again after a macOS update.
+Most were measured by the AltTab fork, and nobody has repeated that in this project. The entry says so.
 
 ## No call turns a window number into an element
 
 `_AXUIElementGetWindow` gives the window number of an Accessibility element. There is no call for the other direction: no routine, no attribute that takes a number, and the token an element can be built from holds a number private to the app, not the window's. So the element of a window an app does not list is found by trying element numbers one by one, or it arrives with a notification.
 
-- **Checked:** AltTab, macOS 26, by reading the disassembly. About 30 other ways to ask were tried and all failed.
+- **Checked:** Not checked here. AltTab read it on macOS 26 in the disassembly. About 30 other ways to ask were tried and all failed.
 - **Used by:** `AXUIElement.windowsByBruteForce`, `InactiveTabDiscovery`. See docs/window-tracking/calls.md "Searching an app's elements by number".
 
 ## The window server names a change by number
@@ -24,7 +24,7 @@ Most were measured by the AltTab fork, with the date and version given. Nobody h
 
 Minimising sends 816, like hiding. 804 comes late or never for an app that keeps its window. For windows closed while minimised, hidden or on another Space it took 57 to 231 seconds.
 
-- **Checked:** AltTab, macOS 26, by listening to a wide range of numbers and causing each change. 1502 and 1503 are a heartbeat. The meaning of 1322 is not known.
+- **Checked:** Not checked here. AltTab measured it on macOS 26, by listening to a wide range of numbers and causing each change. 1502 and 1503 are a heartbeat. The meaning of 1322 is not known.
 - **Used by:** `WsNotification`, `WindowServerEvents`.
 
 ## Minimised is one bit of the window server's row, and no other state sets it
@@ -48,14 +48,14 @@ A row has two sets of bits. In `attributes`, `0x2` means on screen. In `tags`, b
 - `level` is 0 for ordinary windows, 3 for floating panels, 24 for the menu bar. It does not tell a standard window from a dialog.
 - The bit is set about 35 ms after minimising. Reading it costs 0.1 to 0.2 ms and never waits for the app, while the app's own answer took about 500 ms. It clears late: docs/window-tracking/spaces-and-visibility.md "Minimising and coming back".
 
-- **Checked:** AltTab, macOS 26, 2026-08-04, by walking windows of TextEdit, Chrome, Finder and a test program through each state, and tabs of Finder and Terminal. The positions are undocumented. Compare them again on a new major macOS.
+- **Checked:** Not checked here. AltTab measured it on macOS 26, 2026-08-04, by walking windows of TextEdit, Chrome, Finder and a test program through each state, and tabs of Finder and Terminal. The positions are undocumented. Compare them again on a new major macOS.
 - **Used by:** `WsWindowState`. `WsWindowStateTests` holds the decoding to these values and cannot notice if macOS moves them.
 
 ## An empty list of Spaces does not say why
 
 `CGSCopySpacesForWindows` gives an empty list for a window on no Space, and also for one that does not exist: numbers 0, 1, 999999 and the largest there is all gave one. `SLSWindowQueryWindows` leaves out a window it does not know, and gives a `spaceTypeMask` other than 0 for one it places on a Space.
 
-- **Checked:** AltTab, macOS 26.
+- **Checked:** Not checked here. AltTab measured it on macOS 26.
 - **Used by:** `Applications.syncSpacesState`.
 
 ## An app lists the windows of the Spaces in front, and its key and main window
@@ -64,21 +64,21 @@ AppKit answers a request for an app's windows (`kAXWindows`) by asking the windo
 
 `kAXFocusedWindow` and `kAXMainWindow` do not take that way. They read a field of the app object, with no question about Spaces. So they name a window on another Space, also for an app in the background, where `NSApplication.keyWindow` itself says nil. Usually both name the same window. A list can hold a window twice: Mail does so while it starts at login.
 
-- **Checked:** AltTab, macOS 26.6.2, in the disassembly of `-[NSApplication accessibilityWindowsAttribute]`, and with a test app whose window was moved to another Space: missing from the list, and named by the other two with its number and title.
+- **Checked:** Not checked here. AltTab measured it on macOS 26.6.2, in the disassembly of `-[NSApplication accessibilityWindowsAttribute]`, and with a test app whose window was moved to another Space: missing from the list, and named by the other two with its number and title.
 - **Used by:** `PublishedWindows`, `WindowElementAcquisition`.
 
 ## An element's window number is that of the window it is in
 
 `_AXUIElementGetWindow` on a button, an outline or a tab bar gives the number of the window around it. Such parts often have lower element numbers than the window. Notifications name parts too: Chrome sends title changes with a text element inside the window.
 
-- **Checked:** AltTab, macOS 26, in Finder, Telegram, Slack and Chrome.
+- **Checked:** Not checked here. AltTab measured it on macOS 26, in Finder, Telegram, Slack and Chrome.
 - **Used by:** `BruteForceWindowMatch.isTargetWindowRoot`, `Applications.applyObservedElement`, `AxTitleNotificationPolicy`.
 
 ## An app that has quit is off the list when its removal is announced
 
 The change of `NSWorkspace.runningApplications` was heard by key-value observing 9 to 12 ms after the signal that ended the app, on the main thread. `NSRunningApplication.runningApplications(withBundleIdentifier:)` no longer had it at that moment. `NSWorkspace.didTerminateApplicationNotification` did not come within 1.5 seconds. `isTerminated` still says false for 1 to 3 seconds, so whether a process lives is asked of the kernel.
 
-- **Checked:** macOS 27.2.1 (26B131), 2026-12-24, with a throwaway app without a Dock icon, started and ended six times, by SIGTERM and SIGKILL in turn. The lag of `isTerminated` was measured by AltTab on macOS 27.
+- **Checked:** By hand, 27.2.1, 2026-12-24, with a throwaway app without a Dock icon, started and ended six times, by SIGTERM and SIGKILL in turn. The lag of `isTerminated` was measured by AltTab on macOS 27.
 - **Used by:** `AppDelegate.waitForTheOtherCopyToGo`, where a second copy of Glazier starts its switcher once the first one goes. `pid_t.isAlive`.
 
 ## A click on another app's window is announced before anyone reacts to it
@@ -90,7 +90,7 @@ When a click activates a window, AppKit posts an event of type 13 that carries t
 - **It is a prediction.** Nothing confirms it. A hung app never takes the focus the click announced. The window server has raised its window all the same.
 - **A hung app delays it only while a focus request to that app is open.** Then every source is late: this event, 808, `NSWorkspace` and Accessibility all come when the app recovers, within 14 ms. Otherwise a hung app delays only Accessibility: this event came within 1 to 25 ms and the window server's within 30 to 41. So this event is never early while another source is stuck, and no rule may count on that.
 
-- **Checked:** AltTab, macOS 26.6, all twelve ways of moving focus, eight trials with a hung app, and five minutes of ordinary use (17 events: 2 of subtype 9, 7 of 22, 8 of 23).
+- **Checked:** Not checked here. AltTab measured it on macOS 26.6, all twelve ways of moving focus, eight trials with a hung app, and five minutes of ordinary use (17 events: 2 of subtype 9, 7 of 22, 8 of 23).
 - **Used by:** `WindowAttentionEvents`.
 
 ## A window is made key with a press and a release outside of it
@@ -102,7 +102,7 @@ When a click activates a window, AppKit posts an event of type 13 that carries t
 - **The record is `0xf8` bytes long and `0x100` are allocated.** From macOS 14.7.4 on the window server can read past the end and stop at what lies there.
 - Other fields: the event type at `0x08`, a flag that must be set at `0x3a`, the window number at `0x3c`. Press and release are the same but for the type.
 
-- **Checked:** `UNVERIFIED (read in source)`: AltTab. The read past the end is from its commit `782f1fe2`, which cites issue 123 of `karinushka/paneru`.
+- **Checked:** Not checked, read in AltTab. The read past the end is from its commit `782f1fe2`, which cites issue 123 of `karinushka/paneru`.
 - **Used by:** `WindowFocusEvent`. `WindowFocusEventTests` holds the layout.
 
 ## Which AppKit calls may be made off the main thread
@@ -132,5 +132,5 @@ What some of them cost, in milliseconds:
 
 The first opening of a switcher after a launch cost about 60 ms more than later ones. Laying out its tiles in advance did not help.
 
-- **Checked:** AltTab, macOS 26.6.2, 2026-09-02, with a small program for each call, and by timing single statements in its own switcher. Glazier's switcher has not been timed this way.
+- **Checked:** Not checked here. AltTab measured it on macOS 26.6.2, 2026-09-02, with a small program for each call, and by timing single statements in its own switcher. Glazier's switcher has not been timed this way.
 - **Used by:** `DesktopModel`, `Switcher`. What follows from it is in `docs/research/main-thread.md`.

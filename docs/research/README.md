@@ -47,4 +47,4 @@ Each is written the same way everywhere, so that it can be searched for.
 | [private-api.md](private-api.md) | Every private symbol Glazier calls, and how `scripts/doctor.sh` checks it. |
 | [ui-and-build.md](ui-and-build.md) | The settings window, the app icon, where settings are stored, how long log lines last. |
 | [testing-facts.md](testing-facts.md) | Checks on real windows, drawing with no window on screen, and a display with no hardware behind it. |
-| [window-tracking/](window-tracking/) | The notes that came with AltTab's window tracking. They keep AltTab's wording and its own way of stating evidence. A `*Specs.md` that they name and the folder lacks is only in the fork. |
+| [window-tracking-facts.md](window-tracking-facts.md) | What only `WindowTracking` relies on: the window server's events and bits, and which windows an app lists. Measured by AltTab. How the engine uses it is in `docs/window-tracking/`. |
