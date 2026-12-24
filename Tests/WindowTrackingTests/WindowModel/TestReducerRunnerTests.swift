@@ -367,7 +367,7 @@ final class TestReducerRunnerTests: XCTestCase {
             // 19:36:51.245 the tracked active backgrounds behind the newest tab ⇒ the hold arms
             .input(.spaceMembershipChanged(wid: 91409, spaceId: 5335, added: false, now: 100.003, inSpaceTransition: false)),
             // 19:36:51.499 the Spaces re-query confirms it is on no Space (CGS probed it: empty)
-            .input(.spacesSynced(windowToSpaces: [75934: [4594]], queried: [91409, 75934],
+            .input(.spacesSynced(windowToSpaces: [91409: [], 75934: [4594]], queried: [91409, 75934],
                 answered: [91409, 75934], placedByWindowServer: [], topologyChanged: false)),
             // ~19:36:51.6 the hold-release check fires while the burst is still going
             .input(.holdReleaseCheck(wid: 91409, attempt: 0)),
@@ -378,6 +378,30 @@ final class TestReducerRunnerTests: XCTestCase {
         XCTAssertFalse(harness.state.isPhantom(harness.state.window(91409)!))
         // and the unrelated fullscreen window is untouched on its own Space
         XCTAssertEqual(harness.state.window(75934)?.spaceIds, [4594])
+    }
+
+    /// Adopting an inactive tab never wipes the fullscreen active's Space. The scan starts while the window is still
+    /// windowed, and its answer lands after the window has gone fullscreen, for a tab at the fullscreen frame.
+    /// Announced to geometry as `newlyDiscovered`, the contract for "the brand-new ACTIVE tab that just took over",
+    /// the Space-less tab would be elected the group's visible and its empty Space given to every member, so every
+    /// member would go phantom and the window would show no tile.
+    func testAdoptedInactiveTabDoesNotWipeTheFullscreenActivesSpace() {
+        let fs = CGSize(width: 1440, height: 900)
+        var s = TrackedWindowState()
+        finderApp(&s)
+        s.windows = [win(1, size: fs, spaceIds: [100], fullscreen: true, focus: 0)]
+        s.visibleSpaces = [100]
+        let harness = TestReducerRunner(initial: s)
+        harness.run([
+            .track(win(2, size: fs, spaceIds: [])),
+            .input(.discoveryLanded(wid: 2, accepted: true, newlyTracked: true, adoptedAsInactiveTab: true,
+                                    queriedSpaceIds: [], isOrderedIn: true, tabTitles: nil, tabGroupToken: nil)),
+        ])
+        XCTAssertEqual(harness.violations, [])
+        XCTAssertEqual(harness.state.window(1)?.spaceIds, [100])
+        XCTAssertFalse(harness.state.isTabbed(harness.state.window(1)!))
+        XCTAssertFalse(harness.state.isPhantom(harness.state.window(1)!))
+        XCTAssertTrue(harness.state.isTabbed(harness.state.window(2)!), "\(harness.trace)")
     }
 
     private func finderApp(_ s: inout TrackedWindowState, pid: pid_t = 779) {

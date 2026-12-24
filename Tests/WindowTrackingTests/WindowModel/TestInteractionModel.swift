@@ -230,8 +230,8 @@ struct TestInteractionModel {
     /// starts empty cannot tell the two apart, because history covers everything.
     ///
     /// Faithfulness notes, each mirroring what the corresponding action emits:
-    /// - every tab is UNTRACKED: the first `show` discovers the actives and the next one adopts the inactive tabs
-    ///   (see `show`), so a cold-start scenario needs two;
+    /// - every tab is UNTRACKED: the first `show` discovers the actives and the next one adopts the inactive tabs of
+    ///   windowed windows (see `show`), so a cold-start scenario needs two;
     /// - the LAST tab is active, since that is where opening tabs leaves you;
     /// - a fullscreen window's background tabs wear the frame `tabsFrozenAtWindowedFrame` picks. `true` is the hard
     ///   case: AX exposes no tab group for the window, and its members aren't even in one size cluster;
@@ -455,8 +455,14 @@ struct TestInteractionModel {
                .input(.spaceMembershipChanged(wid: outgoingWid, spaceId: space, added: false, now: tick(), inSpaceTransition: false))]
         e.isMintedHandover = !reuse
         if reuse {
-            // the switch's frames are re-queried and the drag-out verdict fires (same frame ⇒ a tab switch)
-            e.readUnits = [[.input(.dragOutCheck(wid: incomingWid, previousRepWid: outgoingWid, attempt: 0))]]
+            // The incoming tab's 815 comes last (see `openTab`). A minted one is untracked, so its own 815 reaches no
+            // window, and its discovery carries the bit instead.
+            e.ordered.append(.input(.windowOrderedIn(wid: incomingWid, now: tick(), inSpaceTransition: false)))
+            // The switch's frames are re-queried, and the drag-out verdict fires later (same frame ⇒ a tab switch).
+            // The app asks about the outgoing tab too. Its answer is left out: what the WindowServer says of a tab
+            // that has just backgrounded in a fullscreen window is not measured.
+            e.readUnits = [[.input(.windowServerStateRead([wsSnapshot(wi, isMinimized: false)])),
+                            .input(.dragOutCheck(wid: incomingWid, previousRepWid: outgoingWid, attempt: 0))]]
         }
         return e
     }
@@ -555,10 +561,8 @@ struct TestInteractionModel {
             }
         }
         // brute-force AX adoption of INACTIVE tabs AltTab never tracked (you switched away from a tab before
-        // it was ever discovered). An inactive tab is in no per-Space CGS list, so it arrives Space-LESS, and its own
-        // fullscreen flag is false even inside a fullscreen window — its window is frozen at the parent's
-        // frame, and the mirror hasn't been stamped yet. `adoptedAsInactiveTab` is the contract that says
-        // "this is a known BACKGROUND tab, not the brand-new active".
+        // it was ever discovered). An inactive tab is in no per-Space CGS list, so it arrives Space-LESS.
+        // `adoptedAsInactiveTab` is the contract that says "this is a known BACKGROUND tab, not the brand-new active".
         // ...but ONLY for a window whose ACTIVE tab was already tracked when this show began. The adoption is
         // not a free-standing scan: `InactiveTabDiscovery.scan` is driven by `untrackedTitles`, which
         // comes out of `matchSiblings`, which needs the active tracked and its AXTabGroup read. So a window
@@ -566,7 +570,8 @@ struct TestInteractionModel {
         // pass. Without this gate the read units can land an adoption BEFORE the discovery it depends on, and
         // at cold start (where every active is untracked) that unreachable interleaving makes a background
         // tab the group's representative and hides the genuine active.
-        for i in world.indices where trackedActives.contains(world[i].activeWid) {
+        // The scan starts from tab titles, so a fullscreen window never has one (`tabsReadable`).
+        for i in world.indices where trackedActives.contains(world[i].activeWid) && tabsReadable(world[i]) {
             for t in world[i].tabs.indices where t != world[i].activeTab && !world[i].tabs[t].tracked {
                 world[i].tabs[t].tracked = true
                 let wid = world[i].tabs[t].wid
@@ -582,33 +587,26 @@ struct TestInteractionModel {
             e.readUnits.append([.input(.titleAndTabsRead(wid: w.activeWid, tabTitles: w.tabs.map { $0.title },
                 tabGroupToken: tabGroupToken(w), reconcileTabs: true, changedSoFar: false))])
         }
-        // authoritative Space re-query (active tab → its Space; everything else absent)
-        // The map is built from AltTab's TRACKED windows, so an UNTRACKED minted active contributes nothing —
-        // and neither does its group, whose background tabs CGS lists on no Space and whose outgoing rep just
-        // genuinely left. That is how the re-query can wipe a whole group mid-switch: between the minted wid's
-        // Space-join and its discovery, the group is invisible to this read
+        // authoritative Space re-query: a tracked active tab → its Space, every other tracked wid → `[]`, which is
+        // what the per-window backfill in `syncSpacesState` answers for a tab on no Space.
+        // An UNTRACKED minted active is not asked about, so its group is answered `[]` throughout: CGS lists the
+        // background tabs on no Space, and the outgoing rep just genuinely left. That is how the re-query can wipe
+        // a whole group mid-switch, between the minted wid's Space-join and its discovery
         // (`testMintedTabSwitchDoesNotDropTheTileWhileDiscoveryIsInFlight`).
+        // The active tab of a window mid-transition is left unanswered: what the per-window query says of it then
+        // is not measured.
         var spaceMap = [CGWindowID: [UInt64]]()
         let transitioning = windowsInSpaceTransition
-        for w in world where !transitioning.contains(w.activeWid) && trackedActives.contains(w.activeWid) {
-            spaceMap[w.activeWid] = [w.space]
+        for wid in queriedWids { spaceMap[wid] = [] }
+        for w in world where trackedActives.contains(w.activeWid) {
+            spaceMap[w.activeWid] = transitioning.contains(w.activeWid) ? nil : [w.space]
         }
-        // An ALL-empty map is unreachable in the app and so is never emitted: `syncSpacesState` backfills any
-        // tracked wid the per-Space enumeration missed with a per-window `CGSCopySpacesForWindows`.
-        // Emitting one would ask the reducer to converge from "every tracked window is Space-less at once", a
-        // state it never actually sees.
         if !spaceMap.isEmpty {
-            // You cannot hold an answer about a window you never asked about: every wid the map places was
-            // tracked when the pass captured its list. Asserted because `queriedWids` is otherwise pinned by
-            // nothing — the scenarios pass with it set to every wid or to none, so a model that quietly stops
-            // asking would keep every corpus test green while the re-query decided nothing at all.
-            assert(spaceMap.keys.allSatisfy { queriedWids.contains($0) },
-                "the model answered about \(spaceMap.keys.filter { !queriedWids.contains($0) }), which it never queried")
             // `placedByWindowServer` is empty: in the model the two OS reads never contradict each other, so
             // every unplaced wid is a confirmed empty. The contradiction is a live-OS anomaly with no
             // capture to model it — inventing one would grade changes against a world we have not observed.
             e.readUnits.append([.input(.spacesSynced(windowToSpaces: spaceMap, queried: queriedWids,
-                answered: queriedWids, placedByWindowServer: [], topologyChanged: false))])
+                answered: Set(spaceMap.keys), placedByWindowServer: [], topologyChanged: false))])
         }
         // phantom pass: active tabs on the visible Space are VISIBLE; every wid is in ALL (Finder retains
         // the windows). The order of THIS vs the title/sync reads is a race the interleaving fuzz varies.

@@ -70,6 +70,9 @@ produced failures that looked exactly like app bugs:
 | `newWindow` leaving you on a fullscreen Space | that a new window opens without taking you to it |
 | `switchToSpace` to a WINDOWED target emitting the Space-less transient | that a still window had left its Space |
 | adoption of an inactive tab landing before its active's discovery | an interleaving the app cannot produce |
+| adoption of a FULLSCREEN window's inactive tabs | that the app can find tabs whose titles it never reads |
+| a reused tab switch with no 815 and no frame re-read | that the tab in front is off screen, at its old size |
+| the Space re-query saying nothing about background tabs | that the app never hears "on no Space" |
 
 ### Measured facts the model rests on (live capture, 2026-07-18 unless noted)
 
@@ -82,9 +85,11 @@ produced failures that looked exactly like app bugs:
   0, ahead of its own tabs. `TestReducerRunner` sorts the same way before every input. `matchSiblings` is first-wins
   over list order.
 - **CGS returns an empty Space list for a backgrounded tab** — every per-window probe in the capture was
-  `#<wid>→[]`. The model leaves background tabs out of its Space re-query instead of answering `[]` for them
-  as the app's backfill does, so the reducer's borrow path for an empty answer (`TrackedWindow.setSpaces`)
-  runs in no scenario.
+  `#<wid>→[]`. The model's Space re-query answers `[]` for every tracked wid that is not an active tab, as the
+  app's backfill does.
+- **Tab switch order**, for a reused tab (the same per-window probe): JOIN(incoming) → 816(outgoing) →
+  LEAVE(outgoing) → 815(incoming). The app then re-queries both tabs' frames. The model answers for the incoming
+  one only: what the WindowServer says of a tab that has just backgrounded in a fullscreen window is not measured.
 - **Fullscreen resizes only the ACTIVE tab** — background tabs stayed at 920x436 while the active was
   1440x900, and a tab backgrounded WHILE fullscreen freezes at 1440x900. A tab freezes at the frame it last
   had while active.
@@ -110,11 +115,11 @@ produced failures that looked exactly like app bugs:
   never wipe anything.
 - **Reads are issued before they land.** A `show` snapshots tracked-ness (and the queried wid set) when it
   issues its reads, so the Space re-query never names a wid the same show is still discovering.
-- **No all-empty Space map**: unreachable live, since `syncSpacesState` backfills any tracked wid the
-  enumeration missed.
+- **The Space re-query answers for every wid it asked about**, since `syncSpacesState` backfills any tracked wid
+  the enumeration missed. The one exception is the active tab of a window mid-transition (below).
 - **Adoption is downstream of discovery.** `InactiveTabDiscovery.scan` is driven by `untrackedTitles`
-  from `matchSiblings`, which needs the active tracked and its AXTabGroup read, so a pre-existing group
-  converges over TWO shows.
+  from `matchSiblings`, which needs the active tracked and its AXTabGroup read, so a pre-existing windowed group
+  converges over TWO shows, and a fullscreen window's tabs are never adopted.
 - **Fullscreen tabs are not read** (`TestInteractionModel.tabsReadable`): `tabGroupObservation` reads direct
   children only, and grouping a fullscreen window is geometry's job. A fullscreen tab bar IS reachable —
   Finder and Script Editor list the containing AXGroup as a child, Terminal and TextEdit host it in a separate
@@ -124,8 +129,9 @@ produced failures that looked exactly like app bugs:
   to their own action; a Space transition settles over ~500ms, so its settle lands at the END of the
   following action, outside the ordering — summon mid-Space-switch and every read sees the transitioning
   window as Space-less. The settle steps are built when they fire, since the window's active wid can change
-  in between. While a transition is in flight the model OMITS the window from the Space re-query and the
-  phantom pass's visible set: CGS does not list it, which is WHY it reads as Space-less. Bounded to ONE action
+  in between. While a transition is in flight the model OMITS the window's active tab from the Space re-query and
+  the phantom pass's visible set: CGS does not list it, which is WHY it reads as Space-less. What the per-window
+  query answers for it then is not measured, so the re-query leaves it unanswered. Bounded to ONE action
   deep: deferring everything is unfaithful (a discovery lands in ~ms) and produces false failures.
 
 ## The interleaving fuzz
@@ -158,7 +164,7 @@ it**: the first `show` is the launch discovery, and the only facts available are
 AXTabGroup, the frames). Watching a window from birth is the one condition under which a history-based
 detector cannot fail; events report CHANGES in Space occupancy and cannot be integrated without an initial
 condition. Cold-start scenarios assert `requireCompleteGroups`, since the tile count is blind there — all but
-the accepted gap under "Holes in coverage".
+the accepted gap for a fullscreen window, under "Holes in coverage".
 
 `tabsFrozenAtWindowedFrame` chooses what a pre-existing fullscreen window's background tabs wear: the
 fullscreen frame if the user switched tabs since fullscreening, the windowed frame if not.
@@ -223,15 +229,17 @@ evidence if a user could have performed it.
   that action. A rule that breaks only when a tab appears in a still-Space-less window is never exercised.
   Left as is until a capture shows what the WindowServer emits for a tab created during the animation.
 
-- **A pre-existing FULLSCREEN window's unswitched tabs are grouped by nothing** — accepted. It self-heals on
-  first visit (the tab joins the fullscreen Space, is discovered and resized) and only "separate window for
-  each tab" shows it. `tabCount` cannot help: it is written only from `tabGroupObservation`, and a cold-start
-  fullscreen window has never had a windowed read, so its count is 0. Descending into AXGroup children is not
-  the way in either: it reaches the tab bar for Finder and Script Editor, not Terminal or TextEdit, and that
-  app-dependent asymmetry lets a fullscreen active reach `matchSiblings`. Closing it means the toolbar hit-test
-  chain (`SLSCopyAssociatedWindows` → the toolbar wid → its bounds → hit-tests → walk up to an AXWindow →
-  require the wid to be ours): the window must be on screen, and it costs one CGS call plus up to a dozen AX
-  hit-tests per fullscreen window per read.
+- **A pre-existing FULLSCREEN window's background tabs stay unknown until each is visited** — accepted, whatever
+  frame they wear. The scan that finds a background tab starts from tab titles, and a fullscreen window's are not
+  read. It self-heals on a visit (the tab joins the fullscreen Space, is discovered and resized, and joins the
+  group: `testATabOfAWindowFullscreenAtLaunchJoinsItsGroupWhenVisited`). The switcher and the Dock previews leave
+  background tabs out, so the window shows its one tile either way. `tabCount` cannot help: it is written only
+  from `tabGroupObservation`, and a cold-start fullscreen window has never had a windowed read, so its count is 0.
+  Descending into AXGroup children is not the way in either: it reaches the tab bar for Finder and Script Editor,
+  not Terminal or TextEdit, and that app-dependent asymmetry lets a fullscreen active reach `matchSiblings`.
+  Closing it means the toolbar hit-test chain (`SLSCopyAssociatedWindows` → the toolbar wid → its bounds →
+  hit-tests → walk up to an AXWindow → require the wid to be ours): the window must be on screen, and it costs one
+  CGS call plus up to a dozen AX hit-tests per fullscreen window per read.
 - **A minted tab switch delivered leave-first loses its group** — not reordered by `.swapped`, since every
   capture of one is join-first. Leave-first, the outgoing tab's 1326 finds no replacement signal, so nothing
   holds it, and every path that hands the group to the minted wid requires that hold (the reducer supports

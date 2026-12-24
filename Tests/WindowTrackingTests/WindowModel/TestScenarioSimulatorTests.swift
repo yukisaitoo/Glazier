@@ -106,19 +106,6 @@ final class TestScenarioSimulatorTests: XCTestCase {
                       duplicateTitles: true)
     }
 
-    /// Adopting an inactive tab never wipes the fullscreen active's Space. Switching twice inside a fullscreen
-    /// window leaves the first switched-to tab inactive AND never tracked; the brute-force AX pass then adopts
-    /// it Space-less. Announced to geometry as `newlyDiscovered` — the contract for "the brand-new ACTIVE tab
-    /// that just took over" — it would be elected the group's visible and its empty Space backfilled onto
-    /// every member, so the group would lose its screen claim and every member go phantom (zero tiles). An
-    /// adopted inactive tab is therefore never passed as `newlyDiscovered` (`WindowEventReducer`).
-    func testAdoptedInactiveTabDoesNotWipeTheFullscreenActivesSpace() {
-        assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .openTab(window: 0),
-                       .enterFullscreen(window: 0), .show,
-                       .switchTab(window: 0, tab: 0), .switchTab(window: 0, tab: 1), .show],
-                      reusesTabWindows: false)
-    }
-
     /// A minted-wid tab switch never drops the tile. When the tab's window no longer exists, Finder mints a
     /// fresh wid with no create event — the incoming tab announces itself only by joining the visible Space
     /// UNTRACKED — and in the gap before its discovery the group is invisible to the show's authoritative
@@ -332,29 +319,30 @@ final class TestScenarioSimulatorTests: XCTestCase {
                       requireCompleteGroups: true)
     }
 
-    /// A window already fullscreen at launch exposes no readable AXTabGroup, so geometry is the only thing
-    /// left. It suffices while the background tabs wear the fullscreen frame — which they do as soon as the
-    /// user has switched tabs once since fullscreening, since a tab freezes at the frame it last had while
-    /// active.
-    func testPreexistingFullscreenTabbedWindowIsGroupedAtLaunch() {
-        assertCorrect([.show, .show], preexisting: [.init(pid: 1, tabs: 3, isFullscreen: true), .init(pid: 2)],
-                      requireCompleteGroups: true)
+    /// A window already fullscreen at launch exposes no tab titles, by design (`AXUIElement.tabGroupObservation`),
+    /// and the scan for background tabs starts from titles, so nothing finds its background tabs. **ACCEPTED**: the
+    /// window still shows its one tile. Why the gap stays, and what closing it would take: "Holes in coverage" in
+    /// TestScenarioSimulatorSpecs.md.
+    func testTabsOfAWindowFullscreenAtLaunchStayUnknownAndItShowsOneTile() {
+        for frozen in [false, true] {
+            let windows: [TestInteractionModel.PreexistingWindow] = [
+                .init(pid: 1, tabs: 3, isFullscreen: true, tabsFrozenAtWindowedFrame: frozen), .init(pid: 2)]
+            assertCorrect([.show, .show], preexisting: windows)
+            let sim = TestScenarioSimulator(preexisting: windows)
+            sim.run([.show, .show])
+            XCTAssertEqual(sim.runner.state.windows.compactMap(\.wid).sorted(), [1002, 1003])
+        }
     }
 
-    /// The same window, fullscreened and NOT switched since, so its background tabs are still frozen at the
-    /// pre-fullscreen windowed frame. NEITHER source reaches them: AX reads no tab group for a fullscreen
-    /// window (by design — see `AXUIElement.tabGroupObservation`), and the frames put them in a different
-    /// size cluster from their own active, so `geometryGroups` never clusters them. No event will ever arrive
-    /// to say otherwise, because everything that would have said so happened before we were running.
-    ///
-    /// **ACCEPTED, and GREEN on purpose**: it asserts the tile count, which is correct, not
-    /// `requireCompleteGroups`, which is not. An ungrouped background tab is Space-less ⇒ phantom ⇒ hidden,
-    /// so the default mode shows exactly one tile. Why the gap stays, and what closing it would take: "Holes in
-    /// coverage" in TestScenarioSimulatorSpecs.md.
-    func testPreexistingUnswitchedFullscreenTabsStillShowOneTile() {
-        assertCorrect([.show, .show],
-                      preexisting: [.init(pid: 1, tabs: 3, isFullscreen: true, tabsFrozenAtWindowedFrame: true),
-                                    .init(pid: 2)])
+    /// A visit makes such a tab known, and it joins its window's group.
+    func testATabOfAWindowFullscreenAtLaunchJoinsItsGroupWhenVisited() {
+        for frozen in [false, true] {
+            assertCorrect([.show, .switchToSpace(window: 0), .show, .switchTab(window: 0, tab: 0), .show,
+                           .switchTab(window: 0, tab: 1), .show],
+                          preexisting: [.init(pid: 1, tabs: 3, isFullscreen: true, tabsFrozenAtWindowedFrame: frozen),
+                                        .init(pid: 2)],
+                          requireCompleteGroups: true)
+        }
     }
 
     /// Opening the FIRST tab in a standalone window must leave one Terminal tile. The tab bar grows the
@@ -441,6 +429,19 @@ final class TestScenarioSimulatorTests: XCTestCase {
         sim.run([.newWindow(pid: 1), .openTab(window: 0), .newWindow(pid: 2), .openTab(window: 1), .show,
                  .switchTab(window: 0, tab: 0), .switchTab(window: 1, tab: 0), .show])
         XCTAssertEqual(sim.runner.state.held, [])
+    }
+
+    /// The grouping and phantom rules read these facts, so a switch that left them stale would test the rules
+    /// against a desktop the app never sees.
+    func testAReusedSwitchLeavesTheActiveTabOnScreenAtItsWindowsFrame() throws {
+        let sim = TestScenarioSimulator()
+        sim.run([.newWindow(pid: 1), .openTab(window: 0), .enterFullscreen(window: 0), .switchTab(window: 0, tab: 0)])
+        let active = try XCTUnwrap(sim.runner.state.window(1000))
+        XCTAssertTrue(active.isOrderedIn)
+        XCTAssertEqual(active.size, CGSize(width: 1440, height: 900))
+        XCTAssertEqual(active.position, .zero)
+        XCTAssertTrue(active.isFullscreen)
+        XCTAssertFalse(active.isFullscreenMirrored)
     }
 
     private func unitKind(_ unit: [TestReducerRunner.Step]) -> String {
