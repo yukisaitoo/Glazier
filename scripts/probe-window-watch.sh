@@ -5,14 +5,12 @@
 # Usage: probe-window-watch.sh [bundle id] [seconds]. Default: the running app's largest window, for 12 seconds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh --test >/dev/null
+source scripts/lib/probe.sh
+build_test_copy
 BUNDLE_ID="${1:-com.yukisaitoo.Glazier}"
 SECONDS_TO_WATCH="${2:-12}"
-DIR="$(pwd)/build/probe/window-watch"
-rm -rf "$DIR"
-mkdir -p "$DIR"
+new_result window-watch
+mkdir "${OUT%.json}.pictures"
 echo "Watching $BUNDLE_ID for $SECONDS_TO_WATCH seconds. Go."
-open -n -g -W "build/test/Glazier.app" --args --probe window-watch --bundle-id "$BUNDLE_ID" --seconds "$SECONDS_TO_WATCH" \
-  --dir "$DIR" --out "$DIR/result.json"
-cat "$DIR/result.json"
-echo
+run_probe window-watch --bundle-id "$BUNDLE_ID" --seconds "$SECONDS_TO_WATCH" --dir "${OUT%.json}.pictures"
+show_result

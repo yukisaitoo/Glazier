@@ -3,7 +3,7 @@
 # Shows no windows. Open the page with: open build/gallery/index.html
 #
 # --captures also captures the real settings window on every page (live check, tier T4): the test copy of the app
-# shows the window behind every other window for about 20 seconds and quits. It does not become the front app.
+# shows the window behind every other window for about 8 seconds, once nobody is using the Mac, and quits. It does not become the front app.
 # Needs Screen Recording granted to Glazier. Without the flag the page shows the captures from the last run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,9 +13,10 @@ mkdir -p "$OUT"
 find "$OUT" -maxdepth 1 -type f ! -name 'window-*.png' ! -name 'windows.tsv' -delete
 
 if [[ "${1:-}" == "--captures" ]]; then
-  scripts/build.sh --test >/dev/null
+  source scripts/lib/probe.sh
+  build_test_copy
   rm -f "$OUT"/window-*.png "$OUT/windows.tsv"
-  open -n -g -W "build/test/Glazier.app" --args --probe window-captures --dir "$OUT" --out "$OUT/window-captures.json"
+  open -n -g -W "$APP" --args --probe window-captures --when-away --dir "$OUT" --out "$OUT/window-captures.json"
   # For an array, "raw" prints how many items it holds.
   if [[ "$(plutil -extract errors raw -o - "$OUT/window-captures.json")" != "0" ]]; then cat "$OUT/window-captures.json" >&2; fi
 elif [[ $# -gt 0 ]]; then

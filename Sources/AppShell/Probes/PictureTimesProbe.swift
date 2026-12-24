@@ -31,16 +31,22 @@ enum PictureTimesProbe {
 
     static func run() async -> Result {
         Desktop.capturesPictures = CGPreflightScreenCaptureAccess()
-        var result = Result(started: Desktop.start(), capturesPictures: Desktop.capturesPictures)
-        guard result.started, result.capturesPictures else { return result }
+        let isStarted = Desktop.start()
+        guard isStarted, Desktop.capturesPictures else { return Result(started: isStarted, capturesPictures: Desktop.capturesPictures) }
         await DesktopModelProbe.settle()
+        return await measure(rounds: 3)
+    }
+
+    /// Window tracking must have started and settled, and pictures be allowed.
+    static func measure(rounds: Int) async -> Result {
+        var result = Result(started: true, capturesPictures: true)
         // A Dock preview's picture box, in the pixels of a Retina display.
         Desktop.pictureDemand.setMaxPixelSize(CGSize(width: 560, height: 360), for: .dockPreviews)
         Desktop.pictureDemand.setOpen(true, for: .dockPreviews)
         let byApp = Dictionary(grouping: Desktop.windows.filter { !$0.isInactiveTab }, by: \.processID)
         for windows in byApp.values.sorted(by: { $0.count > $1.count }) {
             var times = AppTimes(app: windows[0].appName ?? "process \(windows[0].processID)", windows: windows.count)
-            for _ in 0..<3 {
+            for _ in 0..<rounds {
                 times.rounds.append(await round(windows))
                 // Past the engine's limit of one capture per window every 200 ms.
                 try? await Task.sleep(for: .milliseconds(400))

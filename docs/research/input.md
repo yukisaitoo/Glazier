@@ -171,7 +171,7 @@ The taps of the running app. A probe in the test copy may make its own.
 
 - **Rule:** A left mouse down, drag or up seen by a listen-only tap at `.cgSessionEventTap` has 0 in both of its window fields, `mouseEventWindowUnderMousePointer` and `mouseEventWindowUnderMousePointerThatCanHandleThisEvent`. The window server fills them in later, on the way to the app, which is where `.cgAnnotatedSessionEventTap` sits. Rectangle reads the second field at mouse down, from an `NSEvent` global monitor.
 - **Evidence:** `Rectangle: Snapping/SnappingManager.swift:383-388`. Run here: the owner dragged and resized windows for 20 seconds with a listen-only tap at the plain session tap. All 8 drags and their 302 drag events arrived, and both fields were 0 in every one.
-- **How verified:** `VERIFIED (command)` for the zeros at the session tap: `scripts/probe-drag-watch.sh` as it was at `2256275`, fields `windowUnderPointer` and `windowThatCanHandleTheEvent`. `UNVERIFIED (inferred)` that the annotated tap has them: Apple's description of that tap, not yet a run.
+- **How verified:** `VERIFIED (command)` for the zeros at the session tap: `scripts/probe-drag-watch.sh` as it was at `2256275`, a probe that is gone, fields `windowUnderPointer` and `windowThatCanHandleTheEvent`. `UNVERIFIED (inferred)` that the annotated tap has them: Apple's description of that tap, not yet a run.
 - **Verified on:** macOS 27.2.1, 2026-12-21.
 - **Recheck when:** a macOS update.
 - **Relied on by:** `Snapping` (`DragTracker`, which for that reason finds the window by listing the windows on screen).
@@ -180,7 +180,7 @@ The taps of the running app. A probe in the test copy may make its own.
 
 - **Rule:** macOS creates a listen-only tap for left mouse down, dragged and up for a process that holds Accessibility. Drag events come at about 45 a second.
 - **Evidence:** The same run: `tapCreated` true, and 302 drag events over 7.3 seconds of dragging, between 40 and 47 a second in each drag of a second or more.
-- **How verified:** `VERIFIED (command)`: `scripts/probe-drag-watch.sh`, fields `tapCreated`, `dragEvents` and `seconds`. The owner did not say whether macOS showed a prompt.
+- **How verified:** `VERIFIED (command)`: `scripts/probe-drag-watch.sh`, a probe that is gone (`3850e0b` is the last commit with it), fields `tapCreated`, `dragEvents` and `seconds`. The owner did not say whether macOS showed a prompt.
 - **Verified on:** macOS 27.2.1, 2026-12-21, on the built-in trackpad or a mouse: not known which.
 - **Recheck when:** a macOS update.
 - **Relied on by:** `Snapping` (`DragSnapper`'s tap).

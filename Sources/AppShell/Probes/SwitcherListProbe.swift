@@ -34,9 +34,14 @@ enum SwitcherListProbe {
     }
 
     static func run() async -> Result {
-        var result = Result(started: Desktop.start())
-        guard result.started else { return result }
+        guard Desktop.start() else { return Result() }
         await DesktopModelProbe.settleWithTabs()
+        return read()
+    }
+
+    /// The list as it is now. Window tracking must have started and settled.
+    static func read() -> Result {
+        var result = Result(started: true)
         result.mayShow = Desktop.prepareToShow()
         result.hasFrontmostApp = Desktop.hasFrontmostApp
         let exceptions = SwitcherSettings(from: SettingsStore(defaults: .standard)).exceptions

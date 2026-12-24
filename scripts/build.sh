@@ -76,7 +76,7 @@ if [[ "${CONFIG}" == "debug" ]]; then
 fi
 # The MIT licences in NOTICES.md ask for their notice in every copy, so a built app carries both files.
 cp LICENSE NOTICES.md "${APP}/Contents/Resources/"
-/usr/libexec/PlistBuddy -c "Add :GitCommitHash string $(git rev-parse --short HEAD 2>/dev/null || echo unknown)" "${APP}/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :GitCommitHash string $(git describe --always --dirty --exclude '*' 2>/dev/null || echo unknown)" "${APP}/Contents/Info.plist"
 
 # --options runtime: hardened runtime.
 # --timestamp=none: an ad-hoc or self-signed identity cannot get an Apple timestamp, and asking for one fails.

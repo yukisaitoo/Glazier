@@ -38,11 +38,6 @@ import Testing
         #expect(try kind("doctor", "--key-tap") == .doctor(keyTap: true))
     }
 
-    @Test func parsesDragWatch() throws {
-        #expect(try kind("drag-watch") == .dragWatch(seconds: 20))
-        #expect(try kind("drag-watch", "--seconds", "8") == .dragWatch(seconds: 8))
-    }
-
     @Test func parsesTheSwitcherAndDockProbes() throws {
         #expect(try kind("dock-hover") == .switcher(.dockHover(seconds: 25)))
         #expect(try kind("dock-hover", "--seconds", "8") == .switcher(.dockHover(seconds: 8)))
@@ -67,7 +62,7 @@ import Testing
             == .window(.windowWatch(bundleID: "com.example.App", seconds: 12, folder: "/tmp/w")))
         #expect(try kind("space-number") == .window(.spaceNumber))
         #expect(try kind("window-move", "--pid", "123") == .window(.windowMove(pid: 123)))
-        #expect(try kind("snap", "--window", "4711") == .window(.snap(windowID: 4711)))
+        #expect(try kind("snap", "--window", "4711", "--pid", "123") == .window(.snap(windowID: 4711, pid: 123)))
     }
 
     @Test(arguments: [
@@ -83,7 +78,8 @@ import Testing
 
     /// The default must not stand in for an argument that was given and is wrong.
     @Test(arguments: [
-        ["settings-window", "--page", "snapping"], ["settings-window", "--page"], ["drag-watch", "--seconds", "8s"],
+        ["settings-window", "--page", "snapping"], ["settings-window", "--page"], ["dock-hover", "--seconds", "8s"],
+        ["snap", "--window", "4711"],
         ["dock-hover", "--seconds"], ["switcher-keys", "--seconds", "long"], ["settings-focus", "--dir", "/tmp/w", "--seconds", "x"],
         ["window-watch", "--bundle-id", "com.a", "--dir", "/tmp/w", "--seconds", "x"],
         ["accessibility-outline", "--pid", "42", "--depth", "deep"], ["desktop-snapshot", "--ignore-pid", "Finder"],

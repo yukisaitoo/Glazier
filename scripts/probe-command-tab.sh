@@ -12,14 +12,15 @@
 # it back on at the end and says so.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh --test >/dev/null
+source scripts/lib/probe.sh
+build_test_copy
 mkdir -p build/probe
 OUT="$(pwd)/build/probe/command-tab"
 rm -f "$OUT"-*.json
 
 step() { # name, then anything for `open`
   local name="$1"; shift
-  open -n -g "$@" "build/test/Glazier.app" --args --probe command-tab --step "$name" --out "$OUT-$name.json"
+  open -n -g "$@" "$APP" --args --probe command-tab --step "$name" --out "$OUT-$name.json"
 }
 field() { /usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]))' "$1" "$2"; }
 is_on() {

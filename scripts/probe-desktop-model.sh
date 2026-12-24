@@ -7,10 +7,8 @@
 #   /usr/bin/log stream --level debug --predicate 'subsystem == "com.yukisaitoo.Glazier" AND category == "windows"'
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh --test >/dev/null
-mkdir -p build/probe
-OUT="$(pwd)/build/probe/desktop-model.json"
-rm -f "$OUT"
-open -n -g -W "build/test/Glazier.app" --args --probe desktop-model --out "$OUT"
-cat "$OUT"
-echo
+source scripts/lib/probe.sh
+build_test_copy
+new_result desktop-model
+run_probe desktop-model
+show_result

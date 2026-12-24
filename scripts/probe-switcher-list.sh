@@ -6,10 +6,8 @@
 # titles of the windows that are open.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh --test >/dev/null
-mkdir -p build/probe
-OUT="$(pwd)/build/probe/switcher-list.json"
-rm -f "$OUT"
-open -n -g -W "build/test/Glazier.app" --args --probe switcher-list --out "$OUT"
-cat "$OUT"
-echo
+source scripts/lib/probe.sh
+build_test_copy
+new_result switcher-list
+run_probe switcher-list
+show_result

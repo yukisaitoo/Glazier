@@ -16,5 +16,17 @@ enum SystemReading {
         let listed = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]] ?? []
         return (listed.first?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
     }
+
+    /// The same once the window has kept still for a tenth of a second, or after a second however it is.
+    static func windowFrameAtRest(of windowID: CGWindowID) async -> CGRect? {
+        var frame = windowFrame(of: windowID), looksAlike = 0
+        for _ in 0..<100 where looksAlike < 10 {
+            try? await Task.sleep(for: .milliseconds(10))
+            let now = windowFrame(of: windowID)
+            looksAlike = now == frame ? looksAlike + 1 : 0
+            frame = now
+        }
+        return frame
+    }
 }
 #endif

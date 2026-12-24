@@ -19,11 +19,9 @@
 # a permission, say so.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh --test >/dev/null
-mkdir -p build/probe
-OUT="$(pwd)/build/probe/switcher-keys.json"
-rm -f "$OUT"
+source scripts/lib/probe.sh
+build_test_copy
+new_result switcher-keys
 echo "Building is done. It starts at the first beep, about four seconds from now, for ${1:-30} seconds."
-open -n -g -W "build/test/Glazier.app" --args --probe switcher-keys --seconds "${1:-30}" --out "$OUT"
-cat "$OUT"
-echo
+run_probe switcher-keys --seconds "${1:-30}"
+show_result

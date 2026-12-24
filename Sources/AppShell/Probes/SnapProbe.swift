@@ -19,7 +19,7 @@ enum SnapProbe {
         /// What Accessibility gave as the frame at the end of the block, off the main thread.
         var reported: Frame?
         var millisecondsToReport = 0.0
-        /// Read half a second after the report.
+        /// Read once the window has kept still.
         var windowServer: Frame?
         var model: Frame?
         /// How often `Desktop.observe` said the windows changed, from the request to that reading.
@@ -43,8 +43,10 @@ enum SnapProbe {
         var outcome = "not tracked"
         /// The layout's frame for a window that takes any size, worked out here from the visible frame.
         var expected: Frame
+        /// The frame `Snapper` says it asked for, which the record of everyday use has too. The same as `expected`.
+        var asked: Frame?
         var reported: Frame?
-        /// Read 300 ms after the report.
+        /// Read once the window has kept still.
         var windowServer: Frame?
         var tookTheLayoutsFrame = false
         var isOnItsDisplay = false
@@ -70,10 +72,14 @@ enum SnapProbe {
     private static let snapper = Snapper()
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "probe")
 
-    static func run(windowID: CGWindowID) async -> Result {
+    static func run(windowID: CGWindowID, pid: pid_t, untilOwnerIsBack: Bool) async -> Result {
         var result = Result()
         result.started = Desktop.start()
         guard result.started else { return result }
+        // The first inventory is over before the window comes up, so that the window is not up for it and the log around
+        // each step holds what the step caused and not the start-up.
+        await DesktopModelProbe.settle()
+        ProbeRun.current.showFixture(pid, untilOwnerIsBack: untilOwnerIsBack)
         guard let waited = await waitUntilTracked(windowID), let before = Desktop.window(windowID)?.frame,
             let display = Desktop.displays.first(where: { $0.frame.intersects(before) })
         else {
@@ -94,20 +100,11 @@ enum SnapProbe {
     }
 
     /// The window is tracked from its app's first answer about it. Seconds waited, or nil after eight.
-    /// It then waits for the engine's first inventory to be over, so that the log around each step holds what the step
-    /// caused and not the start-up.
     private static func waitUntilTracked(_ windowID: CGWindowID) async -> Double? {
-        for step in 0..<80 {
+        for step in 0..<160 where !ProbeRun.current.ownerIsBack {
             // The block does nothing: `act` is asked only whether the window has its element yet.
-            if Desktop.window(windowID)?.frame != nil, Desktop.act(on: windowID, { _ in }) {
-                var tenths = step
-                while tenths < 30 || (Desktop.isDiscovering && tenths < 80) {
-                    try? await Task.sleep(for: .milliseconds(100))
-                    tenths += 1
-                }
-                return Double(step) / 10
-            }
-            try? await Task.sleep(for: .milliseconds(100))
+            if Desktop.window(windowID)?.frame != nil, Desktop.act(on: windowID, { _ in }) { return Double(step) / 20 }
+            try? await Task.sleep(for: .milliseconds(50))
         }
         return nil
     }
@@ -144,9 +141,10 @@ enum SnapProbe {
         let took = clock.now - began
         placement.millisecondsToReport = Double(took.components.attoseconds) / 1e15 + Double(took.components.seconds) * 1000
         placement.reported = reported.map(Frame.init)
-        try? await Task.sleep(for: .milliseconds(500))
+        let atRest = await SystemReading.windowFrameAtRest(of: windowID)
+        for _ in 0..<50 where Desktop.window(windowID)?.frame != atRest { try? await Task.sleep(for: .milliseconds(10)) }
         log.info("snap probe: single ends")
-        placement.windowServer = SystemReading.windowFrame(of: windowID).map(Frame.init)
+        placement.windowServer = atRest.map(Frame.init)
         placement.model = Desktop.window(windowID)?.frame.map(Frame.init)
         placement.modelChanges = changes
         return placement
@@ -165,10 +163,12 @@ enum SnapProbe {
         defer { Desktop.stopObserving(observation) }
         log.info("snap probe: burst begins")
         for target in targets { place(windowID, at: target) { reported.append($0.map(Frame.init)) } }
-        try? await Task.sleep(for: .milliseconds(1000))
+        // The first and the last request run. The ones between were replaced while they waited.
+        for _ in 0..<100 where reported.count < 2 { try? await Task.sleep(for: .milliseconds(10)) }
+        let atRest = await SystemReading.windowFrameAtRest(of: windowID)
         log.info("snap probe: burst ends")
         burst.reported = reported
-        burst.windowServer = SystemReading.windowFrame(of: windowID).map(Frame.init)
+        burst.windowServer = atRest.map(Frame.init)
         burst.model = Desktop.window(windowID)?.frame.map(Frame.init)
         burst.modelChanges = changes
         burst.endedAtTheLastRequest = burst.windowServer == burst.requested.last
@@ -196,18 +196,20 @@ enum SnapProbe {
             (.fill, LayoutSnap(layout: "fill again", expected: Frame(visible)))
         ]
         var snaps: [LayoutSnap] = []
-        for (layout, step) in steps {
+        for (layout, step) in steps where !ProbeRun.current.ownerIsBack {
             var snap = step
-            let outcome: SnapOutcome? = await withCheckedContinuation { continuation in
+            let report: SnapReport? = await withCheckedContinuation { continuation in
                 guard let window = Desktop.window(windowID) else { return continuation.resume(returning: nil) }
-                snapper.snap(window, to: layout, cyclesSizes: true) { continuation.resume(returning: $0.outcome) }
+                snapper.snap(window, to: layout, cyclesSizes: true) { continuation.resume(returning: $0) }
             }
+            snap.asked = report?.target.map(Frame.init)
+            let outcome = report?.outcome
             if let outcome { snap.outcome = String(describing: outcome).components(separatedBy: "(").first ?? "" }
             if case .placed(let frame) = outcome { snap.reported = Frame(frame) }
-            try? await Task.sleep(for: .milliseconds(300))
-            snap.windowServer = SystemReading.windowFrame(of: windowID).map(Frame.init)
+            let atRest = await SystemReading.windowFrameAtRest(of: windowID)
+            snap.windowServer = atRest.map(Frame.init)
             snap.tookTheLayoutsFrame = snap.windowServer == snap.expected
-            snap.isOnItsDisplay = SystemReading.windowFrame(of: windowID).map(visible.contains) ?? false
+            snap.isOnItsDisplay = atRest.map(visible.contains) ?? false
             snaps.append(snap)
         }
         return snaps

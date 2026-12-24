@@ -33,11 +33,13 @@ enum WindowMoveProbe {
         var errors: [String] = []
     }
 
-    static func run(pid: pid_t, capturePath: String) async -> Result {
+    static func run(pid: pid_t, capturePath: String, untilOwnerIsBack: Bool) async -> Result {
         var result = Result()
         result.accessibility = AXIsProcessTrusted()
         result.screenRecording = CGPreflightScreenCaptureAccess()
         result.frontmostBefore = SystemReading.frontmostApp()
+        ProbeRun.current.showFixture(pid, untilOwnerIsBack: untilOwnerIsBack)
+        for _ in 0..<100 where stackIndex(of: pid).index == nil { try? await Task.sleep(for: .milliseconds(10)) }
         (result.stackIndexBefore, result.onScreenNormalWindowCount) = stackIndex(of: pid)
         moveWindow(of: pid, into: &result)
         // NSWorkspace learns about a change of front app on a later run-loop turn.

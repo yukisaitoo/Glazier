@@ -12,7 +12,6 @@ struct ProbeCommand: Equatable {
         case accessibilityOutline(pid: Int32, depth: Int)
         case desktopModel
         case doctor(keyTap: Bool)
-        case dragWatch(seconds: Int)
         case switcher(SwitcherProbe)
         case window(WindowProbe)
     }
@@ -34,7 +33,8 @@ struct ProbeCommand: Equatable {
         case settingsFocus(seconds: Int, folder: String)
         case spaceNumber
         case windowMove(pid: Int32)
-        case snap(windowID: UInt32)
+        /// `pid` is the fixture's, whose window it is.
+        case snap(windowID: UInt32, pid: Int32)
     }
 
     struct ArgumentError: Error, Equatable {
@@ -43,13 +43,15 @@ struct ProbeCommand: Equatable {
 
     let kind: Kind
     let output: String
+    /// Whether to show a window only while nobody is using the Mac, and to stop when somebody comes back.
+    var onlyWhenAway = false
 
     /// Returns nil when the arguments ask for no probe.
     static func parse(_ arguments: [String]) throws(ArgumentError) -> ProbeCommand? {
         guard arguments.contains("--probe") else { return nil }
         guard let name = value(after: "--probe", in: arguments) else { throw ArgumentError(message: "--probe needs a name") }
         guard let output = value(after: "--out", in: arguments) else { throw ArgumentError(message: "--out <file> is required") }
-        return ProbeCommand(kind: try kind(named: name, arguments), output: output)
+        return ProbeCommand(kind: try kind(named: name, arguments), output: output, onlyWhenAway: arguments.contains("--when-away"))
     }
 
     private static func kind(named name: String, _ arguments: [String]) throws(ArgumentError) -> Kind {
@@ -66,8 +68,6 @@ struct ProbeCommand: Equatable {
             return .desktopModel
         case "doctor":
             return .doctor(keyTap: arguments.contains("--key-tap"))
-        case "drag-watch":
-            return .dragWatch(seconds: try number("--seconds", in: arguments) ?? 20)
         default:
             if let probe = try switcherProbe(named: name, arguments) { return .switcher(probe) }
             if let probe = try windowProbe(named: name, arguments) { return .window(probe) }
@@ -99,7 +99,10 @@ struct ProbeCommand: Equatable {
                 seconds: try number("--seconds", in: arguments) ?? 20, folder: try required("--dir", for: name, in: arguments))
         case "space-number": .spaceNumber
         case "window-move": .windowMove(pid: try requiredNumber("--pid", for: name, in: arguments))
-        case "snap": .snap(windowID: try requiredNumber("--window", for: name, in: arguments))
+        case "snap":
+            .snap(
+                windowID: try requiredNumber("--window", for: name, in: arguments),
+                pid: try requiredNumber("--pid", for: name, in: arguments))
         default: nil
         }
     }

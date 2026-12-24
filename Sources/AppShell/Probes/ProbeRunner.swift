@@ -3,8 +3,13 @@ import AppKit
 
 @MainActor
 enum ProbeRunner {
+    private struct Nothing: Encodable {}
+
     static func run(_ command: ProbeCommand) async {
         let output = command.output
+        // The first use takes the picture of the desktop that the result is compared with.
+        let run = ProbeRun.current
+        if command.onlyWhenAway, !(await run.waitUntilAway()) { return write(Nothing(), to: output) }
         switch command.kind {
         case .permissions(let request):
             write(await PermissionProbe.run(request: request), to: output)
@@ -16,12 +21,10 @@ enum ProbeRunner {
             write(await DesktopModelProbe.run(), to: output)
         case .doctor(let keyTap):
             write(await DoctorProbe.run(keyTap: keyTap), to: output)
-        case .dragWatch(let seconds):
-            write(await DragWatchProbe.run(seconds: seconds), to: output)
         case .switcher(let probe):
-            await run(probe, output: output)
+            await Self.run(probe, output: output)
         case .window(let probe):
-            await run(probe, output: output)
+            await Self.run(probe, output: output, untilOwnerIsBack: command.onlyWhenAway)
         }
     }
 
@@ -40,30 +43,33 @@ enum ProbeRunner {
         }
     }
 
-    private static func run(_ probe: ProbeCommand.WindowProbe, output: String) async {
+    private static func run(_ probe: ProbeCommand.WindowProbe, output: String, untilOwnerIsBack: Bool) async {
         switch probe {
         case .settingsWindow(let page):
-            write(await SettingsWindowProbe.run(page: page, capturePath: output + ".png"), to: output)
+            write(await SettingsWindowProbe.run(page: page, capturePath: output + ".png", untilOwnerIsBack: untilOwnerIsBack), to: output)
         case .windowCaptures(let folder):
-            write(await SettingsWindowProbe.captureEveryPage(into: URL(fileURLWithPath: folder)), to: output)
+            let folder = URL(fileURLWithPath: folder)
+            write(await SettingsWindowProbe.captureEveryPage(into: folder, untilOwnerIsBack: untilOwnerIsBack), to: output)
         case .windowWatch(let bundleID, let seconds, let folder):
             write(await WindowWatchProbe.run(bundleID: bundleID, seconds: seconds, folder: URL(fileURLWithPath: folder)), to: output)
         case .settingsFocus(let seconds, let folder):
             write(await SettingsFocusProbe.run(seconds: seconds, folder: URL(fileURLWithPath: folder)), to: output)
         case .spaceNumber:
-            write(await SpaceNumberProbe.run(capturePath: output + ".png"), to: output)
+            write(await SpaceNumberProbe.run(capturePath: output + ".png", untilOwnerIsBack: untilOwnerIsBack), to: output)
         case .windowMove(let pid):
-            write(await WindowMoveProbe.run(pid: pid, capturePath: output + ".png"), to: output)
-        case .snap(let windowID):
-            write(await SnapProbe.run(windowID: windowID), to: output)
+            write(await WindowMoveProbe.run(pid: pid, capturePath: output + ".png", untilOwnerIsBack: untilOwnerIsBack), to: output)
+        case .snap(let windowID, let pid):
+            write(await SnapProbe.run(windowID: windowID, pid: pid, untilOwnerIsBack: untilOwnerIsBack), to: output)
         }
     }
 
     private static func write(_ result: some Encodable, to path: String) {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        ProbeRun.current.takeWindowAway()
         do {
-            try encoder.encode(result).write(to: URL(fileURLWithPath: path))
+            try encoder.encode(ProbeResult(result: result, run: ProbeRun.current.facts())).write(to: URL(fileURLWithPath: path))
         } catch {
             FileHandle.standardError.write(Data("probe: could not write \(path): \(error)\n".utf8))
         }

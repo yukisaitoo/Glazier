@@ -28,12 +28,13 @@ enum SettingsWindowProbe {
     }
 
     /// One page as the app lists it, on the preview's made-up data. Run through `scripts/probe-settings-window.sh`.
-    static func run(page: SettingsPage, capturePath: String) async -> Result {
+    static func run(page: SettingsPage, capturePath: String, untilOwnerIsBack: Bool) async -> Result {
         var result = Result(page: page.rawValue, frontmostBefore: SystemReading.frontmostApp())
         let window = SettingsWindow()
         PreviewState().show(in: window.model)
         window.model.page = page
         let number = window.showAtBack()
+        ProbeRun.current.windowIsUp(untilOwnerIsBack: untilOwnerIsBack)
         do {
             let bitmap = try await capture(number)
             (result.pixelWidth, result.pixelHeight, result.path) = (bitmap.pixelsWide, bitmap.pixelsHigh, capturePath)
@@ -53,18 +54,19 @@ enum SettingsWindowProbe {
 
     /// Every page, light and dark, as `window-<page>-<appearance>.png`, with `windows.tsv`
     /// listing them for the gallery. Run through `scripts/gallery.sh --captures`.
-    static func captureEveryPage(into folder: URL) async -> CapturesResult {
+    static func captureEveryPage(into folder: URL, untilOwnerIsBack: Bool) async -> CapturesResult {
         var result = CapturesResult(frontmostBefore: SystemReading.frontmostApp())
         let window = SettingsWindow()
         PreviewState().show(in: window.model)
         let number = window.showAtBack()
-        for page in SettingsPage.allCases {
+        ProbeRun.current.windowIsUp(untilOwnerIsBack: untilOwnerIsBack)
+        for page in SettingsPage.allCases where !ProbeRun.current.ownerIsBack {
             window.model.page = page
             // Right after a page change, a capture shows the row chosen before still in bold. A change of appearance
             // makes the whole window draw again, so the page starts in the appearance that is not captured first.
             // See docs/research/live-testing.md "A capture right after a change of page can show the old sidebar row in bold".
             window.window?.appearance = NSAppearance(named: .darkAqua)
-            try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(for: .milliseconds(200))
             for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                 window.window?.appearance = NSAppearance(named: appearance)
                 let file = folder.appendingPathComponent("window-\(page.rawValue)-\(suffix).png")
@@ -90,11 +92,25 @@ enum SettingsWindowProbe {
     }
 
     private static func capture(_ number: Int) async throws -> NSBitmapImageRep {
-        // The window server needs a moment to list a new window, and SwiftUI to finish drawing a page or an appearance.
+        // SwiftUI needs a moment to finish drawing a page or an appearance: done when two captures are the same. The
+        // window server needs one too, to list a new window.
         // See docs/research/live-testing.md "The window server needs a moment to list a new window".
-        try? await Task.sleep(for: .milliseconds(700))
-        guard let bitmap = try await WindowCapture.image(where: { Int($0.windowID) == number }) else { throw NotListed(number: number) }
-        return bitmap
+        var last: NSBitmapImageRep?
+        for _ in 0..<12 where !ProbeRun.current.ownerIsBack {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard let bitmap = try await WindowCapture.image(where: { Int($0.windowID) == number }) else { continue }
+            if let last, last.showsTheSame(as: bitmap) { return bitmap }
+            last = bitmap
+        }
+        guard let last else { throw NotListed(number: number) }
+        return last
+    }
+}
+
+extension NSBitmapImageRep {
+    fileprivate func showsTheSame(as other: NSBitmapImageRep) -> Bool {
+        guard bytesPerPlane == other.bytesPerPlane, let own = bitmapData, let theirs = other.bitmapData else { return false }
+        return memcmp(own, theirs, bytesPerPlane) == 0
     }
 }
 #endif

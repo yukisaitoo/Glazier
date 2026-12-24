@@ -12,14 +12,17 @@ enum DesktopSnapshotProbe {
     }
 
     static func run(compareTo earlierPath: String?, ignoringProcesses: Set<Int32>) -> Result {
-        let snapshot = DesktopSnapshot(
-            displays: displays(), displaySpaces: displaySpaces(), windows: windows(), frontmost: SystemReading.frontmostApp())
+        let snapshot = snapshot()
         guard let earlierPath else { return Result(snapshot: snapshot) }
         guard let data = FileManager.default.contents(atPath: earlierPath),
               let earlier = try? JSONDecoder().decode(EarlierResult.self, from: data) else {
             return Result(snapshot: snapshot, differences: ["could not read the earlier snapshot at \(earlierPath)"])
         }
         return Result(snapshot: snapshot, differences: snapshot.differences(from: earlier.snapshot, ignoringProcesses: ignoringProcesses))
+    }
+
+    static func snapshot() -> DesktopSnapshot {
+        DesktopSnapshot(displays: displays(), displaySpaces: displaySpaces(), windows: windows(), frontmost: SystemReading.frontmostApp())
     }
 
     private struct EarlierResult: Decodable {

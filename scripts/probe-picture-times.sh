@@ -4,10 +4,8 @@
 # and which never did. It shows nothing and moves nothing. macOS shows its recording indicator meanwhile.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh --test >/dev/null
-mkdir -p build/probe
-OUT="$(pwd)/build/probe/picture-times.json"
-rm -f "$OUT"
-open -n -g -W "build/test/Glazier.app" --args --probe picture-times --out "$OUT"
-cat "$OUT"
-echo
+source scripts/lib/probe.sh
+build_test_copy
+new_result picture-times
+run_probe picture-times
+show_result

@@ -41,7 +41,7 @@ enum WindowTrackingDoctorChecks {
     /// See docs/research/window-server.md "One query reads every field of many windows".
     private static func windowQuery(_ connection: CGSConnectionID, _ listed: [ListedWindow]) -> Check {
         let name = "window query answers as the window list does"
-        guard !listed.isEmpty else { return Check(name: name, passed: false, detail: "no window on screen") }
+        guard !listed.isEmpty else { return Check(name: name, .inconclusive, detail: "no window on screen") }
         let query = SLSWindowQueryWindows(connection, listed.map(\.number) as CFArray, Int32(kSLSWindowQueryTitles))
         let rows = SLSWindowQueryResultCopyWindows(query)
         var matching = 0, differing = [CGWindowID]()
@@ -82,7 +82,7 @@ enum WindowTrackingDoctorChecks {
     /// Passes on the call's status alone: without Screen Recording the title itself may be withheld.
     private static func windowProperty(_ connection: CGSConnectionID, _ listed: [ListedWindow]) -> Check {
         let name = "window property call answers"
-        guard let window = listed.first else { return Check(name: name, passed: false, detail: "no window on screen") }
+        guard let window = listed.first else { return Check(name: name, .inconclusive, detail: "no window on screen") }
         var value: AnyObject?
         let status = CGSCopyWindowProperty(connection, window.number, "kCGSWindowTitle" as CFString, &value)
         return Check(name: name, passed: status == .success, detail: "status \(status.rawValue), a title: \(value is String)")
@@ -102,7 +102,7 @@ enum WindowTrackingDoctorChecks {
     /// for the window number behind each element. Waits on that app for at most a second.
     private static func windowOfAnAccessibilityElement(_ listed: [ListedWindow]) -> Check {
         let name = "window number of an accessibility element"
-        guard let front = listed.first else { return Check(name: name, passed: false, detail: "no window on screen") }
+        guard let front = listed.first else { return Check(name: name, .inconclusive, detail: "no window on screen") }
         let app = AXUIElementCreateApplication(front.pid)
         AXUIElementSetMessagingTimeout(app, 1)
         var value: CFTypeRef?

@@ -4,8 +4,9 @@ import VirtualDisplayAPI
 // A stand-in for "some other app's window" that live tests can move, resize and capture
 // without touching a window the user cares about.
 //
-// Usage: GlazierFixture [--front] [--virtual-display] [--min-size <w>x<h>] [--fixed-size] [--cell-size <w>x<h>]
+// Usage: GlazierFixture [--front] [--wait] [--virtual-display] [--min-size <w>x<h>] [--fixed-size] [--cell-size <w>x<h>]
 //   --front            open the window in front of other windows instead of behind them
+//   --wait             keep the window off screen until signal USR2 comes
 //   --virtual-display  create a display with no hardware behind it and open the window there
 //   --min-size         give the window a smallest size, as many apps' windows have
 //   --fixed-size       make the window one that cannot be resized
@@ -52,6 +53,7 @@ final class Fixture: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         listen(for: SIGUSR1) { fixture.toggleFullScreen() }
+        listen(for: SIGUSR2) { fixture.putOnScreen() }
         listen(for: SIGTERM) { fixture.leaveFullScreenThenExit() }
         listen(for: SIGINT) { fixture.leaveFullScreenThenExit() }
         guard options.contains("--virtual-display") else {
@@ -130,16 +132,17 @@ final class Fixture: NSObject, NSApplicationDelegate {
         window.contentView = FilledView()
         window.collectionBehavior = [.fullScreenPrimary]
         self.window = window
-        if options.contains("--front") {
-            window.orderFrontRegardless()
-        } else {
-            // Behind every other window, so a test run is not in the user's way.
-            window.orderBack(nil)
-        }
+        if !options.contains("--wait") { putOnScreen() }
         if let screen { await moveOntoScreenIfNeeded(window, screen) }
         let pid = ProcessInfo.processInfo.processIdentifier
         print("ready \(pid) \(window.windowNumber) \(virtualDisplay?.displayID ?? 0) \(window.screen?.displayID ?? 0)")
         fflush(stdout)
+    }
+
+    func putOnScreen() {
+        guard let window, !window.isVisible else { return }
+        // Behind every other window, so a test run is not in the user's way.
+        if options.contains("--front") { window.orderFrontRegardless() } else { window.orderBack(nil) }
     }
 
     /// The fallback for a window that is not on `screen` although the initialiser was given it. One created with global

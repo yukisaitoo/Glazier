@@ -13,11 +13,11 @@
 #                  The fixture takes keyboard focus while it is in full screen.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/build.sh --test >/dev/null
+source scripts/lib/probe.sh
+build_test_copy
 DIR="$(pwd)/build/probe/virtual-display"
 rm -rf "$DIR"
 mkdir -p "$DIR"
-APP="build/test/Glazier.app"
 
 snapshot() { # name, extra probe arguments...
   local name="$1"

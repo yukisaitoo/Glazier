@@ -27,7 +27,7 @@ enum SpaceNumberProbe {
         var errors: [String] = []
     }
 
-    static func run(capturePath: String) async -> Result {
+    static func run(capturePath: String, untilOwnerIsBack: Bool) async -> Result {
         var result = Result(frontmostBefore: SystemReading.frontmostApp())
         let box = SpaceNumberPanel(
             settings: SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true, showsNumber: true)
@@ -37,6 +37,7 @@ enum SpaceNumberProbe {
             result.errors.append("the app has no window that holds the Space number")
             return result
         }
+        ProbeRun.current.windowIsUp(untilOwnerIsBack: untilOwnerIsBack)
         let screens = NSScreen.screens.map { SpaceNumberLayout.Screen(frame: $0.frame, visibleFrame: $0.visibleFrame) }
         let layout = SpaceNumberLayout.frame(pointer: NSEvent.mouseLocation, screens: screens, fallback: screens.first)
         (result.frame, result.layoutFrame) = ("\(window.frame)", layout.map { "\($0)" } ?? "none")
@@ -45,8 +46,9 @@ enum SpaceNumberProbe {
         // switches made one after another keep it up.
         // See docs/research/live-testing.md "The window server needs a moment to list a new window".
         let keepingUp = Task {
-            while !Task.isCancelled {
+            while !Task.isCancelled, !ProbeRun.current.ownerIsBack {
                 try? await Task.sleep(for: .milliseconds(250))
+                guard !ProbeRun.current.ownerIsBack else { return }
                 box.switchWillStart()
                 box.switchDidLand(index: 1, isMissionControlOpen: false)
             }
@@ -68,7 +70,7 @@ enum SpaceNumberProbe {
             result.errors.append("capture: \(error)")
         }
         keepingUp.cancel()
-        try? await Task.sleep(for: .seconds(SpaceNumberPolicy.showTime + SpaceNumberPolicy.fadeTime + 0.4))
+        try? await Task.sleep(for: .seconds(SpaceNumberPolicy.showTime + SpaceNumberPolicy.fadeTime + 0.15))
         result.alphaAfterFade = window.alphaValue
         result.frontmostAfter = SystemReading.frontmostApp()
         return result

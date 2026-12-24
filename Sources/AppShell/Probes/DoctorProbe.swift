@@ -8,21 +8,47 @@ import Switcher
 
 /// Reads everything the app depends on that a macOS update could take away, and changes nothing: the
 /// permissions, the private calls (one that would change something is only looked for), an event tap, the system's
-/// shortcut list. Run through `scripts/doctor.sh`.
+/// shortcut list, the list the switcher would show, and how long pictures of the windows take. Run through
+/// `scripts/doctor.sh`.
 @MainActor
 enum DoctorProbe {
+    enum Verdict: String, Encodable {
+        case passed
+        case failed
+        /// There was nothing to try it on.
+        case inconclusive
+        /// A measurement, or something to look at. It cannot fail.
+        case information
+    }
+
     struct Check: Encodable {
         let name: String
-        let passed: Bool
+        let verdict: Verdict
         let detail: String
+
+        init(name: String, _ verdict: Verdict, detail: String) {
+            (self.name, self.verdict, self.detail) = (name, verdict, detail)
+        }
+
+        init(name: String, passed: Bool, detail: String) {
+            self.init(name: name, passed ? .passed : .failed, detail: detail)
+        }
     }
 
     struct Result: Encodable {
-        let macOS: String
-        let commit: String
         let permissions: PermissionProbe.Result
         let checks: [Check]
+        let failed: [String]
+        let inconclusive: [String]
+        /// Whether nothing failed. What was inconclusive does not count as passed: see `inconclusive`.
         let allPassed: Bool
+
+        init(permissions: PermissionProbe.Result, checks: [Check]) {
+            (self.permissions, self.checks) = (permissions, checks)
+            failed = checks.filter { $0.verdict == .failed }.map(\.name)
+            inconclusive = checks.filter { $0.verdict == .inconclusive }.map(\.name)
+            allPassed = failed.isEmpty
+        }
     }
 
     /// `keyTap` adds a check that listens to the keyboard for a moment. macOS may answer it with a permission
@@ -34,13 +60,34 @@ enum DoctorProbe {
             activeMenuBarDisplay()
         ] + WindowTrackingDoctorChecks.all()
         if keyTap { checks.append(listenOnlyKeyTap()) }
-        checks.append(await trackedDesktop())
-        return Result(
-            macOS: ProcessInfo.processInfo.operatingSystemVersionString,
-            commit: Bundle.main.infoDictionary?["GitCommitHash"] as? String ?? "not bundled",
-            permissions: await PermissionProbe.run(request: false),
-            checks: checks, allPassed: checks.allSatisfy(\.passed)
-        )
+        Desktop.capturesPictures = CGPreflightScreenCaptureAccess()
+        let tracked = await trackedDesktop()
+        checks.append(tracked)
+        // These two need the windows the check before has waited for.
+        if tracked.verdict != .failed { checks += [switcherList(), await pictureTimes()] }
+        return Result(permissions: await PermissionProbe.run(request: false), checks: checks)
+    }
+
+    private static func switcherList() -> Check {
+        let list = SwitcherListProbe.read()
+        let missing = list.onScreenButNotListed.map { "\($0.owner) \($0.id)" }
+        let detail = "\(list.list.count) of \(list.tracked) windows listed"
+            + (list.isInOrder ? "" : ", not in order") + (missing.isEmpty ? "" : ", on screen and not listed: \(missing)")
+        let name = "switcher list has every window on screen, in order"
+        // Mission Control is up, or nothing is open.
+        guard list.mayShow, !list.list.isEmpty else { return Check(name: name, .inconclusive, detail: detail) }
+        return Check(name: name, passed: list.passed, detail: detail)
+    }
+
+    private static func pictureTimes() async -> Check {
+        let name = "pictures of ordinary windows land"
+        guard Desktop.capturesPictures else { return Check(name: name, .inconclusive, detail: "Screen Recording is not granted") }
+        let times = await PictureTimesProbe.measure(rounds: 2)
+        let missing = times.apps.filter { $0.rounds.contains { $0.missing.contains("ordinary") } }.map(\.app)
+        let detail = "\(times.apps.count) apps, the slowest waited \(times.slowestLast) ms for its last picture"
+            + (missing.isEmpty ? "" : ", never landed for: \(missing)")
+        guard !times.apps.isEmpty else { return Check(name: name, .inconclusive, detail: "no window") }
+        return Check(name: name, passed: missing.isEmpty, detail: detail)
     }
 
     private static func spaceChecks() -> [Check] {
@@ -73,7 +120,7 @@ enum DoctorProbe {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         let ordinary = windows.first { $0[kCGWindowLayer as String] as? Int == 0 }
         guard let number = ordinary?[kCGWindowNumber as String] as? Int else {
-            return Check(name: name, passed: false, detail: "no window on screen")
+            return Check(name: name, .inconclusive, detail: "no window on screen")
         }
         let spaces = CGSCopySpacesForWindows(connection, Int32(kCGSAllSpacesMask), [number] as CFArray) as? [UInt64] ?? []
         return Check(name: name, passed: !spaces.isEmpty && listed.isSuperset(of: spaces), detail: "window \(number) is on \(spaces)")
@@ -91,8 +138,10 @@ enum DoctorProbe {
         if !comparison.gone.isEmpty { detail += ", gone from macOS: \(comparison.gone)" }
         if !comparison.misplaced.isEmpty { detail += ", frame differs: \(comparison.misplaced)" }
         if !comparison.spacesAgree { detail += ", Spaces differ" }
+        let name = "tracked windows and spaces agree with macOS"
         let passed = result.started && result.clickTapCreated && comparison.passed
-        return Check(name: "tracked windows and spaces agree with macOS", passed: passed, detail: detail)
+        if passed, result.model.isEmpty { return Check(name: name, .inconclusive, detail: detail) }
+        return Check(name: name, passed: passed, detail: detail)
     }
 
     /// A Space switch is a faked swipe with extra bytes appended to its serialized form. That only works for the
@@ -139,17 +188,17 @@ enum DoctorProbe {
         return Check(name: "system shortcut list", passed: count > 0, detail: "\(count) enabled")
     }
 
-    /// Not a pass or fail: the layers of the Dock's on-screen windows. Nothing in the app reads them. Layers 18 and 20
+    /// The layers of the Dock's on-screen windows. Nothing in the app reads them. Layers 18 and 20
     /// in a run made while Mission Control is open would mean that the older way of telling it works again.
     /// See docs/research/spaces.md "Mission Control cannot be detected from the Dock on macOS 27".
     private static func dockWindows() -> Check {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         let ofTheDock = windows.filter { $0[kCGWindowOwnerName as String] as? String == "Dock" }
         let layers = ofTheDock.compactMap { $0[kCGWindowLayer as String] as? Int }.sorted()
-        return Check(name: "dock window layers", passed: true, detail: "\(layers)")
+        return Check(name: "dock window layers", .information, detail: "\(layers)")
     }
 
-    /// Not a pass or fail: the gesture the window manager's overlays show, which is how Mission Control is told, and
+    /// The gesture the window manager's overlays show, which is how Mission Control is told, and
     /// the levels of its on-screen windows. With nothing up the gesture is `none`.
     /// See docs/research/spaces.md "Mission Control and App Exposé are read from the window manager's overlay windows".
     private static func windowManagerGesture() -> Check {
@@ -157,10 +206,10 @@ enum DoctorProbe {
         let owner = MissionControlOverlay.windowManagerProcessName
         let itsWindows = windows.filter { $0[kCGWindowOwnerName as String] as? String == owner }
         let levels = itsWindows.compactMap { $0[kCGWindowLayer as String] as? Int }.sorted()
-        return Check(name: "window manager gesture", passed: true, detail: "\(MissionControl.gesture()), its window levels: \(levels)")
+        return Check(name: "window manager gesture", .information, detail: "\(MissionControl.gesture()), its window levels: \(levels)")
     }
 
-    /// Not a pass or fail: how long the two window list calls take that the Space core makes on the tap thread, one
+    /// How long the two window list calls take that the Space core makes on the tap thread, one
     /// at the start of a swipe and one on every instant switch.
     /// See docs/research/main-thread.md "Work done inside a tap callback delays the user's input".
     private static func windowListTimes() -> Check {
@@ -175,7 +224,7 @@ enum DoctorProbe {
             }.sorted()
             return "\(name): median \(milliseconds(times[25])) ms, worst of 50 \(milliseconds(times[49])) ms, \(count) windows"
         }
-        return Check(name: "window list call time", passed: true, detail: details.joined(separator: ". "))
+        return Check(name: "window list call time", .information, detail: details.joined(separator: ". "))
     }
 
     /// Passes when the two calls for macOS's own shortcuts exist. Says whether macOS answers Command Tab now: it
