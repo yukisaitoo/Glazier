@@ -58,8 +58,8 @@ enum PermissionReader {
         await askForShareableContent().value()
     }
 
-    /// Only one error is about the permission (docs/research/live-testing.md "Capturing a window by ID needs Screen
-    /// Recording"). The others say that the capture service was interrupted or found no display.
+    /// Only one error is about the permission. The others say that the capture service was interrupted or found no
+    /// display. See docs/research/permissions.md "Capturing a window needs Screen Recording".
     static func isReadable(hasContent: Bool, error: Error?) -> Bool? {
         guard let error else { return hasContent ? true : nil }
         return (error as? SCStreamError)?.code == .userDeclined ? false : nil

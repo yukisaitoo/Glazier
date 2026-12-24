@@ -31,20 +31,6 @@ The tools: `GlazierFixture` opens one plain window in a separate process. The te
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Relied on by:** every script that starts the test copy.
 
-## The window list is readable without Screen Recording
-
-- **Rule:** `CGWindowListCopyWindowInfo` returns each window's owner process, layer and bounds without the Screen Recording grant. That was enough to find the fixture window and read its frame and stack position.
-- **How verified:** `VERIFIED (command)`: the probe run above reported `"screenRecording" : false` and still filled in `frameAfterWindowServer` and both stack indexes.
-- **Verified on:** macOS 27.2, 2026-12-17.
-- **Relied on by:** T4 checks that only need geometry. They work on a build that has Accessibility alone.
-
-## Capturing a window by ID needs Screen Recording
-
-- **Rule:** Without the grant, `SCShareableContent` fails with error -3801, "The user declined TCCs for application, window, display capture".
-- **How verified:** `VERIFIED (command)`: `scripts/probe-window-move.sh` run before the grant existed, field `errors`.
-- **Verified on:** macOS 27.2, 2026-12-17.
-- **Relied on by:** `Switcher` thumbnails, and any T4 test that checks a picture of a window.
-
 ## A window can be captured while it is behind other windows
 
 - **Rule:** `SCScreenshotManager.captureImage` with a filter for one window (`SCContentFilter(desktopIndependentWindow:)`) returns that whole window, title bar included, even when another window covers it. Nothing is brought forward to do it.
@@ -62,12 +48,6 @@ The tools: `GlazierFixture` opens one plain window in a separate process. The te
 - **How verified:** `VERIFIED (command)` for the tags and the numbers: `scripts/probe-window-move.sh`, fields `centreRed`, `centreGreen`, `centreBlue`, and the colour profile of the PNG. `UNVERIFIED (inferred)` that the colour space fully explains the difference. The probe's own conversion to sRGB did not change the numbers, and why is not known.
 - **Verified on:** macOS 27.2, 2026-12-17.
 - **Relied on by:** any test that reads a capture. Do not compare a captured colour against a drawn colour. Compare shapes, sizes, or one capture against another from the same display.
-
-## The Screen Recording grant arrived some minutes after it was asked for
-
-- **Rule:** None yet. This is an observation. `scripts/probe-permissions.sh --request` asked for both grants and the app then quit. Accessibility was granted within a minute. Screen Recording was still missing nine minutes later and present a few minutes after that. Whether its prompt showed at once and waited, or only showed later, was not observed.
-- **How verified:** `UNVERIFIED (inferred)`. One run.
-- **Relied on by:** nothing. Open: whether an app must stay running for the Screen Recording prompt to show.
 
 ## Full screen takes over the display and the focus
 
