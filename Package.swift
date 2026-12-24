@@ -52,7 +52,8 @@ let package = Package(
         .testTarget(
             name: "AppShellTests",
             dependencies: [
-                "AppShell", "Actions", "SettingsUI", "Snapping", "Switcher", "Input", "Permissions", "Settings", "TestSupport"
+                "AppShell", "Actions", "SettingsUI", "Snapping", "SpaceSwitching", "Switcher", "Input", "Permissions", "Settings",
+                "TestSupport"
             ],
             swiftSettings: strict
         ),

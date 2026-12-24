@@ -129,8 +129,8 @@ extension ActionOutcome {
 }
 
 extension SnapOutcome {
-    /// The case without the frame it carries.
-    fileprivate var name: String {
+    /// The case without the frame it carries. `scripts/report.py` reads it back: `OutcomeRecorderTests` keeps them in step.
+    var name: String {
         if case .placed = self { return "placed" }
         return "\(self)"
     }

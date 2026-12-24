@@ -17,6 +17,13 @@ import Testing
         #expect(parsed == ProbeCommand(kind: .desktopModel, output: "/tmp/a.json"))
     }
 
+    /// Without it a probe's window comes up in front of somebody who is using the Mac.
+    @Test func aProbeWaitsForAnEmptyChairOnlyWhenAsked() throws {
+        let arguments = ["Glazier", "--probe", "space-number", "--out", "/tmp/a.json"]
+        #expect(try ProbeCommand.parse(arguments)?.onlyWhenAway == false)
+        #expect(try ProbeCommand.parse(arguments + ["--when-away"])?.onlyWhenAway == true)
+    }
+
     @Test func parsesPermissions() throws {
         #expect(try kind("permissions") == .permissions(request: false))
         #expect(try kind("permissions", "--request") == .permissions(request: true))

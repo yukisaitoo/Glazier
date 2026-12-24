@@ -3,9 +3,10 @@ import Switcher
 import Testing
 
 @Suite struct AppExceptionRowTests {
-    private func summary(hidden: Bool = false, ignoresCommandTab: Bool = false) -> String {
-        let exception = AppException(bundleIdentifier: "com.foo", isHiddenFromSwitcher: hidden, ignoresCommandTab: ignoresCommandTab)
-        return AppExceptionRow(exception: exception).summary
+    private func summary(hidden: Bool = false, ignoresCommandTab: Bool = false, dock: Bool = false) -> String {
+        AppExceptionRow(exception: AppException(
+            bundleIdentifier: "com.foo", isHiddenFromSwitcher: hidden, ignoresCommandTab: ignoresCommandTab,
+            isLeftOutOfDockPreviews: dock)).summary
     }
 
     @Test func theSummarySaysWhatTheExceptionDoes() {
@@ -15,9 +16,10 @@ import Testing
         #expect(summary(hidden: true, ignoresCommandTab: true) == "Not in switcher, gets Command Tab")
     }
 
-    @Test func anEntryThatIsOnlyAboutDockPreviewsSaysSo() {
-        let dockOnly = AppException(bundleIdentifier: "com.example.dock", isLeftOutOfDockPreviews: true)
-        #expect(AppExceptionRow(exception: dockOnly).summary == "No Dock preview")
+    @Test func theSummarySaysSoWhenDockPreviewsAreLeftOutAndCountsAllThree() {
+        #expect(summary(dock: true) == "No Dock preview")
+        #expect(summary(ignoresCommandTab: true, dock: true) == "Gets Command Tab, no Dock preview")
+        #expect(summary(hidden: true, ignoresCommandTab: true, dock: true) == "3 exceptions")
     }
 
     @Test func faceTimeIsHiddenAndLeftOutOfDockPreviews() {
