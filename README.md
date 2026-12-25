@@ -126,4 +126,4 @@ Glazier is built from the code of three great apps: [AltTab](https://github.com/
 
 Licensed under [GPL-3.0](LICENSE). The licenses of the original projects are in [NOTICES.md](NOTICES.md).
 
-Built with [Claude](https://claude.com/claude-code). I made this app primarily for myself, but you're welcome to use it.
+Built with [Claude](https://claude.com/claude-code). I made this app primarily for myself, so I'll focus on the macOS version I'm on, which is usually the latest. I'm making it public because others might find it useful.
