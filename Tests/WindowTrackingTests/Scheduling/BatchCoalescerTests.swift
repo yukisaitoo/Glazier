@@ -1,7 +1,7 @@
 import XCTest
 @testable import WindowTracking
 
-final class CoalescedWorkTests: XCTestCase {
+final class BatchCoalescerTests: XCTestCase {
     private final class Queue {
         var jobs = [() -> Void]()
 

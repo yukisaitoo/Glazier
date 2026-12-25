@@ -4,14 +4,16 @@
 
 These files explain what cannot be seen in one place in the code: rules that several types share, what was measured, and fixes that were tried and are wrong. A reason that concerns one function is in its comment.
 
-| File | Read it before you change |
-| --- | --- |
-| [tabs.md](tabs.md) | Which windows are listed, or what happens when a tab comes or goes |
-| [focus.md](focus.md) | The focus order, or how a window is brought to the front |
-| [discovery.md](discovery.md) | How windows are found, which ones count, titles, and when one is gone |
-| [spaces-and-visibility.md](spaces-and-visibility.md) | Space changes, phantoms, minimising |
-| [captures.md](captures.md) | Pictures of windows |
-| [calls.md](calls.md) | How other apps are asked: lanes, retries, the search by number, observers |
+| File | Read it before you change | Its code |
+| --- | --- | --- |
+| [tabs.md](tabs.md) | Which windows are listed, or what happens when a tab comes or goes | `Reducer/` |
+| [focus.md](focus.md) | The focus order, or how a window is brought to the front | `Focus/` |
+| [discovery.md](discovery.md) | How windows are found, which ones count, titles, and when one is gone | `Discovery/` |
+| [spaces-and-visibility.md](spaces-and-visibility.md) | Space changes, phantoms, minimising | `Spaces/`, `PhantomWindowDetector` |
+| [captures.md](captures.md) | Pictures of windows | `WindowCapture/` |
+| [calls.md](calls.md) | How other apps are asked: lanes, retries, the search by number, observers | `Scheduling/`, `Accessibility/` |
+
+The rest: `Events/` hears macOS, `Reducer/` decides what follows, `WindowModel/` holds the live apps and windows, `WindowServer/` asks the window server, and `Support/` has what any of them may use.
 
 What macOS itself does is in [window-tracking-facts.md](../research/window-tracking-facts.md).
 

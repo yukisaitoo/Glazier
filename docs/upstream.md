@@ -23,7 +23,7 @@ Paths are under `src/`.
 
 | In Glazier | Source | Commit |
 | --- | --- | --- |
-| `WindowTracking`: window server queries and notifications, `CoalescedWork`, the scheduling of calls, `ProcessLiveness` | `windowserver/`, `util/`, `macos/api-wrappers/ProcessLiveness.swift` | `21ce13e` |
+| `WindowTracking`: window server queries and notifications, `BatchCoalescer`, the scheduling of calls, `ProcessLiveness` | `windowserver/`, `util/`, `macos/api-wrappers/ProcessLiveness.swift` | `21ce13e` |
 | `WindowTracking`: the pure half (the reducer, focus and attention, admission, phantoms). Its tab groups and its simulator are not kept: `tabs.md` | `window-model/`, `accessibility/`, `attention/`, `macos/api-wrappers/WindowFocusEvent.swift` | `636676c` |
 | `WindowTracking`: call schedulers, Accessibility and window server wrappers, `Spaces`, `Screens` | `util/`, `macos/`, `accessibility/WindowElementAcquisition.swift`, `window-model/` | `4bb159d` |
 | `WindowTracking`: the live half (`Window`, `Windows`, `Application`, the observers and events) | `window-model/`, `accessibility/`, `attention/AttentionEngine.swift`, `events/` | `3ecbd19` |
