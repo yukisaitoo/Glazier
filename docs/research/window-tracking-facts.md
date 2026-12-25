@@ -103,7 +103,7 @@ When a click activates a window, AppKit posts an event of type 13 that carries t
 - **It is a prediction.** Nothing confirms it. A hung app never takes the focus the click announced. The window server has raised its window all the same.
 - **A hung app delays it only while a focus request to that app is open.** Then every source is late: this event, 808, `NSWorkspace` and Accessibility all come when the app recovers, within 14 ms. Otherwise a hung app delays only Accessibility: this event came within 1 to 25 ms and the window server's within 30 to 41. So this event is never early while another source is stuck, and no rule may count on that.
 
-- **Checked:** By hand, 27.3.1, 2026-12-25, for the length and the fields: `scripts/probe-click-events.sh`, 82 events of subtypes 4, 22 and 23, whose windows all belonged to the process named beside them. Not checked: that a click still sends subtype 9 on 27.3.1. The rest is not checked here. AltTab measured it on macOS 26.6, all twelve ways of moving focus, eight trials with a hung app, and five minutes of ordinary use (17 events: 2 of subtype 9, 7 of 22, 8 of 23).
+- **Checked:** By hand, 27.3.1, 2026-12-25, for the length, the fields and subtype 9: `scripts/probe-click-events.sh`, clicking between the title bars of two apps. All 10 clicks were announced, each with the window under the pointer and its process. The rest is not checked here. AltTab measured it on macOS 26.6, all twelve ways of moving focus, eight trials with a hung app, and five minutes of ordinary use (17 events: 2 of subtype 9, 7 of 22, 8 of 23).
 - **Used by:** `WindowAttentionEvents`.
 - **Recheck when:** the log has `dropped an event of unchecked record length`.
 
