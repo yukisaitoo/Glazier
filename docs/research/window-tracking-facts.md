@@ -21,6 +21,7 @@ Most were measured by the AltTab fork, and nobody has repeated that in this proj
 | 808 | A window came to the front. On an activation it is sent once for every window of the app on the Space, so it does not say which one the user is in |
 | 1325, 1326 | A window joined, left a Space. The event carries the Space and the window |
 | 1329, 1401 | The current Space changed, the active Space changed |
+| 818, 1327, 1328 | Something about a window of the Dock, a Space made, a Space destroyed. Mission Control sends them, and it moves no app window between Spaces, so nothing acts on them |
 
 Minimising sends 816, like hiding. 804 comes late or never for an app that keeps its window. For windows closed while minimised, hidden or on another Space it took 57 to 231 seconds.
 

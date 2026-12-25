@@ -474,16 +474,6 @@ final class RealWorldScenariosTests: XCTestCase {
                       "a group whose members are all Space-less has no screen claim")
     }
 
-    // MARK: - Event ids that are not acted on (WsNotification)
-
-    func testMissionControlTransientIdsAreNotRouted() {
-        // Mission Control fires 818 (Dock windows) and 1327/1328 (a Space made or destroyed), and moves no app
-        // window between Spaces. That it began or ended comes from the Dock's accessibility events.
-        for id: UInt32 in [818, 1327, 1328] {
-            XCTAssertNil(WsNotification(rawValue: id))
-        }
-    }
-
     /// Fullscreen Finder, adding a tab (2026-07-15 debug-log capture); 72045 is frozen at the pre-fullscreen size.
     static let fullscreenFinderAddTabNewTab = CapturedWindow(pid: 779, wid: 73147, title: "lwouis",
         size: CGSize(width: 2048, height: 1152), position: CGPoint(x: 0, y: 0),

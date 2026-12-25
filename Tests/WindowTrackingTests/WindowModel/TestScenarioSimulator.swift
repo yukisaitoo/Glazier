@@ -110,29 +110,20 @@ final class TestScenarioSimulator {
     /// it settles onto is decided when it fires).
     private var settling = [Int]()
 
-    /// `preexisting` is the COLD-START condition: windows that already existed when Glazier launched, seeded
-    /// into the world without emitting a single event. Every other scenario starts from nothing and watches
-    /// every window from birth, which is the one condition under which any history-based detector looks
-    /// perfect — the real world hands us a Finder window that has had six tabs since before we were running.
-    init(ordering: Ordering = .inOrder, handoverOrder: HandoverOrder = .asEmitted,
-         lateRead: LateRead = .prompt, duplicateTitles: Bool = false, reusesTabWindows: Bool = true,
-         tabBarResizesWindow: Bool = false, composedWindowTitles: Bool = false,
-         preexisting: [TestInteractionModel.PreexistingWindow] = []) {
+    init(ordering: Ordering = .inOrder, handoverOrder: HandoverOrder = .asEmitted, lateRead: LateRead = .prompt,
+         _ os: TestOsBehaviour = TestOsBehaviour()) {
         self.ordering = ordering
         self.handoverOrder = handoverOrder
         self.lateRead = lateRead
-        model = TestInteractionModel(duplicateTitles: duplicateTitles, reusesTabWindows: reusesTabWindows,
-                                     tabBarResizesWindow: tabBarResizesWindow,
-                                     composedWindowTitles: composedWindowTitles)
-        model.seed(preexisting)
+        model = TestInteractionModel(os)
         var s = TrackedWindowState()
-        s.visibleSpaces = [model.windowedSpace]
+        s.visibleSpaces = [TestInteractionModel.desktops[0]]
         // A pre-existing fullscreen window's Space is part of the topology Glazier reads at launch, even
         // though no transition of ours ever created it.
         runner = TestReducerRunner(initial: s)
     }
 
-    /// Perform one action, in this order: its ordered (synchronous) steps; its read units in the ordering; the
+    /// Perform one action, in this order: its ordered (synchronous) steps; its read units in the ordering, then the reads those asked for; the
     /// title reads the previous action held back (`LateRead`); then the settles of transitions earlier actions
     /// started. Settles stay out of the ordering on purpose — a slow transition SETTLING closes the gap by
     /// definition, and landing it earlier would model a transition that ended before it ended. Everything this
@@ -147,7 +138,7 @@ final class TestScenarioSimulator {
             holdBack = units.filter { LateRead.isTitleRead($0) }
             units = units.filter { !LateRead.isTitleRead($0) }
         }
-        for unit in units { run(unit: unit) }
+        for unit in units + events.followUpReads { run(unit: unit) }
         // reads held back by the PREVIOUS action land now, against a model the user has moved on from
         let overdue = deferredReads
         deferredReads = holdBack
@@ -316,21 +307,12 @@ final class TestScenarioSimulator {
     /// Run `scenario` under every combination of the three axes — `Ordering` × `HandoverOrder` × `LateRead` —
     /// and return the first that breaks, or nil if all stay correct. One written scenario → many event
     /// interleavings.
-    static func fuzzFailure(_ scenario: TestScenario, duplicateTitles: Bool = false,
-                            reusesTabWindows: Bool = true, tabBarResizesWindow: Bool = false,
-                            composedWindowTitles: Bool = false,
-                            preexisting: [TestInteractionModel.PreexistingWindow] = [],
-                            requireCompleteGroups: Bool = false)
+    static func fuzzFailure(_ scenario: TestScenario, _ os: TestOsBehaviour, requireCompleteGroups: Bool = false)
             -> (ordering: Ordering, handover: HandoverOrder, late: LateRead, failures: [String])? {
         for ordering in Ordering.allCases {
             for handover in HandoverOrder.allCases {
                 for late in LateRead.allCases {
-                    let sim = TestScenarioSimulator(ordering: ordering, handoverOrder: handover, lateRead: late,
-                                                    duplicateTitles: duplicateTitles,
-                                                    reusesTabWindows: reusesTabWindows,
-                                                    tabBarResizesWindow: tabBarResizesWindow,
-                                                    composedWindowTitles: composedWindowTitles,
-                                                    preexisting: preexisting)
+                    let sim = TestScenarioSimulator(ordering: ordering, handoverOrder: handover, lateRead: late, os)
                     sim.run(scenario)
                     let failures = sim.groundTruthFailures(requireCompleteGroups: requireCompleteGroups)
                     if !failures.isEmpty { return (ordering, handover, late, failures) }

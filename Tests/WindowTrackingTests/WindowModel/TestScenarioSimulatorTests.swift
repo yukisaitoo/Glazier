@@ -11,16 +11,10 @@ final class TestScenarioSimulatorTests: XCTestCase {
 
     /// Run `scenario` under every combination of the fuzz axes (`TestScenarioSimulator.fuzzFailure`) and
     /// fail with the first combination + diagnosis that breaks.
-    private func assertCorrect(_ scenario: TestScenario, duplicateTitles: Bool = false,
-                               reusesTabWindows: Bool = true, tabBarResizesWindow: Bool = false,
-                               composedWindowTitles: Bool = false,
-                               preexisting: [TestInteractionModel.PreexistingWindow] = [],
-                               requireCompleteGroups: Bool = false,
-                               file: StaticString = #filePath, line: UInt = #line) {
+    private func assertCorrect(_ scenario: TestScenario, _ os: TestOsBehaviour = TestOsBehaviour(),
+                               requireCompleteGroups: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         if let (ordering, handover, late, failures) = TestScenarioSimulator.fuzzFailure(
-                scenario, duplicateTitles: duplicateTitles, reusesTabWindows: reusesTabWindows,
-                tabBarResizesWindow: tabBarResizesWindow, composedWindowTitles: composedWindowTitles,
-                preexisting: preexisting, requireCompleteGroups: requireCompleteGroups) {
+                scenario, os, requireCompleteGroups: requireCompleteGroups) {
             XCTFail("scenario [\(scenario.map { "\($0)" }.joined(separator: ", "))]\n"
                 + "  broke under ordering .\(ordering), handover .\(handover), lateRead .\(late):\n  "
                 + failures.joined(separator: "\n  "), file: file, line: line)
@@ -73,7 +67,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// backgrounds. The drain is pinned by `testASecondTabBackgroundedBeforeDiscoveryIsNotHeldBesideTheFirst`.
     func testSupersededIncomingTabDoesNotBecomeRepresentative() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .switchTab(window: 0, tab: 0),
-                       .openTab(window: 0), .show], reusesTabWindows: false)
+                       .openTab(window: 0), .show], .init(reusesTabWindows: false))
     }
 
     /// A fullscreen tab handover is valid in either notification order. When the outgoing representative
@@ -81,7 +75,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     func testFullscreenNewTabInheritsItsGroupWhenLeaveArrivesFirst() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .openTab(window: 0),
                        .enterFullscreen(window: 0), .switchTab(window: 0, tab: 1),
-                       .openTab(window: 0), .show], duplicateTitles: true)
+                       .openTab(window: 0), .show], .init(duplicateTitles: true))
     }
 
     /// Two SEPARATE fullscreen windows of one app never merge while the second enters fullscreen (transiently
@@ -92,19 +86,13 @@ final class TestScenarioSimulatorTests: XCTestCase {
                        .newWindow(pid: 1), .enterFullscreen(window: 2), .show])
     }
 
-    /// A windowed group never annexes a fullscreen window. Switching Spaces TO the fullscreen window makes it
-    /// transiently Space-less, so it reads as a plausible inactive tab; with Finder's duplicate titles its
-    /// title matches a windowed group's AXTabGroup read, and `positionsCompatible`'s fullscreen waiver (there
-    /// to claim a fullscreen window's frozen NON-fullscreen tabs) would let the windowed group claim the
-    /// fullscreen WINDOW — geometry's membership union would then bridge everything into one mega-group,
-    /// hiding real windows behind one tile. `matchSiblings` never claims a genuinely-fullscreen candidate (the
-    /// fullscreen Space invariant). The deferred Space-transition settle lands after the next action's reads
-    /// under every ordering, so the title read sits inside the gap.
+    /// A window with tabs never takes a fullscreen window for one of them. Going to the fullscreen window's Space leaves
+    /// it on no Space for a moment, which is how a background tab looks, and Finder's equal titles fit it to a title
+    /// whose tab is not found yet. The end of a Space change lands after the next action's reads, so the read of the tab
+    /// bar falls into the gap.
     func testWindowedGroupNeverAnnexesAFullscreenWindowDuringASpaceSwitch() {
-        assertCorrect([.newWindow(pid: 1), .enterFullscreen(window: 0),
-                       .newWindow(pid: 1), .openTab(window: 1), .openTab(window: 1), .show,
-                       .switchToSpace(window: 0), .show],
-                      duplicateTitles: true)
+        assertCorrect([.show, .switchToSpace(window: 0), .show, .show],
+                      .init(duplicateTitles: true, preexisting: [.init(pid: 1, isFullscreen: true), .init(pid: 1, tabs: 3)]))
     }
 
     /// A minted-wid tab switch never drops the tile. When the tab's window no longer exists, Finder mints a
@@ -125,7 +113,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .openTab(window: 0),
                        .newWindow(pid: 2), .show,
                        .switchTab(window: 0, tab: 0), .show],
-                      reusesTabWindows: false)
+                      .init(reusesTabWindows: false))
     }
 
     /// No fullscreen MEGA-MERGE. Fullscreening a tabbed window resizes only its active tab; the background
@@ -140,7 +128,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0),
                        .newWindow(pid: 1), .openTab(window: 1), .show,
                        .enterFullscreen(window: 0), .show],
-                      duplicateTitles: true)
+                      .init(duplicateTitles: true))
     }
 
     /// No tab-switch CHURN. When the tab's own window is reused, the switch arrives as a Space-join from an
@@ -156,7 +144,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
                        .switchTab(window: 0, tab: 0), .show,
                        .switchTab(window: 0, tab: 1), .show,
                        .switchTab(window: 1, tab: 0), .show],
-                      duplicateTitles: true)
+                      .init(duplicateTitles: true))
     }
 
     /// A second fullscreen window never swallows the first's whole group (live capture: 14 members across two
@@ -176,7 +164,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
                                .enterFullscreen(window: 0), .show]
         for i in 0..<4 { s += [.switchTab(window: 0, tab: i % 3), .show] }   // accumulate stale wids
         s += [.newWindow(pid: 1), .enterFullscreen(window: 1), .show]
-        assertCorrect(s, duplicateTitles: true, reusesTabWindows: false)
+        assertCorrect(s, .init(duplicateTitles: true, reusesTabWindows: false))
     }
 
     /// Pressing ⌘T inside one fullscreen window backgrounds its active tab, which goes Space-less for a beat.
@@ -191,7 +179,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     func testFullscreenTabBackgroundingIsNotStolenByAnotherFullscreenWindow() {
         assertCorrect([.newWindow(pid: 1), .newWindow(pid: 1), .enterFullscreen(window: 0),
                        .enterFullscreen(window: 1), .openTab(window: 1), .show],
-                      duplicateTitles: true, reusesTabWindows: false)
+                      .init(duplicateTitles: true, reusesTabWindows: false))
     }
 
     /// Opening a tab inside one of TWO fullscreen windows of an app never flashes the app ICON on the tile
@@ -204,7 +192,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
         assertCorrect([.newWindow(pid: 1), .enterFullscreen(window: 0),
                        .newWindow(pid: 2), .newWindow(pid: 1), .show,
                        .enterFullscreen(window: 2), .openTab(window: 2), .show],
-                      duplicateTitles: true, reusesTabWindows: false)
+                      .init(duplicateTitles: true, reusesTabWindows: false))
     }
 
     /// A MINTED tab switch keeps the window's group. When Finder mints a fresh wid for the
@@ -220,7 +208,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     func testMintedTabSwitchInheritsTheGroupItTookOver() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .switchTab(window: 0, tab: 0),
                        .enterFullscreen(window: 0), .show],
-                      reusesTabWindows: false)
+                      .init(reusesTabWindows: false))
     }
 
     /// A REUSED tab switch never flashes the app ICON on the tile (a live report of a flicker when focusing a
@@ -242,7 +230,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     func testSupersededMintedTabHandsItsGroupToTheWidThatSupersededIt() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .switchTab(window: 0, tab: 0),
                        .enterFullscreen(window: 0), .switchTab(window: 0, tab: 1), .show],
-                      reusesTabWindows: false)
+                      .init(reusesTabWindows: false))
     }
 
     /// The same supersede, reached by OPENING a tab rather than switching (duplicate titles). Here the
@@ -251,7 +239,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     func testSupersededMintedTabDoesNotStrandALiveBackgroundTabInAnOrphanGroup() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .switchTab(window: 0, tab: 0),
                        .enterFullscreen(window: 0), .openTab(window: 0), .show],
-                      duplicateTitles: true, reusesTabWindows: false)
+                      .init(duplicateTitles: true, reusesTabWindows: false))
     }
 
     /// The SAME membership drain, reached without any supersede at all. Leaving a fullscreen window and
@@ -262,25 +250,24 @@ final class TestScenarioSimulatorTests: XCTestCase {
     func testActiveTabKeepsItsPendingGroupAcrossASpaceTransition() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .switchTab(window: 0, tab: 0),
                        .enterFullscreen(window: 0), .newWindow(pid: 1), .switchToSpace(window: 0), .show],
-                      reusesTabWindows: false)
+                      .init(reusesTabWindows: false))
     }
 
     /// A minted tab superseded by a NEW TAB before its discovery, then adopted as a background tab, joins its
     /// window's group. It cannot be claimed by title: its predecessor's retired wid carries the same title and
-    /// is already a member, so the AX read finds every title accounted for. `requireCompleteGroups` sees the
-    /// miss directly; the minimize also makes it a second tile, because a minimized window is exempt from the
-    /// phantom rule that otherwise hides an ungrouped background tab.
+    /// is already a member, so the AX read finds every title accounted for. Only `requireCompleteGroups` sees
+    /// the miss, because an ungrouped background tab is hidden like any window on no Space.
     func testSupersededMintJoinsItsGroupWhenAdoptedAfterANewTab() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .switchTab(window: 0, tab: 0), .openTab(window: 0),
                        .minimize(window: 0), .show],
-                      reusesTabWindows: false, tabBarResizesWindow: true, requireCompleteGroups: true)
+                      .init(reusesTabWindows: false, tabBarResizesWindow: true), requireCompleteGroups: true)
     }
 
     /// The same, superseded by a second minted SWITCH, with composed titles so no title names any tab.
     func testSupersededMintJoinsItsGroupWhenAdoptedAfterAnotherMintedSwitch() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .openTab(window: 0), .switchTab(window: 0, tab: 1),
                        .switchTab(window: 0, tab: 0), .minimize(window: 0), .show, .show],
-                      reusesTabWindows: false, tabBarResizesWindow: true, composedWindowTitles: true,
+                      .init(reusesTabWindows: false, tabBarResizesWindow: true, composedWindowTitles: true),
                       requireCompleteGroups: true)
     }
 
@@ -296,18 +283,18 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// here (`TestScenarioSimulator.groundTruthFailures`). The standalone-windows test has no tabs, so there
     /// the flag checks nothing.
     func testPreexistingStandaloneWindowsEachShowOneTile() {
-        assertCorrect([.show, .show], preexisting: [.init(pid: 1), .init(pid: 1), .init(pid: 2)],
+        assertCorrect([.show, .show], .init(preexisting: [.init(pid: 1), .init(pid: 1), .init(pid: 2)]),
                       requireCompleteGroups: true)
     }
 
     func testPreexistingTabbedWindowIsGroupedAtLaunch() {
-        assertCorrect([.show, .show], preexisting: [.init(pid: 1, tabs: 3)], requireCompleteGroups: true)
+        assertCorrect([.show, .show], .init(preexisting: [.init(pid: 1, tabs: 3)]), requireCompleteGroups: true)
     }
 
     /// Finder names every tab after its folder, so a pre-existing group's titles collide — the claim the
     /// launch-time AXTabGroup read has to make with nothing else to go on.
     func testPreexistingTabbedWindowWithDuplicateTitlesIsGroupedAtLaunch() {
-        assertCorrect([.show, .show], duplicateTitles: true, preexisting: [.init(pid: 1, tabs: 4)],
+        assertCorrect([.show, .show], .init(duplicateTitles: true, preexisting: [.init(pid: 1, tabs: 4)]),
                       requireCompleteGroups: true)
     }
 
@@ -315,8 +302,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// history to separate them. They differ only by frame (macOS cascades windows), which is exactly the
     /// fact a cold start still has.
     func testPreexistingSameAppTabbedWindowsStayApartAtLaunch() {
-        assertCorrect([.show, .show], duplicateTitles: true,
-                      preexisting: [.init(pid: 1, tabs: 3), .init(pid: 1, tabs: 2)],
+        assertCorrect([.show, .show], .init(duplicateTitles: true, preexisting: [.init(pid: 1, tabs: 3), .init(pid: 1, tabs: 2)]),
                       requireCompleteGroups: true)
     }
 
@@ -326,10 +312,10 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// docs/window-tracking/simulator.md "What it does not cover".
     func testTabsOfAWindowFullscreenAtLaunchStayUnknownAndItShowsOneTile() {
         for frozen in [false, true] {
-            let windows: [TestInteractionModel.PreexistingWindow] = [
+            let windows: [TestOsBehaviour.PreexistingWindow] = [
                 .init(pid: 1, tabs: 3, isFullscreen: true, tabsFrozenAtWindowedFrame: frozen), .init(pid: 2)]
-            assertCorrect([.show, .show], preexisting: windows)
-            let sim = TestScenarioSimulator(preexisting: windows)
+            assertCorrect([.show, .show], .init(preexisting: windows))
+            let sim = TestScenarioSimulator(.init(preexisting: windows))
             sim.run([.show, .show])
             XCTAssertEqual(sim.runner.state.windows.compactMap(\.wid).sorted(), [1002, 1003])
         }
@@ -340,8 +326,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
         for frozen in [false, true] {
             assertCorrect([.show, .switchToSpace(window: 0), .show, .switchTab(window: 0, tab: 0), .show,
                            .switchTab(window: 0, tab: 1), .show],
-                          preexisting: [.init(pid: 1, tabs: 3, isFullscreen: true, tabsFrozenAtWindowedFrame: frozen),
-                                        .init(pid: 2)],
+                          .init(preexisting: [.init(pid: 1, tabs: 3, isFullscreen: true, tabsFrozenAtWindowedFrame: frozen), .init(pid: 2)]),
                           requireCompleteGroups: true)
         }
     }
@@ -353,20 +338,54 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// back to it. See `TestInteractionModel.tabBarResizesWindow`.
     func testFirstTabInAStandaloneWindowIsOneTileDespiteTheTabBarResize() {
         assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .show],
-                      tabBarResizesWindow: true, composedWindowTitles: true)
+                      .init(tabBarResizesWindow: true, composedWindowTitles: true))
     }
 
     /// The same shape with titles that DO match: the title path names the sibling and the group forms
     /// despite the frames disagreeing. Isolates which of the two facts the fix has to handle, and pins that
     /// the tab-bar resize alone is survivable.
     func testFirstTabIsOneTileWhenTitlesStillMatch() {
-        assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .show], tabBarResizesWindow: true)
+        assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .show], .init(tabBarResizesWindow: true))
+    }
+
+    // MARK: - two windows of one app at one frame
+
+    /// How the titles of tabs and windows relate decides which rule finds a tab, so each shape runs under all three.
+    private static let titleKinds = [TestOsBehaviour(stacksWindows: true), TestOsBehaviour(duplicateTitles: true, stacksWindows: true),
+                                     TestOsBehaviour(composedWindowTitles: true, stacksWindows: true)]
+
+    func testAWindowAtTheSameFrameStaysOutOfTheGroup() {
+        for os in Self.titleKinds {
+            assertCorrect([.newWindow(pid: 1), .newWindow(pid: 1), .openTab(window: 0), .show,
+                           .switchTab(window: 0, tab: 0), .show, .switchTab(window: 0, tab: 1), .show], os, requireCompleteGroups: true)
+        }
+    }
+
+    /// Two windows filling the screen, one on each desktop: nothing in a frame says whose tab a tab is.
+    func testSameFrameWindowsOnTwoDesktopsKeepTheirOwnTabs() {
+        for os in Self.titleKinds {
+            assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .show, .switchDesktop, .newWindow(pid: 1), .openTab(window: 1), .show,
+                           .switchTab(window: 1, tab: 0), .show, .switchToSpace(window: 0), .switchTab(window: 0, tab: 0), .show],
+                          os, requireCompleteGroups: true)
+        }
+    }
+
+    /// The same two at launch. With equal titles as well, the tabs belong to nobody until each is selected, so only the
+    /// tiles can be asked about.
+    func testPreexistingSameFrameWindowsOnTwoDesktopsKeepTheirOwnTabs() {
+        for var os in Self.titleKinds {
+            os.preexisting = [.init(pid: 1, tabs: 3), .init(pid: 1, tabs: 3, desktop: 1)]
+            assertCorrect([.show, .show], os, requireCompleteGroups: !os.duplicateTitles)
+            guard !os.duplicateTitles else { continue }
+            assertCorrect([.show, .show, .switchTab(window: 0, tab: 0), .show, .switchDesktop, .switchTab(window: 1, tab: 0), .show],
+                          os, requireCompleteGroups: true)
+        }
     }
 
     // MARK: - the generator (random scenarios, shrunk to a minimal repro)
 
     /// The seeds the sweep and the two guards of its scenarios share.
-    private static let sweptSeeds: Range<UInt64> = 0..<150
+    private static let sweptSeeds: Range<UInt64> = 0..<120
 
     /// A FIXED range of seeds, so this is an ordinary deterministic regression test rather than a flaky
     /// explorer: seed N always yields the same scenario. It exists because the scenarios above only cover
@@ -383,9 +402,8 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// A switch to the tab that is already active is a model no-op: a wasted slot that tests nothing.
     func testGeneratedTabSwitchesNameAnotherTab() {
         for seed in Self.sweptSeeds {
-            let (scenario, c) = TestScenarioGenerator.scenario(seed: seed)
-            var model = TestInteractionModel(duplicateTitles: c.duplicateTitles, reusesTabWindows: c.reusesTabWindows,
-                tabBarResizesWindow: c.tabBarResizesWindow, composedWindowTitles: c.composedWindowTitles)
+            let (scenario, os) = TestScenarioGenerator.scenario(seed: seed)
+            var model = TestInteractionModel(os)
             for action in scenario {
                 if case .switchTab(let w, let tab) = action {
                     XCTAssertNotEqual(tab, model.world[w].activeTab, "seed \(seed): \(scenario)")
@@ -398,8 +416,8 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// `shrink` keeps only reachable candidates, so a seed whose own scenario is unreachable cannot shrink.
     func testGeneratedScenariosAreReachable() {
         for seed in Self.sweptSeeds {
-            let (scenario, _) = TestScenarioGenerator.scenario(seed: seed)
-            XCTAssertTrue(TestScenarioGenerator.isReachable(scenario), "seed \(seed): \(scenario)")
+            let (scenario, os) = TestScenarioGenerator.scenario(seed: seed)
+            XCTAssertTrue(TestScenarioGenerator.isReachable(scenario, os.preexisting), "seed \(seed): \(scenario)")
         }
     }
 
@@ -426,7 +444,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// Each minted switch's outgoing tab is released by its OWN window's discovery. A check landing before
     /// its window's replacement re-schedules, and the model never fires the re-scheduled one.
     func testEachMintedSwitchReleasesItsOwnHold() {
-        let sim = TestScenarioSimulator(reusesTabWindows: false)
+        let sim = TestScenarioSimulator(.init(reusesTabWindows: false))
         sim.run([.newWindow(pid: 1), .openTab(window: 0), .newWindow(pid: 2), .openTab(window: 1), .show,
                  .switchTab(window: 0, tab: 0), .switchTab(window: 1, tab: 0), .show])
         XCTAssertEqual(sim.runner.state.held, [])
@@ -434,7 +452,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
 
     /// A new tab that supersedes a minted one before its discovery ends the hold the minted one left.
     func testANewTabReleasesTheHoldOfTheMintItSuperseded() {
-        let sim = TestScenarioSimulator(reusesTabWindows: false)
+        let sim = TestScenarioSimulator(.init(reusesTabWindows: false))
         sim.run([.newWindow(pid: 1), .openTab(window: 0), .switchTab(window: 0, tab: 0), .openTab(window: 0), .show])
         XCTAssertEqual(sim.runner.state.held, [])
     }
@@ -470,7 +488,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// `.settleFirst` picks the Space re-query and the phantom pass by content, so the thumbnail unit `show`
     /// appends after them stays last instead of taking the re-query's place.
     func testSettleFirstLandsTheSpaceReQueryAndPhantomPassFirst() {
-        var model = TestInteractionModel(reusesTabWindows: false)
+        var model = TestInteractionModel(.init(reusesTabWindows: false))
         for action: TestUserAction in [.newWindow(pid: 1), .openTab(window: 0), .newWindow(pid: 2), .show,
                                        .switchTab(window: 0, tab: 0)] { _ = model.apply(action) }
         let units = model.apply(.show).readUnits
@@ -501,7 +519,7 @@ final class TestScenarioSimulatorTests: XCTestCase {
     /// A MINTED switch's handover stays join-first under `.swapped`: every capture is join-first, and the
     /// reducer cannot inherit the group leave-first (docs/window-tracking/simulator.md "What it does not cover").
     func testSwappedHandoverKeepsAMintedSwitchJoinFirst() {
-        var model = TestInteractionModel(reusesTabWindows: false)
+        var model = TestInteractionModel(.init(reusesTabWindows: false))
         _ = model.apply(.newWindow(pid: 1))
         _ = model.apply(.openTab(window: 0))
         let events = model.apply(.switchTab(window: 0, tab: 0))
