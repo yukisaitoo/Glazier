@@ -60,6 +60,6 @@ One window with two steps, one live at a time: "Device Control and Data Access",
 
 ## How design is checked
 
-Look at the pictures before and after a change, against the principles above. `scripts/gallery.sh` draws every state of each page and panel, light and dark, and `scripts/render.sh` writes the same drawings as files. The sidebar and the window frame only show in a capture of the real window: `scripts/gallery.sh --captures`, or `scripts/probe-settings-window.sh` for one page. To click through the windows on made-up data, the owner starts the preview. `docs/testing.md` has the commands.
+Look at the pictures before and after a change, against the principles above. `scripts/gallery.sh` draws every state of each page and panel, light and dark, and `scripts/render.sh` writes the same drawings as files. The sidebar and the window frame only show in the real window: open Settings in the app or in the preview. To click through the windows on made-up data, the owner starts the preview. `docs/testing.md` has the commands.
 
 The settings pages and onboarding can also be drawn with increased contrast: `GLAZIER_RENDER_CONTRAST=1 scripts/render.sh <dir>`. What a drawing cannot show, and why there are none in larger text, is in `docs/research/testing-facts.md`.

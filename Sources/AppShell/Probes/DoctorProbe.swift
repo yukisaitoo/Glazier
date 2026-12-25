@@ -66,7 +66,7 @@ enum DoctorProbe {
         checks.append(tracked)
         // These two need the windows the check before has waited for.
         if tracked.verdict != .failed { checks += [switcherList(), await pictureTimes()] }
-        return Result(permissions: await PermissionProbe.run(request: false), checks: checks)
+        return Result(permissions: await PermissionProbe.run(), checks: checks)
     }
 
     private static let trackedName = "tracked windows and spaces agree with macOS"
@@ -87,24 +87,22 @@ enum DoctorProbe {
     private static func switcherList() -> Check {
         let list = SwitcherListProbe.read()
         let missing = list.onScreenButNotListed.map { "\($0.owner) \($0.id)" }
-        let detail = "\(list.list.count) of \(list.tracked) windows listed"
+        let detail = "\(list.listed) of \(list.tracked) windows listed"
             + (list.isInOrder ? "" : ", not in order") + (missing.isEmpty ? "" : ", on screen and not listed: \(missing)")
         let name = "switcher list has every window on screen, in order"
         // Mission Control is up, or nothing is open.
-        guard list.mayShow, !list.list.isEmpty else { return Check(name: name, .inconclusive, detail: detail) }
+        guard list.mayShow, list.listed > 0 else { return Check(name: name, .inconclusive, detail: detail) }
         return Check(name: name, passed: list.passed, detail: detail)
     }
 
     private static func pictureTimes() async -> Check {
         let name = "pictures of ordinary windows land"
         guard Desktop.capturesPictures else { return Check(name: name, .inconclusive, detail: "Screen Recording is not granted") }
-        let times = await PictureTimesProbe.measure(rounds: 2)
-        // The first round warms ScreenCaptureKit up.
-        let missing = times.apps.filter { $0.rounds.last?.missing.contains("ordinary") == true }.map(\.app)
-        let detail = "\(times.apps.count) apps, the slowest waited \(times.slowestLast) ms for its last picture"
-            + (missing.isEmpty ? "" : ", did not land in the last round for: \(missing)")
-        guard !times.apps.isEmpty else { return Check(name: name, .inconclusive, detail: "no window") }
-        return Check(name: name, passed: missing.isEmpty, detail: detail)
+        let times = await PictureTimesProbe.measure()
+        let detail = "\(times.apps) apps, the slowest waited \(times.slowestLast) ms for its last picture"
+            + (times.appsMissingPictures.isEmpty ? "" : ", did not land in the last round for: \(times.appsMissingPictures)")
+        guard times.apps > 0 else { return Check(name: name, .inconclusive, detail: "no window") }
+        return Check(name: name, passed: times.appsMissingPictures.isEmpty, detail: detail)
     }
 
     private static func spaceChecks() -> [Check] {
@@ -150,7 +148,7 @@ enum DoctorProbe {
     private static func trackedDesktop() async -> Check {
         let result = await DesktopModelProbe.run()
         let comparison = result.comparison
-        var detail = "\(result.model.count) windows tracked after \(String(format: "%.1f", result.secondsToSettle)) s"
+        var detail = "\(result.tracked) windows tracked after \(String(format: "%.1f", result.secondsToSettle)) s"
         if !result.started { detail = "tracking did not start" }
         if !result.clickTapCreated { detail += ", macOS refused the click tap" }
         if !comparison.untracked.isEmpty { detail += ", not tracked: \(comparison.untracked)" }
@@ -158,7 +156,7 @@ enum DoctorProbe {
         if !comparison.misplaced.isEmpty { detail += ", frame differs: \(comparison.misplaced)" }
         if !comparison.spacesAgree { detail += ", Spaces differ" }
         let passed = result.started && result.clickTapCreated && comparison.passed
-        if passed, result.model.isEmpty { return Check(name: trackedName, .inconclusive, detail: detail) }
+        if passed, result.tracked == 0 { return Check(name: trackedName, .inconclusive, detail: detail) }
         return Check(name: trackedName, passed: passed, detail: detail)
     }
 

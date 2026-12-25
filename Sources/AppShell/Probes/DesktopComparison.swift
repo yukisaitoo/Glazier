@@ -6,9 +6,9 @@ import DesktopModel
 /// on purpose (panels, sheets, menus, the surfaces of a transition), so only three things count as a fault:
 /// an ordinary window on screen that is not tracked, a tracked window macOS no longer has, and a tracked window
 /// on screen in another place than macOS says. The Spaces must be the same outright.
-struct DesktopComparison: Encodable, Equatable {
+struct DesktopComparison: Equatable {
     /// One window from the public window list.
-    struct SystemWindow: Encodable, Equatable {
+    struct SystemWindow: Equatable {
         let id: CGWindowID
         let processID: pid_t
         let owner: String

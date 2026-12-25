@@ -21,7 +21,7 @@ The standard Mac layout has the sidebar at full height with the close buttons on
 
 The sidebar stays open with `canCollapse = false` and equal `minimumThickness` and `maximumThickness`. Its divider loses the drag and the resize cursor when `splitView(_:effectiveRect:forDrawnRect:ofDividerAt:)` returns an empty rect. That override has to call super. Both columns can hold SwiftUI through `NSHostingController`, and a form keeps clear of the toolbar by itself.
 
-- **Checked:** By hand, 27.2.1, 2026-12-17: `scripts/probe-settings-window.sh general` for the layout, and the owner found nothing wrong with the sidebar.
+- **Checked:** By hand, 27.2.1, 2026-12-17: `scripts/probe-settings-window.sh general` at `27e2804` for the layout, and the owner found nothing wrong with the sidebar.
 - **Used by:** `SettingsWindow`.
 
 ### Mission Control drops a sidebar label's icon
@@ -37,7 +37,7 @@ Mission Control's picture of a window leaves out every layer with the compositin
 
 So use `Color.secondary`. It looks as `.secondary` does and dims with the text when the window goes to the back. With `.secondary` the icons vanish as Mission Control opens, only while Glazier is the active app. A colour with no filter stays brighter than the text beside it at the back. Putting the image in a `Text` does not help: its place keeps the compositing filter. The row highlight of a window at the back is AppKit's own, has the compositing filter too and may be missing: nothing here can change that.
 
-- **Checked:** By hand, 27.2.1, 2026-12-22: `scripts/probe-settings-focus.sh` at `4431116`, open Mission Control between the beeps, and look at the `screen-*.png` pictures. The filters are the `ImageLayer` lines under `CellHostingView` in the outline it writes, and in that of `scripts/probe-settings-window.sh general` for a window at the back. Not checked: the moment Mission Control closes.
+- **Checked:** By hand, 27.2.1, 2026-12-22: `scripts/probe-settings-focus.sh` at `4431116`, open Mission Control between the beeps, and look at the `screen-*.png` pictures. The filters are the `ImageLayer` lines under `CellHostingView` in the outline it writes, and in that of `scripts/probe-settings-window.sh general` at `27e2804` for a window at the back. Not checked: the moment Mission Control closes.
 - **Used by:** `SettingsSidebar`.
 - **Recheck when:** a macOS update. If all icons stay with the plain `Label(title, systemImage:)`, go back to it.
 
@@ -45,7 +45,7 @@ So use `Color.secondary`. It looks as `.secondary` does and dims with the text w
 
 In a sidebar list, rows are about 32 points apart, and the first row of a `Section` with no header sits about 13 points lower than that. That is the gap System Settings has between its groups. Don't use a `Divider()`: between rows it is a row of its own, 32 points high whatever its padding or `defaultMinListRowHeight`. As a section's header it is drawn upright, as a short stroke at the left edge.
 
-- **Checked:** By hand, 27.2.1, 2026-12-22: `scripts/probe-settings-window.sh general`, one capture for each variant.
+- **Checked:** By hand, 27.2.1, 2026-12-22: `scripts/probe-settings-window.sh general` at `27e2804`, one capture for each variant.
 - **Used by:** `SettingsSidebar`.
 - **Recheck when:** the groups look crowded or run together.
 
@@ -63,7 +63,7 @@ A `.icon` document holds `icon.json` and an `Assets` folder of layers, each draw
 
 `xcrun actool <name>.icon --compile <folder> --app-icon <name>` writes `<name>.icns` and `Assets.car` into the folder, with no asset catalog around the document. The app's `Info.plist` needs `CFBundleIconFile` and `CFBundleIconName`, both set to the name. `actool` comes with Xcode and not with the command line tools. In dark appearance macOS recolours a white layer by itself and leaves a coloured one as drawn.
 
-- **Checked:** By hand, 27.2.1 with Xcode 27.2, 2026-12-17: `scripts/build.sh`, then `scripts/probe-settings-window.sh about`, whose page shows the icon. Not checked: Finder and the permission lists.
+- **Checked:** By hand, 27.2.1 with Xcode 27.2, 2026-12-17: `scripts/build.sh`, then `scripts/probe-settings-window.sh about` at `27e2804`, whose page shows the icon. Not checked: Finder and the permission lists.
 - **Used by:** `scripts/build.sh`, `Resources/Info.plist`.
 - **Recheck when:** Xcode is updated.
 

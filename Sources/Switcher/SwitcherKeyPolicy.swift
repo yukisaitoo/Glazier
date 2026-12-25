@@ -8,7 +8,7 @@ import Settings
 /// looking at and not the one this event moves to, and after, for a panel this event opened with Command already up.
 /// See docs/research/input.md "A modifier's release can come late, out of order, or not at all".
 public struct SwitcherKeyPolicy: Equatable, Sendable {
-    public enum Direction: Equatable, Sendable {
+    enum Direction: Equatable, Sendable {
         case next
         case previous
         case rowAbove
@@ -22,7 +22,7 @@ public struct SwitcherKeyPolicy: Equatable, Sendable {
         case lostRelease
     }
 
-    public enum Event: Equatable, Sendable {
+    enum Event: Equatable, Sendable {
         case triggerPressed
         /// The trigger with Shift, which goes back where the trigger goes on.
         case backTriggerPressed
@@ -38,7 +38,7 @@ public struct SwitcherKeyPolicy: Equatable, Sendable {
         }
     }
 
-    public enum Effect: Equatable, Sendable {
+    enum Effect: Equatable, Sendable {
         case open
         /// A move made by a key that is being held down must stop at the end of the list and not wrap around.
         case move(Direction, isRepeat: Bool)
@@ -54,21 +54,21 @@ public struct SwitcherKeyPolicy: Equatable, Sendable {
     }
 
     /// Whether the panel is up, as far as the keys are concerned.
-    public private(set) var isOpen = false
+    private(set) var isOpen = false
     /// False: letting go of Command picks the selected window. True: the panel stays until a key or a click.
-    public var staysOpenOnRelease: Bool
+    var staysOpenOnRelease: Bool
 
-    public init(staysOpenOnRelease: Bool) {
+    init(staysOpenOnRelease: Bool) {
         self.staysOpenOnRelease = staysOpenOnRelease
     }
 
     /// The panel went away for a reason that was not a key: a click, Mission Control, an app the shortcut is off for.
-    public mutating func closed() {
+    mutating func closed() {
         isOpen = false
     }
 
     /// `commandIsDown` is whether Command is held at this moment, asked of macOS and not taken from an event.
-    public mutating func handle(_ event: Event, commandIsDown: Bool) -> [Effect] {
+    mutating func handle(_ event: Event, commandIsDown: Bool) -> [Effect] {
         if case .commandChanged(let isDown) = event {
             guard !isDown, isOpen, !staysOpenOnRelease else { return [] }
             isOpen = false

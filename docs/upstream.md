@@ -18,7 +18,7 @@ Glazier is built from three projects. This file records the commits it started f
 Each project's licence covers the code that came from it, so it stays where it can be found. A module not listed is original to Glazier.
 
 - **AltTab** (GPL-3.0): `WindowTracking`, `ExceptionCatcher`, `DesktopModel`, `Switcher`, `Permissions`, `PrivateAPI` (the calls those modules need), `Input` (`KeyMonitor`, and a hotkey's key coming up) and `SettingsUI` (the app exceptions list).
-- **Rectangle** (MIT): `Snapping`, `Actions` (the default snapping shortcuts) and `AppShell` (`SnapProbe`).
+- **Rectangle** (MIT): `Snapping` and `Actions` (the default snapping shortcuts).
 - **InstantSpaceSwitcher** (MIT): `SpaceSwitchCore`, `SpaceSwitching`, `Settings`, `Input`, `SettingsUI`, `AppShell` and `PrivateAPI`.
 
 Code written fresh after what an upstream does may be anywhere. The source file and the commit of each port up to December 2026 are in an earlier version of this file: `git show d65f788:docs/upstream.md`.

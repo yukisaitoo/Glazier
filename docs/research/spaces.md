@@ -105,7 +105,7 @@ Two gaps remain. When macOS or another app changes the Space, windows may be ord
 
 In a Space dictionary `"id64"` and `"ManagedSpaceID"` hold the same number, and `"type"` is 0 for an ordinary desktop and 4 for a full screen Space.
 
-- **Checked:** By hand, 27.2, 2026-12-17: `open -n -g -W "build/test/Glazier.app" --args --probe desktop-snapshot --out <file>`, field `displaySpaces`, with a window in full screen. That the two numbers are the same: 27.2.1, 2026-12-23, a program that printed both. `scripts/doctor.sh` checks that `"id64"` is there.
+- **Checked:** By hand, 27.2, 2026-12-17: `open -n -g -W "build/test/Glazier.app" --args --probe desktop-snapshot --out <file>` at `27e2804`, field `displaySpaces`, with a window in full screen. That the two numbers are the same: 27.2.1, 2026-12-23, a program that printed both. `scripts/doctor.sh` checks that `"id64"` is there.
 - **Used by:** `DesktopSpaceRow`, `Spaces`, `SpaceSwitchCore`.
 
 ## The Space list is only correct when displays have separate Spaces

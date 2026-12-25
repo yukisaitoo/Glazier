@@ -27,7 +27,7 @@ public final class Snapper {
     /// Snaps a tracked window to `layout`, off the main thread, on the display the window is on. A layout the window is
     /// already in at its last size goes on to the next size when `cyclesSizes` is on. `report` is not called for a
     /// request that a newer one for the same window replaced before it began.
-    public func snap(
+    private func snap(
         _ window: DesktopWindow, to layout: SnapLayout, cyclesSizes: Bool, then report: @escaping @MainActor @Sendable (SnapReport) -> Void
     ) {
         run(SnapRequest(

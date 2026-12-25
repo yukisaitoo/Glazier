@@ -1,36 +1,12 @@
 #!/bin/bash
 # Write build/gallery/index.html: every preview scenario drawn offscreen, light and dark, captioned by name.
 # Shows no windows. Open the page with: open build/gallery/index.html
-#
-# --captures also captures the real settings window on every page (live check, tier T4): the test copy of the app
-# shows the window behind every other window for about 8 seconds, once nobody is using the Mac, and quits. It does not become the front app.
-# Needs Screen Recording granted to Glazier. Without the flag the page shows the captures from the last run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="$(pwd)/build/gallery"
 mkdir -p "$OUT"
 # Pictures of scenarios that no longer exist must not stay on the page.
-find "$OUT" -maxdepth 1 -type f ! -name 'window-*.png' ! -name 'windows.tsv' -delete
-
-if [[ "${1:-}" == "--captures" ]]; then
-  source scripts/lib/probe.sh
-  build_test_copy
-  NEW="$(mktemp -d "$PWD/build/captures.XXXXXX")"
-  trap 'rm -rf "$NEW"' EXIT
-  open -n -g -W "$APP" --args --probe window-captures --when-away --dir "$NEW" --out "$OUT/window-captures.json"
-  # For an array, "raw" prints how many items it holds. The key `run.inconclusive` is only there when the run counts for nothing.
-  if [[ "$(plutil -extract errors raw -o - "$OUT/window-captures.json" 2>/dev/null)" == "0" ]] \
-    && ! plutil -extract run.inconclusive raw -o - "$OUT/window-captures.json" >/dev/null 2>&1; then
-    rm -f "$OUT"/window-*.png "$OUT/windows.tsv"
-    mv "$NEW"/window-*.png "$NEW/windows.tsv" "$OUT/"
-  else
-    cat "$OUT/window-captures.json" >&2
-    echo "The window was not captured on every page. The captures of the last good run are kept." >&2
-  fi
-elif [[ $# -gt 0 ]]; then
-  echo "Usage: $0 [--captures]" >&2
-  exit 1
-fi
+find "$OUT" -maxdepth 1 -type f -delete
 
 # The test process that draws the pictures has no app icon of its own, so it is handed one.
 scripts/icon.sh Resources >/dev/null
@@ -72,7 +48,6 @@ HTML
   cut -f2 "$OUT/scenarios.tsv" | awk '!seen[$0]++' | while IFS= read -r group; do
     echo "<a href=\"#$(tr ' ' '-' <<<"$group")\">$(escape "$group")</a>"
   done
-  [[ -f "$OUT/windows.tsv" ]] && echo "<a href=\"#Whole-window\">Whole window</a>"
   echo "</nav>"
   last=""
   while IFS=$'\t' read -r id group title kind hint; do
@@ -97,15 +72,6 @@ HTML
     fi
     echo "</figure>"
   done <"$OUT/scenarios.tsv"
-  if [[ -f "$OUT/windows.tsv" ]]; then
-    echo "<h2 id=\"Whole-window\">Whole window</h2>"
-    echo "<p class=\"note\">Captures of the real window. It sat behind the other windows, so macOS drew it as"
-    echo "a background window: switches that are on are grey and the title is dim.</p>"
-    while IFS=$'\t' read -r id title; do
-      echo "<figure><figcaption><b>$(escape "$title")</b><code>$id</code></figcaption>"
-      echo "<div class=\"pair\"><img srcset=\"$id-light.png 2x\" alt=\"$id, light\"><img srcset=\"$id-dark.png 2x\" alt=\"$id, dark\"></div></figure>"
-    done <"$OUT/windows.tsv"
-  fi
 } >"$OUT/index.html"
 
 echo "Gallery: build/gallery/index.html ($(wc -l <"$OUT/scenarios.tsv" | tr -d ' ') scenarios)"

@@ -63,7 +63,7 @@ Attaching a child window sends no event. So the app's other surfaces are only ca
 **A preview shows once the app's icon and a fresh picture of every window it has room for are there, at most 750 ms.** The fork waits 100 ms, and not at all when moving from one app to the next.
 
 - The first preview waits invisibly. A preview that is up goes on showing the app before, and changes over in one step.
-- 750 ms is room for about 17 windows. One picture took 41 to 54 ms, and 103 ms in a process that had not asked ScreenCaptureKit for its windows before (`scripts/probe-picture-times.sh`, macOS 27.2.1, 2026-12-22, two apps with one window each).
+- 750 ms is room for about 17 windows. One picture took 41 to 54 ms, and 103 ms in a process that had not asked ScreenCaptureKit for its windows before (`scripts/probe-picture-times.sh` at `27e2804`, macOS 27.2.1, 2026-12-22, two apps with one window each).
 - An app's icon takes some 56 ms to read the first time, so the icons of all apps with a window are kept.
 - A window that takes the place of one that closed during the wait is captured when the preview shows.
 - A tile keeps the width its window gives it, also when a sheet makes the picture wider. Which windows fit is decided before the pictures are there.

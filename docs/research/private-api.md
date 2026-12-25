@@ -19,7 +19,7 @@ All are there on macOS 27.2.1. "Compared" means that `doctor` calls it and holds
 | `_AXUIElementGetWindow` | HIServices | Compared: the number is that of a window of the app |
 | `_AXUIElementCreateWithRemoteToken` | HIServices | There |
 | `GetProcessForPID`, `GetProcessInformation` | HIServices | Called for its own process |
-| `TCCAccessCheckAuditToken`, `TCCAccessPreflight` | TCC | Called. `scripts/probe-permissions.sh` prints the answers |
+| `TCCAccessCheckAuditToken`, `TCCAccessPreflight` | TCC | Called. `scripts/doctor.sh` prints the answers |
 
 ## A symbol that goes missing must not stop the app from starting
 

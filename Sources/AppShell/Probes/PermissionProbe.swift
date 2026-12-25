@@ -5,7 +5,7 @@ import Permissions
 import PrivateAPI
 
 /// Reports which permissions this build holds, each read every way the app can read it, so the ways can be
-/// compared. With `request`, also asks macOS to show its prompts.
+/// compared.
 @MainActor
 enum PermissionProbe {
     struct Result: Encodable {
@@ -21,11 +21,7 @@ enum PermissionProbe {
         let tccPreflightScreenRecording: Int32
     }
 
-    static func run(request: Bool) async -> Result {
-        // The literal is the value of kAXTrustedCheckOptionPrompt, which Swift 6 rejects as shared mutable state.
-        let prompt = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        let accessibility = request ? AXIsProcessTrustedWithOptions(prompt) : AXIsProcessTrusted()
-        let screenRecording = request ? CGRequestScreenCaptureAccess() : CGPreflightScreenCaptureAccess()
+    static func run() async -> Result {
         let tracker = PermissionTracker()
         await withCheckedContinuation { continuation in
             tracker.onReading = {
@@ -35,7 +31,7 @@ enum PermissionProbe {
             tracker.checkSoon()
         }
         return Result(
-            accessibility: accessibility, screenRecording: screenRecording,
+            accessibility: AXIsProcessTrusted(), screenRecording: CGPreflightScreenCaptureAccess(),
             trackedAccessibility: String(describing: tracker.accessibility),
             trackedScreenRecording: String(describing: tracker.screenRecording),
             tccCheckAccessibility: TccCheckOwnAccess("kTCCServiceAccessibility" as CFString),

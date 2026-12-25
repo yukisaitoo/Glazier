@@ -9,15 +9,15 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - `scripts/report.py`: how the installed app has done in everyday use. Starts nothing and shows nothing. Read it first in any investigation, before a probe.
 - `scripts/render.sh <dir>` and `scripts/gallery.sh`: draw the UI offscreen, for review. A new state worth looking at is a new entry in `PreviewScenario.all`.
 - `scripts/doctor.sh`: read-only report on permissions, private APIs, event taps and window tracking. Run it after a macOS update.
-- `scripts/probe-*.sh`: live checks by the test copy, beside the app in use. `docs/testing.md` lists them. Read the comment at a script's top before running it.
+- `scripts/probe-command-tab.sh`: checks that macOS gets Command Tab back however Glazier ends. Read the comment at its top before running it.
 - The app icon is `Resources/AppIcon.icon`: edit its SVG layers and `icon.json` by hand, and look at it with `scripts/icon.sh Resources`.
 - There is no Xcode project: don't open Xcode to develop. It must be installed all the same, for the tools inside it.
 
 ### What may touch the owner's screen
 
-- Never take over the keyboard, pointer or screen without saying so first and letting the owner start it. The owner also starts the preview, which brings windows forward, and the hands-on probe (`probe-switcher-keys.sh`).
-- Two probes (`probe-snap.sh`, `probe-settings-window.sh`) and `gallery.sh --captures` put a window on screen only once nobody has used the Mac for 20 seconds, and stop when somebody comes back. They need no go-ahead, but say in chat which one will run, what will show and for how long, before it runs, and say when it is over.
-- Never without the owner's go-ahead for that run: `probe-command-tab.sh` and `probe-switcher-keys.sh`, which switch macOS's Command Tab off while they run, and `doctor.sh --key-tap`, which may bring up a permission prompt.
+- Never take over the keyboard, pointer or screen without saying so first and letting the owner start it. The owner also starts the preview, which brings windows forward.
+- No script puts a window on screen.
+- Never without the owner's go-ahead for that run: `probe-command-tab.sh`, which switches macOS's Command Tab off while it runs, and `doctor.sh --key-tap`, which may bring up a permission prompt.
 - A probe may read the app's settings and never writes them.
 
 ## Where things are

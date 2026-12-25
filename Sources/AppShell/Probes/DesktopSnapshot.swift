@@ -2,31 +2,31 @@
 import Foundation
 
 /// What the desktop looks like at one moment: displays, Spaces, normal windows and the front app.
-/// A live test takes one before and one after, and `differences` says what it disturbed.
-struct DesktopSnapshot: Codable, Equatable {
-    struct Rect: Codable, Equatable {
+/// Each run of a probe takes one before and one after, and `differences` says what changed meanwhile.
+struct DesktopSnapshot: Equatable {
+    struct Rect: Equatable {
         var x, y, width, height: Double
     }
 
-    struct Display: Codable, Equatable {
+    struct Display: Equatable {
         var id: UInt32
         var frame: Rect
         var isMain: Bool
     }
 
-    struct Space: Codable, Equatable {
+    struct Space: Equatable {
         var id: Int
         /// 0 is an ordinary desktop Space and 4 is a full-screen Space, as the window server reports them.
         var type: Int
     }
 
-    struct DisplaySpaces: Codable, Equatable {
+    struct DisplaySpaces: Equatable {
         var displayIdentifier: String
         var currentSpace: Int
         var spaces: [Space]
     }
 
-    struct Window: Codable, Equatable {
+    struct Window: Equatable {
         var id: Int
         var pid: Int32
         var owner: String
@@ -39,11 +39,9 @@ struct DesktopSnapshot: Codable, Equatable {
     var windows: [Window] = []
     var frontmost = ""
 
-    /// What changed since `earlier`, one plain sentence per change. Windows owned by `ignoredProcesses`
-    /// (the test's own fixture) are left out, so an empty answer means the test disturbed nothing else.
-    func differences(from earlier: DesktopSnapshot, ignoringProcesses ignoredProcesses: Set<Int32> = []) -> [String] {
-        displayDifferences(from: earlier) + spaceDifferences(from: earlier)
-            + windowDifferences(from: earlier, ignoring: ignoredProcesses)
+    /// What changed since `earlier`, one plain sentence per change.
+    func differences(from earlier: DesktopSnapshot) -> [String] {
+        displayDifferences(from: earlier) + spaceDifferences(from: earlier) + windowDifferences(from: earlier)
             + (frontmost == earlier.frontmost ? [] : ["front app changed from \(earlier.frontmost) to \(frontmost)"])
     }
 
@@ -73,10 +71,10 @@ struct DesktopSnapshot: Codable, Equatable {
         return changes
     }
 
-    private func windowDifferences(from earlier: DesktopSnapshot, ignoring ignoredProcesses: Set<Int32>) -> [String] {
+    private func windowDifferences(from earlier: DesktopSnapshot) -> [String] {
         var changes: [String] = []
-        let before = Dictionary(earlier.windows.filter { !ignoredProcesses.contains($0.pid) }.map { ($0.id, $0) }) { first, _ in first }
-        let after = Dictionary(windows.filter { !ignoredProcesses.contains($0.pid) }.map { ($0.id, $0) }) { first, _ in first }
+        let before = Dictionary(earlier.windows.map { ($0.id, $0) }) { first, _ in first }
+        let after = Dictionary(windows.map { ($0.id, $0) }) { first, _ in first }
         for id in after.keys.sorted() where before[id] == nil { changes.append("window \(id) of \(after[id]?.owner ?? "?") appeared") }
         for id in before.keys.sorted() where after[id] == nil { changes.append("window \(id) of \(before[id]?.owner ?? "?") disappeared") }
         for id in after.keys.sorted() {

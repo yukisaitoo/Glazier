@@ -80,7 +80,7 @@ One `AXObserver` for each app, never one for each window, all on one run-loop th
 
 Setting another app's window size and position through Accessibility changes the frame and nothing else. The front app stays in front, and the window keeps its place in the stack.
 
-- **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh` at `4431116`, with and without `--front`: compare `frontmostBefore` with `frontmostAfter` and `stackIndexBefore` with `stackIndexAfter`. Again on 27.2.1, 2026-12-21, with `scripts/probe-snap.sh`. Not checked: a minimised, hidden or full screen window, another Space, a second display.
+- **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh` at `4431116`, with and without `--front`: compare `frontmostBefore` with `frontmostAfter` and `stackIndexBefore` with `stackIndexAfter`. Again on 27.2.1, 2026-12-21, with `scripts/probe-snap.sh` at `27e2804`. Not checked: a minimised, hidden or full screen window, another Space, a second display.
 - **Used by:** `Snapper`, every probe that moves a window.
 
 ### A window's size depends on whether size or position is written first
@@ -115,7 +115,7 @@ When the new size would put the window's edge on the edge the Dock holds, macOS 
 
 A window can be resized only when its size attribute can be set. A window of fixed size is moved and not resized. A window with a smallest size takes the nearest size it allows, and the write still reports success. Terminals take whole rows and columns, so they can end up to a cell away though nothing limits them. So read the frame back after a write, line the window up with the edge its layout touches, and compare a repeated shortcut with the frame the app accepted, not the one asked for.
 
-- **Checked:** By hand, 27.2.1, 2026-12-21, on AppKit windows of the fixture: `scripts/probe-snap.sh` with `--min-size 900x300`, `--fixed-size` or `--cell-size 9x17`, field `layouts`. Not checked: that a window without the resizable style says so, and real terminals (`Rectangle: General/WindowSizeWarning.swift:6-18`).
+- **Checked:** By hand, 27.2.1, 2026-12-21, on AppKit windows of the fixture: `scripts/probe-snap.sh` at `27e2804` with `--min-size 900x300`, `--fixed-size` or `--cell-size 9x17`, field `layouts`. Not checked: that a window without the resizable style says so, and real terminals (`Rectangle: General/WindowSizeWarning.swift:6-18`).
 - **Used by:** `SnapRequest`, `FrameWriter`, `EdgeAlignment`, `SnapHistory`.
 
 ### A system dialog may say its size can be set and then ignore the write
@@ -136,7 +136,7 @@ A window with the subrole `AXSystemDialog` is treated as one of fixed size: move
 
 Writing size, position and size again brings two move or resize notifications, each followed by one look at that window. The model holds the new frame within about 55 ms. Five snaps of one window asked for at once run as two, the first and the last, and cost three updates. So a snap needs no throttle of its own.
 
-- **Checked:** By hand, 27.2.1, 2026-12-21, one small window with nothing to redraw: `scripts/probe-snap.sh`, fields `single` and `burst`, and the two lines it prints from its log. A heavy app may send more.
+- **Checked:** By hand, 27.2.1, 2026-12-21, one small window with nothing to redraw: `scripts/probe-snap.sh` at `27e2804`, fields `single` and `burst`, and the two lines it prints from its log. A heavy app may send more.
 - **Used by:** `Snapper`.
 
 ### The visible area of a screen can be stale after the Dock changes

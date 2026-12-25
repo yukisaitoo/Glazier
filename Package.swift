@@ -46,7 +46,6 @@ let package = Package(
             linkerSettings: [.unsafeFlags(["-F/System/Library/PrivateFrameworks"]), .linkedFramework("SkyLight")]
         ),
         .target(name: "TestSupport", dependencies: ["DesktopModel"], swiftSettings: strict),
-        .executableTarget(name: "GlazierFixture", swiftSettings: strict),
         .testTarget(name: "ActionsTests", dependencies: ["Actions", "Input", "Settings"], swiftSettings: strict),
         .testTarget(
             name: "AppShellTests",

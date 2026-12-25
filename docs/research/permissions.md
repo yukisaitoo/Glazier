@@ -16,7 +16,7 @@ Nothing needs Input Monitoring: see `input.md` "Listen-only taps need no Input M
 
 A grant is stored for the app's "designated requirement", a rule made from its code signature. With a certificate the rule names the certificate and the bundle ID, so the grant survives a rebuild. With an ad-hoc signature it is a hash of the binary, and every rebuild loses the grant.
 
-- **Checked:** By hand, 27.2, 2026-12-17: grant, commit, `scripts/build.sh`, `scripts/probe-permissions.sh`. The code hash changed and `"accessibility"` stayed true. Not checked: the ad-hoc half (`ISS: dist/build.sh`).
+- **Checked:** By hand, 27.2, 2026-12-17: grant, commit, `scripts/build.sh`, `scripts/doctor.sh`, field `permissions`. The code hash changed and `"accessibility"` stayed true. Not checked: the ad-hoc half (`ISS: dist/build.sh`).
 - **Used by:** `scripts/build.sh`.
 
 ## A grant is judged on the process that launched the app
@@ -44,7 +44,7 @@ In System Settings > Privacy & Security, "Accessibility" is now "Device Control 
 
 macOS shows a permission's prompt only while the app is missing from that permission's list. Once it is in the list, switched on or off, the request returns and shows nothing, so the app has to open the list itself. The private `TCCAccessPreflight` tells the two apart: 2 means no entry. Test only for 2. What 0 means is less clear: it came back for a permission that was allowed and not listed.
 
-- **Checked:** By hand, 27.2, 2026-12-17, only that both permissions give 0 when granted: `scripts/probe-permissions.sh`. Not checked: the answer 2, and an entry that is switched off (`AltTab: src/macos/SystemPermissions.swift:97-115`, measured on 27).
+- **Checked:** By hand, 27.2, 2026-12-17, only that both permissions give 0 when granted: `scripts/doctor.sh`, field `permissions`. Not checked: the answer 2, and an entry that is switched off (`AltTab: src/macos/SystemPermissions.swift:97-115`, measured on 27).
 - **Used by:** `PermissionTracker.request`, `PermissionReader.hasNoEntry`.
 
 ## Permission changes arrive as a Darwin notification
@@ -58,7 +58,7 @@ The permission daemon (tccd) posts `com.apple.tcc.access.changed` right after ea
 
 `AXIsProcessTrusted` answers from a cache in the process that is refreshed when `com.apple.accessibility.api` arrives. That comes before the change is written, so the cache can take the old value and keep it. The private `TCCAccessCheckAuditToken` asks the daemon each time, which takes about 10 ms, and is right by the time `com.apple.tcc.access.changed` arrives.
 
-- **Checked:** By hand, 27.2.1, 2026-12-17, that the private call answers (`scripts/probe-permissions.sh`, field `tccCheckAccessibility`) and follows a change without a relaunch. Not checked: the stale cache (`AltTab: src/macos/SystemPermissions.swift:142-146`, measured on 27).
+- **Checked:** By hand, 27.2.1, 2026-12-17, that the private call answers (`scripts/doctor.sh`, field `tccCheckAccessibility`) and follows a change without a relaunch. Not checked: the stale cache (`AltTab: src/macos/SystemPermissions.swift:142-146`, measured on 27).
 - **Used by:** `PermissionReader`, through `TccCheckOwnAccess`. It falls back to the public call when the private one is gone.
 
 ## Screen Recording changes show in window titles at once

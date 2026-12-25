@@ -9,8 +9,6 @@ import Synchronization
 /// forward.
 @MainActor
 public final class WindowSwitcher {
-    /// Called after each thing heard, with whether Command read as down and what was decided. For probes.
-    public var onHeard: (SwitcherKeyPolicy.Event, _ commandIsDown: Bool, [SwitcherKeyPolicy.Effect]) -> Void = { _, _, _ in }
     /// True while the app in front is one the exceptions leave Command Tab to. Whoever registers the hotkey for
     /// Command Tab leaves it out meanwhile, and the keys then reach that app: macOS's own Command Tab stays off.
     public private(set) var frontAppGetsCommandTab = false
@@ -174,7 +172,6 @@ public final class WindowSwitcher {
             log.info("\(event.logName, privacy: .public): \(String(describing: effect), privacy: .public)")
             run(effect)
         }
-        onHeard(event, commandIsDown, effects)
     }
 
     private func run(_ effect: SwitcherKeyPolicy.Effect) {

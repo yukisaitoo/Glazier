@@ -4,29 +4,16 @@ import PrivateAPI
 
 /// Reads a `DesktopSnapshot` from the live system. Read-only: it changes nothing and shows nothing.
 @MainActor
-enum DesktopSnapshotProbe {
-    struct Result: Encodable {
-        var snapshot: DesktopSnapshot
-        /// Nil when no earlier snapshot was given to compare against.
-        var differences: [String]?
+enum DesktopSnapshotReader {
+    static func read() -> DesktopSnapshot {
+        DesktopSnapshot(displays: displays(), displaySpaces: displaySpaces(), windows: windows(), frontmost: frontmostApp())
     }
 
-    static func run(compareTo earlierPath: String?, ignoringProcesses: Set<Int32>) -> Result {
-        let snapshot = snapshot()
-        guard let earlierPath else { return Result(snapshot: snapshot) }
-        guard let data = FileManager.default.contents(atPath: earlierPath),
-              let earlier = try? JSONDecoder().decode(EarlierResult.self, from: data) else {
-            return Result(snapshot: snapshot, differences: ["could not read the earlier snapshot at \(earlierPath)"])
-        }
-        return Result(snapshot: snapshot, differences: snapshot.differences(from: earlier.snapshot, ignoringProcesses: ignoringProcesses))
-    }
-
-    static func snapshot() -> DesktopSnapshot {
-        DesktopSnapshot(displays: displays(), displaySpaces: displaySpaces(), windows: windows(), frontmost: SystemReading.frontmostApp())
-    }
-
-    private struct EarlierResult: Decodable {
-        var snapshot: DesktopSnapshot
+    /// The front app's name and process ID, or "none". The test copy and the app in use share a name, so only the
+    /// process ID tells them apart.
+    private static func frontmostApp() -> String {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return "none" }
+        return "\(app.localizedName ?? "?") (\(app.processIdentifier))"
     }
 
     private static func displays() -> [DesktopSnapshot.Display] {

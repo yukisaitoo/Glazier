@@ -32,14 +32,14 @@ Use the lowest tier that can prove the claim, and name the tier when you say tha
 | **T1 Pure logic** | Every decision: where a snap goes, what a key does, which windows are listed, which shortcuts clash. Plain values in, a result out. | No |
 | **T2 Simulated desktop** | A made-up desktop plays events to the window tracking in many orders: a window appears, an app hangs, the Space changes halfway. | No |
 | **T3 Offscreen render** | How a view looks, drawn to a picture with no window on screen, light and dark. `DockPreviewPresenterTests` is the one exception: its panel is on screen, far outside every display. | No |
-| **T4 Live but polite** | Real macOS, touching only a window of our own: moved by the calls a feature makes, and read back through Accessibility and the window server. | A window may show while nobody is using the Mac. Keyboard and pointer are left alone. |
+| **T4 Live but polite** | That the parts of macOS the app depends on are there and answer as expected, and that the window tracking agrees with macOS. | It is read and not changed, and nothing is shown. `probe-command-tab.sh` is the exception: it switches Command Tab off for a moment. |
 | **T5 Hands-on** | Real keys, real changes of focus, Mission Control, trackpad swipes, the pointer on the Dock. | Yes |
 
 Rules for T4 and T5:
 
-- **T5 needs a reason.** Use it only for what T1 to T4 cannot show. The script says why.
-- **T5 is started by the owner,** who is first told what will happen and how long it takes. Gather what needs it into one short run.
-- **No faked key presses below T5.** Split "this key does that" in two: which action a key means is a pure function (T1), and what the action does is shown by a probe that makes the same calls (T4).
+- **T5 needs a reason.** Use it only for what T1 to T4 and the record of everyday use cannot show.
+- **T5 is started by the owner,** who is first told what will happen and how long it takes. Gather what needs it into one short run of the app or the preview.
+- **No faked key presses below T5.** Split "this key does that" in two: which action a key means is a pure function (T1), and what the action does shows in the record of everyday use.
 - **Start the app with `open`,** never by its binary: macOS judges a permission by the process that did the launching. See `research/permissions.md`.
 - **Automated tests never read or write real settings.** A probe may read the app's settings and never writes them.
 
@@ -51,7 +51,7 @@ What has no test below T5: that a key press reaches the app, that a Space really
 
 The app writes one line to the log for each snap, opening of the switcher, Space switch and Dock preview, once it is over: what was asked, what came of it, how long it took (`AppShell`, `Outcomes/`). Event taps that macOS switched off and stalls of the main thread over 100 ms are gathered into a line every ten seconds. A line holds bundle IDs, window numbers, frames and times, and never a window title or a typed key. A press that a newer one replaced before it began writes no line, and neither does a pointer that only passed over the Dock.
 
-A probe is for what the record cannot show: a window that resists in a certain way, a new version of macOS, a feature that is not in the installed app yet.
+A probe is for what the record cannot show: a new version of macOS, and whether Command Tab comes back after Glazier ends.
 
 To read the log itself, give the full path, because `log` is also a zsh builtin:
 
@@ -69,17 +69,10 @@ What a script shows, needs and asks of the person is in the comment at its top. 
 | --- | --- | --- |
 | `build.sh` | Build and sign the app at `build/Glazier.app`. With `--test`, the test copy at `build/test/Glazier.app`: the app with the probes and the preview compiled in. | nothing |
 | `render.sh <dir>` | Write every offscreen render as a PNG. | nothing |
-| `gallery.sh` | Draw every preview scenario on one page, `build/gallery/index.html`. | nothing. With `--captures`, the settings window for 8 seconds |
+| `gallery.sh` | Draw every preview scenario on one page, `build/gallery/index.html`. | nothing |
 | `icon.sh Resources` | Draw the app icon as macOS shows it. | nothing |
 | `doctor.sh` | T4. Permissions, every private API, event taps, and whether window tracking agrees with macOS. For after a macOS update. | macOS's recording indicator. `--key-tap` may bring a permission prompt: ask first |
-| `probe-permissions.sh` | T4. Which permissions the app holds. | nothing. `--request` shows macOS's prompts |
-| `probe-desktop-model.sh` | T4. What is tracked beside what macOS lists. | nothing |
-| `probe-switcher-list.sh` | T4. The list the switcher would show, and what it leaves out. | nothing |
-| `probe-picture-times.sh` | T4. How long pictures of windows take to land. | macOS's recording indicator |
-| `probe-snap.sh` | T4. Snap a made-up window to every layout, also one that resists. | one window, 2 seconds |
-| `probe-settings-window.sh` | T4. Capture the real settings window and its layers. | one window, 1 second |
 | `probe-command-tab.sh` | T4. That macOS gets Command Tab back however Glazier ends. | **ask first:** switches macOS's Command Tab off |
-| `probe-switcher-keys.sh` | T5. The real switcher on real keys. | **ask first:** the same, for 30 seconds |
 
 The **preview**, T5, has no script. Run `scripts/build.sh --test` first, or an old test copy answers: `open -n "build/test/Glazier.app" --args --preview`. It is the app's real windows and menu on made-up data, with a picker of scenarios. It starts no hotkeys or taps and saves nothing. It brings windows forward, so the owner starts it.
 
@@ -87,6 +80,4 @@ The **preview**, T5, has no script. Run `scripts/build.sh --test` first, or an o
 
 The test copy has the app's bundle ID, so that it sees the app's settings and permissions, and runs beside the app in use. It refuses to start without `--probe` or `--preview`.
 
-`probe-snap.sh`, `probe-settings-window.sh` and `gallery.sh --captures` show their window only once there has been no input for 20 seconds, no app is in full screen and the screen is not locked (`AwayPolicy`). The other scripts that show something do not wait: the owner starts them or has agreed to that run. It gives up after ten minutes. At the first input its window goes and the run counts for nothing.
-
-Each run writes `build/probe/<probe>/<date and time>.json`, and the last ten are kept. `run` in it holds the commit (`-dirty` with uncommitted changes), the macOS version, the arguments and what else changed on the desktop meanwhile, the owner's own doings included. With `run.inconclusive` the run answers nothing.
+Each run of `doctor.sh` writes `build/probe/doctor/<date and time>.json`, and the last ten are kept. `run` in it holds the commit (`-dirty` with uncommitted changes), the macOS version, the arguments and what else changed on the desktop meanwhile, the owner's own doings included.

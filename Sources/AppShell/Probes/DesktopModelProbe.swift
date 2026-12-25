@@ -4,43 +4,22 @@ import DesktopModel
 import Input
 import PrivateAPI
 
-/// Starts window tracking in this short-lived process, waits for its first inventory, and writes out what it
-/// tracks next to what macOS lists, with the verdict of `DesktopComparison`. It moves nothing and shows nothing.
-/// It reads other apps through Accessibility, waiting at most a second on each. It also adds the click tap as
-/// the app does, to learn whether macOS creates it: that tap listens for one kind of event AppKit posts when a
-/// click activates a window, and sees no key and no pointer movement.
+/// Starts window tracking in this short-lived process, waits for its first inventory, and compares what it tracks with what
+/// macOS lists, by `DesktopComparison`. It moves nothing and shows nothing. It reads other apps through Accessibility,
+/// waiting at most a second on each. It also adds the click tap as the app does, to learn whether macOS creates it: that
+/// tap listens for one kind of event AppKit posts when a click activates a window, and sees no key and no pointer movement.
 @MainActor
 enum DesktopModelProbe {
-    struct Result: Encodable {
+    struct Result {
         let started: Bool
         let clickTapCreated: Bool
         let secondsToSettle: Double
-        /// How many change notifications arrived while the probe ran, by kind.
-        let windowChanges: Int
-        let focusChanges: Int
-        let lastFocusedWindow: CGWindowID?
+        let tracked: Int
         let comparison: DesktopComparison
-        let model: [ModelWindow]
-        let system: [DesktopComparison.SystemWindow]
-    }
-
-    struct ModelWindow: Encodable {
-        let id: CGWindowID
-        let app: String
-        let title: String
-        let frame: CGRect?
-        let spaces: [UInt64]
-        let state: String
-        let focusRank: Int
     }
 
     static func run() async -> Result {
         let clock = ContinuousClock(), began = clock.now
-        var windowChanges = 0, focusChanges = 0
-        let observation = Desktop.observe { change in
-            if change == .focus { focusChanges += 1 } else { windowChanges += 1 }
-        }
-        defer { Desktop.stopObserving(observation) }
         let started = Desktop.start()
         let taps = EventTapService()
         let clickTap = taps.add(
@@ -54,21 +33,19 @@ enum DesktopModelProbe {
             await settleAndRescan()
         }
         let waited = clock.now - began
-        let windows = Desktop.windows, system = systemWindows()
+        let windows = Desktop.windows
         return Result(
             started: started, clickTapCreated: clickTap != nil,
-            secondsToSettle: Double(waited.components.seconds) + Double(waited.components.attoseconds) / 1e18,
-            windowChanges: windowChanges, focusChanges: focusChanges, lastFocusedWindow: Desktop.lastFocusedWindow()?.id,
+            secondsToSettle: Double(waited.components.seconds) + Double(waited.components.attoseconds) / 1e18, tracked: windows.count,
             comparison: DesktopComparison(
-                model: windows, system: system, modelSpaces: Desktop.spaces, systemSpaces: systemSpaces(),
-                ownProcess: ProcessInfo.processInfo.processIdentifier),
-            model: windows.sorted { $0.focusRank < $1.focusRank }.map(describe), system: system)
+                model: windows, system: systemWindows(), modelSpaces: Desktop.spaces, systemSpaces: systemSpaces(),
+                ownProcess: ProcessInfo.processInfo.processIdentifier))
     }
 
     /// Waits for the first inventory, windows on other Spaces included. Done when two seconds have gone by, no
     /// discovery is under way, and two looks a quarter of a second apart find the same windows. Gives up after eight
     /// seconds.
-    static func settle() async {
+    private static func settle() async {
         var previous: [DesktopWindow]?
         for look in 1...32 {
             try? await Task.sleep(for: .milliseconds(250))
@@ -79,20 +56,10 @@ enum DesktopModelProbe {
     }
 
     /// `settle`, then a second inventory, as a feature would ask for one before it shows windows.
-    static func settleAndRescan() async {
+    private static func settleAndRescan() async {
         await settle()
         Desktop.rescan()
         try? await Task.sleep(for: .milliseconds(1500))
-    }
-
-    private static func describe(_ window: DesktopWindow) -> ModelWindow {
-        let states = [
-            window.isMinimized ? "minimised" : nil, window.isFullscreen ? "full screen" : nil,
-            window.isOfHiddenApp ? "app hidden" : nil
-        ]
-        return ModelWindow(
-            id: window.id, app: window.bundleIdentifier ?? "process \(window.processID)", title: window.title, frame: window.frame,
-            spaces: window.spaceIDs, state: states.compactMap { $0 }.joined(separator: ", "), focusRank: window.focusRank)
     }
 
     static func systemWindows() -> [DesktopComparison.SystemWindow] {
@@ -102,7 +69,7 @@ enum DesktopModelProbe {
         return listed.compactMap { window in
             guard let id = window[kCGWindowNumber as String] as? CGWindowID, let pid = window[kCGWindowOwnerPID as String] as? pid_t,
                 let frame = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),
-                // The window manager has surfaces with no frame, and JSON has no word for that.
+                // The window manager has surfaces with no frame.
                 !frame.isNull
             else { return nil }
             let isRegular = regularApps[pid] ?? (NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular)

@@ -11,7 +11,7 @@ That writing a window's frame does not bring it forward is in `windows.md`.
 A process with the accessory activation policy that opens a window with `orderBack` never becomes the front app, and its window appears behind the others. `orderFrontRegardless` puts the window in front, still without making the app active.
 
 - **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh` at `4431116`, with and without `--front`. On an empty desktop the window is of course seen.
-- **Used by:** `GlazierFixture`, `SettingsWindowProbe`, `OnboardingWindow.showWithoutFocus`.
+- **Used by:** `OnboardingWindow.showWithoutFocus`.
 
 ### Starting the app with `open -g` does not bring it forward
 
@@ -25,43 +25,14 @@ A process with the accessory activation policy that opens a window with `orderBa
 A background process that puts its window into full screen gets a Space of its own on that display, becomes the front app, and that Space is shown. Ending the process undoes all three. So full screen is a check the owner starts.
 
 - **Checked:** By hand, 27.2, 2026-12-17, by accident: the fixture took the owner's screen for about five seconds.
-- **Used by:** the rule that no probe goes full screen.
+- **Used by:** the rule that no script puts a window on screen.
 
 ### A window can be captured while it is behind other windows
 
 `SCScreenshotManager` with a filter for one window (`SCContentFilter(desktopIndependentWindow:)`) returns that whole window, title bar included, even when another covers it. Nothing is brought forward.
 
 - **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh` at `4431116`, field `capture`, and the PNG beside the result. Not checked here: a window on another Space, a minimised or a full screen one. What AltTab found for those is in `windows.md`.
-- **Used by:** `WindowCapture`, the pictures in the switcher.
-
-### A window at the back is drawn as a background window
-
-A switch that is on is grey, a default button has no accent colour, the title is dim and the close buttons are grey. So a capture of such a window shows its shape, sidebar and layout truthfully, and its colours as the user hardly sees them. Judge colours from the gallery's renders or from the preview.
-
-- **Checked:** By hand, 27.2, 2026-12-19: `scripts/gallery.sh --captures`, then compare `build/gallery/window-windowSnapping-light.png` with `build/gallery/snapping-on-light.png`.
-- **Used by:** `SettingsWindowProbe`.
-
-### A capture right after a change of page can show the old sidebar row in bold
-
-When the settings window changes page from code while it is at the back, a capture 0.7 seconds later shows the new row highlighted and the old one still in bold. A change of the window's appearance makes all of it draw again, and a capture after that is right.
-
-- **Checked:** By hand, 27.2, 2026-12-19: `scripts/gallery.sh --captures` with and without the change of appearance. Not checked: the cause, and whether a window the user can see does the same.
-- **Used by:** `SettingsWindowProbe.captureEveryPage`.
-
-### The window server needs a moment to list a new window
-
-A window that has just been ordered in can be missing from ScreenCaptureKit's list. A probe that captures its own new window waits or asks again until it is there, and keeps a window that goes by itself on screen meanwhile.
-
-- **Checked:** Not checked how long it takes. `SettingsWindowProbe` asks every 120 ms, and once had its window captured twice within 0.63 seconds.
-- **Used by:** `SettingsWindowProbe`.
-- **Recheck when:** a probe says that ScreenCaptureKit does not list its window.
-
-### A capture's pixels are in the display's colour space
-
-The image is tagged with the colour space of the display the window is on, and its numbers are in that space: sRGB (0.10, 0.60, 0.50) came back as (0.34, 0.65, 0.58) on the built-in screen. The probe's own conversion to sRGB did not change that, and why is not known. So don't compare a captured colour with a drawn one. Compare shapes, sizes, or two captures from the same display.
-
-- **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh` at `4431116`, fields `centreRed`, `centreGreen`, `centreBlue`.
-- **Used by:** every check that reads a capture.
+- **Used by:** the pictures in the switcher.
 
 ### A capture of one window shows a material with nothing behind it
 
@@ -108,7 +79,7 @@ A layer with a `shadowPath` and no contents casts a shadow on screen and none in
 
 ### A sidebar list does not draw offscreen as it does in a window
 
-A list in the sidebar style draws on a flat grey fill and not on the sidebar's material. In a `NavigationSplitView` its selected row once came out as a black bar with no label. Judge a sidebar from a capture of the real window: `scripts/gallery.sh --captures`. A page of a grouped form renders faithfully.
+A list in the sidebar style draws on a flat grey fill and not on the sidebar's material. In a `NavigationSplitView` its selected row once came out as a black bar with no label. Judge a sidebar in the real window: open Settings. A page of a grouped form renders faithfully.
 
 - **Checked:** By hand, 27.2, 2026-12-19, for the grey fill: `build/gallery/preview-picker.png` after `scripts/gallery.sh`. Not checked: that the black bar still happens.
 - **Used by:** `ScenarioRenderGallery`, which draws a settings page alone.

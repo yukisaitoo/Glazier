@@ -24,16 +24,6 @@ public final class SettingsWindow: NSObject, NSToolbarDelegate, NSWindowDelegate
         window.makeKeyAndOrderFront(nil)
     }
 
-    #if DEBUG
-    /// Puts the window on screen behind every other window, without making the app active.
-    /// For capturing it in a live check. Returns its window number.
-    public func showAtBack() -> Int {
-        let window = window ?? makeWindow()
-        window.orderBack(nil)
-        return window.windowNumber
-    }
-    #endif
-
     private func makeWindow() -> NSWindow {
         // An AppKit split view, not a NavigationSplitView: only AppKit's can be told that its sidebar never
         // collapses and never resizes. See docs/research/ui-and-build.md "A NavigationSplitView sidebar can always be dragged shut".

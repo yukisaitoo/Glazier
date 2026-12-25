@@ -6,16 +6,13 @@ import ApplicationServices
 /// See docs/research/dock.md "The Dock lists its icons through Accessibility".
 enum DockTree {
     /// What the Dock says of one of its icons. The frame has its origin at the top left of the main display.
-    struct Item: Encodable, Equatable, Sendable {
+    struct Item {
         var subrole = ""
         var title = ""
         var isRunning: Bool?
         var path: String?
         var statusLabel: String?
         var x = 0.0, y = 0.0, width = 0.0, height = 0.0
-
-        var frame: CGRect { CGRect(x: x, y: y, width: width, height: height) }
-        var isARunningApp: Bool { subrole == kAXApplicationDockItemSubrole && isRunning == true && path != nil }
     }
 
     /// The Dock's undocumented attribute for the red unread count on an icon.
