@@ -1,7 +1,7 @@
 import Foundation
 
 /// The notifications every observer subscribes, deliberately narrow. `kAXFocusedUIElementChanged` is NOT here
-/// and must never be: subscribing to it harmed JetBrains-derived apps, LibreOffice and MATLAB.
+/// and must never be: JetBrains-derived apps, LibreOffice and MATLAB have trouble when another app listens for it.
 enum AxNotificationCapability: CaseIterable, Hashable {
     case focusedWindowChanged
     case mainWindowChanged

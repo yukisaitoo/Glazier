@@ -92,8 +92,8 @@ After a switch the app is asked which window it has focused. Until it answers, f
 
 So a switcher opened again within that moment still starts on the window the user came from. That is on purpose: moving the order early is what the first section rules out.
 
-- **The first answer can be too early.** The calls come back before the app has moved its focus. Measured in a macOS 27 VM on 2026-10-04: 7 ms after the switch Finder still named the window before. An answer that names another window of the app is asked for again, up to three times, 100 ms apart. If it stays, the switch did not take. Answers take 16 ms at the median and 181 ms at the 75th percentile.
-- **No answer is not an answer.** A busy app that recovers says nothing by itself, so the question is asked again for up to 60 seconds. Measured in the same VM on 2026-10-21 with Finder stopped for 5 seconds: without this the order never moved.
+- **The first answer can be too early.** The calls come back before the app has moved its focus. AltTab measured it in a macOS 27 VM on 2026-10-04: 7 ms after the switch Finder still named the window before. An answer that names another window of the app is asked for again, up to three times, 100 ms apart. If it stays, the switch did not take. Answers take 16 ms at the median and 181 ms at the 75th percentile.
+- **No answer is not an answer.** A busy app that recovers says nothing by itself, so the question is asked again for up to 60 seconds. AltTab measured it in the same VM on 2026-10-21 with Finder stopped for 5 seconds: without this the order never moved.
 
 ## Checking that it worked
 

@@ -49,7 +49,7 @@ Only the search is limited, never an event. A surface that moves or comes to the
 
 ## Listening to an app
 
-Each app gets one Accessibility observer, on the app element, with five notifications: focused window, main window, title, window created, element destroyed. There is none per window. **Never subscribe to "focused UI element changed":** it harmed JetBrains apps, LibreOffice and MATLAB. A notification more costs almost nothing: the first one on a process takes about 25 ms, each further one about 0.1 ms.
+Each app gets one Accessibility observer, on the app element, with five notifications: focused window, main window, title, window created, element destroyed. There is none per window. **Never subscribe to "focused UI element changed":** JetBrains apps, LibreOffice and MATLAB have trouble when another app listens for it. A notification more costs almost nothing: the first one on a process takes about 25 ms, each further one about 0.1 ms.
 
 All that is owed is asked for in one call to the pool, which ends at the first notification the app is too busy for. So a hung app costs one second and not five. What was refused is asked for again on one schedule for the whole app (`AxSubscriptions`):
 

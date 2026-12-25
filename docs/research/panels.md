@@ -13,7 +13,7 @@ A borderless, non-activating `NSPanel` at `.statusBar` level, ordered in with `o
 
 An `NSPanel` has `hidesOnDeactivate` true by default, where an `NSWindow` has it false. Glazier is hardly ever the active app, so every panel of ours sets it to false.
 
-- **Checked:** Not checked: the defaults are from Apple's reference, from memory, and nobody tried a panel left at true.
+- **Checked:** Not checked: the defaults are recalled from Apple's reference, and a panel left at true was not tried.
 - **Used by:** `SpaceNumberPanel`, `SnapPreviewPanel`, `SwitcherPanel`, `DockPreviewPanel`.
 - **Recheck when:** a panel does not show, or goes when another app comes to the front.
 

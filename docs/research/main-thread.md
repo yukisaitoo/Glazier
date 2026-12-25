@@ -38,7 +38,7 @@ An app that quits with 34 windows sends all 34 notifications within 14 ms. A lis
 - `makeFirstResponder` raises an exception.
 - `orderOut` ends the process.
 
-**Allowed elsewhere:** `NSRunningApplication`, whose header promises it, and `NSWorkspace.runningApplications`. So reading an app's icon belongs off the main thread. Moving it back would be the mistake.
+**Allowed elsewhere:** `NSRunningApplication`, whose header promises it, and `NSWorkspace.runningApplications`. So read an app's icon off the main thread.
 
 What some of them cost, in milliseconds:
 

@@ -27,7 +27,7 @@ The Dock makes its list of icons anew after a wake, a change of displays, a chan
 
 So the current list is compared with the subscribed one on wake, on a screen change, and whenever another app comes to the front: a Dock setting is changed in System Settings, and leaving it brings another app forward. After the first two and after a Dock launch it is compared once more 3 seconds later, since the Dock may still be building its list.
 
-- **Checked:** Not checked, `AltTab: src/dock-previews/DockPreviews.swift` (`dockMayHaveRebuiltList`), `src/events/DockEvents.swift` (`checkHoverSubscription`). `scripts/probe-dock-hover.sh` at `4431116` writes with each hover whether the list is still the one it subscribed to. It has not been run.
+- **Checked:** Not checked, `AltTab: src/dock-previews/DockPreviews.swift` (`dockMayHaveRebuiltList`), `src/events/DockEvents.swift` (`checkHoverSubscription`).
 - **Used by:** `DockEvents.dockMayHaveRebuiltList`.
 - **Recheck when:** Dock previews stop showing after a wake or a change of displays.
 
@@ -43,5 +43,5 @@ The label with the app's name that the Dock shows beside an icon begins less tha
 
 An icon with a red badge answers `AXStatusLabel` with the badge's text. One without a badge has no such attribute.
 
-- **Checked:** Not checked, `AltTab: src/window-model/Applications.swift` (`refreshBadges`). The check `dock icon list` in `scripts/doctor.sh` counts the icons that answer it: a run while an app shows a badge settles it.
+- **Checked:** By hand, 27.2.1, 2026-12-24, that one of the Dock's icons answers it: `scripts/doctor.sh`, check `dock icon list`, which counts them. Not checked: that the text is the badge's (`AltTab: src/window-model/Applications.swift`, `refreshBadges`).
 - **Used by:** `DockBadges.refresh`, at most once a second while the switcher is up.

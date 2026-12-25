@@ -27,7 +27,7 @@ A handler installed on `GetApplicationEventTarget()` is called on the main threa
 
 A handler for `kEventHotKeyReleased` is called when the key of a registered hotkey comes up, with the ID of the press. A key that is held down is reported once: Carbon does not repeat it.
 
-- **Checked:** Not checked, `AltTab: src/events/KeyboardEvents.swift`, `src/switcher/KeyRepeatTimer.swift`. `scripts/probe-switcher-keys.sh` at `27e2804` writes out each `triggerReleased` it hears.
+- **Checked:** Not checked, `AltTab: src/events/KeyboardEvents.swift`, `src/switcher/KeyRepeatTimer.swift`.
 - **Used by:** `HotkeyRegistry.onRelease`, `SwitcherKeyPolicy`.
 
 ## A modifier's release can come late, out of order, or not at all

@@ -10,7 +10,7 @@ All are there on macOS 27.2.1. "Compared" means that `doctor` calls it and holds
 | --- | --- | --- |
 | `CGSMainConnectionID`, `CGSCopyManagedDisplaySpaces`, `CGSGetActiveSpace`, `CGSCopySpacesForWindows` | CoreGraphics | Compared: the active Space is the current one of a display, a window's Space is in the list |
 | `CGSManagedDisplayGetCurrentSpace`, `CGSCopyWindowsWithOptionsAndTags`, `CGSCopyWindowProperty` | CoreGraphics | Compared with the Space list and with the windows on screen. The third is called, and has to report success |
-| `CGSCopyActiveMenuBarDisplayIdentifier` | CoreGraphics | Compared: it names a connected display. The app calls it only with more than one display, so it has never run in use |
+| `CGSCopyActiveMenuBarDisplayIdentifier` | CoreGraphics | Called: any answer passes, and the report says whether it is a connected display. The app calls it only with more than one display |
 | `CGSIsSymbolicHotKeyEnabled` | CoreGraphics | Called: whether macOS answers Command Tab |
 | `CGSSetSymbolicHotKeyEnabled` | CoreGraphics | There |
 | `SLSWindowQueryWindows`, `SLSWindowQueryResultCopyWindows` and eleven `SLSWindowIterator*` calls | SkyLight | Compared with the public window list |

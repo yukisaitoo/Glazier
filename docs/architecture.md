@@ -69,7 +69,7 @@ The dispatcher decides nothing. `AppShell` registers only the hotkeys of feature
 | --- | --- | --- |
 | Main | AppKit, SwiftUI, model state | Nothing that waits on another app. |
 | Input | Every event tap | Callbacks decide fast and hand work elsewhere. |
-| Accessibility observers | One observer per app | Carried over from AltTab. |
+| Accessibility observers | One observer per app | All on one thread, so their number does not grow with the apps. |
 | Schedulers | Accessibility and window server calls | Fixed lanes, a cap per app. Features reuse them and add no queues. |
 
 A closure handed to an API that runs it on another thread is marked `@Sendable`. Without the mark, a closure written inside main-actor code counts as main-actor code, and Swift stops the app the moment another thread runs it. The compiler does not warn when the API takes a plain block.
