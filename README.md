@@ -125,3 +125,5 @@ Run `scripts/check.sh` before you commit: it builds, lints and runs the tests. S
 Glazier is built from the code of three great apps: [AltTab](https://github.com/lwouis/alt-tab-macos), [Rectangle](https://github.com/rxhanson/Rectangle) and [InstantSpaceSwitcher](https://github.com/jurplel/InstantSpaceSwitcher). Thank you to everyone who made them. Glazier is a separate project, so please report its problems here and not to them.
 
 Licensed under [GPL-3.0](LICENSE). The licenses of the original projects are in [NOTICES.md](NOTICES.md).
+
+Built with [Claude](https://claude.com/claude-code). I made this app primarily for myself, but you're welcome to use it.
