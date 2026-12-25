@@ -104,7 +104,7 @@ public enum TrackingEngine {
         Applications.initialDiscovery()
         // The one full inventory at launch. It needs the Space list read above, and is put off a beat so that
         // it does not compete with the rest of launch.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Applications.manuallyRefreshAllWindows() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { WindowDiscovery.manuallyRefreshAllWindows() }
         Logger.info { "window tracking started" }
         return true
     }
@@ -123,7 +123,7 @@ public enum TrackingEngine {
 
     public static var isDiscovering: Bool { WindowSurfaceInventory.isDiscoveryPending }
 
-    public static func rescan() { Applications.manuallyRefreshAllWindows() }
+    public static func rescan() { WindowDiscovery.manuallyRefreshAllWindows() }
 
     public static func windows() -> [WindowRecord] {
         Windows.list.compactMap(record)
@@ -359,7 +359,7 @@ public enum TrackingEngine {
             WindowThumbnails.isUiOpen = newValue
             // Badges are only read while something shows them, so the quiet second has no next read to hold back.
             // Left running it would delay the first read of the next showing, which would draw a stale badge.
-            if !newValue { Applications.dockBadgeThrottler.reset() }
+            if !newValue { DockBadges.throttler.reset() }
         }
     }
 
@@ -384,7 +384,7 @@ public enum TrackingEngine {
 
     public static func refreshDockBadges() {
         guard isStarted else { return }
-        Applications.refreshBadgesAsync()
+        DockBadges.refresh()
     }
 
     public static func picture(of windowID: CGWindowID) -> Picture? {

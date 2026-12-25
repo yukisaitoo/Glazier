@@ -16,7 +16,7 @@ class SleepWakeEvents {
         // Space membership is stale against that, and the screen + Space filters are judged on it, so
         // re-query rather than wait for the next summon. The unlock that usually follows asks for
         // the same pass; both go through the 1s rescan throttle.
-        Applications.manuallyRefreshAllWindows()
+        WindowDiscovery.manuallyRefreshAllWindows()
         DockEvents.dockMayHaveRebuiltList(settling: true)
     }
 }

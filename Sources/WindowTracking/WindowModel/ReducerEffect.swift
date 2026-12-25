@@ -3,16 +3,16 @@ import CoreGraphics
 /// A request the reducer makes of the shell — every side effect of the orchestration. The shell executes
 /// them verbatim, so the reducer decides WHAT happens and the shell only does it.
 enum ReducerEffect: Equatable {
-    /// acquire + discriminate a possibly-new wid (`Applications.discoverWindow`)
+    /// acquire + discriminate a possibly-new wid (`WindowDiscovery.discoverWindow`)
     case discoverWindow(wid: CGWindowID)
     /// AX-probe a just-ordered-out window; feeds back `livenessConfirmedDead` only when the app also stopped
     /// listing the wid (`WindowCloseConfirmation.removeIfClosedAfterOrderOut`)
     case probeWindowLiveness(CGWindowID)
     /// per-window AX read of the title and the title bar's buttons; feeds back `titleChanged`
-    /// (`Applications.refreshWindowTitle`)
+    /// (`WindowReads.refreshWindowTitle`)
     case readTitle(wid: CGWindowID)
     /// batched WS geometry/fullscreen query; feeds back `windowServerStateRead`
-    /// (`Applications.updateWindowStatesViaWindowServer`); one active batch plus a deduplicated pending set
+    /// (`WindowReads.updateWindowStatesViaWindowServer`); one active batch plus a deduplicated pending set
     case queryWindowServerState(wids: [CGWindowID])
     /// the same query, after the length of an OS animation (`TrackingStateBridge.recheckInterval`)
     case queryWindowServerStateLater(wids: [CGWindowID])
@@ -37,7 +37,7 @@ enum ReducerEffect: Equatable {
     /// re-read the Space topology alone (`Spaces.refresh` — one CGS round-trip, 0.1ms p50), so the switcher
     /// filters and sorts against the Space being ARRIVED on. Fires on the leading edge of a transition.
     case refreshSpacesTopology
-    /// refresh Space topology + per-window membership after a Space change settles (`Applications.syncSpacesState`).
+    /// refresh Space topology + per-window membership after a Space change settles (`SpaceSync.run`).
     /// Queried off-main, so both are current only once `spacesSynced` comes back. An answer older than a later sync
     /// is dropped (`SpaceSyncFence`), and that later one comes back.
     case refreshSpacesTopologyAndSync

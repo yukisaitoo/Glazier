@@ -58,7 +58,7 @@ class CgsCallScheduler {
 // Raw SkyLight / CGWindowList calls, fileprivate so the only way to reach them is through a use-case. nil = the call
 // answered nothing at all (it returns NULL for an empty input array, and a force-cast of that would trap). An EMPTY
 // array is a different thing, and is not evidence on its own either: docs/research/window-tracking-facts.md "An empty
-// list of Spaces does not say why". `Applications.syncSpacesState` corroborates before acting on one.
+// list of Spaces does not say why". `SpaceSync.run` corroborates before acting on one.
 fileprivate func rawWindowSpaces(_ wid: CGWindowID) -> [CGSSpaceID]? {
     return CGSCopySpacesForWindows(CGS_CONNECTION, Int32(kCGSAllSpacesMask), [wid] as CFArray) as? [CGSSpaceID]
 }

@@ -28,7 +28,7 @@ Three sources, and each is believed only about its own subject.
 ```
 window server event ─┐
 app's notification ──┤                                                ┌─> the live windows
-an answer lands ─────┼─> TrackingStateBridge ──────> WindowEventReducer ┤
+an answer lands ─────┼─> TrackingStateBridge ────> WindowEventReducer ┤
 a timer fires ───────┘     (snapshot of the model)    (pure)          └─> effects: ask, capture, redraw
 ```
 

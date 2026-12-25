@@ -21,7 +21,7 @@ The app's own list of windows is asked first. It leaves out windows on other Spa
 
 **An empty list is not an empty answer.** An app with all its windows on other Spaces gives an empty list and still names its key window. Stopping at the empty list would throw away the only case the extra questions are for.
 
-**An app that speaks brings its element along.** Every notification holds the element of a window, also of one on another Space. A window that has none yet takes it (`Applications.applyObservedElement`).
+**An app that speaks brings its element along.** Every notification holds the element of a window, also of one on another Space. A window that has none yet takes it (`WindowDiscovery.applyObservedElement`).
 
 Things that follow from the table:
 

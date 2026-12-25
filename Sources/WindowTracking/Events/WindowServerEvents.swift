@@ -225,7 +225,7 @@ class WindowServerEvents {
 
     /// Opt the WindowServer into per-window notifications for a wid. Coalesced so a sweep sends one request.
     ///
-    /// The discovery paths (the inventory sweep, `Applications.discoverWindow`) subscribe every wid that passes
+    /// The discovery paths (the inventory sweep, `WindowDiscovery.discoverWindow`) subscribe every wid that passes
     /// `WindowAdmissionResolver.shouldAcquireSemantics` (or is already tracked on attention evidence) before AX
     /// has accepted it, not only the ones we end up tracking: an app that hides its window instead of closing
     /// it (Electron: QQ, WeChat, Notion, Slack) also tears down its a11y tree, so discovery can acquire no

@@ -30,7 +30,7 @@ Moves and resizes come from window server notifications (806 and 807) and one `S
 The first event on a new window's own stream comes no sooner than about 7 ms after the create. So the app may first ask whether a window is worth tracking and subscribe after that, a median of 7.2 ms after the create, and loses nothing that could be measured.
 
 - **Checked:** Not checked here, `AltTab: src/window-model/Applications.swift` (`applyDiscoveredChain`), measured on 26.5 over 25 cycles with the window server kept busy. Subscribing on the create event gave the same 54 first events, the same 7 ms floor and the same 49 windows.
-- **Used by:** `Applications.applyDiscoveredChain`, which also reads everything afresh as it subscribes.
+- **Used by:** `WindowDiscovery.applyDiscoveredChain`, which also reads everything afresh as it subscribes.
 
 ### Our own windows must be left out of every window list
 

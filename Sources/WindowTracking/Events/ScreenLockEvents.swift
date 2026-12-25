@@ -44,6 +44,6 @@ class ScreenLockEvents {
         // Whatever the OS reported while the screen was dark was measured on apps publishing zero windows;
         // re-enumerate now that they answer again, instead of waiting for the next summon's throttled pass.
         // Cheap: the same four passes a show already runs, behind the same throttle.
-        Applications.manuallyRefreshAllWindows()
+        WindowDiscovery.manuallyRefreshAllWindows()
     }
 }

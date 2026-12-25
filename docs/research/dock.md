@@ -9,7 +9,7 @@ The Dock's application element has one child with the role `AXList`: its row of 
 Any app can claim the bundle ID `com.apple.dock`. The real Dock is the one that runs from `/System/Library/CoreServices/Dock.app`.
 
 - **Checked:** By hand, 27.2.1, 2026-12-21: `scripts/doctor.sh`, check `dock icon list`, which fails when the list, the subrole or an attribute is gone.
-- **Used by:** `DockEvents`, `Applications.refreshBadgesAsync`, `DockTree`.
+- **Used by:** `DockEvents`, `DockBadges.refresh`, `DockTree`.
 
 ## The Dock tells an observer when the icon under the pointer changes
 
@@ -44,4 +44,4 @@ The label with the app's name that the Dock shows beside an icon begins less tha
 An icon with a red badge answers `AXStatusLabel` with the badge's text. One without a badge has no such attribute.
 
 - **Checked:** Not checked, `AltTab: src/window-model/Applications.swift` (`refreshBadges`). The check `dock icon list` in `scripts/doctor.sh` counts the icons that answer it: a run while an app shows a badge settles it.
-- **Used by:** `Applications.refreshBadgesAsync`, at most once a second while the switcher is up.
+- **Used by:** `DockBadges.refresh`, at most once a second while the switcher is up.

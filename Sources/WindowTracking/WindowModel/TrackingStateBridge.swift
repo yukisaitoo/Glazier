@@ -16,8 +16,8 @@ class TrackingStateBridge {
 
     /// Snapshot → reduce → apply → execute, in one call — the shell's one entry point into the reducer.
     static func dispatch(_ input: ReducerInput) {
-        Applications.invalidateWindowStateReads(for: input)
-        if case .spaceMembershipChanged(let wid, _, _, _, _) = input { Applications.windowChangedSpace(wid) }
+        WindowReads.invalidateWindowStateReads(for: input)
+        if case .spaceMembershipChanged(let wid, _, _, _, _) = input { SpaceSync.windowChangedSpace(wid) }
         var state = snapshot()
         var effects = WindowEventReducer.reduce(&state, input)
         // **The attention decision lands inside the SAME dispatch.** Deferring it to the next runloop turn
@@ -26,7 +26,7 @@ class TrackingStateBridge {
         if let pid = attention.readPid { effects.append(.readFocusedWindowOnActivation(pid: pid)) }
         if let wid = attention.wid {
             let committed = ReducerInput.attentionCommitted(wid: wid, at: state.now)
-            Applications.invalidateWindowStateReads(for: committed)
+            WindowReads.invalidateWindowStateReads(for: committed)
             effects += WindowEventReducer.reduce(&state, committed)
         }
         apply(state)
@@ -114,16 +114,16 @@ class TrackingStateBridge {
         for effect in effects {
             switch effect {
             case .discoverWindow(let wid):
-                Applications.discoverWindow(wid)
+                WindowDiscovery.discoverWindow(wid)
             case .probeWindowLiveness(let wid):
                 if let w = Windows.byWindowId[wid] { WindowCloseConfirmation.removeIfClosedAfterOrderOut(w) }
             case .readTitle(let wid):
-                if let w = Windows.byWindowId[wid] { Applications.refreshWindowTitle(w) }
+                if let w = Windows.byWindowId[wid] { WindowReads.refreshWindowTitle(w) }
             case .queryWindowServerState(let wids):
-                Applications.updateWindowStatesViaWindowServer(wids)
+                WindowReads.updateWindowStatesViaWindowServer(wids)
             case .queryWindowServerStateLater(let wids):
                 DispatchQueue.main.asyncAfter(deadline: .now() + recheckInterval) {
-                    Applications.updateWindowStatesViaWindowServer(wids)
+                    WindowReads.updateWindowStatesViaWindowServer(wids)
                 }
             case .applyFocus(let wid):
                 if let w = Windows.byWindowId[wid] {
@@ -148,7 +148,7 @@ class TrackingStateBridge {
             case .refreshSpacesTopology:
                 Spaces.refresh()
             case .refreshSpacesTopologyAndSync:
-                Applications.syncSpacesState()
+                SpaceSync.run()
             case .updateScreenId(let wid):
                 Windows.byWindowId[wid]?.updateScreenId()
             case .readFocusedWindowOnActivation(let pid):

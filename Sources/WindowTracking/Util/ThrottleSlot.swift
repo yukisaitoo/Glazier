@@ -17,7 +17,7 @@ enum ThrottleDecision: Equatable {
 /// One throttle key's state: when it last ran, and the work its pending tail will run.
 ///
 /// **The tail runs the LATEST work offered, never the one that scheduled it.** Callers hand in closures that
-/// carry values (`Applications.applyObservedTitle` carries the title an app just announced), so a tail that
+/// carry values (`WindowReads.applyObservedTitle` carries the title an app just announced), so a tail that
 /// kept the closure it was scheduled with would apply the second title of a burst and drop the last one,
 /// leaving a stale or empty title until something re-read it.
 struct ThrottleSlot<Work> {

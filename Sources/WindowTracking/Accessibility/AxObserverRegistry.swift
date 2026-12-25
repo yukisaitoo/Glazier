@@ -45,7 +45,7 @@ class AxObserverRegistry {
     private static let trackedElements = Locked<[pid_t: [CGWindowID: AXUIElement]]>([:])
 
     /// Whether this app pushes its title changes, so a title-only AX read for one of its windows is work
-    /// the notification has already done (`Applications.refreshWindowTitle`).
+    /// the notification has already done (`WindowReads.refreshWindowTitle`).
     static func deliversTitles(_ pid: pid_t) -> Bool {
         titleCapablePids.withLock { $0[pid] != nil }
     }
@@ -121,7 +121,7 @@ class AxObserverRegistry {
 
     /// Does this window already have a cached element? The mirror is written on every transition of
     /// `Window.axUiElement` (init, rebind, removal), so an entry means yes. ADVISORY ONLY: it is read off
-    /// main, where the model may have moved on, and `Applications.applyObservedElement` re-checks the real
+    /// main, where the model may have moved on, and `WindowDiscovery.applyObservedElement` re-checks the real
     /// thing. Being behind costs one main hop that gets rejected there; being ahead costs nothing, since a
     /// window the model no longer holds is one that hop would have rejected anyway.
     private static func hasTrackedElement(pid: pid_t, wid: CGWindowID) -> Bool {
@@ -230,8 +230,8 @@ class AxObserverRegistry {
                 // taught it: the inventory sweep's give-up is keyed to the app's window set, so the
                 // verdicts it reached while this process was silent would refuse this very pass, and the
                 // app's windows would stay untracked for as long as it keeps its window set still.
-                Applications.forgetAcquisitionFailures(pid: process.pid)
-                Applications.manuallyRefreshAllWindows()
+                WindowDiscovery.forgetAcquisitionFailures(pid: process.pid)
+                WindowDiscovery.manuallyRefreshAllWindows()
             }
         }
         switch next {
@@ -308,7 +308,7 @@ class AxObserverRegistry {
     /// (`AxTitleNotificationPolicy`).
     ///
     /// Every read goes through `withoutRetry`: a retry would re-ask a question that has moved on, and
-    /// `Applications.reviewExistingWindows` re-reads the title for anything this missed. The per-key hold in
+    /// `WindowReads.reviewExistingWindows` re-reads the title for anything this missed. The per-key hold in
     /// `AxCallScheduler` plus the per-wid throttle on the apply side bound an app that renames its window
     /// continuously.
     ///
@@ -352,7 +352,7 @@ class AxObserverRegistry {
     private static func pushTitle(wid: CGWindowID, axTitle: String) {
         let title = Window.axOrLiveWindowServerTitle(axTitle, wid)
         DispatchQueue.main.async {
-            Applications.applyObservedTitle(wid: wid, title: title, axTitleIsEmpty: axTitle.isEmpty)
+            WindowReads.applyObservedTitle(wid: wid, title: title, axTitleIsEmpty: axTitle.isEmpty)
         }
     }
 
@@ -380,14 +380,14 @@ class AxObserverRegistry {
             let wid = try element.cgWindowId(pid: process.pid)
             guard wid != 0 else { return }
             DispatchQueue.main.async {
-                Applications.applyObservedWindowCreated(wid: wid, pid: process.pid, element: element)
+                WindowDiscovery.applyObservedWindowCreated(wid: wid, pid: process.pid, element: element)
             }
         }
     }
 
     /// **Every notification arrives holding a live window element, so offer it rather than drop it.** For a window on
     /// another Space this is the only way to its element short of a sweep. The wid was just read off this same
-    /// element, so the binding is proven. `Applications.applyObservedElement` decides, including the role check that
+    /// element, so the binding is proven. `WindowDiscovery.applyObservedElement` decides, including the role check that
     /// keeps a descendant out of `Window.axUiElement`. `windowCreated` is not routed through here: it also finds the window.
     ///
     /// The mirror check keeps the ordinary notification off the main queue: almost every window already has an
@@ -396,7 +396,7 @@ class AxObserverRegistry {
                                      source: String) {
         guard wid != 0, !hasTrackedElement(pid: process.pid, wid: wid) else { return }
         DispatchQueue.main.async {
-            Applications.applyObservedElement(wid: wid, pid: process.pid, element: element, source: source)
+            WindowDiscovery.applyObservedElement(wid: wid, pid: process.pid, element: element, source: source)
         }
     }
 

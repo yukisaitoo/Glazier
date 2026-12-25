@@ -30,8 +30,8 @@ class RunningApplicationsEvents {
 
     /// Defer by `newAppDebounce`, then add only the apps still alive — transient helpers are dropped.
     /// A genuine app that opens a window within the delay is not missed: the window's create event goes through
-    /// `Applications.discoverWindow`, which calls `findOrCreate` at once, and so does the full inventory
-    /// (`Applications.manuallyRefreshAllWindows`) on each window's owner pid.
+    /// `WindowDiscovery.discoverWindow`, which calls `findOrCreate` at once, and so does the full inventory
+    /// (`WindowDiscovery.manuallyRefreshAllWindows`) on each window's owner pid.
     ///
     /// Liveness is asked of the kernel (`pid_t.isAlive`), not of `isTerminated`: that flag lags the
     /// removal announcement by seconds, and a process admitted after its removal was already processed

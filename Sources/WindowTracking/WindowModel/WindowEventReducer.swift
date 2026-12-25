@@ -228,7 +228,7 @@ enum WindowEventReducer {
         // that retain the CGWindow (Finder), so we can't wait for it; the AX element dies within
         // ~20ms. Probe AX: dead ⇒ closed ⇒ remove now; alive ⇒ just off-screen ⇒ keep. Skip during
         // a Space transition — then an order-out is just the leaving Space's windows going off
-        // -screen, not a close, and the post-transition syncSpacesState reconcile covers it.
+        // -screen, not a close, and the post-transition `SpaceSync` covers it.
         guard !inSpaceTransition else { return [] }
         // Minimize has no dedicated WS event: it surfaces as an order-out that isn't a close, ~500ms in, when the
         // WindowServer's minimized bit is long settled. So ASK the WindowServer. Don't read AX `kAXMinimized` instead:
@@ -391,7 +391,7 @@ enum WindowEventReducer {
 
     // MARK: - async read results landing
 
-    /// The apply-side of `Applications.addDiscoveredWindow`, after the shell acquired/discriminated the
+    /// The apply-side of `WindowDiscovery.addDiscoveredWindow`, after the shell acquired/discriminated the
     /// window and applied its raw AX/WS attributes. Decisions owned here: what happened to the wid while it was
     /// untracked, its Spaces and on-screen bit, the MRU promotion, the re-render.
     private static func discoveryLanded(_ state: inout TrackingState, wid: CGWindowID, accepted: Bool,
@@ -489,7 +489,7 @@ enum WindowEventReducer {
     /// 4 re-reads at `recheckInterval` (0.4s): longer than any window animation measured.
     static let transparentRereadLimit = 4
 
-    /// A batched WS state query landed (the apply-side of `Applications.updateWindowStatesViaWindowServer`):
+    /// A batched WS state query landed (the apply-side of `WindowReads.updateWindowStatesViaWindowServer`):
     /// write the WindowServer-owned facts. Re-capture
     /// only on-screen windows: a window that just ordered out can't be screenshotted (a capture grabs a
     /// torn-down/blank "skeleton"), so keep its last on-screen frame and just refresh the layout.
@@ -564,7 +564,7 @@ enum WindowEventReducer {
         return focusRepairs + later + [.refreshUi(wids: toCapture, capturesOnlyWhileUiOpen: true)]
     }
 
-    /// The off-main Spaces re-query landed (the apply-side of `Applications.syncSpacesState`): backfill the Space
+    /// The off-main Spaces re-query landed (the apply-side of `SpaceSync.run`): backfill the Space
     /// membership from every completed scoped answer.
     ///
     /// A window outside `queried`, or inside it but outside `answered`, keeps what it has, UNLESS the map places it:
@@ -599,7 +599,7 @@ enum WindowEventReducer {
         return effects
     }
 
-    /// The phantom-detection pass (the apply-side of `Applications.refreshWindowsViaWindowServer`): the CGS verdict
+    /// The phantom-detection pass (the apply-side of `WindowDiscovery.refreshWindowsViaWindowServer`): the CGS verdict
     /// per window via the kernel, latched; re-render only windows whose DERIVED phantom actually flipped.
     private static func cgsWindowListsRead(_ state: inout TrackingState, visible: Set<CGWindowID>,
                                            all: Set<CGWindowID>, queried: Set<CGWindowID>) -> [ReducerEffect] {

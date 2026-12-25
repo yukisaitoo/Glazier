@@ -68,7 +68,7 @@ A switch takes one tab off the Space and puts the other on it, in either order. 
 `CGSCopySpacesForWindows` gives an empty list for a window on no Space, and also for one that does not exist: numbers 0, 1, 999999 and the largest there is all gave one. `SLSWindowQueryWindows` leaves out a window it does not know, and gives a `spaceTypeMask` other than 0 for one it places on a Space.
 
 - **Checked:** Not checked here. AltTab measured it on macOS 26.
-- **Used by:** `Applications.syncSpacesState`.
+- **Used by:** `SpaceSync.run`.
 
 ## An app lists the windows of the Spaces in front, and its key and main window
 
@@ -84,7 +84,7 @@ AppKit answers a request for an app's windows (`kAXWindows`) by asking the windo
 `_AXUIElementGetWindow` on a button, an outline or a tab bar gives the number of the window around it. Such parts often have lower element numbers than the window. Notifications name parts too: Chrome sends title changes with a text element inside the window.
 
 - **Checked:** Not checked here. AltTab measured it on macOS 26, in Finder, Telegram, Slack and Chrome.
-- **Used by:** `BruteForceWindowMatch.isTargetWindowRoot`, `Applications.applyObservedElement`, `AxTitleNotificationPolicy`.
+- **Used by:** `BruteForceWindowMatch.isTargetWindowRoot`, `WindowDiscovery.applyObservedElement`, `AxTitleNotificationPolicy`.
 
 ## An app that has quit is off the list when its removal is announced
 

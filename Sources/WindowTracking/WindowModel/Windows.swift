@@ -248,7 +248,7 @@ class Windows {
         for w in windows {
             let wid = w.cgWindowId
             if w.application.focusedWindow === w { w.application.focusedWindow = nil }
-            Applications.dropWindowStateReads([wid])
+            WindowReads.dropWindowStateReads([wid])
             AxObserverRegistry.noteTrackedElement(pid: w.application.pid, wid: wid, element: nil)
             byWindowId.removeValue(forKey: wid)
             TrackingStateBridge.carried.dropRemovedWindow(wid)
@@ -278,8 +278,8 @@ class Windows {
             bumpAppWindowSetVersion(w.application.pid)
             let wid = w.cgWindowId
             AxCallScheduler.shared.removeEntries(withPrefix: "wid-\(wid)-")
-            Applications.titleThrottler.removeEntry(withKey: "\(wid)-title")
-            Applications.forgetAcquisitionFailure(wid)
+            WindowReads.titleThrottler.removeEntry(withKey: "\(wid)-title")
+            WindowDiscovery.forgetAcquisitionFailure(wid)
             WindowThumbnails.forgetWindow(wid)
         }
         TrackingHooks.windowsChanged([])

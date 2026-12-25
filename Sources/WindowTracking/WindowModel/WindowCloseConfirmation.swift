@@ -8,7 +8,7 @@ enum WindowCloseConfirmation {
     /// (`confirmAbsentFromApp`) or by the AX-end reconciliation (`commitAxElementEnd`).
     /// CGS keeps a closed wid in its all-Space list for seconds, and some apps (Slack) keep handing back a
     /// live `AXWindow` element for it by brute-force, so without this the inventory sweep would re-acquire a
-    /// window it just removed. Suppresses the SWEEP only; see `Applications.refreshWindowsViaWindowServer`.
+    /// window it just removed. Suppresses the SWEEP only; see `WindowDiscovery.refreshWindowsViaWindowServer`.
     private(set) static var confirmedClosed = Set<CGWindowID>()
     private struct PendingAxEndReconciliation {
         let token: UInt64
@@ -76,7 +76,7 @@ enum WindowCloseConfirmation {
     ///
     /// A window CLOSED while it was already ordered out emits no second order-out, so nothing here is armed for it,
     /// and Finder's retained surface is even ordered back IN when the app comes back (measured on macOS 26: hide
-    /// Finder, close its window, unhide). Such a corpse draws a tile until `Applications.reviewExistingWindows` probes it
+    /// Finder, close its window, unhide). Such a corpse draws a tile until `WindowReads.reviewExistingWindows` probes it
     /// the same way (`confirmClosedAfterNoAnswer`).
     static func removeIfClosedAfterOrderOut(_ window: Window) {
         // An AX destroy usually leads this surface's order-out, so consume that one correlated duplicate.
@@ -86,7 +86,7 @@ enum WindowCloseConfirmation {
         removeIfClosed(window)
     }
 
-    /// The per-show review could not message a window's own element (`Applications.reviewExistingWindows`). Same verdict
+    /// The per-show review could not message a window's own element (`WindowReads.reviewExistingWindows`). Same verdict
     /// path as the order-out, and it keeps the liveness probe, but it deliberately does NOT consume an AX
     /// destroy correlation: a corpse is precisely a window for which this review obtained no usable answer,
     /// so an earlier notification cannot make the backstop skip its independent check.

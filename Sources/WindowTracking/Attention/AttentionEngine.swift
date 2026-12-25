@@ -190,7 +190,7 @@ class AttentionEngine {
                     guard Windows.findOrCreateCandidate(observed, app) != nil else {
                         return matching.forEach { $0.failure() }
                     }
-                    Applications.discoverWindow(representativeWid)
+                    WindowDiscovery.discoverWindow(representativeWid)
                 }
                 for waiter in matching { waiter.success() }
             }

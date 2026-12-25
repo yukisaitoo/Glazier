@@ -21,7 +21,7 @@ enum PhantomWindowDetector {
     }
 
     /// Authoritative: the reducer's `.cgsWindowListsRead` runs it with the two CGS lists that
-    /// `Applications.refreshWindowsViaWindowServer` fetches over every Space, and latches the answer. Owns the full
+    /// `WindowDiscovery.refreshWindowsViaWindowServer` fetches over every Space, and latches the answer. Owns the full
     /// verdict, including clearing. The first rule that matches wins.
     ///
     /// The two CGS lists are NOT redundant with the WindowServer bits. `inAllList` answers whether CGS has any record

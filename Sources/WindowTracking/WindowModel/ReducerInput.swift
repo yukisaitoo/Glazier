@@ -43,7 +43,7 @@ enum ReducerInput: Equatable {
     case appActivated(pid: pid_t, now: TimeInterval)
 
     // async read results landing
-    /// The apply-side of `Applications.addDiscoveredWindow`: acquisition + discrimination ran in the shell;
+    /// The apply-side of `WindowDiscovery.addDiscoveredWindow`: acquisition + discrimination ran in the shell;
     /// `accepted` is whether a window was (or already is) tracked for the wid, `newlyTracked` whether this
     /// call appended it (`findOrCreate.1`). The shell has already applied the raw AX/WS attributes and
     /// appended the window to the snapshot; the reducer owns the decisions that follow.
@@ -52,11 +52,11 @@ enum ReducerInput: Equatable {
     /// windows that were already open.
     case discoveryLanded(wid: CGWindowID, accepted: Bool, newlyTracked: Bool,
                          spaceMembership: SpaceMembershipObservation, isOrderedIn: Bool)
-    /// The shell read a new title and has written it (`Applications.refreshWindowTitle`, `applyObservedTitle`).
+    /// The shell read a new title and has written it (`WindowReads.refreshWindowTitle`, `applyObservedTitle`).
     case titleChanged(wid: CGWindowID)
-    /// A batched WS state query landed (`Applications.updateWindowStatesViaWindowServer`).
+    /// A batched WS state query landed (`WindowReads.updateWindowStatesViaWindowServer`).
     case windowServerStateRead([WsWindowSnapshot])
-    /// The off-main Spaces re-query landed (`Applications.syncSpacesState`): the per-window Space map, and whether the
+    /// The off-main Spaces re-query landed (`SpaceSync.run`): the per-window Space map, and whether the
     /// topology snapshot changed anything.
     ///
     /// `queried` is the issue-time scope; `answered` distinguishes a completed empty answer from a failed query. A wid
@@ -86,7 +86,7 @@ enum ReducerInput: Equatable {
     /// Independent AX-list and WindowServer evidence joined after `axElementEnded`.
     case axElementReconciled(wid: CGWindowID, verdict: AxElementEndVerdict)
     /// The two CGS window lists the rescan fetched (visible excludes the `.invisible1/.invisible2` tags,
-    /// all includes them) — the phantom-detection pass (`Applications.refreshWindowsViaWindowServer`).
+    /// all includes them) — the phantom-detection pass (`WindowDiscovery.refreshWindowsViaWindowServer`).
     case cgsWindowListsRead(visible: Set<CGWindowID>, all: Set<CGWindowID>, queried: Set<CGWindowID>)
     /// **The attention model committed a real-window decision.** A click naming its target, or an app answering which
     /// of its windows it considers focused. Glazier's own switch is not on that list, and physical events never are.

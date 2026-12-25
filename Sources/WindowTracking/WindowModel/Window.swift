@@ -61,7 +61,7 @@ class Window {
         // Default a new window to the current Space rather than fetching its Space here: that fetch is a
         // blocking CGS call and `Window.init` runs on the main thread. A brand-new window is on the
         // current Space ~always; the rare exception (an app restoring a window onto another Space) is
-        // corrected off-main by Applications.syncSpacesState. It runs after the geometry is set: without
+        // corrected off-main by SpaceSync.run. It runs after the geometry is set: without
         // "Displays have separate Spaces", position and size are what pick the window's screen.
         setSpacesAndScreen([Spaces.currentSpaceId])
         mirrorAxElementForDestroyMatching()
@@ -237,7 +237,7 @@ class Window {
             Windows.promoteAttentionEvidence(cgWindowId)
             // Only repair the origin Space (step 4) when we KNOW it is being left. Empty spaceIds
             // means "Space unknown": the window was missing from the last CGS map (Slack windows drop out of it,
-            // and it goes stale after sleep/monitor changes until syncSpacesState re-queries). Treating unknown
+            // and it goes stale after sleep/monitor changes until `SpaceSync` re-queries). Treating unknown
             // as cross-Space would run SLSSpaceSetFrontPSN on the CURRENT Space, re-fronting the previous app and
             // undoing the raise while the window stays key (seen with Slack after sleep).
             let leavesOriginSpace = OriginSpacePolicy.leaves(originSpaceId, for: self.spaceIds, visible: Spaces.visibleSpaces,

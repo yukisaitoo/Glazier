@@ -1,14 +1,14 @@
-/// May the inventory sweep search for this surface's element AGAIN (`Applications.refreshWindowsViaWindowServer`)?
+/// May the inventory sweep search for this surface's element AGAIN (`WindowDiscovery.refreshWindowsViaWindowServer`)?
 /// Three tries for each situation, which is the version of the owning app's window set
 /// (`Windows.appWindowSetVersion`): an app that is still building its accessibility tree at launch moves it
 /// repeatedly, and so keeps getting a fresh budget. See docs/window-tracking/calls.md "Searching an app's elements by
 /// number".
 ///
-/// **Only the SWEEP is gated, never an event.** A surface that changes state reaches `Applications.discoverWindow` on
+/// **Only the SWEEP is gated, never an event.** A surface that changes state reaches `WindowDiscovery.discoverWindow` on
 /// its own event, by the cheap `kAXWindows` route. So refusing the sweep cannot make a window undiscoverable.
 ///
 /// The caller drops its records when the process starts answering after a silence
-/// (`Applications.forgetAcquisitionFailures`), and records nothing while the screen is locked: every app publishes
+/// (`WindowDiscovery.forgetAcquisitionFailures`), and records nothing while the screen is locked: every app publishes
 /// zero windows then, and the sweep would write off the whole machine.
 enum SurfaceAcquisitionPolicy {
     static let maxAttemptsPerSituation = 3
