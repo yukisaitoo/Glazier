@@ -36,8 +36,6 @@ a timer fires ───────┘     (snapshot of the model)    (pure)    
 
 The reducer says what happens when. The hard single decisions are in pure types of their own: `PhantomWindowDetector`, `WindowAdmissionResolver`, `AttentionModel`, `FocusIntentPolicy` and the policies in `SchedulingPolicy.swift`.
 
-`RescanAudit` compares the model with every full search and logs what it had wrong. `scripts/report.py` shows it.
-
 ## Words
 
 - **Tile:** what the switcher shows for one window. A window with five tabs has one tile.

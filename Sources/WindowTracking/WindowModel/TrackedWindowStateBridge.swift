@@ -19,7 +19,6 @@ class TrackedWindowStateBridge {
         Applications.invalidateWindowStateReads(for: input)
         if case .spaceMembershipChanged(let wid, _, _, _, _) = input { Applications.windowChangedSpace(wid) }
         var state = snapshot()
-        RescanAudit.recentInputs.append(input, at: state.now)
         var effects = WindowEventReducer.reduce(&state, input)
         // **The attention decision lands inside the SAME dispatch.** Deferring it to the next runloop turn
         // would let the switcher draw one frame from the old focus order: a stale preselected tile.
@@ -28,7 +27,6 @@ class TrackedWindowStateBridge {
         if let wid = attention.wid {
             let committed = ReducerInput.attentionCommitted(wid: wid, at: state.now)
             Applications.invalidateWindowStateReads(for: committed)
-            RescanAudit.recentInputs.append(committed, at: state.now)
             effects += WindowEventReducer.reduce(&state, committed)
         }
         apply(state)

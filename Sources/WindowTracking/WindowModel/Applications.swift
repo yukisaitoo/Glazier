@@ -112,7 +112,6 @@ class Applications {
     static func syncSpacesState() {
         let mainScreenUuid = Spaces.mainScreenUuid()
         let trackedWids = Windows.list.map(\.cgWindowId)
-        let spacesHeldWhenAsked = RescanAudit.heldSpaces()
         let topologySequence = Spaces.beginQuery()
         let syncSequence = spaceSync.issue()
         CgsCallScheduler.run {
@@ -156,7 +155,6 @@ class Applications {
                 // nil when a read of the topology alone was issued since: that one is newer, and applied already.
                 let topologyChanged = Spaces.applyTopology(snapshot, issuedAt: topologySequence) ?? false
                 let windowToSpaces = windowToSpacesMap.filter { !overtaken.contains($0.key) }
-                RescanAudit.spacesLanded(windowToSpaces, asked: spacesHeldWhenAsked)
                 TrackedWindowStateBridge.dispatch(.spacesSynced(windowToSpaces: windowToSpaces,
                     queried: Set(trackedWids).subtracting(overtaken), answered: Set(windowToSpaces.keys),
                     placedByWindowServer: placedByWindowServer,
@@ -237,7 +235,6 @@ class Applications {
                         attempts: previousAttempt?.attempts ?? 0, situation: situation) else { continue }
                     acquisitionRequests.append((raw, app, situation))
                 }
-                RescanAudit.rescanLanded(rawWindows, wanted: acquisitionRequests.map { $0.raw.wid })
                 scheduleSurfaceAcquisitions(acquisitionRequests)
                 // Bound the failure table by the same enumeration that gates everything else here: a wid the
                 // WindowServer no longer lists can never be swept again, so its record is dead weight.

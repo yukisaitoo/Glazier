@@ -51,8 +51,6 @@ What has no test below T5: that a key press reaches the app, that a Space really
 
 The app writes one line to the log for each snap, opening of the switcher, Space switch and Dock preview, once it is over: what was asked, what came of it, how long it took (`AppShell`, `Outcomes/`). Event taps that macOS switched off and stalls of the main thread over 100 ms are gathered into a line every ten seconds. A line holds bundle IDs, window numbers, frames and times, and never a window title or a typed key. A press that a newer one replaced before it began writes no line, and neither does a pointer that only passed over the Dock.
 
-Window tracking checks itself too. Each full rescan (when the switcher opens, on wake and on unlock) compares what the model holds with what the window server says (`RescanAudit`). A fault is `missed` (a window the rescan had to add, and that no earlier one had asked for), `gone`, `frame`, `onScreen` or `space`, and its line lists the events that led up to it.
-
 A probe is for what the record cannot show: a window that resists in a certain way, a new version of macOS, a feature that is not in the installed app yet.
 
 To read the log itself, give the full path, because `log` is also a zsh builtin:

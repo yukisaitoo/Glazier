@@ -186,18 +186,6 @@ REPORTS = {
     "stall": report_stall}
 
 
-def report_faults(faults):
-    """What window tracking had wrong: lines of RescanAudit in Sources/WindowTracking."""
-    # A check that finds many writes out a few and then how many more there were.
-    more = [re.search(r"rescan fault more=(\d+)", line["text"]) for line in faults]
-    untold = sum(int(found[1]) for found in more if found)
-    kinds = counts(re.search(r"rescan fault (\w+)", line["text"])[1] for line, found in zip(faults, more) if not found)
-    total = more.count(None) + untold
-    print(f"\nWindow tracking was wrong {total} times: {kinds}" + (f", {untold} more of kinds not logged" if untold else ""))
-    for line in faults[-20:]:
-        print(f"  {line['time'][:19]} {line['text'].split('rescan fault ')[1]}")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--since", default="24h")
@@ -224,14 +212,10 @@ def main():
         if kind in REPORTS:
             REPORTS[kind](found)
 
-    faults = [line for line in lines if "rescan fault " in line["text"]]
-    if faults:
-        report_faults(faults)
-
     spans = asleep(since)
     others = collections.defaultdict(list)
     for line in lines:
-        if line["category"] != "outcomes" and line not in faults:
+        if line["category"] != "outcomes":
             time = parse_time(line["time"])
             is_asleep = any(began <= time <= ended for began, ended in spans)
             others[(line["level"], line["category"], re.sub(r"(?<!Code=)(?<!Code=-)\b\d+", "#", line["text"])[:200])].append(is_asleep)
