@@ -4,7 +4,7 @@ Every private symbol Glazier calls. They are declared in `Sources/PrivateAPI` an
 
 ## The calls
 
-All are there on macOS 27.2.1. "Compared" means that `doctor` calls it and holds the answer against a public one. "There" means that it changes something, so `doctor` only looks whether it exists.
+All are there on macOS 27.3.1. "Compared" means that `doctor` calls it and holds the answer against a public one. "There" means that it changes something, so `doctor` only looks whether it exists.
 
 | Calls | Found in | `doctor` |
 | --- | --- | --- |
