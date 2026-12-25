@@ -55,11 +55,11 @@ A row has two sets of bits. In `attributes`, `0x2` means on screen. In `tags`, b
 
 ## Only the tab in front has a Space
 
-A window with tabs is one window for each tab. The tab in front is on the window's Space. Every other tab is on none, off screen and with `spaceTypeMask` 0. That stays so while the window is minimised and while its app is hidden: the tab in front goes off screen and keeps its Space. When it closes, the next tab joins the Space.
+A window with tabs is one window for each tab. The tab in front is on the window's Space. Every other tab is on none, off screen and with `spaceTypeMask` 0. That stays so while the window is minimised and while its app is hidden: the tab in front goes off screen and keeps its Space. It stays so too when the window is dragged to another Space in Mission Control, and when it goes full screen: only the tab in front moves to the new Space. When it closes, the next tab joins the Space.
 
 A switch takes one tab off the Space and puts the other on it, in either order. The two were seen in one look at the windows most of the time, and once 240 ms apart.
 
-- **Checked:** By hand, 27.2, 2026-12-24. A throwaway app without a Dock icon, with one window of three tabs and one of two (`addTabbedWindow`), read `CGSCopySpacesForWindows` and the window server's row of each tab: after switching tabs, minimised at 0.1 and 1.1 seconds, restored, hidden at 0.1 and 0.7 seconds, shown again, with the front tab closed, and with the front tab moved to a window of its own. And Terminal with several tabs, through some ten switches in ordinary use, looked at ten times a second. Not checked: full screen, and a window moved to another Space, where AltTab notes that the background tabs may stay on the old one.
+- **Checked:** By hand, 27.2, 2026-12-24. A throwaway app without a Dock icon, with one window of three tabs and one of two (`addTabbedWindow`), read `CGSCopySpacesForWindows` and the window server's row of each tab: after switching tabs, minimised at 0.1 and 1.1 seconds, restored, hidden at 0.1 and 0.7 seconds, shown again, with the front tab closed, and with the front tab moved to a window of its own. And Terminal with several tabs, through some ten switches in ordinary use, looked at ten times a second. The same recording holds one Terminal window with two tabs that was dragged to another Space and then put in full screen. AltTab notes that background tabs may stay on the old Space after such a move. That was not seen here.
 - **Used by:** `PhantomWindowDetector`. See docs/window-tracking/tabs.md.
 - **Recheck when:** the switcher shows a tab as a window of its own, or lacks a minimised window.
 
