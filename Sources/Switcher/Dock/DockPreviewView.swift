@@ -48,13 +48,13 @@ final class DockPreviewView: NSView {
     required init?(coder: NSCoder) { nil }
 
     /// Lays out a tile for each of the first windows that fit the room, and the count of the rest. Returns the
-    /// size the panel takes and how many windows it shows. `windowSizes` has one entry per tile content.
-    func show(_ contents: [TileContent], windowSizes: [CGSize?], look: TileLook, room: CGSize) -> (size: CGSize, shownCount: Int) {
+    /// size the panel takes and how many windows it shows.
+    func show(_ contents: [TileContent], look: TileLook, room: CGSize) -> (size: CGSize, shownCount: Int) {
         isDark = look.isDark
-        let layouts = zip(contents, windowSizes).map { tile, windowSize in
+        let layouts = contents.map { tile in
             DockPreviewLayout.tile(
-                thumbnailSize: DockPreviewLayout.thumbnailSize(windowSize: windowSize), buttons: tile.buttons.count,
-                pictureSize: tile.capture.map { DockPreviewLayout.pictureSize($0.size, windowSize: windowSize) })
+                thumbnailSize: DockPreviewLayout.thumbnailSize(windowSize: tile.windowSize), buttons: tile.buttons.count,
+                pictureSize: tile.capture.map { DockPreviewLayout.pictureSize($0.size, windowSize: tile.windowSize) })
         }
         let grid = DockPreviewLayout.grid(widths: layouts.map(\.size.width), widthMax: room.width, heightMax: room.height)
         let origins = Self.centredOrigins(grid, widths: layouts.map(\.size.width))

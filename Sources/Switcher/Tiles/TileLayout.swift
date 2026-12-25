@@ -12,6 +12,17 @@ struct TileLayout: Equatable, Sendable {
         case awaited(windowSize: CGSize)
         /// The app icon stands in for good: there is no Screen Recording, or the window's size is not known.
         case icon
+
+        /// `capture` is the size of the window's picture, nil while there is none.
+        init(capture: CGSize?, windowSize: CGSize?, awaitsPictures: Bool) {
+            if let capture {
+                self = .captured(capture)
+            } else if awaitsPictures, let windowSize, windowSize.width > 0, windowSize.height > 0 {
+                self = .awaited(windowSize: windowSize)
+            } else {
+                self = .icon
+            }
+        }
     }
 
     let size: CGSize

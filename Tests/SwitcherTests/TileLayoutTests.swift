@@ -78,4 +78,22 @@ import Testing
         #expect(pushed.title.maxX == plain.title.maxX)
         #expect(pushed.picture == plain.picture)
     }
+
+    @Test func aTileShowsThePictureWhenThereIsOne() {
+        let picture = TileLayout.Picture(
+            capture: CGSize(width: 900, height: 700), windowSize: CGSize(width: 800, height: 600), awaitsPictures: true)
+        // The picture's own area, which a sheet can make larger than the window.
+        #expect(picture == .captured(CGSize(width: 900, height: 700)))
+    }
+
+    @Test func aTileKeepsTheWindowsShapeWhileItsPictureIsToCome() {
+        let size = CGSize(width: 800, height: 600)
+        #expect(TileLayout.Picture(capture: nil, windowSize: size, awaitsPictures: true) == .awaited(windowSize: size))
+    }
+
+    @Test func aTileShowsTheIconAloneWithoutScreenRecordingOrWithoutASize() {
+        #expect(TileLayout.Picture(capture: nil, windowSize: CGSize(width: 800, height: 600), awaitsPictures: false) == .icon)
+        #expect(TileLayout.Picture(capture: nil, windowSize: nil, awaitsPictures: true) == .icon)
+        #expect(TileLayout.Picture(capture: nil, windowSize: .zero, awaitsPictures: true) == .icon)
+    }
 }

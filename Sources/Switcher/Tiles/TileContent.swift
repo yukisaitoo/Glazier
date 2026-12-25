@@ -7,6 +7,8 @@ struct TileStyle {
     let isDark: Bool
     /// How many pixels the panel's display has to a point: a text layer draws at one unless told.
     let scale: CGFloat
+    /// Whether a window without a picture is to get one. Without Screen Recording none comes.
+    var awaitsPictures = true
 }
 
 /// How one tile's own layers are drawn, whatever lays the tiles out.
@@ -39,9 +41,8 @@ struct TileContent {
     let title: String
     /// The app's icon, for the title row and for where a picture would be. Nil until it has been loaded.
     let icon: CGImage?
-    /// What the switcher's grid makes room for under the title row. A Dock preview lays its tiles out from the windows'
-    /// sizes and leaves this at `.icon`.
-    let picture: TileLayout.Picture
+    /// The size of the window, which gives the tile its shape while there is no picture. Nil when it is not known.
+    var windowSize: CGSize?
     /// The window's picture, which the tile draws. Nil when there is none, and the app icon is drawn.
     var capture: DesktopPicture?
     /// A minimised window, or a window of a hidden app.
@@ -61,10 +62,10 @@ struct TileContent {
 extension TileContent {
     /// The tile that stands for `window`, in the switcher and in a Dock preview alike. The badge is left out: only
     /// the switcher shows one.
-    init(_ window: DesktopWindow, icon: CGImage?, picture: TileLayout.Picture, capture: DesktopPicture?) {
+    init(_ window: DesktopWindow, icon: CGImage?, capture: DesktopPicture?) {
         self.init(
-            windowID: window.id, title: window.title.isEmpty ? window.appName ?? "" : window.title, icon: icon, picture: picture,
-            capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName,
+            windowID: window.id, title: window.title.isEmpty ? window.appName ?? "" : window.title, icon: icon,
+            windowSize: window.frame?.size, capture: capture, isDimmed: window.isMinimized || window.isOfHiddenApp, appName: window.appName,
             buttons: DesktopWindow.Command.allCases.filter(window.offeredCommands.contains), isMinimized: window.isMinimized,
             isFullscreen: window.isFullscreen)
     }

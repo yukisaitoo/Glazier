@@ -15,7 +15,7 @@ import TestSupport
         return window
     }
 
-    private func content(_ window: DesktopWindow) -> TileContent { TileContent(window, icon: nil, picture: .icon, capture: nil) }
+    private func content(_ window: DesktopWindow) -> TileContent { TileContent(window, icon: nil, capture: nil) }
 
     @Test func aMinimisedWindowAndOneOfAHiddenAppAreDimmed() {
         #expect(!content(window()).isDimmed)

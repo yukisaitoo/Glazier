@@ -27,7 +27,7 @@ import TestSupport
             let capture = captured ? SwitcherSample.picture(of: size, tint: CGFloat(index % 5) / 4) : nil
             return TileContent(
                 windowID: content.windowID, title: content.title, icon: content.icon,
-                picture: SwitcherPresenter.picture(capture, windowSize: size, awaitsPictures: true), capture: capture,
+                windowSize: size, capture: capture,
                 isDimmed: content.isDimmed, buttons: content.buttons)
         }
     }
@@ -42,7 +42,7 @@ import TestSupport
             // The third window is a dialog that can only be closed, the fifth offers no button at all.
             let buttons: [DesktopWindow.Command] = index == 2 ? [.close] : index == 4 ? [] : DesktopWindow.Command.allCases
             return TileContent(
-                windowID: CGWindowID(100 + index), title: title, icon: icon(color), picture: .icon, isDimmed: index % 4 == 3,
+                windowID: CGWindowID(100 + index), title: title, icon: icon(color), isDimmed: index % 4 == 3,
                 appName: index == 1 ? "Mail" : nil, badge: index == 1 ? "3" : index == 5 ? "128" : nil, buttons: buttons,
                 isMinimized: index % 4 == 3)
         }

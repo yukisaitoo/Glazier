@@ -176,13 +176,13 @@ final class DockPreviewPresenter {
         let (scale, side) = (scale, iconSide)
         let contents = windows.map { window in
             TileContent(
-                window, icon: icons.icon(of: window.processID, side: side), picture: .icon, capture: desktop.picture(window.id))
+                window, icon: icons.icon(of: window.processID, side: side), capture: desktop.picture(window.id))
         }
         // Every app with a window, and not this one alone: the pointer comes back to the same few icons.
         icons.keep(only: Set(desktop.windows().map(\.processID)))
         panel.appearance = NSAppearance(named: isDark ? .vibrantDark : .vibrantLight)
         let (size, shownCount) = view.show(
-            contents, windowSizes: windows.map { $0.frame?.size }, look: .dockPreview(isDark: isDark, scale: scale), room: room)
+            contents, look: .dockPreview(isDark: isDark, scale: scale), room: room)
         let frame = NSRect(origin: DockPreviewLayout.panelOrigin(panelSize: size, anchor: anchor), size: size)
         if panel.frame != frame {
             panel.setFrame(frame, display: true)

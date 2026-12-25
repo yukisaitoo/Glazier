@@ -82,7 +82,11 @@ final class TileGridView: NSView {
     func show(_ contents: [TileContent], _ style: TileStyle) -> CGSize {
         let metrics = style.metrics
         isDark = style.isDark
-        let layouts = contents.map { TileLayout($0.picture, metrics: metrics, buttons: $0.buttons.count) }
+        let layouts = contents.map { tile in
+            let picture = TileLayout.Picture(
+                capture: tile.capture?.size, windowSize: tile.windowSize, awaitsPictures: style.awaitsPictures)
+            return TileLayout(picture, metrics: metrics, buttons: tile.buttons.count)
+        }
         let spacing = SwitcherMetrics.tileSpacing
         let widths = layouts.map(\.size.width)
         let layout = TileGridLayout.compute(TileGridLayout.Input(

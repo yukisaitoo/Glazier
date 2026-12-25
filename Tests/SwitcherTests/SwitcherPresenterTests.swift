@@ -37,24 +37,6 @@ import TestSupport
         #expect(panel.appearance?.name == .vibrantDark)
     }
 
-    @Test func aTileShowsThePictureWhenThereIsOne() throws {
-        let capture = try #require(SwitcherSample.picture(of: CGSize(width: 900, height: 700), tint: 0))
-        let picture = SwitcherPresenter.picture(capture, windowSize: CGSize(width: 800, height: 600), awaitsPictures: true)
-        // The picture's own area, which a sheet can make larger than the window.
-        #expect(picture == .captured(CGSize(width: 900, height: 700)))
-    }
-
-    @Test func aTileKeepsTheWindowsShapeWhileItsPictureIsToCome() {
-        let size = CGSize(width: 800, height: 600)
-        #expect(SwitcherPresenter.picture(nil, windowSize: size, awaitsPictures: true) == .awaited(windowSize: size))
-    }
-
-    @Test func aTileShowsTheIconAloneWithoutScreenRecordingOrWithoutASize() {
-        #expect(SwitcherPresenter.picture(nil, windowSize: CGSize(width: 800, height: 600), awaitsPictures: false) == .icon)
-        #expect(SwitcherPresenter.picture(nil, windowSize: nil, awaitsPictures: true) == .icon)
-        #expect(SwitcherPresenter.picture(nil, windowSize: .zero, awaitsPictures: true) == .icon)
-    }
-
     @Test func thePanelWaitsForTheWindowsThatCanHaveDrawnSomethingNew() {
         func window(_ id: CGWindowID, isMinimized: Bool = false, isOfHiddenApp: Bool = false) -> DesktopWindow {
             .madeUp(id, isMinimized: isMinimized, isOfHiddenApp: isOfHiddenApp)

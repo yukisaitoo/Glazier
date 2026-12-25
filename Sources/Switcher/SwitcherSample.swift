@@ -113,13 +113,12 @@ public enum SwitcherSample {
         let icons = Dictionary(uniqueKeysWithValues: apps.map { ($0.name, icon(at: $0.path)) })
         let contents = windows(count).map { window in
             let capture = pictures == .captured ? picture(of: window) : nil
-            let picture = SwitcherPresenter.picture(capture, windowSize: window.frame?.size, awaitsPictures: pictures != .none)
-            var content = TileContent(window, icon: icons[window.appName ?? ""] ?? nil, picture: picture, capture: capture)
+            var content = TileContent(window, icon: icons[window.appName ?? ""] ?? nil, capture: capture)
             content.badge = window.dockBadge
             return content
         }
         let view = TileGridView()
-        view.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: 2))
+        view.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: 2, awaitsPictures: pictures != .none))
         view.select(selected, scrollsIntoView: true)
         return view
     }
@@ -142,13 +141,11 @@ public enum SwitcherSample {
     public static func dockPreviewView(windows count: Int, withSheet: Bool = false, room: CGSize, isDark: Bool) -> NSView {
         let icon = icon(at: apps[1].path)
         let contents = windows(count).map {
-            TileContent($0, icon: icon, picture: .icon, capture: dockPicture(of: $0, withSheet: withSheet))
+            TileContent($0, icon: icon, capture: dockPicture(of: $0, withSheet: withSheet))
         }
         let view = DockPreviewView()
         _ = view.show(
-            contents, windowSizes: windows(count).map { $0.frame?.size },
-            look: .dockPreview(isDark: isDark, scale: 2),
-            room: room)
+            contents, look: .dockPreview(isDark: isDark, scale: 2), room: room)
         return view
     }
 

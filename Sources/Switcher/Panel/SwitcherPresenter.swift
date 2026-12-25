@@ -212,17 +212,15 @@ final class SwitcherPresenter {
         selection.reconcile(with: list, hasFrontmostApp: hasFrontmostApp)
         // One image per app serves the small icon and the large one, so it is drawn for the large one.
         let side = Int((TileLayout.pictureSize(.icon, metrics).height * display.scale).rounded())
-        let awaitsPictures = desktop.capturesPictures()
         let contents = list.map { window in
-            let capture = desktop.picture(window.id)
-            let picture = Self.picture(capture, windowSize: window.frame?.size, awaitsPictures: awaitsPictures)
             var content = TileContent(
-                window, icon: icons.icon(of: window.processID, side: side), picture: picture, capture: capture)
+                window, icon: icons.icon(of: window.processID, side: side), capture: desktop.picture(window.id))
             content.badge = window.dockBadge
             return content
         }
         icons.keep(only: Set(list.map(\.processID)))
-        let size = tileView.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: display.scale))
+        let size = tileView.show(contents, TileStyle(
+            metrics: metrics, isDark: isDark, scale: display.scale, awaitsPictures: desktop.capturesPictures()))
         tileView.select(selection.index, scrollsIntoView: !selection.isUsersPick && !tileView.isScrolledByUser)
         panelOrigin = Self.origin(ofPanel: size, on: display)
         publishPointerMap()
@@ -273,14 +271,6 @@ final class SwitcherPresenter {
         guard size.width > 0, size.height > 0, display.frame.height > 0,
             abs(display.frame.width / display.frame.height - size.width / size.height) < 0.2 else { return nil }
         return size.width
-    }
-
-    /// What a tile shows under its title: the picture when there is one, the app icon in a box of the window's
-    /// shape while one is to come, and else the app icon alone.
-    static func picture(_ capture: DesktopPicture?, windowSize: CGSize?, awaitsPictures: Bool) -> TileLayout.Picture {
-        if let capture { return .captured(capture.size) }
-        guard awaitsPictures, let windowSize, windowSize.width > 0, windowSize.height > 0 else { return .icon }
-        return .awaited(windowSize: windowSize)
     }
 
     /// The top left corner of the panel centred on the display's visible part, in the display's own coordinates.

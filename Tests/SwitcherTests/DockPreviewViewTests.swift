@@ -14,8 +14,8 @@ import Testing
 
     private func show() {
         _ = view.show(
-            windows.map { TileContent($0, icon: nil, picture: .icon, capture: nil) }, windowSizes: windows.map { $0.frame?.size },
-            look: .dockPreview(isDark: false, scale: 2), room: CGSize(width: 2000, height: 1000))
+            windows.map { TileContent($0, icon: nil, capture: nil) }, look: .dockPreview(isDark: false, scale: 2),
+            room: CGSize(width: 2000, height: 1000))
     }
 
     /// Presses the left button at one point and lets go of it at another. Returns what the view announced.
