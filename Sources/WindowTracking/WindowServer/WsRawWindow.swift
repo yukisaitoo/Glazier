@@ -1,7 +1,7 @@
 import Cocoa
 
 /// One window's raw fields, read from the WindowServer in a single `SLSWindowQueryWindows` batch
-/// (see `WindowServerQuery`). Plain data so `WsWindowState` decoding stays pure and testable.
+/// (see `WindowServerQuery`). Plain data, so that reading the bits stays pure and testable.
 struct WsRawWindow: Equatable {
     let wid: CGWindowID
     let pid: pid_t
@@ -23,10 +23,9 @@ struct WsRawWindow: Equatable {
     var tags: UInt64 = 0
 }
 
-/// Pure decode of a `WsRawWindow` into the booleans Glazier's model needs. The bit/mask constants were
-/// reverse-engineered live: docs/research/window-tracking-facts.md "Minimised is one bit of the window server's row,
-/// and no other state sets it".
-enum WsWindowState {
+/// What the bits say. The bit/mask constants were reverse-engineered live: docs/research/window-tracking-facts.md
+/// "Minimised is one bit of the window server's row, and no other state sets it".
+extension WsRawWindow {
     /// `attributes` bit set while the window is on-screen / ordered-in; cleared when the window is ordered
     /// OUT — which happens for minimize, app-hide, moving to another Space, AND a closing window mid-teardown.
     /// So this is an ordered-in / on-screen signal, NOT a minimized signal.
@@ -45,18 +44,13 @@ enum WsWindowState {
     static let hiddenTag: UInt64 = 1 << 39
     /// `spaceTypeMask` bit set when the window lives on a fullscreen-type Space.
     static let fullscreenSpaceMask: UInt64 = 0x20
+
     /// On screen / ordered-in, which is NOT "not minimized" (see `visibleAttribute`).
-    static func isVisible(_ w: WsRawWindow) -> Bool {
-        w.attributes & visibleAttribute != 0
-    }
+    var isVisible: Bool { attributes & Self.visibleAttribute != 0 }
 
     /// Minimized, straight from the WindowServer. Prompt on the way in, but late to clear on a Dock restore,
     /// so a `true` is believed only through the reducer's guard (docs/window-tracking/spaces-and-visibility.md).
-    static func isMinimized(_ w: WsRawWindow) -> Bool {
-        w.tags & minimizedTag != 0
-    }
+    var isMinimized: Bool { tags & Self.minimizedTag != 0 }
 
-    static func isFullscreen(_ w: WsRawWindow) -> Bool {
-        w.spaceTypeMask & fullscreenSpaceMask != 0
-    }
+    var isFullscreen: Bool { spaceTypeMask & Self.fullscreenSpaceMask != 0 }
 }

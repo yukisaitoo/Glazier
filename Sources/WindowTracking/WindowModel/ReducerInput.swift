@@ -9,7 +9,7 @@ struct WsWindowSnapshot: Equatable {
     var size: CGSize
     var isFullscreen: Bool
     var isVisible: Bool
-    /// The WindowServer's own minimized bit (`WsWindowState.minimizedTag`). Defaulted so fixtures that
+    /// The WindowServer's own minimized bit (`WsRawWindow.minimizedTag`). Defaulted so fixtures that
     /// don't care keep building snapshots as before. Prompt on the way in, LATE on the way out — the reducer
     /// applies the staleness rule, not the caller.
     var isMinimized: Bool = false

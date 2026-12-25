@@ -14,7 +14,7 @@ struct TrackedWindow: Equatable {
     var isMinimized = false
     /// the latched CGS phantom verdict; the user-facing value is the derived `isPhantom`
     var cgsPhantomLatch = false
-    /// The WindowServer's ordered-in bit (`WsWindowState.isVisible`): this window is ON SCREEN right now. Written by
+    /// The WindowServer's ordered-in bit (`WsRawWindow.isVisible`): this window is ON SCREEN right now. Written by
     /// the order events, the batched state query and discovery, and turned off when the window leaves its last Space.
     /// A window whose bit was never learned reads FALSE, and so counts as off screen (`isClosingOffScreen`).
     var isOrderedIn = false

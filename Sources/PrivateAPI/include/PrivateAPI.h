@@ -66,7 +66,7 @@ extern int32_t SLSWindowIteratorGetLevel(CFTypeRef iterator) __attribute__((weak
 extern float SLSWindowIteratorGetAlpha(CFTypeRef iterator) __attribute__((weak_import));
 /// The frame, with the origin at the top left of the main display, as Accessibility reports it.
 extern CGRect SLSWindowIteratorGetBounds(CFTypeRef iterator) __attribute__((weak_import));
-/// Two bit fields and a mask of Space kinds. WindowTracking's `WsWindowState` names the bits that are understood.
+/// Two bit fields and a mask of Space kinds. WindowTracking's `WsRawWindow` names the bits that are understood.
 extern uint64_t SLSWindowIteratorGetAttributes(CFTypeRef iterator) __attribute__((weak_import));
 extern uint64_t SLSWindowIteratorGetTags(CFTypeRef iterator) __attribute__((weak_import));
 extern uint64_t SLSWindowIteratorGetSpaceTypeMask(CFTypeRef iterator) __attribute__((weak_import));

@@ -4,7 +4,7 @@ import XCTest
 final class CaptureAreaTests: XCTestCase {
     private func surface(_ wid: CGWindowID, _ bounds: CGRect, pid: pid_t = 7, parent: CGWindowID = 0,
                          visible: Bool = true) -> WsRawWindow {
-        WsRawWindow(wid: wid, pid: pid, attributes: visible ? WsWindowState.visibleAttribute : 0, level: 0,
+        WsRawWindow(wid: wid, pid: pid, attributes: visible ? WsRawWindow.visibleAttribute : 0, level: 0,
                     spaceTypeMask: 0, title: "", parentWid: parent, bounds: bounds)
     }
 

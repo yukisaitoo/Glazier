@@ -312,11 +312,11 @@ class Applications {
             let semantic = SemanticSurface(title: a.title, subrole: a.subrole, role: a.role, isMain: a.isMain,
                 titleBarButtons: titleBarButtons(a, element, app.pid))
             let raw = currentRaw(discoveredRaw)
-            let isFullscreen = WsWindowState.isFullscreen(raw)
+            let isFullscreen = raw.isFullscreen
             // Both from the SAME WindowServer snapshot this discovery already holds. Minimized is the WS
             // minimized tag, not an AX read, so a busy app cannot delay it; the tag is distinct from the
             // ordered-out bit, which is also cleared for closing, app-hidden and other-Space windows.
-            let isMinimized = WsWindowState.isMinimized(raw)
+            let isMinimized = raw.isMinimized
             // Resolve the window's REAL Space(s) now, off-main. Window.init defaults spaceIds to the current
             // Space (it runs on main and must avoid this blocking CGS call); for an other-Space window
             // that default is wrong, and the first post-show syncSpacesState would then correct it → a visible
@@ -335,7 +335,7 @@ class Applications {
                 let pending = consumePendingAxCreation(wid: wid, pid: app.pid)
                 if let pending { window?.rebindAxElement(pending.element) }
                 TrackingStateBridge.dispatch(.discoveryLanded(wid: wid, accepted: window != nil,
-                    newlyTracked: newlyTracked, spaceMembership: spaceMembership, isOrderedIn: WsWindowState.isVisible(raw)))
+                    newlyTracked: newlyTracked, spaceMembership: spaceMembership, isOrderedIn: raw.isVisible))
                 // `raw` was read before the Spaces were, and it has just replaced the frame of any event since. It also
                 // holds what no other read brings for a window that was open at launch: an alpha of 0.
                 if window != nil { updateWindowStatesViaWindowServer([wid]) }
@@ -400,8 +400,8 @@ class Applications {
             // reducer's `.windowServerStateRead` branch
             let decoded = raws.map { raw in
                 (raw, WsWindowSnapshot(wid: raw.wid, position: raw.bounds.origin, size: raw.bounds.size,
-                    isFullscreen: WsWindowState.isFullscreen(raw), isVisible: WsWindowState.isVisible(raw),
-                    isMinimized: WsWindowState.isMinimized(raw), alpha: raw.alpha))
+                    isFullscreen: raw.isFullscreen, isVisible: raw.isVisible,
+                    isMinimized: raw.isMinimized, alpha: raw.alpha))
             }
             DispatchQueue.main.async {
                 defer { finish() }
@@ -557,7 +557,7 @@ class Applications {
 
     /// Light per-window AX read for already-tracked windows: the facts the WindowServer genuinely cannot
     /// deliver — title (no WS title-change event), the main-window flag and the title bar's buttons. Minimized is not
-    /// among them: it is `WsWindowState.minimizedTag`, read from the WS query.
+    /// among them: it is `WsRawWindow.minimizedTag`, read from the WS query.
     /// One read per window may run while the scheduler retains only the latest pending request, so
     /// backpressure follows the actual AX cost instead of a guessed delay. Discovery has its own key
     /// (`addDiscoveredWindow`).

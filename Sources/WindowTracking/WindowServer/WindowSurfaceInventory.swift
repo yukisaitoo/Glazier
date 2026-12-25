@@ -76,7 +76,7 @@ enum CaptureArea {
     /// A visible same-process descendant of `wid`. `wid` itself is never fetched, so the chain stops as
     /// `.missing` right where it reaches it.
     private static func isDrawnWith(_ surface: WsRawWindow, _ wid: CGWindowID, _ pid: pid_t, _ byWid: [CGWindowID: WsRawWindow]) -> Bool {
-        guard surface.wid != wid, surface.pid == pid, WsWindowState.isVisible(surface), !surface.bounds.isEmpty else { return false }
+        guard surface.wid != wid, surface.pid == pid, surface.isVisible, !surface.bounds.isEmpty else { return false }
         let chain = WindowParentChain.resolve(surface.wid) { $0 == wid ? nil : byWid[$0] }
         return chain.stop == .missing && chain.rows.last?.parentWid == wid
     }

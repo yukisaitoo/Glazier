@@ -116,12 +116,12 @@ class Windows {
             return nil
         }
         let window = Window(nil, app, raw.wid, raw.title.isEmpty ? nil : raw.title,
-            WsWindowState.isFullscreen(raw), WsWindowState.isMinimized(raw),
+            raw.isFullscreen, raw.isMinimized,
             raw.bounds.origin, raw.bounds.size, .attentionCandidate, .attention)
         // `Window.init` assumes the current Space. A raw row that is neither visible nor minimized must start
         // Space-less instead, or it would be listed on that guess: attention can name a tab that a later tab already
         // sent to the background (a Cmd+T burst resolves focus late).
-        if !WsWindowState.isVisible(raw) && !WsWindowState.isMinimized(raw) { window.setSpacesAndScreen([]) }
+        if !raw.isVisible && !raw.isMinimized { window.setSpacesAndScreen([]) }
         appendWindow(window)
         logAdmission(decision, raw, app)
         return window

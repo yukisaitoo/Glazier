@@ -23,7 +23,7 @@ struct PhysicalSurface {
     init(_ raw: WsRawWindow) {
         self.init(wid: raw.wid, bounds: raw.bounds,
             level: CGWindowLevel(raw.level), parentWid: raw.parentWid,
-            isVisible: WsWindowState.isVisible(raw), isFullscreen: WsWindowState.isFullscreen(raw))
+            isVisible: raw.isVisible, isFullscreen: raw.isFullscreen)
     }
 
     var isSubstantial: Bool {

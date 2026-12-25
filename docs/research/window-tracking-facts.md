@@ -51,7 +51,7 @@ A row has two sets of bits. In `attributes`, `0x2` means on screen. In `tags`, b
 - The bit is set about 35 ms after minimising. Reading it costs 0.1 to 0.2 ms and never waits for the app, while the app's own answer took about 500 ms. It clears late: docs/window-tracking/spaces-and-visibility.md "Minimising and coming back".
 
 - **Checked:** Not checked here. AltTab measured it on macOS 26, 2026-08-04, by walking windows of TextEdit, Chrome, Finder and a test program through each state, and tabs of Finder and Terminal. The positions are undocumented. Compare them again on a new major macOS.
-- **Used by:** `WsWindowState`. `WsWindowStateTests` holds the decoding to these values and cannot notice if macOS moves them.
+- **Used by:** `WsRawWindow`. `WsRawWindowTests` holds the decoding to these values and cannot notice if macOS moves them.
 
 ## Only the tab in front has a Space
 

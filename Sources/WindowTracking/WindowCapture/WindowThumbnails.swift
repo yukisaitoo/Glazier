@@ -79,7 +79,7 @@ enum WindowThumbnails {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak window] in
             guard restoreHolds.isCurrent(hold, wid) else { return }
             CgsCallScheduler.run {
-                let isMinimized = WindowServerQuery.query([wid]).first.map(WsWindowState.isMinimized) ?? false
+                let isMinimized = WindowServerQuery.query([wid]).first.map(\.isMinimized) ?? false
                 DispatchQueue.main.async {
                     let outcome = restoreHolds.looked(hold, wid, isMinimized: isMinimized, isLastLook: isLastLook)
                     guard let window else { return }

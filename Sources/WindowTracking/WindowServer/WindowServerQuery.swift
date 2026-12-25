@@ -2,7 +2,7 @@ import Cocoa
 import PrivateAPI
 
 /// The "one big SLS call": batch-query the WindowServer for a set of windows and read every field off the returned
-/// iterator snapshot (no per-field IPC). Feeds the pure `WsWindowState` decoder. MUST run off the main thread: the
+/// iterator snapshot (no per-field IPC). Each row is a `WsRawWindow`. MUST run off the main thread: the
 /// query blocks while the WindowServer is busy (measured up to ~27ms during a Space transition vs ~84µs idle for the
 /// whole screen).
 enum WindowServerQuery {
