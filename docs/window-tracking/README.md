@@ -28,13 +28,13 @@ Three sources, and each is believed only about its own subject.
 ```
 window server event ─┐
 app's notification ──┤                                                ┌─> the live windows
-an answer lands ─────┼─> TrackingStateBridge ─> WindowEventReducer ┤
+an answer lands ─────┼─> TrackingStateBridge ──────> WindowEventReducer ┤
 a timer fires ───────┘     (snapshot of the model)    (pure)          └─> effects: ask, capture, redraw
 ```
 
 `WindowEventReducer.reduce` takes the whole state and one input, changes the state and returns a list of effects. It asks nobody and knows no clock: the time comes with the input. So a log of real events can be played again as a test. The bridge takes the snapshot, applies the result and carries out the effects, all in one turn on the main thread. Whatever the reducer remembers between two inputs must be in `TrackingState.Carried`, or it is empty the next time.
 
-The reducer says what happens when. The hard single decisions are in pure types of their own: `PhantomWindowDetector`, `WindowAdmissionResolver`, `AttentionModel`, `FocusIntentPolicy` and the policies in `SchedulingPolicy.swift`.
+The reducer says what happens when. The hard single decisions are in pure types of their own: `PhantomWindowDetector`, `WindowAdmissionResolver`, `AttentionModel`, `FocusIntentPolicy`, `RetryPolicy` and `SurfaceAcquisitionPolicy`.
 
 ## Words
 

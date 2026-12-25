@@ -1,6 +1,6 @@
 # Calls to other apps
 
-Almost everything window tracking wants to know, it has to ask another process. Asking is slow, and the other side may be hung. This file says how the asking is organised so that one stuck app never holds up the rest. The rules that concern a single function are in its comment: `AxCallScheduler`, `CgsCallScheduler`, `BackgroundWork` and the pure types in `SchedulingPolicy.swift` and `AxSubscriptions.swift`.
+Almost everything window tracking wants to know, it has to ask another process. Asking is slow, and the other side may be hung. This file says how the asking is organised so that one stuck app never holds up the rest. The rules that concern a single function are in its comment: `AxCallScheduler`, `CgsCallScheduler`, `BackgroundWork` and the pure types `AxCallBook`, `RetryPolicy`, `InFlightCap`, `SurfaceAcquisitionPolicy`, `AxTraversalPolicy` and `AxSubscriptions`.
 
 ## One hung app never holds up the others
 
