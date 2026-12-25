@@ -18,7 +18,7 @@ All code lives in one Swift package. Of the app's own modules, each may use the 
 
 | Module | What it owns |
 | --- | --- |
-| `Switcher` | The window switcher: its list, its keys, its panel (`Panel/`) and the mouse on it (`Pointer/`). It also takes Command Tab from macOS and gives it back. The Dock previews (`Dock/`) are a feature of their own that runs with the switcher off: they live here for the tiles, the settings and the app exceptions they share. |
+| `Switcher` | The window switcher: its list, its keys, its panel (`Panel/`) and the mouse on it (`Pointer/`). It also takes Command Tab from macOS and gives it back. The Dock previews (`Dock/`) are a feature of their own that runs with the switcher off: they live here for the tiles (`Tiles/`), the settings and the app exceptions they share. |
 | `Snapping` | Snapping by shortcut and by dragging. `SnapRequest` and `FrameWriter` are the one procedure that reads, decides and writes. |
 | `SpaceSwitching` | Instant Space switches, by key and by swipe, the jump to a picked window's Space, and the Space number. |
 | `SpaceSwitchCore` | The C code that fakes the swipe. Its state has no lock: call it on the tap thread only. |

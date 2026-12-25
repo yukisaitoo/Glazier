@@ -35,7 +35,7 @@ Paths are under `src/`.
 | `DesktopModel`: `MissionControl`, `MissionControlResolver` | `macos/MissionControl.swift`, `MissionControlOverlay.swift` | `d0a930a` |
 | `Switcher`: `SwitcherListResolver`, `AppException`, `AppExceptionPolicy`, `LossyDecodableArray` | `window-model/WindowFilterResolver.swift`, `WindowOrderResolver.swift`, `ExceptionMatcher.swift`, `preferences/ExceptionEntry.swift`, `LossyDecodableArray.swift` | `70ce44f` |
 | `Switcher`: `SwitcherKeyPolicy`, `SystemCommandTab`, `ExitSignals`, `WindowSwitcher`. `Input`: a hotkey's key coming up | `switcher/ShortcutDispatch.swift`, `ShortcutBinding.swift`, `events/KeyboardEvents.swift`, `main.swift` | `5dbc0dd` |
-| `Switcher`: the panel (`Panel/`). `Input`: `KeyMonitor` | `switcher/main-window/`, `switcher/`, `kit/NativeLook.swift`, `EffectView.swift` | `ac3988f`, `e576e6a` |
+| `Switcher`: the panel (`Panel/`) and its tiles (`Tiles/`). `Input`: `KeyMonitor` | `switcher/main-window/`, `switcher/`, `kit/NativeLook.swift`, `EffectView.swift` | `ac3988f`, `e576e6a` |
 | `Switcher`: the mouse (`Pointer/`) | `events/CursorEvents.swift` | `a910ba6` |
 | `Switcher`: Command Tab left to a listed app | `window-model/ExceptionMatcher.swift`, `App.swift` | `b54cc83` |
 | `Switcher`: Dock previews (`Dock/`) | `dock-previews/`, `app-windows-panel/` | `827a94c` |
