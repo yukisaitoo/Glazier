@@ -5,17 +5,11 @@ import SwiftUI
 @MainActor
 public final class OnboardingWindow {
     public var actions = OnboardingView.Actions()
-    /// Whether the app's menu bar item is shown. Taken up when the window is next shown or updated.
-    public var showsMenuBarItem = true
 
     private var window: NSWindow?
     private var content: NSHostingController<OnboardingView>?
-    private let menuBarGlyph: NSImage?
 
-    /// `menuBarGlyph` is the app's menu bar icon, for the line that says where the app lives.
-    public init(menuBarGlyph: NSImage? = nil) {
-        self.menuBarGlyph = menuBarGlyph
-    }
+    public init() {}
 
     public var isVisible: Bool {
         window?.isVisible ?? false
@@ -49,9 +43,7 @@ public final class OnboardingWindow {
     }
 
     private func view(accessibility: PermissionStatus, screenRecording: PermissionStatus) -> OnboardingView {
-        OnboardingView(
-            accessibility: accessibility, screenRecording: screenRecording, menuBarGlyph: menuBarGlyph, showsMenuBarItem: showsMenuBarItem,
-            actions: actions)
+        OnboardingView(accessibility: accessibility, screenRecording: screenRecording, actions: actions)
     }
 
     public func close() {

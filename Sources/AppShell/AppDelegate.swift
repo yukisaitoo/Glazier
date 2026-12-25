@@ -29,7 +29,7 @@ public func runApp() -> Never {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = SettingsStore(defaults: .standard)
     let dispatcher = Dispatcher()
-    let onboarding = OnboardingWindow(menuBarGlyph: MenuBarGlyph.image)
+    let onboarding = OnboardingWindow()
     let settingsWindow = SettingsWindow()
     var permissions: PermissionTracker?
     var hotkeys: HotkeyRegistry?
@@ -80,9 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showAbout: { [weak self] in self?.showAbout() },
             allowScreenRecording: { [weak self] in self?.permissions?.request(.screenRecording) }
         )
-        let showsMenuBarItem = settings.value(MenuBarItem.isShownKey)
-        menuBarItem?.isShown = showsMenuBarItem
-        onboarding.showsMenuBarItem = showsMenuBarItem
+        menuBarItem?.isShown = settings.value(MenuBarItem.isShownKey)
         connectSettings()
         trackPermissions()
         #endif

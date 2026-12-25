@@ -52,9 +52,6 @@ struct PreviewScenario: Identifiable, Equatable {
         },
         scenario("onboarding-screen-recording-missing", "Onboarding", "Screen recording still to allow", .onboarding, hint: grantHint) {
             ($0.screenRecording, $0.hasStarted) = (.notGranted, false)
-        },
-        scenario("onboarding-menu-bar-hidden", "Onboarding", "Hidden from the menu bar", .onboarding, hint: grantHint) {
-            ($0.accessibility, $0.showsMenuBarItem, $0.hasStarted) = (.notGranted, false, false)
         }
     ]
 

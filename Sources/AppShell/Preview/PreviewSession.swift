@@ -77,7 +77,6 @@ final class PreviewSession {
 
     private func refresh() {
         state.show(in: settingsWindow.model)
-        onboarding.showsMenuBarItem = state.showsMenuBarItem
         onboarding.update(accessibility: state.accessibility, screenRecording: state.screenRecording)
         menuBarItem?.offersSetup = state.offersSetup
         menuBarItem?.offersScreenRecording = state.offersScreenRecording

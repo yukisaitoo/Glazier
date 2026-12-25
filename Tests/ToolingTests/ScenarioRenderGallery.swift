@@ -55,9 +55,7 @@ import TestSupport
             try items.write(to: RenderFolder.file("\(scenario.id).txt"), atomically: true, encoding: .utf8)
             return "text"
         case .onboarding:
-            let view = OnboardingView(
-                accessibility: state.accessibility, screenRecording: state.screenRecording, menuBarGlyph: MenuBarGlyph.image,
-                showsMenuBarItem: state.showsMenuBarItem)
+            let view = OnboardingView(accessibility: state.accessibility, screenRecording: state.screenRecording)
             try write(view, size: NSHostingView(rootView: view).fittingSize, scenario)
             return "image"
         case .spaceNumber(let isBlank):

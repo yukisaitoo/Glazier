@@ -86,7 +86,6 @@ extension AppDelegate {
     private func setShowsMenuBarItem(_ isShown: Bool) {
         settings.set(isShown, for: MenuBarItem.isShownKey)
         menuBarItem?.isShown = isShown
-        onboarding.showsMenuBarItem = isShown
         if let permissions { onboarding.update(accessibility: permissions.accessibility, screenRecording: permissions.screenRecording) }
         settingsWindow.model.showsMenuBarItem = isShown
     }

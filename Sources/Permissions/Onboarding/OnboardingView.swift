@@ -18,21 +18,14 @@ public struct OnboardingView: View {
 
     private let accessibility: PermissionStatus
     private let screenRecording: PermissionStatus
-    private let menuBarGlyph: NSImage?
-    private let showsMenuBarItem: Bool
     private let list: AccessibilityList
     private let actions: Actions
 
-    /// `menuBarGlyph` is the app's menu bar icon, drawn beside the line that says where the app lives.
-    /// `showsMenuBarItem` is whether the user has it in the menu bar.
     public init(
-        accessibility: PermissionStatus, screenRecording: PermissionStatus, menuBarGlyph: NSImage? = nil, showsMenuBarItem: Bool = true,
-        list: AccessibilityList = .current, actions: Actions = Actions()
+        accessibility: PermissionStatus, screenRecording: PermissionStatus, list: AccessibilityList = .current, actions: Actions = Actions()
     ) {
         self.accessibility = accessibility
         self.screenRecording = screenRecording
-        self.menuBarGlyph = menuBarGlyph
-        self.showsMenuBarItem = showsMenuBarItem
         self.list = list
         self.actions = actions
     }
@@ -41,17 +34,18 @@ public struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
                 .padding([.horizontal, .top], 20)
-            // The rows and their wording are the Permissions page's, so the two cannot disagree.
             Form {
-                row(.accessibility, status: accessibility)
-                row(.screenRecording, status: screenRecording)
+                // The rows and their wording are the Permissions page's, so the two cannot disagree.
+                Section {
+                    row(.accessibility, status: accessibility)
+                    row(.screenRecording, status: screenRecording)
+                }
+                if let liveStep { instructions(for: liveStep) }
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
             // A form is a scroll view, which has no height of its own, and the window takes its height from this view.
             .fixedSize(horizontal: false, vertical: true)
-            footer
-                .padding([.horizontal, .bottom], 20)
         }
         .frame(width: Self.width)
     }
@@ -83,9 +77,10 @@ public struct OnboardingView: View {
                 Text("Set Up Glazier")
                     .font(.title2.weight(.semibold))
                 if let liveStep {
-                    Text(explanation(for: liveStep))
+                    Text(liveStep == .accessibility
+                        ? "Glazier needs two permissions before it can start."
+                        : "One more permission. This window then closes by itself.")
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -95,47 +90,44 @@ public struct OnboardingView: View {
         PermissionFlow.liveStep(accessibility: accessibility, screenRecording: screenRecording)
     }
 
-    private func explanation(for step: PermissionFlow.Step) -> String {
-        switch step {
-        case .accessibility: "Glazier needs your permission to move and switch windows. \(accessibilityInstruction)"
-        case .screenRecording:
-            """
-            Glazier needs one more permission before it can start. If macOS asks first, let it open System Settings. Then turn on \
-            Glazier in the list, or add it with the + button if it isn’t there. Setup is then done, and this window closes.
-            """
+    /// What to do once the button has led to System Settings.
+    private func instructions(for step: PermissionFlow.Step) -> some View {
+        Section {
+            ForEach(Array(steps(for: step).enumerated()), id: \.offset) { index, text in
+                Label {
+                    Text(text)
+                } icon: {
+                    Image(systemName: "\(index + 1).circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("In System Settings")
+        } footer: {
+            // macOS highlights the button that is not enough.
+            if step == .accessibility, list == .override {
+                Text("""
+                    **Choose Apps** isn’t enough, because Glazier works with every window. If you clicked it, remove Glazier with \
+                    the **−** button and add it again.
+                    """)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
-    private var accessibilityInstruction: String {
-        switch list {
+    /// Buttons are named as macOS names them.
+    private func steps(for step: PermissionFlow.Step) -> [LocalizedStringKey] {
         // macOS shows a message of its own, and not the list, the first time a permission is asked for.
         // See docs/research/permissions.md "The permission prompt only shows while the app has no entry".
-        case .switches: "If macOS asks first, let it open System Settings. Then turn on Glazier in the list."
-        // The buttons are named as macOS names them. It highlights Choose Apps, which is not enough.
-        case .override:
-            """
-            In the list, click the + button, choose Glazier, then click Override System Protections.
-
-            Choose Apps isn’t enough, because Glazier works with every window. If you clicked it, remove Glazier with the − \
-            button and add it again.
-            """
+        let message: LocalizedStringKey = "If macOS shows a message first, let it open System Settings."
+        return switch (step, list) {
+        case (.accessibility, .switches): [message, "Turn on Glazier in the list."]
+        case (.accessibility, .override):
+            [
+                "Click the **+** button and choose Glazier.", "Click **Override System Protections**.",
+                "Confirm each warning, then use Touch ID or your password."
+            ]
+        case (.screenRecording, _): [message, "Turn on Glazier in the list. If it isn’t there, add it with the **+** button."]
         }
-    }
-
-    /// The window closes itself when nothing is left, so this is the one place a new user is told where the app
-    /// went.
-    private var footer: some View {
-        HStack(spacing: 10) {
-            if let menuBarGlyph, showsMenuBarItem {
-                Image(nsImage: menuBarGlyph)
-                    .accessibilityHidden(true)
-            }
-            Text(showsMenuBarItem
-                ? "Glazier lives in the menu bar, under this icon."
-                : "Glazier is hidden from the menu bar. After setup, open the app again to see its settings.")
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .foregroundStyle(.secondary)
     }
 }
