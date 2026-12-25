@@ -29,7 +29,7 @@ class WindowAttentionEvents {
     }
     /// The mask is this bit alone. `CGEventType` has no case for AppKit-defined events.
     private static let appKitDefinedType = Int(NSEvent.EventType.appKitDefined.rawValue)
-    /// The lengths the fields above have been checked at, used as the layout probe: up to macOS 27.2, and from 27.3.1.
+    /// The lengths the fields above have been checked at, used as the layout probe: up to macOS 27.2, and from 27.3.
     /// `scripts/probe-click-events.sh` checks another.
     private static let checkedRecordLengths: Set<Int64> = [248, 288]
 

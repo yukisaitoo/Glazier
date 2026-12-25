@@ -99,11 +99,11 @@ When a click activates a window, AppKit posts an event of type 13 that carries t
 
 - **It covers one case: a click on a window of another app, subtype 9.** For a click inside the app in front and for Command ` there is none, in two apps, with every filter off. 22 and 23 mean that a window gives focus up. They come in pairs, and one was seen naming the window that had just got it, so they say nothing about who has focus.
 - **Only a tap at `kCGAnnotatedSessionEventTap` sees it.** A tap at `kCGSessionEventTap` sees no event addressed to another process. `CGEventTapCreateForPid` does, with one tap per app.
-- **The record grew from 248 to 288 bytes with macOS 27.3.1,** and the fields kept their numbers: 40 for the process, 51 for the window, 83 for the subtype. An event of any other length is dropped, because its fields may have moved.
+- **The record grew from 248 to 288 bytes with macOS 27.3,** and the fields kept their numbers: 40 for the process, 51 for the window, 83 for the subtype. An event of any other length is dropped, because its fields may have moved.
 - **It is a prediction.** Nothing confirms it. A hung app never takes the focus the click announced. The window server has raised its window all the same.
 - **A hung app delays it only while a focus request to that app is open.** Then every source is late: this event, 808, `NSWorkspace` and Accessibility all come when the app recovers, within 14 ms. Otherwise a hung app delays only Accessibility: this event came within 1 to 25 ms and the window server's within 30 to 41. So this event is never early while another source is stuck, and no rule may count on that.
 
-- **Checked:** By hand, 27.3.1, 2026-12-25, for the length, the fields and subtype 9: `scripts/probe-click-events.sh`, clicking between the title bars of two apps. All 10 clicks were announced, each with the window under the pointer and its process. The rest is not checked here. AltTab measured it on macOS 26.6, all twelve ways of moving focus, eight trials with a hung app, and five minutes of ordinary use (17 events: 2 of subtype 9, 7 of 22, 8 of 23).
+- **Checked:** By hand, 27.3.1, 2026-12-25, for the length, the fields and subtype 9: `scripts/probe-click-events.sh`, clicking between the title bars of two apps. All 10 clicks were announced, each with the window under the pointer and its process. That it began with 27.3 is from commit `555c0e09` of `lwouis/alt-tab-macos`. The rest is not checked here. AltTab measured it on macOS 26.6, all twelve ways of moving focus, eight trials with a hung app, and five minutes of ordinary use (17 events: 2 of subtype 9, 7 of 22, 8 of 23).
 - **Used by:** `WindowAttentionEvents`.
 - **Recheck when:** the log has `dropped an event of unchecked record length`.
 
