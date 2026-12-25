@@ -14,9 +14,9 @@ final class WindowEventReducerPhantomTests: XCTestCase {
     ///
     /// The kernel reads the WindowServer's ordered-in bit, so a test that means "this window is on screen"
     /// says so on the window (`isOrderedIn`) rather than by putting its wid in a list argument.
-    private func slackWindow(latchedPhantom: Bool = true, lastFocusOrder: Int = 0,
+    private func slackWindow(latchedPhantom: Bool = true, focusRank: Int = 0,
                              isOrderedIn: Bool = false) -> TrackedWindow {
-        trackedWindow(Self.slackWid, Self.slackPid, "Slack", order: lastFocusOrder,
+        trackedWindow(Self.slackWid, Self.slackPid, "Slack", order: focusRank,
             size: CGSize(width: 2056, height: 1204), position: CGPoint(x: 0, y: 40),
             cgsPhantomLatch: latchedPhantom, isOrderedIn: isOrderedIn, creationOrder: 1)
     }
@@ -102,7 +102,7 @@ final class WindowEventReducerPhantomTests: XCTestCase {
     /// lands on the wrong app. The verdict comes from the ordered-in bit, a fact about the window; it does
     /// not depend on MRU order or on the frontmost app.
     func testOnScreenWindowSurvivesTheOrderedOutSignal() {
-        var s = state([slackWindow(latchedPhantom: false, lastFocusOrder: 0, isOrderedIn: true)],
+        var s = state([slackWindow(latchedPhantom: false, focusRank: 0, isOrderedIn: true)],
                       appIsActive: true)
         _ = WindowEventReducer.reduce(&s, .cgsWindowListsRead(
             visible: [], all: [Self.slackWid], queried: [Self.slackWid]))
@@ -113,7 +113,7 @@ final class WindowEventReducerPhantomTests: XCTestCase {
     /// The same window while the WindowServer is NOT showing it: that is the `orderOut:` / `show:false`
     /// family, and it is a phantom whether or not its app happens to be frontmost.
     func testOrderedOutWindowIsFlaggedEvenWhenItsAppIsFrontmost() {
-        var s = state([slackWindow(latchedPhantom: false, lastFocusOrder: 0)], appIsActive: true)
+        var s = state([slackWindow(latchedPhantom: false, focusRank: 0)], appIsActive: true)
         _ = WindowEventReducer.reduce(&s, .cgsWindowListsRead(
             visible: [], all: [Self.slackWid], queried: [Self.slackWid]))
         XCTAssertTrue(s.windows[0].isPhantom)
@@ -135,12 +135,12 @@ final class WindowEventReducerPhantomTests: XCTestCase {
     /// could still be hidden by a stale latch. Attention is proof: it clears the latch at once.
     func testTheReopenedWindowsLatchIsCleared() {
         // Another app's window in front gives the MRU somewhere to shift the bump to.
-        var s = state([slackWindow(latchedPhantom: true, lastFocusOrder: 1),
+        var s = state([slackWindow(latchedPhantom: true, focusRank: 1),
             trackedWindow(Self.otherWid, Self.otherPid, "Chrome", order: 0)], appIsActive: true)
         XCTAssertTrue(s.windows[0].isPhantom, "precondition: latched phantom")
         _ = WindowEventReducer.reduce(&s, .attentionCommitted(wid: Self.slackWid, at: 10.0))
         XCTAssertFalse(s.windows[0].isPhantom)
-        XCTAssertEqual(s.window(Self.slackWid)?.lastFocusOrder, 0)
+        XCTAssertEqual(s.window(Self.slackWid)?.focusRank, 0)
     }
 
     // MARK: - D. A window read on screen and fully transparent is read again

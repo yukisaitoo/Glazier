@@ -46,7 +46,7 @@ struct TrackingStateTests {
         #expect(restoresFocus)
         #expect(state.window(9)?.focusedAt == 10)
         #expect(state.window(9)?.creationOrder == 4)
-        #expect(state.window(9)?.lastFocusOrder == 0, "it wins the tie with a window focused at the same time")
+        #expect(state.window(9)?.focusRank == 0, "it wins the tie with a window focused at the same time")
     }
 
     @Test func aNewerFocusInAnotherAppKeepsTheReplacementFromTheFront() {
@@ -54,15 +54,15 @@ struct TrackingStateTests {
                                                    Self.window(3, order: 1, focusedAt: 5)])
         let restoresFocus = state.inheritRetiredSurface(9, from: Self.retired(), mayRestoreFocus: true)
         #expect(!restoresFocus)
-        #expect(state.window(2)?.lastFocusOrder == 0)
-        #expect(state.window(9)?.lastFocusOrder == 1, "still ahead of what was focused before it")
+        #expect(state.window(2)?.focusRank == 0)
+        #expect(state.window(9)?.focusRank == 1, "still ahead of what was focused before it")
     }
 
     @Test func aWindowThatWasNotFocusedRestoresNoFocus() {
         var state = Self.afterReplacement(others: [Self.window(2, order: 0, focusedAt: 10)])
         let restoresFocus = state.inheritRetiredSurface(9, from: Self.retired(), mayRestoreFocus: false)
         #expect(!restoresFocus)
-        #expect(state.window(9)?.lastFocusOrder == 1)
+        #expect(state.window(9)?.focusRank == 1)
     }
 
     /// Before the first focus the order lives in the rank alone.
@@ -72,7 +72,7 @@ struct TrackingStateTests {
         ])
         let retired = TrackingState.RetiredSurface(wid: 1, focusedAt: 0, focusRank: 1, creationOrder: 4)
         _ = state.inheritRetiredSurface(9, from: retired, mayRestoreFocus: false)
-        #expect(state.windows.sorted { $0.lastFocusOrder < $1.lastFocusOrder }.map(\.wid) == [2, 9, 3])
+        #expect(state.windows.sorted { $0.focusRank < $1.focusRank }.map(\.wid) == [2, 9, 3])
     }
 
     /// A new window is assumed to be on the current Space until something answers.

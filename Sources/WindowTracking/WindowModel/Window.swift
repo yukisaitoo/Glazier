@@ -176,7 +176,7 @@ class Window {
         // CGWindow. The switcher reflects OS state, never a predicted one.
     }
 
-    func minDemin() {
+    func toggleMinimized() {
         guard takesCommands else {
             NSSound.beep()
             return

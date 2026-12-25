@@ -144,7 +144,7 @@ public enum TrackingEngine {
             windowID: window.cgWindowId, processID: window.application.pid, bundleIdentifier: window.application.bundleIdentifier,
             appName: window.application.localizedName, title: window.title, frame: window.frame, spaceIDs: window.spaceIds,
             isMinimized: window.isMinimized, isFullscreen: window.isFullscreen, isOfHiddenApp: window.isHidden,
-            focusRank: window.lastFocusOrder, creationOrder: window.creationOrder,
+            focusRank: window.focusRank, creationOrder: window.creationOrder,
             offeredCommands: commands(window.offeredButtons),
             dockBadge: window.application.dockLabel)
     }
@@ -164,7 +164,7 @@ public enum TrackingEngine {
         guard let window = Windows.byWindowId[windowID] else { return false }
         switch command {
         case .close: window.close()
-        case .toggleMinimized: window.minDemin()
+        case .toggleMinimized: window.toggleMinimized()
         case .toggleFullScreen: window.toggleFullscreen()
         }
         return true

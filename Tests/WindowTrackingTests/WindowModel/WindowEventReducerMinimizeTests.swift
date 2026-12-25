@@ -32,7 +32,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
     }
 
     private func order(_ state: TrackingState, _ wid: CGWindowID) -> Int? {
-        state.window(wid)?.lastFocusOrder
+        state.window(wid)?.focusRank
     }
 
     private func minimized(_ state: TrackingState, _ wid: CGWindowID) -> Bool? {
@@ -144,7 +144,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         let repaintsBeforeTheRestore = runner.refreshes.count
         runner.perform(.input(.windowOrderedIn(wid: Self.restoredWid, now: 6.0, inSpaceTransition: false)))
         XCTAssertEqual(minimized(runner.state, Self.restoredWid), false)
-        XCTAssertTrue(runner.refreshes.dropFirst(repaintsBeforeTheRestore).contains { $0.onlyWhileSwitcherOpen },
+        XCTAssertTrue(runner.refreshes.dropFirst(repaintsBeforeTheRestore).contains { $0.capturesOnlyWhileUiOpen },
             "the un-minimize must repaint the open panel itself: \(runner.refreshes)")
     }
 

@@ -24,7 +24,7 @@ final class WindowEventReducerFocusTests: XCTestCase {
     }
 
     private func order(_ state: TrackingState, _ wid: CGWindowID) -> Int? {
-        state.window(wid)?.lastFocusOrder
+        state.window(wid)?.focusRank
     }
 
     // MARK: the front of the MRU after a removal
@@ -141,8 +141,8 @@ final class WindowEventReducerFocusTests: XCTestCase {
         s.now = 100
         let effects = WindowEventReducer.reduce(&s, .attentionCommitted(wid: Self.reaperMainWid, at: 100))
         XCTAssertEqual(s.mruFrontWid, Self.reaperMainWid)
-        XCTAssertEqual(s.window(Self.reaperDialogWid)?.lastFocusOrder, 2)
-        XCTAssertTrue(effects.contains(.refreshUi(wids: [Self.reaperMainWid, Self.finderWid], onlyWhileSwitcherOpen: false)),
+        XCTAssertEqual(s.window(Self.reaperDialogWid)?.focusRank, 2)
+        XCTAssertTrue(effects.contains(.refreshUi(wids: [Self.reaperMainWid, Self.finderWid], capturesOnlyWhileUiOpen: false)),
                       "\(effects)")
     }
 
@@ -204,7 +204,7 @@ final class WindowEventReducerFocusTests: XCTestCase {
 
     /// The wids in the order the switcher would draw them.
     private func mruWids(_ state: TrackingState) -> [CGWindowID] {
-        state.windows.sorted { $0.lastFocusOrder < $1.lastFocusOrder }.map(\.wid)
+        state.windows.sorted { $0.focusRank < $1.focusRank }.map(\.wid)
     }
 
     /// **Picking a window in App Exposé moves that window, and nothing else.**

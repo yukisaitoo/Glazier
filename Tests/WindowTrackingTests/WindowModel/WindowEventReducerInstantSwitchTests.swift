@@ -94,6 +94,6 @@ struct WindowEventReducerInstantSwitchTests {
         _ = WindowEventReducer.reduce(&state, .windowOrderedIn(wid: Self.born, now: 10, inSpaceTransition: false))
         _ = WindowEventReducer.reduce(&state, .spaceTransitionStarted)
         #expect(state.windows.map(\.wid) == before.map(\.wid))
-        #expect(state.windows.map(\.lastFocusOrder) == before.map(\.lastFocusOrder))
+        #expect(state.windows.map(\.focusRank) == before.map(\.focusRank))
     }
 }

@@ -195,7 +195,7 @@ class Windows {
     }
 
     static func appendWindow(_ window: Window) {
-        window.lastFocusOrder = list.count
+        window.focusRank = list.count
         list.append(window)
         bumpAppWindowSetVersion(window.application.pid)
         byWindowId[window.cgWindowId] = window
@@ -209,7 +209,7 @@ class Windows {
         pruneSurfaceRetirements(now: now)
         guard let window = byWindowId[wid], let element = window.axUiElement else { return }
         let surface = TrackingState.RetiredSurface(wid: wid, focusedAt: window.focusedAt,
-            focusRank: window.lastFocusOrder, creationOrder: window.creationOrder)
+            focusRank: window.focusRank, creationOrder: window.creationOrder)
         surfaceRetirements.append(SurfaceRetirement(surface: surface, pid: window.application.pid, element: element,
             expiresAt: now + surfaceRetirementLifetime, thumbnail: window.thumbnail, capturedArea: window.capturedArea,
             wasFocusedWindow: window.application.focusedWindow === window))
@@ -260,10 +260,10 @@ class Windows {
         // By identity, not by rank: a duplicate rank, or a window that is not in the list, must never take an
         // innocent window with it.
         let removedIds = Set(windows.map { ObjectIdentifier($0) })
-        let removedRanks = list.filter { removedIds.contains(ObjectIdentifier($0)) }.map { $0.lastFocusOrder }
+        let removedRanks = list.filter { removedIds.contains(ObjectIdentifier($0)) }.map { $0.focusRank }
         list.removeAll { w in
             guard !removedIds.contains(ObjectIdentifier(w)) else { return true }
-            w.lastFocusOrder -= removedRanks.reduce(0) { $1 < w.lastFocusOrder ? $0 + 1 : $0 }
+            w.focusRank -= removedRanks.reduce(0) { $1 < w.focusRank ? $0 + 1 : $0 }
             return false
         }
         // Drop the cached `SCWindow` for any window we're removing. Otherwise the array

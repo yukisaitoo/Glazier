@@ -132,10 +132,10 @@ class TrackingStateBridge {
                 }
             case .invalidateAttention(let wid):
                 AttentionEngine.windowInvalidated(wid)
-            // The hook is told of every change. `onlyWhileSwitcherOpen` is about the pictures alone: with no UI
+            // The hook is told of every change. `capturesOnlyWhileUiOpen` is about the pictures alone: with no UI
             // up that shows them, such a change names no window to capture again.
-            case .refreshUi(let wids, let onlyWhileSwitcherOpen):
-                let capturesToo = !onlyWhileSwitcherOpen || WindowThumbnails.isUiOpen
+            case .refreshUi(let wids, let capturesOnlyWhileUiOpen):
+                let capturesToo = !capturesOnlyWhileUiOpen || WindowThumbnails.isUiOpen
                 TrackingHooks.windowsChanged(capturesToo ? wids.compactMap { Windows.byWindowId[$0] } : [])
             case .removeWindow(let wid):
                 if let w = Windows.byWindowId[wid] { Windows.removeWindows([w]) }

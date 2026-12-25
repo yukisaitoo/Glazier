@@ -18,7 +18,7 @@ final class TestReducerRunner {
     enum Step {
         case input(ReducerInput)
         /// the shell appended a discovered window (`findOrCreate`/`appendWindow`, which precedes its
-        /// `discoveryLanded` input; assigns `lastFocusOrder` like `Windows.appendWindow`)
+        /// `discoveryLanded` input; assigns `focusRank` like `Windows.appendWindow`)
         case track(TrackedWindow)
         /// ambient Space topology the reducer reads but doesn't own (a fullscreen transition / Space switch)
         case setSpaces(visible: [UInt64])
@@ -30,7 +30,7 @@ final class TestReducerRunner {
     /// every `.refreshUi` the reduction asked for, in order. Recorded because it is the reducer's ONLY way
     /// to repaint a switcher that is ALREADY OPEN, so a state flip that emits none is a defect the user
     /// sees: the tile keeps the stale value until the panel is closed and reopened (the un-minimize case).
-    private(set) var refreshes = [(wids: [CGWindowID], onlyWhileSwitcherOpen: Bool)]()
+    private(set) var refreshes = [(wids: [CGWindowID], capturesOnlyWhileUiOpen: Bool)]()
     /// every window whose captures the reduction asked to hold until its restore animation ends, in order
     private(set) var deferredCaptures = [CGWindowID]()
     /// stands in for the shell's `systemUptime` stamp (see `.input`)
@@ -52,7 +52,7 @@ final class TestReducerRunner {
     func perform(_ step: Step) {
         switch step {
         case .track(var window):
-            window.lastFocusOrder = state.windows.count
+            window.focusRank = state.windows.count
             state.windows.append(window)
         case .setSpaces(let visible):
             state.visibleSpaces = visible
@@ -74,8 +74,8 @@ final class TestReducerRunner {
         case .discoverWindow, .probeWindowLiveness, .readTitle, .queryWindowServerState, .queryWindowServerStateLater,
              .reconcileAxElementEnd, .invalidateAttention, .refreshSpacesTopology, .refreshSpacesTopologyAndSync:
             requests.append(effect)
-        case .refreshUi(let wids, let onlyWhileSwitcherOpen):
-            refreshes.append((wids, onlyWhileSwitcherOpen))
+        case .refreshUi(let wids, let capturesOnlyWhileUiOpen):
+            refreshes.append((wids, capturesOnlyWhileUiOpen))
         case .deferCaptureUntilRestoreEnds(let wid):
             deferredCaptures.append(wid)
         case .applyFocus, .updateScreenId, .retireSurface, .readFocusedWindowOnActivation, .log:
@@ -86,10 +86,10 @@ final class TestReducerRunner {
     /// The model half of `Windows.removeWindows`, for one wid.
     private func removeWindowTwin(_ wid: CGWindowID) {
         guard let i = state.windowIndex(wid) else { return }
-        let order = state.windows[i].lastFocusOrder
+        let order = state.windows[i].focusRank
         state.windows.remove(at: i)
-        for j in state.windows.indices where state.windows[j].lastFocusOrder > order {
-            state.windows[j].lastFocusOrder -= 1
+        for j in state.windows.indices where state.windows[j].focusRank > order {
+            state.windows[j].focusRank -= 1
         }
         state.carried.dropRemovedWindow(wid)
     }
@@ -109,9 +109,9 @@ final class TestReducerRunner {
 
 extension TrackingState {
     /// The window at the front of the MRU, i.e. the one the model currently calls "where the user is".
-    var mruFrontWid: CGWindowID? { windows.first { $0.lastFocusOrder == 0 }?.wid }
+    var mruFrontWid: CGWindowID? { windows.first { $0.focusRank == 0 }?.wid }
     /// Every window, most recently focused first.
-    var mruWids: [CGWindowID] { windows.sorted { $0.lastFocusOrder < $1.lastFocusOrder }.map(\.wid) }
+    var mruWids: [CGWindowID] { windows.sorted { $0.focusRank < $1.focusRank }.map(\.wid) }
 }
 
 /// The shared `TrackedWindow` fixture for the reducer tests: an ordinary visible window.
@@ -121,5 +121,5 @@ func trackedWindow(_ wid: CGWindowID, _ pid: pid_t, _ title: String? = nil, orde
                    cgsPhantomLatch: Bool = false, isOrderedIn: Bool = false, creationOrder: Int? = nil) -> TrackedWindow {
     TrackedWindow(wid: wid, pid: pid, title: title ?? "w\(wid)", size: size, position: position,
         spaceIds: spaceIds, isMinimized: isMinimized, cgsPhantomLatch: cgsPhantomLatch,
-        isOrderedIn: isOrderedIn, lastFocusOrder: order, creationOrder: creationOrder ?? Int(wid))
+        isOrderedIn: isOrderedIn, focusRank: order, creationOrder: creationOrder ?? Int(wid))
 }

@@ -57,7 +57,7 @@ final class WindowEventReducerSpaceTests: XCTestCase {
     func testSpaceChangeSettledRecapturesOnlyWindowsOnVisibleSpaces() {
         var s = state()
         let effects = WindowEventReducer.reduce(&s, .spaceChangeSettled)
-        XCTAssertTrue(effects.contains(.refreshUi(wids: [Self.widA], onlyWhileSwitcherOpen: false)),
+        XCTAssertTrue(effects.contains(.refreshUi(wids: [Self.widA], capturesOnlyWhileUiOpen: false)),
                       "widA is on the visible Space 1, so the switch should recapture it")
         XCTAssertFalse(effects.contains {
             if case .refreshUi(let wids, _) = $0 { return wids.contains(Self.widB) } else { return false }

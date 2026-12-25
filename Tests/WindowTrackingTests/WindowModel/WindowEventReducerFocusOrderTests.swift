@@ -33,8 +33,8 @@ final class WindowEventReducerFocusOrderTests: XCTestCase {
             // follows, and the 808 it produces is not attention.
             .input(.attentionCommitted(wid: 101, at: 10.219)),
         ])
-        XCTAssertEqual(harness.state.window(101)?.lastFocusOrder, 0, "the second pick was heard")
-        XCTAssertEqual(harness.state.window(100)?.lastFocusOrder, 1)
+        XCTAssertEqual(harness.state.window(101)?.focusRank, 0, "the second pick was heard")
+        XCTAssertEqual(harness.state.window(100)?.focusRank, 1)
     }
 
     /// An app that HIDES its window instead of closing it (WeChat to the tray) keeps the CGWindow, so
@@ -58,12 +58,12 @@ final class WindowEventReducerFocusOrderTests: XCTestCase {
             .track(trackedWindow(150, 600, order: 0, spaceIds: [3])),
             .input(.discoveryLanded(wid: 150, accepted: true, newlyTracked: true, spaceMembership: .known([3]), isOrderedIn: true)),
         ])
-        XCTAssertEqual(harness.state.window(100)?.lastFocusOrder, 0, "the window focused during the gap keeps the front")
+        XCTAssertEqual(harness.state.window(100)?.focusRank, 0, "the window focused during the gap keeps the front")
         // Its app was frontmost at the order-in, so discovery places it at the order-in's time (a
         // circumstantial promotion), behind the attention that came after it.
         XCTAssertNotNil(harness.state.window(150))
-        XCTAssertEqual(harness.state.window(150)?.lastFocusOrder, 1, "behind the window focused during the gap")
-        XCTAssertEqual(harness.state.window(101)?.lastFocusOrder, 2, "ahead of everything older")
+        XCTAssertEqual(harness.state.window(150)?.focusRank, 1, "behind the window focused during the gap")
+        XCTAssertEqual(harness.state.window(101)?.focusRank, 2, "ahead of everything older")
     }
 
     /// The same order-in, but the window turns out to belong to an app that was NOT frontmost when it
@@ -80,8 +80,8 @@ final class WindowEventReducerFocusOrderTests: XCTestCase {
             .track(trackedWindow(150, 600, order: 0, spaceIds: [3])),
             .input(.discoveryLanded(wid: 150, accepted: true, newlyTracked: true, spaceMembership: .known([3]), isOrderedIn: true)),
         ])
-        XCTAssertEqual(harness.state.window(100)?.lastFocusOrder, 0)
-        XCTAssertEqual(harness.state.window(150)?.lastFocusOrder, 1, "appended, not promoted")
+        XCTAssertEqual(harness.state.window(100)?.focusRank, 0)
+        XCTAssertEqual(harness.state.window(150)?.focusRank, 1, "appended, not promoted")
     }
 
     /// Leaving fullscreen must not re-front the app's other windows. Recorded on macOS 26 with two Chrome
@@ -113,8 +113,8 @@ final class WindowEventReducerFocusOrderTests: XCTestCase {
             .input(.windowOrderedIn(wid: 51081, now: 26.206, inSpaceTransition: false)),
             .input(.windowFocused(wid: 37901, now: 26.216)),
         ])
-        XCTAssertEqual(harness.state.window(37901)?.lastFocusOrder, 0, "the window we fullscreened keeps the front")
-        XCTAssertEqual(harness.state.window(44617)?.lastFocusOrder, 1, "the other app's window was not overtaken")
-        XCTAssertEqual(harness.state.window(51081)?.lastFocusOrder, 2, "the untouched sibling stayed where it was")
+        XCTAssertEqual(harness.state.window(37901)?.focusRank, 0, "the window we fullscreened keeps the front")
+        XCTAssertEqual(harness.state.window(44617)?.focusRank, 1, "the other app's window was not overtaken")
+        XCTAssertEqual(harness.state.window(51081)?.focusRank, 2, "the untouched sibling stayed where it was")
     }
 }

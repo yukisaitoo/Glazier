@@ -76,7 +76,7 @@ enum WindowEventReducer {
             return discoveryLanded(&state, wid: wid, accepted: accepted, newlyTracked: newlyTracked,
                 spaceMembership: spaceMembership, isOrderedIn: isOrderedIn)
         case .titleChanged(let wid):
-            return state.window(wid) == nil ? [] : [.refreshUi(wids: [wid], onlyWhileSwitcherOpen: true)]
+            return state.window(wid) == nil ? [] : [.refreshUi(wids: [wid], capturesOnlyWhileUiOpen: true)]
         case .axFocusedWindowRead:
             return []
         case .axFocusedWindowReadFailed:
@@ -190,7 +190,7 @@ enum WindowEventReducer {
                 // `isMinimized=true` is rejected once the wid left `offScreen`), the title read reports no change,
                 // and an 815 moves no MRU. No wids to re-capture HERE: the OS draws the window scaled down for the
                 // length of the restore animation, so every capture of it is held until that is over.
-                effects.append(.refreshUi(wids: [], onlyWhileSwitcherOpen: true))
+                effects.append(.refreshUi(wids: [], capturesOnlyWhileUiOpen: true))
                 effects.append(.deferCaptureUntilRestoreEnds(wid: wid))
             }
             // **An 815 is not a raise the user made.** It is emitted for every window of a Space being re-shown,
@@ -252,11 +252,11 @@ enum WindowEventReducer {
     /// event is sure to correct it. See docs/window-tracking/focus.md "When the first window goes".
     private static func refrontAfterFocusedWindowBecomesUnavailable(_ state: inout TrackingState,
                                                                     wid: CGWindowID) -> [ReducerEffect] {
-        guard let window = state.window(wid), window.lastFocusOrder == 0,
+        guard let window = state.window(wid), window.focusRank == 0,
               let pid = state.frontmostPid, window.pid == pid else { return [] }
         let successor = state.windows
             .filter { $0.wid != wid && $0.pid == pid && !$0.isMinimized && !$0.isPhantom }
-            .min { $0.lastFocusOrder < $1.lastFocusOrder }
+            .min { $0.focusRank < $1.focusRank }
         guard let successor else { return [] }
         return applyFocusAndBump(&state, wid: successor.wid, at: nil, .structuralRepair)
     }
@@ -294,9 +294,9 @@ enum WindowEventReducer {
         // Focusing proves the window is real: clear any stale phantom latch NOW rather than waiting for the
         // next show's CGS pass, which can land after the panel is up.
         if let i = state.windowIndex(wid) { state.windows[i].cgsPhantomLatch = false }
-        let previousFront = state.windows.first { $0.lastFocusOrder == 0 && !$0.isPhantom }?.wid
+        let previousFront = state.windows.first { $0.focusRank == 0 && !$0.isPhantom }?.wid
         let toCapture = state.noteFocus(wid, at: at ?? state.now).filter { $0 == wid || $0 == previousFront }
-        effects.append(.refreshUi(wids: toCapture, onlyWhileSwitcherOpen: false))
+        effects.append(.refreshUi(wids: toCapture, capturesOnlyWhileUiOpen: false))
         return effects
     }
 
@@ -312,7 +312,7 @@ enum WindowEventReducer {
         }
         guard state.applySpaceMembershipDelta(wid, spaceId: spaceId, added: added) else { return [] }
         var effects: [ReducerEffect] = [.log("\(added ? "added" : "removed") tracked#\(wid) space=\(spaceId) sp\(window.spaceIds)"),
-            .updateScreenId(wid), .refreshUi(wids: [wid], onlyWhileSwitcherOpen: true)]
+            .updateScreenId(wid), .refreshUi(wids: [wid], capturesOnlyWhileUiOpen: true)]
         // A window of the app in front that was on no Space and joins the one on screen is the tab the user went to.
         // The app names it too, but only after a settle delay, and until then the order would point at the tab that
         // was left, which is hidden, and so at another window.
@@ -375,7 +375,7 @@ enum WindowEventReducer {
     /// and repaint any open switcher.
     private static func spaceChangeSettled(_ state: inout TrackingState) -> [ReducerEffect] {
         [.refreshSpacesTopologyAndSync, .queryWindowServerState(wids: state.windows.map(\.wid)),
-         .refreshUi(wids: widsOnVisibleSpaces(state), onlyWhileSwitcherOpen: false)]
+         .refreshUi(wids: widsOnVisibleSpaces(state), capturesOnlyWhileUiOpen: false)]
     }
 
     /// The windows a Space switch gives a reason to recapture: the ones on a Space now on screen. Every capture costs
@@ -457,7 +457,7 @@ enum WindowEventReducer {
         let wasJustCreated = state.carried.recentlyCreated.remove(wid) != nil
         let promotion = state.carried.pendingFocusPromotion.removeValue(forKey: wid)
         guard newlyTracked else {
-            if changed || wasJustCreated || promotion != nil { effects.append(.refreshUi(wids: [wid], onlyWhileSwitcherOpen: true)) }
+            if changed || wasJustCreated || promotion != nil { effects.append(.refreshUi(wids: [wid], capturesOnlyWhileUiOpen: true)) }
             return effects
         }
         // Only for a newly tracked window. One attention admitted was already placed by attention at the time it
@@ -466,7 +466,7 @@ enum WindowEventReducer {
             effects += applyFocusAndBump(&state, wid: wid, at: at, .structuralRepair)
         }
         effects.append(.log("discovered new#\(wid) app=\(state.apps[state.windows[i].pid]?.localizedName ?? "?") sp\(state.windows[i].spaceIds) wentToTheBack=\(wentToTheBack)"))
-        effects.append(.refreshUi(wids: [wid], onlyWhileSwitcherOpen: false))
+        effects.append(.refreshUi(wids: [wid], capturesOnlyWhileUiOpen: false))
         return effects
     }
 
@@ -561,7 +561,7 @@ enum WindowEventReducer {
         }
         let later: [ReducerEffect] = rereads.isEmpty ? [] : [.queryWindowServerStateLater(wids: rereads)]
         guard changedAny else { return later }
-        return focusRepairs + later + [.refreshUi(wids: toCapture, onlyWhileSwitcherOpen: true)]
+        return focusRepairs + later + [.refreshUi(wids: toCapture, capturesOnlyWhileUiOpen: true)]
     }
 
     /// The off-main Spaces re-query landed (the apply-side of `Applications.syncSpacesState`): backfill the Space
@@ -595,7 +595,7 @@ enum WindowEventReducer {
             effects.append(.updateScreenId(wid))
         }
         guard changed else { return effects }
-        effects.append(.refreshUi(wids: [], onlyWhileSwitcherOpen: true))
+        effects.append(.refreshUi(wids: [], capturesOnlyWhileUiOpen: true))
         return effects
     }
 
@@ -618,7 +618,7 @@ enum WindowEventReducer {
             effects.append(.log("PhantomDetect flip #\(wid) isPhantom=\(state.windows[i].isPhantom) (inVisible=\(visible.contains(wid)) inAll=\(all.contains(wid)) isMinimized=\(window.isMinimized) spaceIds=\(window.spaceIds))"))
             changed.append(wid)
         }
-        if !changed.isEmpty { effects.append(.refreshUi(wids: changed, onlyWhileSwitcherOpen: false)) }
+        if !changed.isEmpty { effects.append(.refreshUi(wids: changed, capturesOnlyWhileUiOpen: false)) }
         return effects
     }
 }

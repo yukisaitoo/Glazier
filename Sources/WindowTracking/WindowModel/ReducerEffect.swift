@@ -21,10 +21,10 @@ enum ReducerEffect: Equatable {
     /// Forget that the app named this window as its focused one (`AttentionDriver.windowInvalidated`)
     case invalidateAttention(CGWindowID)
     /// `TrackingHooks.windowsChanged(wids)`: capture `wids`, then repaint whatever is open.
-    /// `onlyWhileSwitcherOpen` skips the capture unless a UI that shows pictures is open; without it the
+    /// `capturesOnlyWhileUiOpen` skips the capture unless a UI that shows pictures is open; without it the
     /// capture runs with everything closed as well. The shell passes every change on: see
     /// `TrackingStateBridge`.
-    case refreshUi(wids: [CGWindowID], onlyWhileSwitcherOpen: Bool)
+    case refreshUi(wids: [CGWindowID], capturesOnlyWhileUiOpen: Bool)
     /// remove the window from the live model (`Windows.removeWindows`, view/scheduler/subscription cleanup)
     case removeWindow(CGWindowID)
     case reconcileAxElementEnd(CGWindowID)

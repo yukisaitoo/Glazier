@@ -31,7 +31,7 @@ struct TrackedWindow: Equatable {
     var focusedAt: TimeInterval = 0
     /// DERIVED from `focusedAt` by `recomputeFocusRanks`: the dense MRU rank (0 = most recent). Never assign
     /// it to express a focus; call `noteFocus`.
-    var lastFocusOrder = 0
+    var focusRank = 0
     var creationOrder = 0
     /// The app ended the window's AX element, and whether the window is closed is not settled yet.
     var isAxElementEnded = false
@@ -190,9 +190,9 @@ struct TrackingState: Equatable {
     }
 
     private mutating func move(_ index: Int, toFocusRank rank: Int) {
-        let old = windows[index].lastFocusOrder
-        for i in windows.indices where windows[i].lastFocusOrder >= rank && windows[i].lastFocusOrder < old { windows[i].lastFocusOrder += 1 }
-        windows[index].lastFocusOrder = min(rank, old)
+        let old = windows[index].focusRank
+        for i in windows.indices where windows[i].focusRank >= rank && windows[i].focusRank < old { windows[i].focusRank += 1 }
+        windows[index].focusRank = min(rank, old)
     }
 
     /// Record that the OS brought `wid` forward at time `at`, then re-derive the ranks. Usually `at` is the
@@ -222,11 +222,11 @@ struct TrackingState: Equatable {
             if let preferred, windows[$0].wid == preferred || windows[$1].wid == preferred {
                 return windows[$0].wid == preferred
             }
-            return windows[$0].lastFocusOrder < windows[$1].lastFocusOrder
+            return windows[$0].focusRank < windows[$1].focusRank
         }
         var changed = [CGWindowID]()
-        for (rank, i) in ranked.enumerated() where windows[i].lastFocusOrder != rank {
-            windows[i].lastFocusOrder = rank
+        for (rank, i) in ranked.enumerated() where windows[i].focusRank != rank {
+            windows[i].focusRank = rank
             changed.append(windows[i].wid)
         }
         return changed
@@ -236,7 +236,7 @@ struct TrackingState: Equatable {
     func mruBumpLog(_ wid: CGWindowID, _ source: AttentionWriteSource) -> String {
         let w = window(wid)
         let by = source == .attentionReducer ? "attention" : "repair"
-        return "mru bump #\(wid) \(apps[w?.pid ?? 0]?.localizedName ?? "?") by=\(by) from=\(w?.lastFocusOrder ?? -1) sp\(w?.spaceIds ?? [])"
+        return "mru bump #\(wid) \(apps[w?.pid ?? 0]?.localizedName ?? "?") by=\(by) from=\(w?.focusRank ?? -1) sp\(w?.spaceIds ?? [])"
     }
 
     /// One line per window REMOVAL, naming the path that condemned it. Several paths can remove a window, and
@@ -247,7 +247,7 @@ struct TrackingState: Equatable {
     func removalLog(_ wid: CGWindowID, reason: String) -> String {
         let w = window(wid)
         return "remove #\(wid) \(apps[w?.pid ?? 0]?.localizedName ?? "?") reason=\(reason)"
-            + " mru=\(w?.lastFocusOrder ?? -1) sp\(w?.spaceIds ?? []) title='\(w?.title ?? "")'"
+            + " mru=\(w?.focusRank ?? -1) sp\(w?.spaceIds ?? []) title='\(w?.title ?? "")'"
     }
 
     // MARK: Spaces
