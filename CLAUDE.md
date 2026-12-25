@@ -6,6 +6,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 
 - `scripts/check.sh`: build, lint, check the docs, test. Run before every commit. A failure in `ToolingTests` only warns, but fix it.
 - `scripts/build.sh`: build and sign the app at `build/Glazier.app`. Start it with `open`, never by running the binary. `--test` builds the test copy, which only runs with `--probe` or `--preview`.
+- `scripts/release.sh`: check, build and zip the app for a GitHub Release. Needs a clean tree, and publishes nothing.
 - `scripts/report.py`: how the installed app has done in everyday use. Starts nothing and shows nothing. Read it first in any investigation, before a probe.
 - `scripts/render.sh <dir>` and `scripts/gallery.sh`: draw the UI offscreen, for review. A new state worth looking at is a new entry in `PreviewScenario.all`.
 - `scripts/doctor.sh`: read-only report on permissions, private APIs, event taps and window tracking. Run it after a macOS update.

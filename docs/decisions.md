@@ -8,7 +8,8 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | --- | --- |
 | GPL-3.0. | The code from AltTab requires it. |
 | macOS 27 on Apple Silicon only. | One version of macOS means one set of facts about its private interfaces. |
-| A personal app with public source: no notarized download, no auto-update, no localisation. | It keeps the app small and the build a single script. |
+| A personal app with public source: no auto-update, no localisation. | It keeps the app small and the build a single script. |
+| The download is a zip signed with the self-signed certificate and not notarized. | Notarizing needs a paid Apple Developer membership. The price is that macOS blocks the first launch until the user clicks Open Anyway. |
 | SwiftPM and a bundling script. No Xcode project. Xcode must still be installed. | With no notarization or localisation the script covers signing. The app icon is compiled by `actool`, which ships inside Xcode. |
 | Swift 6 mode for every module but `WindowTracking`, which stays in Swift 5 mode. | Its threading is tuned by hand and measured. |
 | Code that came from AltTab, Rectangle and InstantSpaceSwitcher is maintained here and not kept in step with theirs. | They serve many more systems and uses than Glazier does, so the code has to differ. The credit and the licences stay: `NOTICES.md`. |

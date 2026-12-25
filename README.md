@@ -4,7 +4,7 @@ One menu bar app for macOS that snaps windows into place, switches between windo
 
 Glazier is a modified, merged work built on three projects: [AltTab](https://github.com/lwouis/alt-tab-macos), [Rectangle](https://github.com/rxhanson/Rectangle) and [InstantSpaceSwitcher](https://github.com/jurplel/InstantSpaceSwitcher), with thanks to their authors. It is a separate project and not affiliated with them: please report problems with Glazier here. See `NOTICES.md` for credits and licences.
 
-It is a personal app with public source. There is no download, no notarized build and no auto-update: you build it yourself.
+It is a personal app with public source. You can download it or build it yourself. The download is not notarized, which means Apple has not checked it, and there is no auto-update.
 
 ## What it does
 
@@ -17,7 +17,15 @@ Each feature has a page in Settings with its own switch. The shortcuts for snapp
 ## Requirements
 
 - macOS 27 on Apple Silicon. No other version is supported or tested.
-- Xcode 27 (Swift 6.2 or later), installed and selected with `xcode-select`. The command line tools alone are not enough: the app icon is compiled with Xcode's `actool`.
+- Only to build it: Xcode 27 (Swift 6.2 or later), installed and selected with `xcode-select`. The command line tools alone are not enough: the app icon is compiled with Xcode's `actool`.
+
+## Download and install
+
+1. Download the zip from this repository's Releases page, open it, and drag Glazier into Applications.
+2. Open Glazier. macOS blocks it, because it is not notarized. Close the message without moving Glazier to the Trash.
+3. Open System Settings > Privacy & Security, scroll down to the message about Glazier, and click Open Anyway.
+
+To update, quit Glazier and do the same with the new version. The permissions below stay allowed.
 
 ## Build and install
 
@@ -26,6 +34,14 @@ scripts/build.sh
 ditto build/Glazier.app /Applications/Glazier.app
 open /Applications/Glazier.app
 ```
+
+### Sign with a certificate, or the permissions are lost at every rebuild
+
+macOS remembers a permission by the app's code signature. `scripts/build.sh` signs with a certificate named `Local Self-Signed` when the keychain has one, and ad hoc when it does not. An ad hoc signature changes with every build, so each rebuild would have to be allowed again.
+
+To make the certificate once: open Keychain Access, choose Keychain Access > Certificate Assistant > Create a Certificate, name it `Local Self-Signed`, and set Identity Type to Self-Signed Root and Certificate Type to Code Signing. To sign with another identity, set `CODESIGN_IDENTITY`.
+
+## First launch
 
 On first launch Glazier asks for two permissions in System Settings > Privacy & Security:
 
@@ -36,17 +52,12 @@ Glazier makes no network connections, and what it logs stays on your Mac.
 
 Both permissions are required: no feature runs until they are allowed. After that Glazier lives in the menu bar. Its menu opens Settings.
 
-### Sign with a certificate, or the permissions are lost at every rebuild
-
-macOS remembers a permission by the app's code signature. `scripts/build.sh` signs with a certificate named `Local Self-Signed` when the keychain has one, and ad hoc when it does not. An ad hoc signature changes with every build, so each rebuild would have to be allowed again.
-
-To make the certificate once: open Keychain Access, choose Keychain Access > Certificate Assistant > Create a Certificate, name it `Local Self-Signed`, and set Identity Type to Self-Signed Root and Certificate Type to Code Signing. To sign with another identity, set `CODESIGN_IDENTITY`.
-
 ## Working on it
 
 ```
 scripts/check.sh     # build, lint and test
 scripts/build.sh     # the app, at build/Glazier.app
+scripts/release.sh   # the zip for a GitHub Release, in build/release
 ```
 
 The live checks under `scripts/` (`doctor.sh` and `probe-command-tab.sh`) build a test copy of the app at `build/test/Glazier.app` and start it with a flag. It has the app's bundle ID, so it sees the app's settings and permissions, and it refuses to start as a second Glazier.

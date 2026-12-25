@@ -68,6 +68,7 @@ What a script shows, needs and asks of the person is in the comment at its top. 
 | Script | What it is for | Shows or disturbs |
 | --- | --- | --- |
 | `build.sh` | Build and sign the app at `build/Glazier.app`. With `--test`, the test copy at `build/test/Glazier.app`: the app with the probes and the preview compiled in. | nothing |
+| `release.sh` | Run `check.sh`, build the app and zip it for a GitHub Release, in `build/release`. Publishes nothing. | nothing |
 | `render.sh <dir>` | Write every offscreen render as a PNG. | nothing |
 | `gallery.sh` | Draw every preview scenario on one page, `build/gallery/index.html`. | nothing |
 | `icon.sh Resources` | Draw the app icon as macOS shows it. | nothing |
