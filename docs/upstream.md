@@ -1,6 +1,6 @@
 # Where the code came from
 
-Glazier is built from three projects. This file records the exact commit each port started from, so a later upstream fix can be compared against it. Fixes that follow a macOS update are the main reason to keep watching.
+Glazier is built from three projects. This file records which code came from which of them, and from which commit, because their licences ask for the credit. It is no reason to keep the code close to theirs: see `decisions.md`.
 
 ## Base commits
 
@@ -13,15 +13,9 @@ Glazier is built from three projects. This file records the exact commit each po
 | InstantSpaceSwitcher, upstream branch `window-hold-switch-staging` | `jurplel/InstantSpaceSwitcher` | `31764b8`, the branch's head when the direct Space switch was carried | MIT |
 | Rectangle | `rxhanson/Rectangle` | `634b790` (after 2.0.5) | MIT |
 
-To see what upstream changed since a base, in a checkout of that project:
-
-```
-git fetch origin && git log --oneline <base commit>..origin/HEAD -- <path>
-```
-
 ## Which code came from where
 
-A file or module not listed is original to Glazier. The commit is the one that made the port: its diff and the code show what was changed. Below each table is only what someone needs to compare a later upstream fix with Glazier's code. An earlier version of this file lists every difference: `git show 947f4b5:docs/upstream.md`.
+A file or module not listed is original to Glazier. The commit is the one that made the port: its diff and the code show what was changed. An earlier version of this file lists every difference: `git show 947f4b5:docs/upstream.md`.
 
 ### From the AltTab fork
 
@@ -52,13 +46,6 @@ Paths are under `src/`.
 | `PrivateAPI`: the private calls the code above needs, declared in C | `macos/api-wrappers/SkyLight.framework.swift`, `ApplicationServices.HIServices.framework.swift` | `21ce13e`, `4bb159d` |
 | `ExceptionCatcher` | `objc/ObjCExceptionCatcher.m` | `21ce13e` |
 
-To compare a fix:
-
-- `WindowTracking` is Glazier's own code now and has moved on. Port a fix by hand, from what it does.
-- Where the fork calls its switcher, Glazier calls a closure in `TrackingHooks`. What the fork reads from its switcher (whether it is open, the largest picture) is set from outside.
-- The private calls are plain C declarations, so their results are not `Unmanaged`.
-- `Switcher` keeps the fork's rules and few of its shapes: pure types take the place of global state, and tiles are layers and not views.
-
 ### From InstantSpaceSwitcher
 
 | In Glazier | Source | Commit |
@@ -70,12 +57,6 @@ To compare a fix:
 | `Settings`: `Shortcut` | `Sources/InstantSpaceSwitcher/Hotkeys/HotkeyConfiguration.swift` | `89e9c7c` |
 | `Input`: `HotkeyRegistry`, `HotkeyTable`, `SystemShortcuts`, `ShortcutLabel` | `Sources/InstantSpaceSwitcher/Hotkeys/` | `b915290`, `9b25210` |
 | `SettingsUI`: `ShortcutRecorder`. `AppShell`: Open at Login, Show in menu bar | `Sources/InstantSpaceSwitcher/UI/ShortcutRecorderControl.swift`, `GeneralSettingsView.swift` | `55d6958` |
-
-To compare a fix:
-
-- In the C core, `iss_` is `ssc_` and `ISS` in type names is `SSC`. Make the same change to upstream's `ISS.c` first.
-- The core creates no tap and does not look for Mission Control: both are asked from outside. It has no smooth mode, and a landing on a floating window's Space always uses the one progress value.
-- Of the direct switch only the part that makes a Space current is carried, not moving a window to a Space or carrying one along.
 
 ### From Rectangle
 
@@ -90,8 +71,6 @@ Paths are under `Rectangle/`. Most of it is rewritten as pure functions, and all
 | `Snapper.press`, and the default shortcuts in `Actions` | `WindowAction/WindowAction.swift`, `Managers/ShortcutManager.swift` | `6c8d347` |
 | `SnapProbe` in `AppShell`: the order of the writes | `General/AccessibilityElement.swift` | `ade68ec` |
 
-To compare a fix: Rectangle's several window movers are one procedure here, with one read and one correction after the writes. A window larger than its display keeps its top left corner on it, where Rectangle keeps its bottom.
-
 ## Where such code may be
 
 Each project's licence covers the code that came from it, so it stays where it can be found.
@@ -101,8 +80,3 @@ Each project's licence covers the code that came from it, so it stays where it c
 - **InstantSpaceSwitcher** (MIT): `SpaceSwitchCore`, `SpaceSwitching`, `Settings`, `Input`, `SettingsUI`, `AppShell` and `PrivateAPI`.
 
 Code written fresh after what an upstream does may be anywhere, and gets a row in its table. The whole is distributed under GPL-3.0. Keep `NOTICES.md` current.
-
-## Upstream work worth a look later
-
-- InstantSpaceSwitcher upstream, branch `window-hold-switch-staging`: carries a held or dragged window across an instant switch. Its direct switch is carried (see the table). The carrying is not.
-- InstantSpaceSwitcher upstream: jump to Space N and last-used Space, both removed in the fork.

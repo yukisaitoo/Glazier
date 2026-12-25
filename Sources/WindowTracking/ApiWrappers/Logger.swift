@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// The fork's logging calls on top of the system log, so that its call sites read as they do there.
+/// The logging calls of window tracking, on top of the system log.
 /// A line is built only when the system log collects its level. It collects debug lines only while something listens,
 /// as `log stream --level debug` does, and keeps info lines in memory for minutes. Warnings and errors are written to
 /// disk. See docs/research/ui-and-build.md "Notice lines last a day or two, info lines minutes".

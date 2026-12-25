@@ -33,7 +33,8 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 
 ## Code
 
-- Swift 6 mode, strict concurrency, warnings are errors. 4-space indent. `WindowTracking` is the exception: it came from AltTab and is Glazier's own code now, in Swift 5 mode and not linted. The comment rules hold there as everywhere. A later AltTab fix is ported by hand. Only `DesktopModel` imports it.
+- All code here is Glazier's own, whichever project it came from. Rename, move, restructure or delete it freely. Never keep a name, a shape or a file to stay close to AltTab, Rectangle or InstantSpaceSwitcher, and never count drifting from them as a cost. What is still owed to them is credit: see "Identity".
+- Swift 6 mode, strict concurrency, warnings are errors. 4-space indent. `WindowTracking` is the exception, in Swift 5 mode and not linted. The comment rules hold there as everywhere. Only `DesktopModel` imports it.
 - SwiftUI for Settings and onboarding. AppKit for everything else. No Interface Builder.
 - Put decision logic in pure code that takes plain values and returns a result or a list of effects. Test it in a sibling test file. System calls go in a thin shell around it.
 - Shared things have one owner. Ask `DesktopModel` for windows and Spaces, and `Input` for hotkeys and event taps. A feature never registers a hotkey, creates a tap or subscribes to window events itself. Private symbols are declared only in `PrivateAPI`. One exception: code on the event tap's thread may read the window server directly, because waiting for the main thread would make input lag. See `docs/architecture.md`.
