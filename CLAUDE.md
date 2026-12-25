@@ -11,6 +11,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - `scripts/render.sh <dir>` and `scripts/gallery.sh`: draw the UI offscreen, for review. A new state worth looking at is a new entry in `PreviewScenario.all`.
 - `scripts/doctor.sh`: read-only report on permissions, private APIs, event taps and window tracking. Run it after a macOS update.
 - `scripts/probe-command-tab.sh`: checks that macOS gets Command Tab back however Glazier ends. Read the comment at its top before running it.
+- `scripts/probe-click-events.sh`: checks after a macOS update that clicks on windows are still understood. The owner starts it and does the clicking.
 - The app icon is `Resources/AppIcon.icon`: edit its SVG layers and `icon.json` by hand, and look at it with `scripts/icon.sh Resources`.
 - There is no Xcode project: don't open Xcode to develop. It must be installed all the same, for the tools inside it.
 

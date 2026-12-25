@@ -74,8 +74,9 @@ What a script shows, needs and asks of the person is in the comment at its top. 
 | `icon.sh Resources` | Draw the app icon as macOS shows it. | nothing |
 | `doctor.sh` | T4. Permissions, every private API, event taps, and whether window tracking agrees with macOS. For after a macOS update. | macOS's recording indicator. `--key-tap` may bring a permission prompt: ask first |
 | `probe-command-tab.sh` | T4. That macOS gets Command Tab back however Glazier ends. | **ask first:** switches macOS's Command Tab off |
+| `probe-click-events.sh` | T5. That the event for a click on another app's window still names that window. For after a macOS update. | nothing, but the owner starts it and does the clicking |
 
-The **preview**, T5, has no script. Run `scripts/build.sh --test` first, or an old test copy answers: `open -n "build/test/Glazier.app" --args --preview`. It is the app's real windows and menu on made-up data, with a picker of scenarios. It starts no hotkeys or taps and saves nothing. It brings windows forward, so the owner starts it.
+The **preview**, also T5, has no script. Run `scripts/build.sh --test` first, or an old test copy answers: `open -n "build/test/Glazier.app" --args --preview`. It is the app's real windows and menu on made-up data, with a picker of scenarios. It starts no hotkeys or taps and saves nothing. It brings windows forward, so the owner starts it.
 
 ### The test copy and its results
 

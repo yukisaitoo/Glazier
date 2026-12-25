@@ -10,6 +10,8 @@ enum ProbeRunner {
             write(await DoctorProbe.run(keyTap: keyTap), of: run, to: command.output)
         case .commandTab(let step):
             await CommandTabProbe.run(step: step) { write($0, of: run, to: command.output) }
+        case .clickEvents(let seconds):
+            write(await ClickEventProbe.run(seconds: seconds), of: run, to: command.output)
         }
     }
 

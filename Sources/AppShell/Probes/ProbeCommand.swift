@@ -8,6 +8,7 @@ struct ProbeCommand: Equatable {
     enum Kind: Equatable {
         case doctor(keyTap: Bool)
         case commandTab(step: String)
+        case clickEvents(seconds: Int)
     }
 
     struct ArgumentError: Error, Equatable {
@@ -28,6 +29,11 @@ struct ProbeCommand: Equatable {
         case "command-tab":
             guard let step = value(after: "--step", in: arguments) else { throw ArgumentError(message: "command-tab needs --step") }
             return ProbeCommand(kind: .commandTab(step: step), output: output)
+        case "click-events":
+            guard let seconds = value(after: "--seconds", in: arguments).flatMap(Int.init), seconds > 0 else {
+                throw ArgumentError(message: "click-events needs --seconds")
+            }
+            return ProbeCommand(kind: .clickEvents(seconds: seconds), output: output)
         default:
             throw ArgumentError(message: "unknown probe \(name)")
         }
