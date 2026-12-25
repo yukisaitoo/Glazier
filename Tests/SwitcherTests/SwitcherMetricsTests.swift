@@ -24,6 +24,37 @@ import Testing
         #expect(metrics().maxGridHeight == 808)
     }
 
+    /// The owner's display, on which the widest Large tile is too narrow for a picture of half the panel's height.
+    @Test func aWindowTheShapeOfTheDisplayLeavesNoGapUnderItsPicture() {
+        for size in SwitcherMetrics.Size.allCases {
+            let metrics = metrics(size)
+            let picture = TileLayout.fitted(metrics.displaySize, into: metrics.pictureBox)
+            #expect(metrics.pictureBox.height - picture.height <= 1, "\(size)")
+        }
+        #expect(metrics(.large).tileHeight < metrics(.large).maxGridHeight / 2)
+    }
+
+    /// Shorter tiles leave room for part of another row, and on a large TV for whole ones.
+    @Test func aLongListIsCutOffBetweenTwoRows() {
+        let displays: [(CGSize, CGFloat)] = [
+            (CGSize(width: 1680, height: 1050), 286), (CGSize(width: 3840, height: 2160), 1320), (CGSize(width: 3440, height: 1440), 800)
+        ]
+        for (display, millimetres) in displays {
+            for size in SwitcherMetrics.Size.allCases {
+                let metrics = SwitcherMetrics(size: size, displaySize: display, physicalWidth: millimetres, titleHeight: 17)
+                let rowsShown = (metrics.maxGridHeight - SwitcherMetrics.tileSpacing) / (metrics.tileHeight + SwitcherMetrics.tileSpacing)
+                #expect(abs(rowsShown - rowsShown.rounded()) < 0.02, "\(display) \(size)")
+                #expect(Int(rowsShown.rounded()) >= metrics.rows)
+                #expect(metrics.maxGridHeight <= display.height * 0.8 - 32 + 0.5)
+            }
+        }
+    }
+
+    @Test func aVeryWideDisplayDoesNotMakeTheTilesFlat() {
+        let wide = metrics(.medium, display: CGSize(width: 3440, height: 1440))
+        #expect(wide.pictureBox.width / wide.pictureBox.height < 1.7)
+    }
+
     @Test func theRowsShareTheGridsHeight() {
         for size in SwitcherMetrics.Size.allCases {
             let metrics = metrics(size)

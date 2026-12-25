@@ -27,7 +27,8 @@ enum SwitcherPanelLayout {
     }
 
     /// The narrowest and the widest a tile may be, as shares of the grid's greatest width, such that:
-    /// * fullscreen windows fill their tile vertically
+    /// * fullscreen windows fill their tile vertically. Where the 0.30 below stops that, `SwitcherMetrics.tileHeight`
+    ///   makes the tiles shorter
     /// * narrow windows have enough width that a few words can be read from their title
     static func tileWidthShares(_ aspectRatio: CGFloat, _ rowsCount: CGFloat) -> (CGFloat, CGFloat) {
         let minRatio: CGFloat

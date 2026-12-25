@@ -47,7 +47,7 @@ public struct SwitcherMetrics: Equatable, Sendable {
     /// The share of the picture's box an app icon fills when it stands in for a picture.
     static let standInIconShare: CGFloat = 0.48
 
-    /// How many rows of tiles fit the panel at its tallest.
+    /// How many rows share the panel at its tallest. More fit where `tileHeight` makes the tiles shorter than their share.
     let rows: Int
     let iconSize: CGFloat
     let fontSize: CGFloat
@@ -73,13 +73,26 @@ public struct SwitcherMetrics: Equatable, Sendable {
         tileWidthShares = narrowest...widest
     }
 
-    /// The widest and the tallest the grid of tiles may be: the panel at its largest, less its padding.
+    /// The widest the grid of tiles may be: the panel at its widest, less its padding.
     var maxGridWidth: CGFloat { (displaySize.width * widthOnDisplay - Self.panelPadding * 2).rounded() }
-    var maxGridHeight: CGFloat { (displaySize.height * SwitcherPanelLayout.maxHeightOnScreen - Self.panelPadding * 2).rounded() }
+    /// The room for the grid in the panel at its tallest.
+    private var gridRoom: CGFloat { (displaySize.height * SwitcherPanelLayout.maxHeightOnScreen - Self.panelPadding * 2).rounded() }
+    /// The tallest the grid may be: as many whole rows as there is room for, so that a longer list is never cut off in the
+    /// middle of a row. Never fewer than `rows`, whose rounded height can be a point more than their share.
+    var maxGridHeight: CGFloat {
+        let fitting = ((gridRoom - Self.tileSpacing) / (tileHeight + Self.tileSpacing)).rounded(.down)
+        return min(gridRoom, max(CGFloat(rows), fitting) * (tileHeight + Self.tileSpacing) + Self.tileSpacing)
+    }
 
-    /// Every tile has this height: the rows share the grid's greatest height, after the spacing above the first
-    /// row and below each row.
-    var tileHeight: CGFloat { ((maxGridHeight - Self.tileSpacing) / CGFloat(rows) - Self.tileSpacing).rounded() }
+    /// Every tile has this height: its share of the room, after the spacing above the first row and below each row, or
+    /// less where the widest tile is too narrow for a picture of `widePictureShape` that tall. The rest would be empty.
+    var tileHeight: CGFloat {
+        let share = ((gridRoom - Self.tileSpacing) / CGFloat(rows) - Self.tileSpacing).rounded()
+        return min(share, (pictureWidth / widePictureShape + heightAroundPicture).rounded())
+    }
+    /// The shape of a window that fills the display, width over height, and on a wider display that of a 16:10 window:
+    /// few windows fill a very wide display.
+    private var widePictureShape: CGFloat { min(displaySize.width / displaySize.height, 1.6) }
     var minTileWidth: CGFloat { maxGridWidth * tileWidthShares.lowerBound - Self.tileSpacing * 2 }
     var maxTileWidth: CGFloat { maxGridWidth * tileWidthShares.upperBound - Self.tileSpacing * 2 }
 
@@ -87,9 +100,7 @@ public struct SwitcherMetrics: Equatable, Sendable {
     var titleRowHeight: CGFloat { max(iconSize, titleHeight) }
 
     /// The room a window's picture has in the widest tile.
-    var pictureBox: CGSize {
-        CGSize(
-            width: maxTileWidth - Self.tileInset * 2,
-            height: tileHeight - Self.tileInset * 2 - titleRowHeight - Self.titleToPictureSpacing)
-    }
+    var pictureBox: CGSize { CGSize(width: pictureWidth, height: tileHeight - heightAroundPicture) }
+    private var pictureWidth: CGFloat { maxTileWidth - Self.tileInset * 2 }
+    private var heightAroundPicture: CGFloat { Self.tileInset * 2 + titleRowHeight + Self.titleToPictureSpacing }
 }

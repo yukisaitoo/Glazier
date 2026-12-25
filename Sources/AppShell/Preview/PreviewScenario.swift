@@ -205,6 +205,12 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("switcher-large", "Window switcher panel", "Large", .switcher(windows: 12), hint: switcherHint) {
             $0.switcher.size = .large
         },
+        scenario(
+            "switcher-large-pictures", "Window switcher panel", "Large, pictures of the windows",
+            .switcher(windows: 12, pictures: .captured), hint: switcherHint
+        ) {
+            $0.switcher.size = .large
+        },
         scenario("switcher-empty", "Window switcher panel", "No windows", .switcher(windows: 0), hint: switcherHint),
         scenario("dock-preview", "Dock preview", "An app with three windows", .dockPreview(windows: 3), hint: dockPreviewHint),
         scenario(
