@@ -20,4 +20,4 @@ Each project's licence covers the code that came from it, so it stays where it c
 - **Rectangle** (MIT): `Snapping` and `Actions` (the default snapping shortcuts).
 - **InstantSpaceSwitcher** (MIT): `SpaceSwitchCore`, `SpaceSwitching`, `Settings`, `Input`, `SettingsUI`, `AppShell` and `PrivateAPI`.
 
-Code written fresh after what an upstream does may be anywhere. The source file and the commit of each port up to December 2026 are in an earlier version of this file: `git show d65f788:docs/upstream.md`.
+Code written fresh after what an upstream does may be anywhere. The source file and the commit of each port up to December 2026 are in an earlier version of this file: `git show f05f1a1:docs/upstream.md`.

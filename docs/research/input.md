@@ -143,7 +143,7 @@ With Accessibility granted, macOS makes a listen-only session tap for keys, and 
 
 At `.cgSessionEventTap` both window fields of a mouse event, `mouseEventWindowUnderMousePointer` and `mouseEventWindowUnderMousePointerThatCanHandleThisEvent`, are 0. The window server fills them in later, on the way to the app, where `.cgAnnotatedSessionEventTap` sits. So drag to snap finds the window by listing the windows on screen.
 
-- **Checked:** By hand, 27.2.1, 2026-12-21, for the zeros: 302 drag events, in `scripts/probe-drag-watch.sh`, last present at `3850e0b`. Not checked: that the annotated tap has the fields for drags.
+- **Checked:** By hand, 27.2.1, 2026-12-21, for the zeros: 302 drag events, in `scripts/probe-drag-watch.sh`, last present at `ca24af6`. Not checked: that the annotated tap has the fields for drags.
 - **Used by:** `DragTracker`.
 
 ## A tap that swallows mouse buttons sits in front of every click

@@ -29,7 +29,7 @@ Each is written the same way everywhere, so that it can be searched for.
 | `Not checked` | Read in a source app or in Apple's documentation, or worked out from something else. A strong lead, not a fact. |
 | `Our code only` | A test holds our side of the rule and would stay green if macOS changed. |
 
-A script followed by a commit, as in "`scripts/probe-window-move.sh` at `4431116`", is no longer in the repo. Check that commit out to run it.
+A script followed by a commit, as in "`scripts/probe-window-move.sh` at `bb927f5`", is no longer in the repo. Check that commit out to run it.
 
 ## Names of the source apps' files
 
