@@ -4,8 +4,8 @@ import Testing
 @Suite struct SpaceNumberPolicyTests {
     private typealias Event = SpaceNumberPolicy.Event
 
-    private let enabled = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true, showsNumber: true)
-    private let off = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true, showsNumber: false)
+    private let enabled = SpaceSettings(isEnabled: true, overridesSwipe: false, showsNumber: true)
+    private let off = SpaceSettings(isEnabled: true, overridesSwipe: false, showsNumber: false)
 
     private func landed(_ index: Int, missionControl: Bool = false) -> Event {
         .didSwitch(index: index, isMissionControlOpen: missionControl)

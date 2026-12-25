@@ -33,13 +33,12 @@ public final class SpaceSwitcher {
     private let taps: EventTapService
     private var tap: EventTapService.Tap?
     private var observers: [NSObjectProtocol] = []
-    private var settings: SpaceSettings
-    private var jumps = SpaceJumpPolicy()
     private var waitingJump: WaitingJump?
     /// The step that was posted and has not landed: when it was, and the position of the Space it goes to.
     private var postedStep: (time: ContinuousClock.Instant, target: Int)?
 
-    /// A jump that has been asked for and not yet counted as over, with the focus that follows it.
+    /// A jump that has been asked for and not yet counted as over, with the focus that follows it. It is over when macOS
+    /// announces a Space change, whoever made it, or after `longestJump` with no announcement.
     private struct WaitingJump {
         let jump: SpaceJumpResolver.Jump
         let start = ContinuousClock.now
@@ -49,7 +48,6 @@ public final class SpaceSwitcher {
     /// Nil when macOS refuses the gesture tap, which is what happens without Accessibility.
     public init?(taps: EventTapService, settings: SpaceSettings) {
         self.taps = taps
-        self.settings = settings
         // Called here and not on the tap thread: the tap does not exist yet, so nothing else can be in the core.
         ssc_start(SyntheticEvent.tag, Bundle.main.bundleIdentifier ?? "Glazier")
         ssc_set_switch_will_post_callback(coreWillSwitch)
@@ -74,7 +72,6 @@ public final class SpaceSwitcher {
     }
 
     public func update(_ settings: SpaceSettings) {
-        self.settings = settings
         taps.perform { Self.apply(settings) }
     }
 
@@ -89,7 +86,7 @@ public final class SpaceSwitcher {
         guard let window = Desktop.window(windowID) else { return focus() }
         guard DirectSpaceSwitchCallsAreAvailable(),
             let jump = SpaceJumpResolver.jump(
-                to: window, rows: Desktop.spaceRows(), settings: settings, isGestureUp: MissionControl.gesture() != .none),
+                to: window, rows: Desktop.spaceRows(), isGestureUp: MissionControl.gesture() != .none),
             MakeSpaceCurrent(jump.displayIdentifier as CFString, jump.space, jump.otherSpaces.map { NSNumber(value: $0) } as CFArray)
         else {
             focus()
@@ -99,14 +96,19 @@ public final class SpaceSwitcher {
         }
         Desktop.spaceSwitchPosted()
         onWillSwitch()
-        waitingJump = WaitingJump(jump: jump, focus: focus)
-        run(jumps.effect(of: .switched))
+        let waiting = WaitingJump(jump: jump, focus: focus)
+        waitingJump = waiting
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestJump) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.waitingJump?.start == waiting.start else { return }
+                self.finishJump("timedOut")
+            }
+        }
     }
 
     /// Drops a jump that is still waiting, so that its window is not focused. When the user goes somewhere themselves,
     /// a window picked a moment ago is not to pull them back.
     private func cancelJump() {
-        _ = jumps.effect(of: .cancelled)
         guard waitingJump != nil else { return }
         waitingJump = nil
         onEnded(SpaceSwitchReport(way: .jump, ending: .overtaken))
@@ -151,21 +153,9 @@ public final class SpaceSwitcher {
 
     /// The Space core gives up on a switch after a second (`kPendingSwitchTimeout` in `SpaceSwitchCore.c`).
     private static let longestLanding = 1.0
+    private static let longestJump = 0.15
 
-    private func run(_ effect: SpaceJumpPolicy.Effect?) {
-        switch effect {
-        case .startTimer(let number):
-            DispatchQueue.main.asyncAfter(deadline: .now() + SpaceJumpPolicy.waitTime) { [weak self] in
-                MainActor.assumeIsolated { self?.run(self?.jumps.effect(of: .timerFired(number))) }
-            }
-        case .finish(let ending):
-            finishJump(ending)
-        case nil:
-            break
-        }
-    }
-
-    private func finishJump(_ ending: SpaceJumpPolicy.Ending) {
+    private func finishJump(_ ending: String) {
         guard let waiting = waitingJump else { return }
         waitingJump = nil
         let jump = waiting.jump
@@ -175,7 +165,7 @@ public final class SpaceSwitcher {
         switchLog.info("""
             jump to Space \(jump.index + 1) (id \(jump.space)), \(jump.distance) away: \
             \(isThere ? "there" : "not there", privacy: .public) \(waited, privacy: .public) after the call, \
-            \(String(describing: ending), privacy: .public)
+            \(ending, privacy: .public)
             """)
         // The focus compares the window's Space with the current one, to tell whether it is leaving a Space. The
         // tracking hears of the change by its own route, which may not have come round yet.
@@ -197,7 +187,6 @@ public final class SpaceSwitcher {
 
     private nonisolated static func apply(_ settings: SpaceSettings) {
         ssc_set_swipe_override(settings.overridesSwipe)
-        ssc_set_overlay_detection_enabled(settings.detectsOverlays)
         checksMissionControl = settings.showsNumber
     }
 
@@ -210,7 +199,7 @@ public final class SpaceSwitcher {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 taps.perform { ssc_space_did_change() }
-                self?.run(self?.jumps.effect(of: .spaceChanged))
+                self?.finishJump("announced")
             }
         })
         // System Settings posts this when the natural scrolling switch is changed.

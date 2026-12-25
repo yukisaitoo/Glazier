@@ -11,7 +11,6 @@ What Glazier has from InstantSpaceSwitcher (Space switching), Rectangle (window 
 | A trackpad swipe becomes an instant switch | "Also apply to trackpad swipes", off by default. A swipe is left alone while App Exposé is open. |
 | The Space number in a box after a switch | "Show the Space number after switching", off by default. Not shown in Mission Control. |
 | Mission Control detection | Not a setting. One check for the whole app, which also tells App Exposé and Show Desktop. |
-| Values set only with `defaults write` | `spaces.overlayDetection` set to false stops swipes being left alone in App Exposé. |
 
 **Not in Glazier:** the smooth switch (a sped-up slide), jump to Space N, last-used Space, carrying a held window across a switch, the command-line tool (nothing lets another process run an action in Glazier).
 
@@ -45,7 +44,7 @@ What Glazier has from InstantSpaceSwitcher (Space switching), Rectangle (window 
 | What letting go of Command does | "Keep the switcher open after releasing Command", on by default: Return or a click chooses. Off: letting go chooses the selected window. |
 | The panel waits for fresh pictures | Of every window in view that is not minimised or hidden, at most 0.3 seconds. AltTab waits for the selected window only, at most 0.1 seconds. |
 | Keys inside the switcher | Fixed, and listed on the Shortcuts page. They work with Command held or let go. |
-| Option Q ends the app | Without asking it, so unsaved work is lost. Q only ever asks, where in AltTab a second Q ends the app. Both leave Finder alone, and an app that macOS would start again after such an exit. |
+| Option Q ends the app | Without asking it, so unsaved work is lost. Q only ever asks, where in AltTab a second Q ends the app. Both leave Finder alone. |
 | A lost release of Command | Put right by a check at each key of whether Command is still down, and by nothing else. |
 | The list of windows | Every window: on every Space and screen, minimised, of hidden apps, in full screen. Background tabs are left out. In order of app name, then title, then age. |
 | Size | Small, Medium or Large. |
@@ -69,7 +68,7 @@ What Glazier has from InstantSpaceSwitcher (Space switching), Rectangle (window 
 
 | In Glazier | Note |
 | --- | --- |
-| Picking a window on another Space goes there at once, then focuses it | From the switcher and from a Dock preview, while Space switching is on. A minimised window, a window of a hidden app and a full screen Space are left to macOS, which slides. `spaces.jumpsToPickedWindow` set to false with `defaults write` turns it off. |
+| Picking a window on another Space goes there at once, then focuses it | From the switcher and from a Dock preview, while Space switching is on. A minimised window, a window of a hidden app and a full screen Space are left to macOS, which slides. |
 | One menu bar item | About, Settings and Quit, and a line to finish setting up or to allow Screen Recording while one is missing. It can be hidden: opening the app again then opens Settings, or setup while that is unfinished. |
 | Open at Login | One setting for the whole app. |
 | One Settings window | A page for each feature, and one Shortcuts page for all of them. A shortcut that clashes with another, with macOS or with another app says so. |

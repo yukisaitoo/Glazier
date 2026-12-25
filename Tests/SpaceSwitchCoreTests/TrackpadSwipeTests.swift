@@ -12,7 +12,6 @@ import Testing
     init() {
         ssc_start(Self.ownTag, "com.yukisaitoo.Glazier.tests")
         ssc_set_expose_query(nil)
-        ssc_set_overlay_detection_enabled(true)
         ssc_set_swipe_override(false)
         ssc_set_swipe_override(true)
     }
@@ -82,8 +81,6 @@ import Testing
         ssc_set_expose_query { true }
         #expect(try passes(swipe(.began)))
         #expect(try passes(swipe(.changed)))
-        ssc_set_overlay_detection_enabled(false)
-        #expect(try !passes(swipe(.began)))
     }
 
     /// The end of the first swipe never came. The second one, begun in App Exposé, must not be taken for the rest of it.

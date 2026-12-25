@@ -4,8 +4,6 @@ import Testing
 import TestSupport
 
 @Suite struct SpaceJumpResolverTests {
-    private let settings = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true)
-
     private func window(on spaces: [UInt64], isMinimized: Bool = false, isOfHiddenApp: Bool = false) -> DesktopWindow {
         .madeUp(7, spaceIDs: spaces, isMinimized: isMinimized, isOfHiddenApp: isOfHiddenApp)
     }
@@ -15,10 +13,8 @@ import TestSupport
         [DesktopSpaceRow(displayIdentifier: "A1B2", spaces: [.init(id: 4), .init(id: 44), .init(id: 61)], current: current)]
     }
 
-    private func jump(
-        to window: DesktopWindow, rows: [DesktopSpaceRow], settings: SpaceSettings? = nil, isGestureUp: Bool = false
-    ) -> SpaceJumpResolver.Jump? {
-        SpaceJumpResolver.jump(to: window, rows: rows, settings: settings ?? self.settings, isGestureUp: isGestureUp)
+    private func jump(to window: DesktopWindow, rows: [DesktopSpaceRow], isGestureUp: Bool = false) -> SpaceJumpResolver.Jump? {
+        SpaceJumpResolver.jump(to: window, rows: rows, isGestureUp: isGestureUp)
     }
 
     @Test func aWindowOnTheNextSpaceIsOneAway() {
@@ -46,12 +42,6 @@ import TestSupport
     @Test func aWindowOnAnotherDisplaysShowingSpaceNeedsNoJump() {
         let rows = oneDisplay(current: 4) + [DesktopSpaceRow(displayIdentifier: "C3D4", spaces: [.init(id: 80)], current: 80)]
         #expect(jump(to: window(on: [80]), rows: rows) == nil)
-    }
-
-    @Test func theJumpCanBeTurnedOff() {
-        var settings = settings
-        settings.jumpsToPickedWindow = false
-        #expect(jump(to: window(on: [44]), rows: oneDisplay(current: 4), settings: settings) == nil)
     }
 
     @Test func nothingJumpsUnderMissionControl() {

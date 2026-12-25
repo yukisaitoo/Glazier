@@ -31,7 +31,7 @@ struct PreviewState: Equatable {
     var hasStarted = true
     var loginItem = SettingsModel.LoginItem.off
     var showsMenuBarItem = true
-    var spaces = SpaceSettings(isEnabled: true, overridesSwipe: false, detectsOverlays: true)
+    var spaces = SpaceSettings(isEnabled: true, overridesSwipe: false)
     var snapping = SnapSettings(isEnabled: true)
     var switcher = SwitcherSettings(isEnabled: true)
     /// The shortcut of each action the user can change. The page puts the rows in its own order.

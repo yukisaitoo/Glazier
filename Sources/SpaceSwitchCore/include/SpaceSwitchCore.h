@@ -66,9 +66,6 @@ void ssc_space_did_change(void);
 typedef bool (*SSCExposeQuery)(void);
 void ssc_set_expose_query(SSCExposeQuery query);
 
-// When disabled, or while no query is set, no swipe is taken to be made in App Exposé.
-void ssc_set_overlay_detection_enabled(bool enabled);
-
 // Find the active space in one CGSCopyManagedDisplaySpaces entry, falling back to
 // globalActiveSpace when the display has no current space. Public so tests can feed fixtures.
 bool ssc_space_position_in_display(CFDictionaryRef display, uint64_t globalActiveSpace,

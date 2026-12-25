@@ -216,10 +216,7 @@ public final class WindowSwitcher {
 
     private func quitSelectedApp(isForced: Bool) {
         guard let processID = presenter.selectedWindow?.processID else { return }
-        quitter.press(
-            processID: processID, isForced: isForced,
-            isStillSelected: { [weak self] in self?.policy.isOpen == true && self?.presenter.selectedWindow?.processID == processID },
-            willAct: { [weak self] in _ = self?.presenter.commitToAction(closesOneTab: false) })
+        quitter.press(processID: processID, isForced: isForced) { _ = presenter.commitToAction(closesOneTab: false) }
     }
 
     /// Tells both taps whether the panel is up. The click tap swallows mouse buttons, so it is off the moment

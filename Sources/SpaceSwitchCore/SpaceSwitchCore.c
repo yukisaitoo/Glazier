@@ -19,7 +19,6 @@ typedef struct {
 
 static os_log_t swipeLog = NULL;
 
-static bool overlayDetectionEnabled = false;
 
 static bool swipeOverrideEnabled = false;
 static bool swipeTracking = false;
@@ -468,7 +467,7 @@ static CGEventRef handle_dock_swipe(CGEventRef event) {
 
     switch ((CGSGesturePhase)CGEventGetIntegerValueField(event, kCGEventGesturePhase)) {
     case kCGSGesturePhaseBegan:
-        if (overlayDetectionEnabled && exposeQuery && exposeQuery()) {
+        if (exposeQuery && exposeQuery()) {
             os_log_debug(swipeLog, "began: App Expose detected, passing swipe through");
             // A stuck state from a missed ended event would otherwise swallow this swipe
             reset_swipe_state();
@@ -560,10 +559,6 @@ void ssc_set_swipe_override(bool enabled) {
     if (!enabled) {
         reset_swipe_state();
     }
-}
-
-void ssc_set_overlay_detection_enabled(bool enabled) {
-    overlayDetectionEnabled = enabled;
 }
 
 void ssc_space_did_change(void) {

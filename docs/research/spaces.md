@@ -68,7 +68,7 @@ The display identifier and the Space IDs are those of `CGSCopyManagedDisplaySpac
 A class or method that is gone or takes other arguments switches the jump off, and a pick slides as macOS does it. Full screen Spaces are left to macOS: upstream does so and does not say why.
 
 - **Checked:** By hand, 27.2.1, 2026-12-21, one display, three desktops, five picks, two of them two Spaces away: pick a window on another Space, then read the `jump to Space` and `WS` lines of `/usr/bin/log show --last 30m --info --predicate 'subsystem == "com.yukisaitoo.Glazier" AND (category == "spaces" OR category == "windows")' --style compact`. `scripts/doctor.sh`, check `direct Space switch calls exist`, says whether the classes are there. Not checked: Mission Control's highlight after a jump, a second display, a full screen Space, and a window that shows on every Space. The source is InstantSpaceSwitcher's branch `window-hold-switch-staging` at `31764b8`, `Sources/ISS/bridged_ops.c`.
-- **Used by:** `MakeSpaceCurrent`, `SpaceSwitcher.jump`, `SpaceJumpResolver`, `SpaceJumpPolicy`.
+- **Used by:** `MakeSpaceCurrent`, `SpaceSwitcher.jump`, `SpaceJumpResolver`.
 
 ## Fronting a window on another Space makes macOS run its own animated switch
 
