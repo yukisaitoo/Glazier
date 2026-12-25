@@ -77,9 +77,11 @@ public enum TrackingEngine {
     /// Starts tracking. Needs the Accessibility permission, a running `NSApplication` and at least one screen.
     /// False, with nothing started, when macOS lacks one of the private calls the engine makes.
     /// Nothing is undone at quit: the window server and Accessibility drop a process's registrations with it.
+    /// `logsTitles` is whether window titles may be written to the system log.
     @discardableResult
-    public static func start() -> Bool {
+    public static func start(logsTitles: Bool = false) -> Bool {
         guard !isStarted else { return true }
+        Logger.showsTitles = logsTitles
         guard WindowTrackingCallsAreAvailable(), SpaceCallsAreAvailable() else {
             Logger.error { "window tracking not started: a private call is missing" }
             return false

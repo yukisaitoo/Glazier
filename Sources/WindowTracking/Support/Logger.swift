@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import os
 
@@ -5,10 +6,18 @@ import os
 /// A line is built only when the system log collects its level. It collects debug lines only while something listens,
 /// as `log stream --level debug` does, and keeps info lines in memory for minutes. Warnings and errors are written to
 /// disk. See docs/research/ui-and-build.md "Notice lines last a day or two, info lines minutes".
-/// Lines are public in the log, window titles included: they are how a fault in a release build is read back.
+/// Lines are public in the log: they are how a fault in a release build is read back. A window's title can be private,
+/// so a line names a window through `name(ofWindow:titled:of:)` and never writes a title itself.
 enum Logger {
     private static let osLog = OSLog(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "windows")
     private static let log = os.Logger(osLog)
+
+    /// Whether window titles are written. Set before tracking starts, and only read after that.
+    static var showsTitles = false
+
+    static func name(ofWindow wid: CGWindowID, titled title: String, of app: String) -> String {
+        "\(app) (wid:\(wid)\(showsTitles ? " title:\(title)" : ""))"
+    }
 
     /// Callers use this to skip building an expensive line.
     static var debugEnabled: Bool { osLog.isEnabled(type: .debug) }

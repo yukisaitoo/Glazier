@@ -65,7 +65,7 @@ class Window {
         // "Displays have separate Spaces", position and size are what pick the window's screen.
         setSpacesAndScreen([Spaces.currentSpaceId])
         mirrorAxElementForDestroyMatching()
-        debugId = "\(self.application.debugId) (wid:\(wid) title:\(self.title))"
+        debugId = Logger.name(ofWindow: wid, titled: self.title, of: self.application.debugId)
         Window.globalCreationCounter += 1
         self.creationOrder = Window.globalCreationCounter
         // ensure the app's AXUIElement exists for on-demand reads + window actions (it's skipped at app init

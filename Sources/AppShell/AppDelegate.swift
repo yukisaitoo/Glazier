@@ -175,8 +175,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Whether window titles are written to the system log. It has no switch in Settings: it is for whoever hunts a bug.
+    private static let logsWindowTitles = SettingKey(.general, "logsWindowTitles", default: false)
+
     private func startWindowTracking() {
-        tracksWindows = Desktop.start()
+        tracksWindows = Desktop.start(logsTitles: settings.value(Self.logsWindowTitles))
         guard tracksWindows else { return }
         // The click tap names the window a click is about to activate. It listens and swallows nothing.
         _ = eventTaps?.add("window clicks", at: .cgAnnotatedSessionEventTap, events: Desktop.clickEvents, canSwallow: false) { _, event in

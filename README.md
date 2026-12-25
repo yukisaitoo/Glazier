@@ -81,7 +81,7 @@ Glazier then asks for two permissions, and needs both:
 >
 > 1. **It's fully open source.** Have your favorite AI agent give the code a look before you install it.
 > 2. **It's fully offline.** The app doesn't make a single network call, so nothing leaves your Mac. The flip side is that it can't update itself or tell you about new versions.
-> 3. **It records nothing except a log.** Pictures of your windows stay in memory and are never saved. The log says what Glazier did and in which app, never what you type. A window's title can end up in it when taking that window's picture fails. It is written with Apple's standard [unified logging system](https://developer.apple.com/documentation/os/logging), not to a file of Glazier's. macOS decides how long entries last: usually a few days at most, though it can keep errors, the kind that can hold a title, for up to about a month. To read it, run this in Terminal:
+> 3. **It records nothing except a log.** Pictures of your windows stay in memory and are never saved. The log says what Glazier did and in which app, never your window titles or what you type. It is written with Apple's standard [unified logging system](https://developer.apple.com/documentation/os/logging), and macOS decides how long entries last: usually a few days at most, though it can keep errors for up to about a month. To read it, run this in Terminal:
 >
 >    ```sh
 >    /usr/bin/log show --last 1d --info --predicate 'subsystem == "com.yukisaitoo.Glazier"'

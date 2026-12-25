@@ -30,7 +30,7 @@ public enum Desktop {
     /// Starts tracking windows and Spaces. Call once Accessibility is granted.
     /// False when macOS lacks a private call the tracking needs: then nothing is tracked.
     @discardableResult
-    public static func start() -> Bool {
+    public static func start(logsTitles: Bool = false) -> Bool {
         TrackingEngine.onChange = { change in
             let change: DesktopChange = switch change {
             case .windows: .windows
@@ -41,7 +41,7 @@ public enum Desktop {
             }
             for observer in observers.values { observer(change) }
         }
-        return TrackingEngine.start()
+        return TrackingEngine.start(logsTitles: logsTitles)
     }
 
     /// Calls `handler` on the main thread after every change, many times a second while windows move. It says

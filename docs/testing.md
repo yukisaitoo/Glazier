@@ -59,6 +59,8 @@ To read the log itself, give the full path, because `log` is also a zsh builtin:
 /usr/bin/log show --last 5m --info --predicate 'subsystem == "com.yukisaitoo.Glazier"' --style compact
 ```
 
+Window titles are left out of the log, since one can be private. To have them while hunting a bug, run `defaults write com.yukisaitoo.Glazier general.logsWindowTitles -bool true` and start Glazier again. `defaults delete` with the same two names leaves them out again. `report.py` cuts them either way.
+
 Nearly all lines of the window tracking (category `windows`) are debug lines, which macOS keeps only while something listens. Start `/usr/bin/log stream --level debug` with the same predicate before the run.
 
 ## Scripts
