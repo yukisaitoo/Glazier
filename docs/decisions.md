@@ -77,5 +77,6 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | Running the same app twice is not supported in Dock previews: both of its icons show the windows of one copy. | It is too rare, and what can be read from the Dock does not say which copy an icon stands for. |
 | Q leaves Finder alone. | A quit Finder takes the desktop's icons with it until it is opened again. |
 | A background tab is told by its Space alone, and nobody works out which tabs belong together. Right after a new tab opens, its window is missing for about a quarter of a second. | macOS gives only the tab in front a Space. AltTab's grouping took some 3,000 lines, and each of its mistakes hid a real window. |
+| Until a window has been used, its place in the order of use is the order in which it was found after the start. | Guessing it from how windows lie on the screen only mattered for the first Dock preview after a start. |
 | A click in the moment before the switcher can be seen picks nothing. | It would act on a window the user has not been shown. Keys typed ahead do count, since they do not depend on where a tile is. |
 | Dock previews follow the pointer with a global monitor that runs only while a preview is up. | It adds no event tap and polls nothing. |

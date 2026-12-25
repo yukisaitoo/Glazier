@@ -30,5 +30,5 @@ A closed background tab is noticed like any other window (docs/window-tracking/d
 ## Who has to know of tabs all the same
 
 - **`SnapHistory`:** a snap is noted under the tab that was in front. Another tab of the window takes it over when its frame is the same and the noted one is in the background now.
-- **`SwitcherSelection`:** W closes one tab, and the next one comes up as a new tile of the same app in the same place. It takes the selection over, or a second W would close another window.
+- **`SwitcherSelection`:** W closes one tab, and the next one comes up as a new tile of the same app in the same place. It takes the selection over. Until it is there, for at most 0.7 seconds, no command goes to the tile that is selected meanwhile.
 - **Pictures:** a background tab cannot be captured (docs/window-tracking/captures.md "Which call takes the picture"). A tab that comes forward shows its old picture until the new one lands.

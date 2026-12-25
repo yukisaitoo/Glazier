@@ -48,15 +48,6 @@ class CgsCallScheduler {
         }
     }
 
-    /// The on-screen window ids in the given Spaces, top-most first (CGSCopyWindowsWithOptionsAndTags).
-    /// Self-dispatching form for callers ON main.
-    static func windowsInSpaces(_ spaceIds: [CGSSpaceID], thenMain: @escaping ([CGWindowID]?) -> Void) {
-        queue.addOperation {
-            let wids = rawWindowsInSpaces(spaceIds, true)
-            DispatchQueue.main.async { thenMain(wids) }
-        }
-    }
-
     /// Synchronous form for callers ALREADY off-main (e.g. inside another scheduler's block).
     static func windowsInSpaces(_ spaceIds: [CGSSpaceID], _ includeInvisible: Bool = true) -> [CGWindowID]? {
         dispatchPrecondition(condition: .notOnQueue(.main))

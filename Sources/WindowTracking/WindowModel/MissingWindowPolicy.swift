@@ -18,15 +18,9 @@ enum MissingWindowPolicy {
         return spaceHeldStill ? .counts : .askAgainOnceTheSpaceSettles
     }
 
-    enum Verdict: Equatable {
-        case closed
-        case keep
-    }
-
     /// For an absence that counts, of a window whose element no longer answers.
-    static func verdict(_ membership: SpaceMembershipObservation, visibleSpaces: [UInt64], appHidden: Bool) -> Verdict {
-        if appHidden { return .keep }
-        return listCovers(membership, visibleSpaces: visibleSpaces) ? .closed : .keep
+    static func isClosed(_ membership: SpaceMembershipObservation, visibleSpaces: [UInt64], appHidden: Bool) -> Bool {
+        !appHidden && listCovers(membership, visibleSpaces: visibleSpaces)
     }
 
     /// Whether the list would hold the window if it were open. Only a completed observation can say so: a Space

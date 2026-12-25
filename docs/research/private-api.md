@@ -48,4 +48,4 @@ All are there on macOS 27.2.1. "Compared" means that `doctor` calls it and holds
 The struct behind an `AXUIElement` has a pointer to a CFData at offset 0x20, and the first 8 bytes of that data are the element's ID in its app. Nothing public gives this ID. A moved layout does not announce itself: it shows as a wrong ID, or as a crash in `CFGetTypeID` or in a retain.
 
 - **Checked:** By test (test: AXUIElementTests.theIdReadFromAnElementIsTheOneItWasMadeWith), 27.2.1, 2026-12-23, on an element made from a token. Not checked: an element that an app answered with.
-- **Used by:** `AXUIElement.id`, to look for an app's windows near the ones it knows, and to tell tab groups apart.
+- **Used by:** `AXUIElement.id`, to look for an app's windows near the ones it knows.

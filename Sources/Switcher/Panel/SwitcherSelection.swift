@@ -1,5 +1,6 @@
 import CoreGraphics
 import DesktopModel
+import Foundation
 
 /// Which tile is selected, and how that follows the keys and the list changing under the open switcher.
 ///
@@ -20,6 +21,7 @@ struct SwitcherSelection: Equatable, Sendable {
     private struct Closing: Equatable, Sendable {
         let window: DesktopWindow
         let listed: Set<CGWindowID>
+        let time: TimeInterval
 
         /// The height is left out: a window whose last but one tab closes loses its tab bar.
         func isSucceeded(by other: DesktopWindow) -> Bool {
@@ -63,12 +65,24 @@ struct SwitcherSelection: Equatable, Sendable {
         select(index, in: list)
     }
 
+    /// How long after a close the next tab may take to come up. Closing takes the app a moment, and finding a tab that
+    /// nobody has seen in front takes about a quarter of a second.
+    static let nextTabTime: TimeInterval = 0.7
+
+    /// Whether a command may go to the selected window. Not in the moment between two tabs: the closed one is gone, the
+    /// next is not listed yet, and what is selected meanwhile is another window. Without this, pressing W twice on a
+    /// window with tabs could close that one.
+    func mayAct(at now: TimeInterval) -> Bool {
+        guard let closing, closing.window.id != windowID else { return true }
+        return now - closing.time >= Self.nextTabTime
+    }
+
     /// Call before an action that may take the selected window out of the list: close, minimise, full screen,
     /// quit. The selection becomes the user's choice.
-    mutating func commitToAction(in list: [DesktopWindow], closes: Bool) {
+    mutating func commitToAction(in list: [DesktopWindow], closes: Bool, at now: TimeInterval) {
         guard let index, list.indices.contains(index) else { return }
         isUsersPick = true
-        closing = closes ? Closing(window: list[index], listed: Set(list.map(\.id))) : nil
+        closing = closes ? Closing(window: list[index], listed: Set(list.map(\.id)), time: now) : nil
     }
 
     private mutating func select(_ index: Int, in list: [DesktopWindow]) {

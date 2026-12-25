@@ -241,8 +241,8 @@ enum WindowCloseConfirmation {
         DispatchQueue.main.async {
             guard case let .found(fresh) = outcome else {
                 guard let window = Windows.byWindowId[wid], absenceCounts(wid, askedAt: askedAt) else { return }
-                guard MissingWindowPolicy.verdict(window.spaceMembershipObservation, visibleSpaces: Spaces.visibleSpaces,
-                    appHidden: window.application.isHidden) == .closed else {
+                guard MissingWindowPolicy.isClosed(window.spaceMembershipObservation, visibleSpaces: Spaces.visibleSpaces,
+                    appHidden: window.application.isHidden) else {
                     return Logger.debug { "liveness #\(wid) verdict=absentButOutOfScope — kept" }
                 }
                 // Remember the verdict, or the inventory sweep re-acquires this very wid a beat later:

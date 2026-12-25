@@ -210,12 +210,12 @@ public final class WindowSwitcher {
     /// changed. A command can move the focus to another window, and an untouched selection follows the focus, so from
     /// here the selection is held to this window.
     private func act(_ command: DesktopWindow.Command) {
-        guard let window = presenter.commitToAction(closes: command == .close) else { return }
+        guard presenter.mayActOnSelection, let window = presenter.commitToAction(closes: command == .close) else { return }
         desktop.perform(command, window.id)
     }
 
     private func quitSelectedApp(isForced: Bool) {
-        guard let processID = presenter.selectedWindow?.processID else { return }
+        guard presenter.mayActOnSelection, let processID = presenter.selectedWindow?.processID else { return }
         quitter.press(processID: processID, isForced: isForced) { _ = presenter.commitToAction(closes: false) }
     }
 

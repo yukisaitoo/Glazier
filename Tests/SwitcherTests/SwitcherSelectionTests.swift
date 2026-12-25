@@ -84,7 +84,7 @@ import TestSupport
     @Test func afterAWindowIsClosedTheTileInItsPlaceIsSelected() {
         let list = [window(1, rank: 0), window(2), window(3)]
         var selection = opened(on: list)
-        selection.commitToAction(in: list, closes: true)
+        selection.commitToAction(in: list, closes: true, at: 10)
         selection.reconcile(with: [window(2), window(3)], hasFrontmostApp: true)
         #expect(selection.windowID == 2)
     }
@@ -93,8 +93,8 @@ import TestSupport
         // The front app's window closes and the app focuses its other window. The focus can be heard first.
         let list = [window(10, rank: 0), window(11, rank: 1), window(20, rank: 2)]
         var removalFirst = opened(on: list), focusFirst = opened(on: list)
-        removalFirst.commitToAction(in: list, closes: true)
-        focusFirst.commitToAction(in: list, closes: true)
+        removalFirst.commitToAction(in: list, closes: true, at: 10)
+        focusFirst.commitToAction(in: list, closes: true, at: 10)
         removalFirst.reconcile(with: [window(11, rank: 1), window(20, rank: 2)], hasFrontmostApp: true)
         removalFirst.reconcile(with: [window(11, rank: 0), window(20, rank: 1)], hasFrontmostApp: true)
         focusFirst.reconcile(with: [window(10, rank: 1), window(11, rank: 0), window(20, rank: 2)], hasFrontmostApp: true)
@@ -106,7 +106,7 @@ import TestSupport
     @Test func withNothingAfterItTheTileBeforeIsSelected() {
         let list = [window(1), window(2), window(3, rank: 0)]
         var selection = opened(on: list)
-        selection.commitToAction(in: list, closes: true)
+        selection.commitToAction(in: list, closes: true, at: 10)
         selection.reconcile(with: [window(1), window(2)], hasFrontmostApp: true)
         #expect(selection.windowID == 2)
     }
@@ -114,8 +114,8 @@ import TestSupport
     @Test func closingOneTabHandsTheSelectionToTheTabThatNowShowsTheWindow() {
         let list = [window(1), window(2, rank: 0, x: 90), window(3)]
         var together = opened(on: list), late = opened(on: list)
-        together.commitToAction(in: list, closes: true)
-        late.commitToAction(in: list, closes: true)
+        together.commitToAction(in: list, closes: true, at: 10)
+        late.commitToAction(in: list, closes: true, at: 10)
         // Two tabs were left of three, or one, and then the window has no tab bar.
         let after = [window(1), window(3), window(8, x: 90, height: 572)]
         together.reconcile(with: after, hasFrontmostApp: true)
@@ -130,15 +130,30 @@ import TestSupport
     @Test func closingHandsTheSelectionToNoOtherWindow() {
         let list = [window(1, x: 90), window(2, rank: 0, x: 90), window(3)]
         var selection = opened(on: list)
-        selection.commitToAction(in: list, closes: true)
+        selection.commitToAction(in: list, closes: true, at: 10)
         selection.reconcile(with: [window(1, x: 90), window(3), window(7, pid: 9, x: 90), window(8, x: 30)], hasFrontmostApp: true)
         #expect(selection.windowID == 3)
+    }
+
+    /// W pressed again before the next tab is listed: what is selected then is another window.
+    @Test func noCommandGoesToAnotherWindowBetweenTwoTabs() {
+        let list = [window(1), window(2, rank: 0, x: 90), window(3)]
+        var selection = opened(on: list)
+        #expect(selection.mayAct(at: 10))
+        selection.commitToAction(in: list, closes: true, at: 10)
+        // The app may ask to save first, and then the window is still there to be told again.
+        #expect(selection.mayAct(at: 10.1))
+        selection.reconcile(with: [window(1), window(3)], hasFrontmostApp: true)
+        #expect(!selection.mayAct(at: 10.3))
+        #expect(selection.mayAct(at: 10.8), "the window had no other tab")
+        selection.reconcile(with: [window(1), window(3), window(8, x: 90)], hasFrontmostApp: true)
+        #expect(selection.windowID == 8 && selection.mayAct(at: 10.3))
     }
 
     @Test func aMoveByTheUserEndsTheWaitForTheNextTab() {
         let list = [window(1), window(2, rank: 0, x: 90), window(3)]
         var selection = opened(on: list)
-        selection.commitToAction(in: list, closes: true)
+        selection.commitToAction(in: list, closes: true, at: 10)
         selection.reconcile(with: [window(1), window(3)], hasFrontmostApp: true)
         selection.pick(0, in: [window(1), window(3)])
         selection.reconcile(with: [window(1), window(3), window(8, x: 90)], hasFrontmostApp: true)

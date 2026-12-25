@@ -78,8 +78,7 @@ enum DesktopModelProbe {
         }
     }
 
-    /// `settle`, then a second inventory, as a feature would ask for one before it shows windows: it finds the tabs
-    /// that the first look at their window came too early for.
+    /// `settle`, then a second inventory, as a feature would ask for one before it shows windows.
     static func settleAndRescan() async {
         await settle()
         Desktop.rescan()

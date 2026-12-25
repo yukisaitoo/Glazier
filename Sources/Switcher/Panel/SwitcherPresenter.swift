@@ -165,10 +165,13 @@ final class SwitcherPresenter {
         return true
     }
 
+    /// See `SwitcherSelection.mayAct`.
+    var mayActOnSelection: Bool { selection.mayAct(at: ProcessInfo.processInfo.systemUptime) }
+
     /// Call before a command that may take the selected window out of the list. The selection then stays with
     /// that window, and goes to a neighbour if the window goes. Returns the window, if one is selected.
     func commitToAction(closes: Bool) -> DesktopWindow? {
-        selection.commitToAction(in: list, closes: closes)
+        selection.commitToAction(in: list, closes: closes, at: ProcessInfo.processInfo.systemUptime)
         return selectedWindow
     }
 
