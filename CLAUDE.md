@@ -28,12 +28,11 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - `docs/research/`: facts about macOS the code depends on. Read the relevant file before touching a private API, Accessibility or an event tap.
 - `docs/decisions.md`: the choices that are not obvious from the code, each with its reason.
 - `docs/design.md`: how the UI should look and read.
-- `docs/parity.md`: which features of the three source apps are in Glazier and which are not.
 - `docs/upstream.md`: the commits Glazier started from, and which modules hold code from which project.
 
 ## Code
 
-- All code here is Glazier's own, whichever project it came from. Rename, move, restructure or delete it freely. Never keep a name, a shape or a file to stay close to AltTab, Rectangle or InstantSpaceSwitcher, and never count drifting from them as a cost. What is still owed to them is credit: see "Identity".
+- Code that came from AltTab, Rectangle or InstantSpaceSwitcher is maintained like the rest: rename, move, restructure or delete it freely, with no need to stay close to the original. Its authors keep their copyright and their credit: see "Identity".
 - Swift 6 mode, strict concurrency, warnings are errors. 4-space indent. `WindowTracking` is the exception, in Swift 5 mode and not linted. The comment rules hold there as everywhere. Only `DesktopModel` imports it.
 - SwiftUI for Settings and onboarding. AppKit for everything else. No Interface Builder.
 - Put decision logic in pure code that takes plain values and returns a result or a list of effects. Test it in a sibling test file. System calls go in a thin shell around it.

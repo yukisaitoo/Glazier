@@ -2,7 +2,7 @@
 
 Glazier is licensed under the GNU General Public License, version 3. The full text is in `LICENSE`.
 
-Copyright (C) 2026 yukisaitoo.
+Copyright (C) 2026 yukisaitoo, for Glazier's own code and changes. The code it builds on remains the copyright of its authors, named below.
 
 Glazier is a modified, merged work built on the three projects below, changed from December 2026 on. `docs/upstream.md` lists which parts came from where.
 
@@ -71,6 +71,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Third-party code
+## Other third-party code
 
-None. AltTab's ShortcutRecorder, Sparkle and AppCenter and Rectangle's MASShortcut were not carried over. The shortcut recorder in Glazier comes from InstantSpaceSwitcher, which has no third-party code.
+None beyond the three projects above. AltTab's ShortcutRecorder, Sparkle and AppCenter and Rectangle's MASShortcut were not carried over. The shortcut recorder in Glazier comes from InstantSpaceSwitcher, which has no third-party code.

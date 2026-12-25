@@ -64,7 +64,7 @@ Known gap: a new description of a window that has no window server row at that m
 
 ### Which apps count
 
-Helper processes (XPC) are left out, unless the user focused a window of one. Apple's Passwords app and the Android emulator are helpers of that kind and always count. Two apps are always refused, since they own nothing a user can switch to: the window manager, which draws the wallpaper and Stage Manager, and Universal Control. Only ordinary apps get a placeholder when they have no window. Raycast or a Gatekeeper alert may have been in front for a moment, but there is nothing to go back to.
+Helper processes (XPC) are left out, unless the user focused a window of one. Apple's Passwords app and the Android emulator are helpers of that kind and always count. Two apps are always refused, since they own nothing a user can switch to: the window manager, which draws the wallpaper and Stage Manager, and Universal Control.
 
 macOS sometimes gives -1 as an app's process number: for a moment around launch and quit, and for good for Xcode's Device Hub. The number the window server gave stays the app's identity then.
 

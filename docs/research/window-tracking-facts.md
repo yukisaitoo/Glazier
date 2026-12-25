@@ -2,7 +2,7 @@
 
 What macOS does, as far as `WindowTracking` depends on it. How the engine uses these facts is in `docs/window-tracking/`.
 
-Most were measured by the AltTab fork, and nobody has repeated that in this project. The entry says so.
+Most were measured in AltTab and not again here. The entry says so.
 
 ## No call turns a window number into an element
 

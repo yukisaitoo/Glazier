@@ -41,12 +41,12 @@ A script followed by a commit, as in "`scripts/probe-window-move.sh` at `4431116
 | --- | --- |
 | [spaces.md](spaces.md) | How Spaces are listed and switched, and how to tell that Mission Control is open. |
 | [input.md](input.md) | Hotkeys, event taps, macOS's own shortcuts, and what ends a process. |
-| [windows.md](windows.md) | Which windows exist and where, moving and resizing them, and taking pictures of them. |
+| [windows.md](windows.md) | Which windows exist and where, and moving and resizing them. |
 | [panels.md](panels.md) | Panels shown by an app that is not the active one. |
 | [permissions.md](permissions.md) | Accessibility and Screen Recording: how they are granted, checked and lost. |
 | [main-thread.md](main-thread.md) | What blocks the main thread, and when a frame is sent. |
 | [dock.md](dock.md) | The Dock's row of icons, as Accessibility shows it. |
 | [private-api.md](private-api.md) | Every private symbol Glazier calls, and how `scripts/doctor.sh` checks it. |
 | [ui-and-build.md](ui-and-build.md) | The settings window, the app icon, where settings are stored, how long log lines last. |
-| [testing-facts.md](testing-facts.md) | Checks on real windows, and drawing with no window on screen. |
-| [window-tracking-facts.md](window-tracking-facts.md) | What only `WindowTracking` relies on: the window server's events and bits, and which windows an app lists. Measured by AltTab. How the engine uses it is in `docs/window-tracking/`. |
+| [testing-facts.md](testing-facts.md) | What a drawing made with no window on screen shows, and what it does not. |
+| [window-tracking-facts.md](window-tracking-facts.md) | What only `WindowTracking` relies on: the window server's events and bits, and which windows an app lists. How the engine uses it is in `docs/window-tracking/`. |

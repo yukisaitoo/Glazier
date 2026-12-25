@@ -1,22 +1,22 @@
 # Decisions
 
-The choices that shaped Glazier and are not obvious from the code, each with its reason. `docs/parity.md` says which features of the three source apps are in and which are not.
+The choices that shaped Glazier and are not obvious from the code, each with its reason.
 
 ## The project
 
 | Decision | Why |
 | --- | --- |
-| A fresh repo that carries proven code over, not a rewrite and not a fork grown further. | AltTab's window tracking has years of fixes and more than a thousand tests. The forks carry limits a new app should not have. |
 | GPL-3.0. | The code from AltTab requires it. |
 | macOS 27 on Apple Silicon only. | One version of macOS means one set of facts about its private interfaces. |
 | A personal app with public source: no notarized download, no auto-update, no localisation. | It keeps the app small and the build a single script. |
 | SwiftPM and a bundling script. No Xcode project. Xcode must still be installed. | With no notarization or localisation the script covers signing. The app icon is compiled by `actool`, which ships inside Xcode. |
 | Swift 6 mode for every module but `WindowTracking`, which stays in Swift 5 mode. | Its threading is tuned by hand and measured. |
-| All code from AltTab, Rectangle and InstantSpaceSwitcher is Glazier's own now, and is not kept close to theirs. | Glazier has taken their place, so few fixes will come from there. Staying comparable would hold back every rename and every simplification. |
+| Code that came from AltTab, Rectangle and InstantSpaceSwitcher is maintained here and not kept in step with theirs. | They serve many more systems and uses than Glazier does, so the code has to differ. The credit and the licences stay: `NOTICES.md`. |
+| Glazier does not aim to have every feature of the three apps. Left out on purpose: more snap layouts, gaps, moving a window to another display or Space, a jump to Space N, search, filters and several shortcuts in the switcher, and a list of apps to ignore when snapping. | It holds what its owner uses, which keeps it small. The three apps have the rest. |
 | New tests in Swift Testing. Tests carried from AltTab stay XCTest. | Both run under `swift test`, and rewriting carried tests buys nothing. |
-| A rare case gets code only once `scripts/report.py` or the owner has seen it. | Reviews and simulations find such cases without end, and their code brings faults of its own. |
+| A rare case gets code only once `scripts/report.py` or the owner has seen it. | Every extra case is more code, which can bring faults of its own. What can lose work or leave the keyboard or the pointer stuck is fixed however it is found. |
 | One app. The live checks run in a test copy of it with the same bundle ID, built by `scripts/build.sh --test`, which only starts with `--probe` or `--preview`. | A second app with its own bundle ID needs its own permissions and settings and can act on the same keys. The test copy keeps the tooling out of the app in use. |
-| The app writes one line to macOS's log for each thing the user did, with how it ended. No titles and no typed keys, no file of its own, and nothing until the action is over. | Everyday use shows real faults that a staged check does not, and nobody has to perform for it. This is a record and not test tooling, so it may be in the app in use. |
+| The app writes one line to macOS's log for each thing the user did, with how it ended. No titles and no typed keys, no file of its own, and nothing until the action is over. | Everyday use shows real faults that a staged check does not. The lines stay on the Mac: Glazier makes no network connection. |
 | Nothing lets another process run an action in the app. | An app that holds Accessibility should not take orders from other processes. |
 | A built app carries `LICENSE` and `NOTICES.md`. | The MIT licences ask for their notice in every copy. |
 
@@ -38,14 +38,14 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | The Shortcuts page lists the switcher's keys as plain text. | They cannot be changed, and a list is how a user learns them. |
 | Opening Settings has no shortcut. | It is in the menu, and opening the app again opens it too. |
 | The sidebar has plain system symbols, and nothing on a page is drawn by hand where a standard control exists. | It should read as part of macOS. |
-| Accessibility (VoiceOver, Increase Contrast, Reduce Motion) is left to the standard controls. The panels Glazier draws itself (the switcher, Dock previews, the snap preview, the Space number) go no further than they do now. | macOS adapts standard controls by itself, and only their look with increased contrast is checked. More work in the drawn panels is work nobody here has asked for. |
+| Settings and setup use standard controls, which macOS adapts for VoiceOver, Increase Contrast and Reduce Motion. In what Glazier draws itself, the switcher and its tiles have names for VoiceOver, and the snap preview follows Reduce Motion. | Standard controls get this right without extra code. Checked so far: how the standard controls look with increased contrast. Not tried: VoiceOver in the drawn panels. |
 
 ## Spaces
 
 | Decision | Why |
 | --- | --- |
 | Every Space switch is instant. There is no slide. | One behaviour, and nothing that has to know when a slide has ended. |
-| Mission Control is told from the window manager's overlay windows, in `DesktopModel`. | On macOS 27 the Dock no longer has the windows InstantSpaceSwitcher counted. |
+| Mission Control is told from the window manager's overlay windows, in `DesktopModel`. | On macOS 27 the Dock's own windows no longer show it. |
 | The Space number box has one setting. It stays up 0.6 seconds and never shows in Mission Control. | A duration and a second switch were tuning values, not choices. |
 | Picking a window on another Space goes there with three private SkyLight operations, not with faked swipes one Space at a time. | It lands in one step. A pick of a full screen window is left to macOS. |
 | `DesktopModel` reads each display's Spaces straight from the window server for a jump. | A jump needs them fresh, and the tracking engine's copy can be a few milliseconds old. |
@@ -54,8 +54,8 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 
 | Decision | Why |
 | --- | --- |
-| `Snapping` works in the desktop model's coordinates, with the origin at the top left. | Rectangle's bottom-left coordinates only helped layouts Glazier does not have. |
-| A feature acts on a window through `Desktop.act(on:)`, which hands a block a small set of reads and writes on the tracking's scheduler. The block never throws. | Rectangle's code stays in `Snapping`, the Accessibility element stays in `WindowTracking`, and a test can stand a made-up window in. |
+| `Snapping` works in the desktop model's coordinates, with the origin at the top left. | Accessibility and the window server use the same, so a frame needs no conversion. |
+| A feature acts on a window through `Desktop.act(on:)`, which hands a block a small set of reads and writes on the tracking's scheduler. The block never throws. | The Accessibility element stays in `WindowTracking`, and a test can stand a made-up window in. |
 | Drag to snap reads the window server for the window under the pointer, on the tap thread, and does not wait for the model. | A mouse event at the session tap does not name its window. |
 | A snapped window that is dragged away always gets its old size back, unless it was moved or resized since. No setting. | It is what a user expects, and a resize after a snap says the new size is wanted. |
 | Escape does not cancel a drag. | It needs a tap that listens to the keyboard, which may bring another permission prompt. |
@@ -74,9 +74,9 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | The built-in exceptions hide FaceTime and leave Command Tab to remote desktop and virtual machine apps. | FaceTime's call window is not a window to switch to, and Command Tab pressed in a remote session is meant for the other computer. |
 | The exceptions list is stored only when it differs from the built-in one. | Otherwise the first change freezes that day's built-in list into the settings. |
 | Dock previews work with the switcher off, and their settings stay on its page. | Someone who wants macOS's Command Tab may still want them. They share the app exceptions with the switcher, and a page of their own would hold two settings. |
-| Running the same app twice is not supported in Dock previews: both of its icons show the windows of one copy. | It is too rare, and what can be read from the Dock does not say which copy an icon stands for. |
+| Running the same app twice is not supported in Dock previews: both of its icons show the windows of one copy. | It is rare, and what can be read from the Dock does not say which copy an icon stands for. |
 | Q leaves Finder alone. | A quit Finder takes the desktop's icons with it until it is opened again. |
-| A background tab is told by its Space alone, and nobody works out which tabs belong together. Right after a new tab opens, its window is missing for about a quarter of a second. | macOS gives only the tab in front a Space. AltTab's grouping took some 3,000 lines, and each of its mistakes hid a real window. |
+| A background tab is told by its Space alone, and nobody works out which tabs belong together. Right after a new tab opens, its window is missing for about a quarter of a second. | macOS gives only the tab in front a Space. Grouping tabs by other signs takes some 3,000 lines, and a wrong guess hides a real window. |
 | Until a window has been used, its place in the order of use is the order in which it was found after the start. | Guessing it from how windows lie on the screen only mattered for the first Dock preview after a start. |
 | A click in the moment before the switcher can be seen picks nothing. | It would act on a window the user has not been shown. Keys typed ahead do count, since they do not depend on where a tile is. |
 | Dock previews follow the pointer with a global monitor that runs only while a preview is up. | It adds no event tap and polls nothing. |

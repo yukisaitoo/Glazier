@@ -1,16 +1,16 @@
 # Design
 
-How Glazier should look, read and behave. The bar is Apple's own apps, and where Apple's are confusing, clearer than that.
+How Glazier should look, read and behave. The model is Apple's own apps, with wording as clear as it can be.
 
 ## Principles
 
 1. **It should feel built in.** Standard controls, system fonts, system colours, SF Symbols, the system's materials. No custom chrome where a standard control exists. A person who knows System Settings already knows Glazier's.
-2. **One of everything.** One menu bar item, one settings window, one onboarding, one Shortcuts page. Never three of anything because the code came from three apps.
+2. **One of everything.** One menu bar item, one settings window, one onboarding, one Shortcuts page for all three features.
 3. **Say what it does, in the user's words.** "Move window to the left half", not "Left Half action". No internal names, no "experimental".
 4. **A setting earns its place.** Every setting is a choice a real person would want to make. Tuning values stay out of the window. A default that is right for nearly everyone is not a setting.
 5. **Never leave the user stuck.** Every permission step says why it is needed. Every shortcut conflict says what it conflicts with and what to do. A part that is switched on and could not start says so in the second line of its switch.
 6. **Fast is part of the design.** The switcher appears and a snap lands with no visible delay.
-7. **Leave accessibility to the standard controls.** macOS adapts them by itself. How far the panels Glazier draws go is in `docs/decisions.md`.
+7. **Use standard controls for accessibility too.** macOS adapts them for VoiceOver and the display settings. What the panels Glazier draws support is in `docs/decisions.md`.
 
 ## Words
 

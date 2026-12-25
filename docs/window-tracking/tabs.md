@@ -23,7 +23,7 @@ The tab that goes to the back leaves the Space and the one that comes forward jo
 
 ## What it costs
 
-**Between the leave and the moment the next tab is found, the window has no tile.** For a new tab that took some 220 to 250 ms in AltTab's captures. A switcher opened just then lacks the window, and a snap can hit the window used before. The owner accepts that. If it ever annoys: keep the old tab listed for up to 0.7 seconds after a window of its app was created. That needs no groups.
+**Between the leave and the moment the next tab is found, the window has no tile.** For a new tab that took some 220 to 250 ms in AltTab's captures. A switcher opened just then lacks the window, and a snap can hit the window used before. That is accepted. If it ever gets in the way: keep the old tab listed for up to 0.7 seconds after a window of its app was created. That needs no groups.
 
 A closed background tab is noticed like any other window (docs/window-tracking/discovery.md "When a window is gone"). One that is dropped by mistake was hidden anyway, and is found again when the user goes to it.
 

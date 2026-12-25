@@ -1,6 +1,6 @@
 # Windows
 
-How the app learns which windows exist and where they are, how it moves and resizes them through Accessibility, and how it takes pictures of them.
+How the app learns which windows exist and where they are, and how it moves and resizes them through Accessibility. Pictures of windows are in `docs/window-tracking/captures.md`.
 
 ## The window server
 
@@ -36,7 +36,7 @@ The first event on a new window's own stream comes no sooner than about 7 ms aft
 
 The switcher, the snap preview and the Space number are windows too, and the Space number shows on every Space. The engine refuses a window of our own process that has no title bar. The settings and setup windows have one, and are listed like any other.
 
-- **Checked:** Not checked for the snap preview: nobody has looked.
+- **Checked:** Not checked for the snap preview.
 - **Used by:** `Windows.isOwnUntitledSurface`.
 
 ### The front window is not always the one the user means
@@ -71,7 +71,7 @@ One `AXObserver` for each app, never one for each window, all on one run-loop th
 
 ### A window's ID comes from a private call
 
-`_AXUIElementGetWindow` gives the window number behind an Accessibility element. For an element inside a window it gives the number of that window, so a matching number does not prove that the element is the window. Rectangle falls back to matching by process and frame when the call fails. Glazier has no fallback.
+`_AXUIElementGetWindow` gives the window number behind an Accessibility element. For an element inside a window it gives the number of that window, so a matching number does not prove that the element is the window. There is no fallback for when the call fails.
 
 - **Checked:** By hand, 27.2.1, 2026-12-21: `scripts/doctor.sh` compares the number with the window on screen.
 - **Used by:** `AXUIElement.cgWindowId`.
@@ -81,7 +81,7 @@ One `AXObserver` for each app, never one for each window, all on one run-loop th
 Setting another app's window size and position through Accessibility changes the frame and nothing else. The front app stays in front, and the window keeps its place in the stack.
 
 - **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh` at `4431116`, with and without `--front`: compare `frontmostBefore` with `frontmostAfter` and `stackIndexBefore` with `stackIndexAfter`. Again on 27.2.1, 2026-12-21, with `scripts/probe-snap.sh` at `27e2804`. Not checked: a minimised, hidden or full screen window, another Space, a second display.
-- **Used by:** `Snapper`, every probe that moves a window.
+- **Used by:** `Snapper`.
 
 ### A window's size depends on whether size or position is written first
 
@@ -93,7 +93,7 @@ Accessibility has no write for a whole frame, and macOS limits a window's size b
 - Ask once more for a size that came back smaller, after the position is set, with at least the window's minimum size.
 
 - **Checked:** Not checked, `Rectangle: General/AccessibilityElement.swift:159-215`, `WindowMover/StandardWindowMover.swift:38-52`.
-- **Used by:** `FrameWriteOrder`, `FrameWriter`. The probes use the plain three writes.
+- **Used by:** `FrameWriteOrder`, `FrameWriter`.
 
 ### Enhanced user interface must be off while a frame is written
 
@@ -141,30 +141,8 @@ Writing size, position and size again brings two move or resize notifications, e
 
 ### The visible area of a screen can be stale after the Dock changes
 
-`NSScreen.visibleFrame` can keep the Dock's old space after the Dock moves, hides or shows. Rectangle reads the Dock's own frame through Accessibility at every action and corrects for it. Glazier does not, and nobody has looked for the fault on macOS 27.
+`NSScreen.visibleFrame` can keep the Dock's old space after the Dock moves, hides or shows. Rectangle reads the Dock's own frame through Accessibility at every action and corrects for it. Glazier does not, and whether macOS 27 still needs it was not looked at.
 
 - **Checked:** Not checked, `Rectangle: General/ScreenDetection.swift:214-436`.
 - **Used by:** nothing yet.
 - **Recheck when:** a snap lands under the Dock or short of it after the Dock was moved or its hiding changed.
-
-### After a move to another display the size may not have been applied
-
-Glazier has no action that moves a window to another display. For one that does: the position can be right and the size wrong. Rectangle reads the size back and writes the frame again when it is wrong, once at once and once 25 ms later.
-
-- **Checked:** Not checked, `Rectangle: Managers/WindowManager.swift:303-307, 361-383`.
-- **Used by:** nothing.
-
-## Pictures of windows
-
-### A window is captured with captureScreenshot, and a full screen window with captureSampleBuffer
-
-ScreenCaptureKit has two calls for one picture, and each fails in its own way:
-
-- `captureSampleBuffer` makes and destroys a capture stream for each call. On some Macs that leaks window server memory until macOS logs the session out.
-- `captureScreenshot` makes no stream. It fails with `SCStreamError` -3811 for a full screen window whose Space is not showing, and for a tab that is not the one its window shows.
-
-So only a full screen window goes to `captureSampleBuffer`, and a tab is captured while it is the active one. Finding the windows (`SCShareableContent`) is costly, so its answer is kept and asked for again only for a window it does not hold. A window coming back from the Dock is drawn scaled down for about 0.65 seconds: a capture taken then shows a small window in an empty frame.
-
-- **Checked:** By hand, 27.2.1, 2026-12-21, only that failed captures give -3811 here. Not checked here: the rest, `AltTab: src/window-capture/WindowCaptureSpecs.md`, measured on 26.5.1 and 27. How much captures cost is in `permissions.md`.
-- **Used by:** `WindowCaptureScreenshots`, `WindowThumbnails`.
-- **Recheck when:** a tile keeps an old or empty picture.

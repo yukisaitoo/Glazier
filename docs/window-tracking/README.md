@@ -1,6 +1,6 @@
 # Window tracking
 
-`Sources/WindowTracking` keeps the list of windows that the switcher, the Dock previews and snapping work with: which windows exist, on which Space, in which order they were used, and which of them the user can see. It came from the AltTab fork and is Glazier's own code now.
+`Sources/WindowTracking` keeps the list of windows that the switcher, the Dock previews and snapping work with: which windows exist, on which Space, in which order they were used, and which of them the user can see. It is built on AltTab's.
 
 These files explain what cannot be seen in one place in the code: rules that several types share, what was measured, and fixes that were tried and are wrong. A reason that concerns one function is in its comment.
 

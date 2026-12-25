@@ -17,9 +17,9 @@ For half a second after each notification, window events are marked as part of t
 
 **A swipe that is let go too early** starts a change and ends where it began. The reducer cannot tell it from a real one. It asks again either way, and both end in the right state.
 
-## What Glazier does differently from the fork
+## Switches that follow each other at once
 
-Its own switches land in about 50 ms and can follow each other at once. Dock previews and snapping also need a new window before the switcher is opened, which is when every window is looked at. Hence two rules, whose times are in `SpaceTransitionPolicy`:
+Glazier's own switches land in about 50 ms and can follow each other at once. Dock previews and snapping also need a new window before the switcher is opened, which is when every window is looked at. Hence two rules, whose times are in `SpaceTransitionPolicy`:
 
 - **Every notification asks for the current Space, not only the first of a burst.** With switches 60 ms apart the burst never ends between them, and the engine would stay on the first stop.
 - **A change has an end.** A window created during one is remembered. Half a second later, those that still exist and are not tracked get the look that any new window gets. Without it, a window opened right after a switch would stay unknown: it sends no further event.

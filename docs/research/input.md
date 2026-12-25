@@ -34,7 +34,7 @@ A handler for `kEventHotKeyReleased` is called when the key of a registered hotk
 
 The switcher hears of keys from three sources: the hotkey, the tap for modifier keys and the key monitor. Events keep their order within one source and not between them. A Command release can be handled before the Command Tab it followed, and macOS can drop a release. Only the state read at the moment of handling (`CGEventSource.flagsState`) is current, so look at it with every event.
 
-The fork saw a release reach its tap on time and then wait 400 ms for the main thread. It also keeps a log of key presses for two whole gestures made during one stall. Glazier does not carry that.
+A release was once seen to reach its tap on time and then wait 400 ms for the main thread.
 
 - **Checked:** Our code only: `SwitcherKeyPolicyTests`. Not checked: what macOS does, `AltTab: src/switcher/ShortcutDispatchSpecs.md`.
 - **Used by:** `SwitcherKeyPolicy`.
@@ -176,7 +176,7 @@ A `.defaultTap` at `.cgSessionEventTap` for mouse buttons sees each press before
 | SIGTRAP (a Swift runtime trap) | A handler, at once, on the thread that trapped. When it restores the default action and returns, the instruction traps again and macOS writes its crash report. |
 | SIGKILL, and a crash in native code (SIGSEGV, SIGBUS, SIGABRT) | None. |
 
-Take the first three on a queue and not in a signal handler: in the fork one quit in 76 died re-entering a lock. A process starts with the signal mask of the thread that spawned it, so unblock the signals first, or neither a handler nor a source ever sees them.
+Take the first three on a queue and not in a signal handler: in a handler, one quit in 76 died re-entering a lock. A process starts with the signal mask of the thread that spawned it, so unblock the signals first, or neither a handler nor a source ever sees them.
 
 - **Checked:** Not checked, `AltTab: src/main.swift`. Restoring the default action after a trap is Glazier's own. `scripts/probe-command-tab.sh` covers SIGTERM, and with `--with-crash` the trap. It has not been run.
 - **Used by:** `ExitSignals`.

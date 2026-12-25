@@ -2,7 +2,7 @@
 
 One menu bar app for macOS that snaps windows into place, switches between windows, and switches between Spaces instantly.
 
-Glazier is a modified, merged work built on three projects: [AltTab](https://github.com/lwouis/alt-tab-macos), [Rectangle](https://github.com/rxhanson/Rectangle) and [InstantSpaceSwitcher](https://github.com/jurplel/InstantSpaceSwitcher). See `NOTICES.md`.
+Glazier is a modified, merged work built on three projects: [AltTab](https://github.com/lwouis/alt-tab-macos), [Rectangle](https://github.com/rxhanson/Rectangle) and [InstantSpaceSwitcher](https://github.com/jurplel/InstantSpaceSwitcher), with thanks to their authors. It is a separate project and not affiliated with them: please report problems with Glazier here. See `NOTICES.md` for credits and licences.
 
 It is a personal app with public source. There is no download, no notarized build and no auto-update: you build it yourself.
 
@@ -32,7 +32,9 @@ On first launch Glazier asks for two permissions in System Settings > Privacy & 
 - **Device Control and Data Access** (called Accessibility before macOS 27): lets Glazier move, resize and switch windows, and switch Spaces.
 - **Screen & System Audio Recording:** lets Glazier show pictures of your windows in the switcher and in Dock previews. Glazier makes no recordings.
 
-Both are required: no feature runs until they are allowed. After that Glazier lives in the menu bar. Its menu opens Settings.
+Glazier makes no network connections, and what it logs stays on your Mac.
+
+Both permissions are required: no feature runs until they are allowed. After that Glazier lives in the menu bar. Its menu opens Settings.
 
 ### Sign with a certificate, or the permissions are lost at every rebuild
 
@@ -49,7 +51,7 @@ scripts/build.sh     # the app, at build/Glazier.app
 
 The live checks under `scripts/` (`doctor.sh` and `probe-command-tab.sh`) build a test copy of the app at `build/test/Glazier.app` and start it with a flag. It has the app's bundle ID, so it sees the app's settings and permissions, and it refuses to start as a second Glazier.
 
-`CLAUDE.md` holds the conventions. `docs/architecture.md` describes the modules, `docs/window-tracking/` how Glazier keeps track of windows and tabs, `docs/testing.md` the test tiers, and `docs/research/` the facts about macOS the code depends on. `docs/parity.md` says which features of the three source apps are in Glazier, and `docs/decisions.md` why it is built the way it is.
+`CLAUDE.md` holds the conventions. `docs/architecture.md` describes the modules, `docs/window-tracking/` how Glazier keeps track of windows and tabs, `docs/testing.md` the test tiers, and `docs/research/` the facts about macOS the code depends on. `docs/decisions.md` says why it is built the way it is and what was left out.
 
 ## What a macOS update can break
 

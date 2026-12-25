@@ -43,13 +43,13 @@ Rules for T4 and T5:
 - **Start the app with `open`,** never by its binary: macOS judges a permission by the process that did the launching. See `research/permissions.md`.
 - **Automated tests never read or write real settings.** A probe may read the app's settings and never writes them.
 
-What has no test below T5: that a key press reaches the app, that a Space really switches, the swipe on a real trackpad, and a hover on the Dock. A display with no hardware is no way around it: see `research/testing-facts.md` "A virtual display is no place to test".
+What has no test below T5: that a key press reaches the app, that a Space really switches, the swipe on a real trackpad, and a hover on the Dock. A virtual display is no way around it: attaching one resized the real display and moved 47 windows, and a full screen window on it takes the keyboard to a place nobody can see.
 
 ## Start with the record of everyday use
 
 `scripts/report.py [--since 24h] [--lines]` tells how the installed app has been doing. Read it before any probe: it answers from hundreds of real presses, drags and picks, and it disturbs nobody.
 
-The app writes one line to the log for each snap, opening of the switcher, Space switch and Dock preview, once it is over: what was asked, what came of it, how long it took (`AppShell`, `Outcomes/`). Event taps that macOS switched off and stalls of the main thread over 100 ms are gathered into a line every ten seconds. A line holds bundle IDs, window numbers, frames and times, and never a window title or a typed key. A press that a newer one replaced before it began writes no line, and neither does a pointer that only passed over the Dock.
+The app writes one line to the log for each snap, opening of the switcher, Space switch and Dock preview, once it is over: what was asked, what came of it, how long it took (`AppShell`, `Outcomes/`). Event taps that macOS switched off and stalls of the main thread over 100 ms are gathered into a line every ten seconds. A line holds bundle IDs, window numbers, frames and times, and never a window title or a typed key. It stays on this Mac. A press that a newer one replaced before it began writes no line, and neither does a pointer that only passed over the Dock.
 
 A probe is for what the record cannot show: a new version of macOS, and whether Command Tab comes back after Glazier ends.
 

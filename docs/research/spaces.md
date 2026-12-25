@@ -36,7 +36,7 @@ The notification does not say which display changed. The landing is read from th
 
 A window that shows on every Space still belongs to the one it was created on. FaceTime's call window is one. A switch to that home Space with the smallest progress leaves the window hidden until the next switch, so such a switch uses progress 0.25. More progress flickers more.
 
-Tried in the fork: any progress from 0.1 to 1.0 brings the window back. A slower fling does too, but the highest velocity that worked drifted from 166 to 120 between trials. Holding the ended event back by 16 to 33 ms made the call window flicker all the time, so all phases go out at once.
+Also tried: any progress from 0.1 to 1.0 brings the window back. A slower fling does too, but the highest velocity that worked drifted from 166 to 120 between trials. Holding the ended event back by 16 to 33 ms made the call window flicker all the time, so all phases go out at once.
 
 - **Checked:** Not checked, `ISS: ISS.c:271-280, 339-380`.
 - **Used by:** `SpaceSwitchCore`.
@@ -88,7 +88,7 @@ One instant switch brings number 1329 (the current Space changed) twice and numb
 
 While macOS changes Space it creates, moves and orders throwaway windows. So for 0.5 seconds after each notification of a Space change (1329 and 1401), and from the moment Glazier posts a switch of its own, the reducer is told that a create, a move, an order-in, an order-out or a change of Space may be part of the change, and does not take it as news about a real window. A destroy always counts. Every window is asked about again once, 0.25 seconds after the last notification.
 
-Glazier differs from AltTab here, because its switches can follow each other within a tenth of a second. Every notification re-reads the current Space, not only the first of a burst, and a window created inside the 0.5 seconds is looked at when they end.
+Glazier's own switches can follow each other within a tenth of a second. So every notification re-reads the current Space, not only the first of a burst, and a window created inside the 0.5 seconds is looked at when they end.
 
 Two gaps remain. When macOS or another app changes the Space, windows may be ordered before the notification and so go unmarked. And an order-in or a move of a window that is not tracked yet is dropped for good inside the 0.5 seconds.
 
@@ -151,10 +151,3 @@ Two older ways of telling both answer "nothing is up", with no error. The Dock's
 
 - **Checked:** Not checked, `AltTab: src/macos/MissionControl.swift:5-20`, measured on 27.0. One sign fits: with the old check, the number box came up inside Mission Control here on 2026-12-20.
 - **Used by:** `MissionControl`, `DoctorProbe`, which lists the Dock's layers.
-
-## The end of the Dock's own slide cannot be read from CGSManagedDisplayIsAnimating
-
-Glazier has no slide. If it ever gets one: `CGSManagedDisplayIsAnimating(connection, displayUUID)`, asked every 8 ms for 100 ms after the notification, never answered true in 13 slides. macOS announces neither end of the slide. With the slide on, the notification came 393 to 415 ms after the swipe. InstantSpaceSwitcher's slide was the same swipe with a velocity of 15.
-
-- **Checked:** By hand, 27.2.1, 2026-12-20, in a build that is gone.
-- **Used by:** nothing.

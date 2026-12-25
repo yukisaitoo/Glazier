@@ -10,19 +10,11 @@ The switcher and the Dock previews show a picture of each window. ScreenCaptureK
 | Why not for all | Fails with `SCStreamError` -3811 for a full screen window whose Space is not showing, and for a background tab. It does work for minimised windows, windows on another Space, windows partly off the screen, and a full screen window whose Space is showing | Makes and destroys a capture stream on each call. On some Macs this leaks window server memory until macOS logs the user out |
 | Gives back | A copied image, a little faster at our sizes | A shared surface, faster only for large pictures |
 
-- **A background tab cannot be captured.** `captureScreenshot` gives the same -3811 for one: measured by the fork on macOS 27 with Terminal tabs, where the front tab worked. Here only the error has been seen, for Terminal windows, without a look at whether they were tabs.
+- **A background tab cannot be captured.** `captureScreenshot` gives the same -3811 for one: measured in AltTab on macOS 27 with Terminal tabs, where the front tab worked.
 - **After a failure nothing is tried again.** The known cause is a window caught on its way into full screen. It keeps its old picture and the next refresh picks the right call. Falling back to the other call would bring the streams back unnoticed.
 - **A frame's status never makes us refuse it.** `captureSampleBuffer` may call a good frame idle for a full screen window on a Space that is not showing, which is the one case it is there for. Odd ones are logged at debug level.
 
-Measured by the fork on 2026-07-11, macOS 26.5.1, 29 windows, the switcher opened 10 times, about 355 captures:
-
-| | `captureSampleBuffer` | `captureScreenshot` |
-| --- | --- | --- |
-| Window server capture contexts and warnings | about 355 of each | 0 |
-| Mean time, small pictures | 706 ms | 644 ms |
-| Mean time, up to 5.2 megapixels | 709 ms | 664 ms |
-| CPU of `replayd` | 2.0 s | 1.8 s |
-| CPU of `systemstatusd` | 4.8 s | 4.7 s |
+Over some 355 captures (2026-07-11, macOS 26.5.1, 29 windows), `captureSampleBuffer` left as many window server contexts and warnings behind, and `captureScreenshot` none. Their times differed by less than a tenth.
 
 Both calls cost macOS the same permission checks, about four events per capture. So changing the call cures the leak and not that cost, and fewer captures is the only cure for it. Taking every window again on every Space change was once enough on a busy desktop to exhaust the permission service, and macOS asked for Screen Recording anew. Hence a Space change recaptures only the windows it brings on screen.
 
@@ -50,7 +42,7 @@ Attaching a child window sends no event. So the app's other surfaces are only ca
 
 ## Opening the switcher
 
-**The panel takes the keyboard at the press and stays invisible until fresh pictures of all windows in view have landed, at most 300 ms.** Without the wait, a window that kept changing, such as a video, would show its old picture and then jump. The fork waits for the selected window only, for 100 ms. The owner prefers the wait to a jump, also right after a switch, when the 200 ms rule may hold a picture back.
+**The panel takes the keyboard at the press and stays invisible until fresh pictures of all windows in view have landed, at most 300 ms.** Without the wait, a window that kept changing, such as a video, would show its old picture and then jump. The wait is preferred to a jump, also right after a switch, when the 200 ms rule may hold a picture back.
 
 - 300 ms is room for about six windows: the first picture takes some 45 ms and each further one 40.
 - The selected window is captured first, then the tiles on screen, then the rest.
@@ -60,7 +52,7 @@ Attaching a child window sends no event. So the app's other surfaces are only ca
 
 ## Opening a Dock preview
 
-**A preview shows once the app's icon and a fresh picture of every window it has room for are there, at most 750 ms.** The fork waits 100 ms, and not at all when moving from one app to the next.
+**A preview shows once the app's icon and a fresh picture of every window it has room for are there, at most 750 ms.**
 
 - The first preview waits invisibly. A preview that is up goes on showing the app before, and changes over in one step.
 - 750 ms is room for about 17 windows. One picture took 41 to 54 ms, and 103 ms in a process that had not asked ScreenCaptureKit for its windows before (`scripts/probe-picture-times.sh` at `27e2804`, macOS 27.2.1, 2026-12-22, two apps with one window each).

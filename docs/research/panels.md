@@ -28,7 +28,7 @@ When another window takes the keyboard, asking for it back in the same turn of t
 
 ## A panel that gives the keyboard back too early loses the window that was picked
 
-When the panel is ordered out, the app that was in front gets the keyboard again for a moment. Some apps answer by coming forward, over the window that was just picked: the fork saw it with CapCut. So make the panel invisible at once, and order it out only when the picked window's app has been asked forward, or after 100 ms.
+When the panel is ordered out, the app that was in front gets the keyboard again for a moment. Some apps answer by coming forward, over the window that was just picked: CapCut did. So make the panel invisible at once, and order it out only when the picked window's app has been asked forward, or after 100 ms.
 
 - **Checked:** Not checked, `AltTab: src/switcher/main-window/TilesPanel.swift` (`orderOutOnceFronted`).
 - **Used by:** `SwitcherPanel.dismissOnceFronted`.
@@ -118,6 +118,13 @@ With the pointer pushed to the very top, `NSEvent.mouseLocation.y` equals the fr
 
 For VoiceOver, `setAccessibilityChildren` takes `NSAccessibilityElement` objects, each with a role, a label and a frame in screen coordinates.
 
-- **Checked:** Our code only: `TileGridViewTests` shows that the rectangles and elements are made. Not checked: that a tooltip shows, that it goes with the panel, and that VoiceOver reads a tile. The fork clears a leftover tooltip with the private `abortAllToolTips`, which Glazier does not carry.
+- **Checked:** Our code only: `TileGridViewTests` shows that the rectangles and elements are made. Not checked: that a tooltip shows, that it goes with the panel, and that VoiceOver reads a tile. AltTab clears a leftover tooltip with the private `abortAllToolTips`.
 - **Used by:** `TileToolTips`, `TileGridView`, `TileAccessibilityElement`.
 - **Recheck when:** a tooltip stays behind after its panel has gone.
+
+## A window opened at the back by a background process stays out of the way
+
+A process with the accessory activation policy that opens a window with `orderBack` never becomes the front app, and its window appears behind the others. `orderFrontRegardless` puts the window in front, still without making the app active.
+
+- **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh` at `4431116`, with and without `--front`. On an empty desktop the window is of course seen.
+- **Used by:** `OnboardingWindow.showWithoutFocus`.
