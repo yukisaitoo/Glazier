@@ -50,10 +50,10 @@ Command W closes the settings and setup windows, and Command M minimizes the fir
 
 ## Onboarding
 
-One window with two steps, one live at a time: the Accessibility list under the name this macOS gives it, then "Screen & System Audio Recording". The rows are the ones of the Permissions page, with the same words.
+One window with two permissions, given in either order: the Accessibility list under the name this macOS gives it, then "Screen & System Audio Recording". The rows are the ones of the Permissions page, with the same words.
 
-- The live step's row holds the only coloured button, "Open System Settings". The button moving down a row is what shows that a step is done. A finished step says "Allowed", and a later one is grey with no button.
-- A section of its own, "In System Settings", says what to do there for the live step, as a short numbered list. It names buttons as macOS does. From macOS 27.3 on, the text under it says how to undo the button macOS highlights, which is not enough.
+- Each permission is a section of its own: its row, with "Open System Settings", and under it a short numbered list of what to do there. The list names buttons as macOS does. Once the permission is given, the row says "Allowed" and the list goes.
+- Both buttons show from the start. The first one still needed is the only coloured one.
 - The window follows the permissions by itself and closes when nothing is left. So it has no finished state, no "Done" button and no page listing the shortcuts: it could never show one. Neither step can be skipped.
 - It comes up by itself once for each step. When a step is done it comes in front of System Settings without taking the keyboard. One the user closed stays closed until they move on a step. Opening the app again brings it back, and the menu bar item offers "Finish Setting Up Glazier…".
 - No status icons or cards drawn by hand, and no numbers on the two permissions.

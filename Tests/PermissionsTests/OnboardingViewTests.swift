@@ -7,7 +7,7 @@ import TestSupport
 @MainActor
 @Suite struct OnboardingViewTests {
     @Test(.enabled(if: AccentColor.isStrong, "Graphite is grey"))
-    func theButtonSitsInTheRowOfTheLiveStep() throws {
+    func theColouredButtonIsTheFirstOneStillNeeded() throws {
         let first = try #require(try accentHeight(accessibility: .notGranted, screenRecording: .notGranted))
         let second = try #require(try accentHeight(accessibility: .granted, screenRecording: .notGranted))
         #expect(first < second)

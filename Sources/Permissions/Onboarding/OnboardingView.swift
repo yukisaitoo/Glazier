@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The window a new user sees first. It walks the two macOS permissions one step at a time. Everything it
+/// The window a new user sees first. It shows the two macOS permissions, each with the way to allow it. Everything it
 /// shows is decided by `PermissionFlow` from the two statuses it is given.
 ///
 /// It has nothing to say once no step is left: the app closes the window at that moment, and nothing opens it
@@ -35,12 +35,8 @@ public struct OnboardingView: View {
             header
                 .padding([.horizontal, .top], 20)
             Form {
-                // The rows and their wording are the Permissions page's, so the two cannot disagree.
-                Section {
-                    row(.accessibility, status: accessibility)
-                    row(.screenRecording, status: screenRecording)
-                }
-                if let liveStep { instructions(for: liveStep) }
+                section(.accessibility, status: accessibility)
+                section(.screenRecording, status: screenRecording)
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
@@ -50,20 +46,23 @@ public struct OnboardingView: View {
         .frame(width: Self.width)
     }
 
-    /// Only the live step's row holds a button, and it is the window's default button: the one coloured thing in
-    /// the window is the thing to do next, inside the row it acts on.
-    @ViewBuilder
-    private func row(_ step: PermissionFlow.Step, status: PermissionStatus) -> some View {
-        switch PermissionFlow.state(of: step, accessibility: accessibility, screenRecording: screenRecording) {
-        case .live:
+    /// A permission's row, and under it what to do once its button has led to System Settings. The row and its wording
+    /// are the Permissions page's, so the two cannot disagree. The first button is the window's default one, and so the
+    /// only one with colour.
+    private func section(_ step: PermissionFlow.Step, status: PermissionStatus) -> some View {
+        Section {
             PermissionRow(step, status: status, list: list) { actions.grant(step) }
-                .keyboardShortcut(.defaultAction)
-        // A style set on a row also replaces the grey the form gives its second line, so only this row gets one.
-        case .upcoming:
-            PermissionRow(step, status: status, list: list)
-                .foregroundStyle(.secondary)
-        case .done:
-            PermissionRow(step, status: status, list: list)
+                .keyboardShortcut(step == liveStep ? .defaultAction : nil)
+            if status != .granted {
+                ForEach(Array(instructions(for: step).enumerated()), id: \.offset) { index, text in
+                    Label {
+                        Text(text)
+                    } icon: {
+                        Image(systemName: "\(index + 1).circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
         }
     }
 
@@ -76,12 +75,10 @@ public struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Set Up Glazier")
                     .font(.title2.weight(.semibold))
-                if let liveStep {
-                    Text(liveStep == .accessibility
-                        ? "Glazier needs two permissions before it can start."
-                        : "One more permission. This window then closes by itself.")
-                        .foregroundStyle(.secondary)
-                }
+                Text(accessibility != .granted && screenRecording != .granted
+                    ? "Glazier needs two permissions before it can start."
+                    : "One more permission. This window then closes by itself.")
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -90,33 +87,8 @@ public struct OnboardingView: View {
         PermissionFlow.liveStep(accessibility: accessibility, screenRecording: screenRecording)
     }
 
-    /// What to do once the button has led to System Settings.
-    private func instructions(for step: PermissionFlow.Step) -> some View {
-        Section {
-            ForEach(Array(steps(for: step).enumerated()), id: \.offset) { index, text in
-                Label {
-                    Text(text)
-                } icon: {
-                    Image(systemName: "\(index + 1).circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-            }
-        } header: {
-            Text("In System Settings")
-        } footer: {
-            // macOS highlights the button that is not enough.
-            if step == .accessibility, list == .override {
-                Text("""
-                    **Choose Apps** isn’t enough, because Glazier works with every window. If you clicked it, remove Glazier with \
-                    the **−** button and add it again.
-                    """)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-
     /// Buttons are named as macOS names them.
-    private func steps(for step: PermissionFlow.Step) -> [LocalizedStringKey] {
+    private func instructions(for step: PermissionFlow.Step) -> [LocalizedStringKey] {
         // macOS shows a message of its own, and not the list, the first time a permission is asked for.
         // See docs/research/permissions.md "The permission prompt only shows while the app has no entry".
         let message: LocalizedStringKey = "If macOS shows a message first, let it open System Settings."
