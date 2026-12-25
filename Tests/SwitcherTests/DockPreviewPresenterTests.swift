@@ -7,7 +7,7 @@ import TestSupport
 
 /// The real presenter and panel on made-up windows, placed far outside every display so that nothing is seen.
 @MainActor
-@Suite struct AppWindowsPresenterTests {
+@Suite struct DockPreviewPresenterTests {
     /// A made-up desktop with one app of one window and one of three, and icons that are drawn when the test says.
     @MainActor
     private final class Made {
@@ -21,7 +21,7 @@ import TestSupport
         private let longestWait: DispatchTimeInterval
         lazy var windows = SwitcherSample.windows(1, processIDs: [one])
             + SwitcherSample.windows(4, processIDs: [three]).filter { $0.id != 9_000 }
-        private(set) lazy var presenter: AppWindowsPresenter = {
+        private(set) lazy var presenter: DockPreviewPresenter = {
             var desktop = SwitcherDesktop(windows: { self.windows })
             desktop.capturePictures = { ids, _ in
                 self.asked.append(ids)
@@ -33,7 +33,7 @@ import TestSupport
                 drawn.withLock { $0.append(processID) }
                 return Self.icon(side)
             }
-            return AppWindowsPresenter(
+            return DockPreviewPresenter(
                 settings: SwitcherSettings(isEnabled: true), desktop: desktop, icons: icons, longestWait: longestWait)
         }()
 
@@ -50,7 +50,7 @@ import TestSupport
         func landPictures(_ ids: some Sequence<CGWindowID>) { ids.forEach(presenter.pictureArrived) }
     }
 
-    private let anchor = AppWindowsPanelAnchor.centered(screen: CGRect(x: -60_000, y: -60_000, width: 1600, height: 1000))
+    private let anchor = DockPreviewAnchor.centered(screen: CGRect(x: -60_000, y: -60_000, width: 1600, height: 1000))
 
     @Test func aPreviewStaysInvisibleUntilEveryPictureAndTheIconAreThere() async throws {
         let made = Made(), presenter = made.presenter
@@ -134,7 +134,7 @@ import TestSupport
     }
 
     @Test func somethingThatNeverComesHoldsThePreviewForAMomentOnly() async throws {
-        let made = Made(longestWait: AppWindowsPresenter.longestWait), presenter = made.presenter
+        let made = Made(longestWait: DockPreviewPresenter.longestWait), presenter = made.presenter
         made.gate.signal()
         presenter.show(made.three, anchor: anchor)
         try await waitUntil { presenter.isRevealed }

@@ -4,7 +4,7 @@ import DesktopModel
 import Testing
 import TestSupport
 
-@Suite struct AppWindowsListResolverTests {
+@Suite struct DockPreviewListResolverTests {
     private func window(
         _ id: CGWindowID, pid: pid_t = 1, focus: Int = 0, creation: Int = 0, isMinimized: Bool = false,
         spaces: [UInt64] = [10], appHidden: Bool = false
@@ -17,7 +17,7 @@ import TestSupport
     private func list(
         _ windows: [DesktopWindow], pid: pid_t = 1, currentSpaceOnly: Bool = false, visible: [UInt64] = [10]
     ) -> [CGWindowID] {
-        AppWindowsListResolver.list(of: windows, processID: pid, currentSpaceOnly: currentSpaceOnly, visibleSpaces: visible).map(\.id)
+        DockPreviewListResolver.list(of: windows, processID: pid, currentSpaceOnly: currentSpaceOnly, visibleSpaces: visible).map(\.id)
     }
 
     @Test func onlyTheAppsOwnWindowsAreListed() {

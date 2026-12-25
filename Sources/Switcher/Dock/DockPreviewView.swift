@@ -4,7 +4,7 @@ import DesktopModel
 /// The content of a Dock preview: one tile per window that fits, laid out like a switcher tile, then "+N more"
 /// for the rest. Its window never has the keyboard, so it takes ordinary mouse events, and the first click acts.
 @MainActor
-final class AppWindowsView: NSView {
+final class DockPreviewView: NSView {
     /// A click on a tile, away from its buttons.
     var onPick: (CGWindowID) -> Void = { _ in }
     /// A click on one of a tile's window buttons.
@@ -25,15 +25,15 @@ final class AppWindowsView: NSView {
     init() {
         super.init(frame: .zero)
         glass.contentView = content
-        NativeLook.roundCorners(of: glass, radius: AppWindowsPanelLayout.cornerRadius)
+        NativeLook.roundCorners(of: glass, radius: DockPreviewLayout.cornerRadius)
         addSubview(glass)
         content.wantsLayer = true
         hover.delegate = NoAnimationDelegate.shared
-        hover.cornerRadius = AppWindowsPanelLayout.tileCornerRadius
+        hover.cornerRadius = DockPreviewLayout.tileCornerRadius
         hover.cornerCurve = NativeLook.cornerCurve
         hover.isHidden = true
         content.layer?.addSublayer(hover)
-        overflowLabel.font = .systemFont(ofSize: AppWindowsPanelLayout.fontSize)
+        overflowLabel.font = .systemFont(ofSize: DockPreviewLayout.fontSize)
         overflowLabel.textColor = .secondaryLabelColor
         overflowLabel.alignment = .center
         overflowLabel.isHidden = true
@@ -52,11 +52,11 @@ final class AppWindowsView: NSView {
     func show(_ contents: [TileContent], windowSizes: [CGSize?], look: TileLook, room: CGSize) -> (size: CGSize, shownCount: Int) {
         isDark = look.isDark
         let layouts = zip(contents, windowSizes).map { tile, windowSize in
-            AppWindowsPanelLayout.tile(
-                thumbnailSize: AppWindowsPanelLayout.thumbnailSize(windowSize: windowSize), buttons: tile.buttons.count,
-                pictureSize: tile.capture.map { AppWindowsPanelLayout.pictureSize($0.size, windowSize: windowSize) })
+            DockPreviewLayout.tile(
+                thumbnailSize: DockPreviewLayout.thumbnailSize(windowSize: windowSize), buttons: tile.buttons.count,
+                pictureSize: tile.capture.map { DockPreviewLayout.pictureSize($0.size, windowSize: windowSize) })
         }
-        let grid = AppWindowsPanelLayout.grid(widths: layouts.map(\.size.width), widthMax: room.width, heightMax: room.height)
+        let grid = DockPreviewLayout.grid(widths: layouts.map(\.size.width), widthMax: room.width, heightMax: room.height)
         let origins = Self.centredOrigins(grid, widths: layouts.map(\.size.width))
         let shown = Array(contents.prefix(grid.shownCount))
         withoutAnimation { tiles.show(shown, layouts, at: origins, look, in: content.layer) }
@@ -88,10 +88,10 @@ final class AppWindowsView: NSView {
 
     /// Where the tiles go, and after them the count of the rest, with each row in the middle of the panel as in the
     /// switcher.
-    private static func centredOrigins(_ grid: AppWindowsPanelLayout.Grid, widths: [CGFloat]) -> [CGPoint] {
-        let slots = widths.prefix(grid.shownCount) + (grid.hiddenCount > 0 ? [AppWindowsPanelLayout.overflowTileWidth] : [])
+    private static func centredOrigins(_ grid: DockPreviewLayout.Grid, widths: [CGFloat]) -> [CGPoint] {
+        let slots = widths.prefix(grid.shownCount) + (grid.hiddenCount > 0 ? [DockPreviewLayout.overflowTileWidth] : [])
         let offsets = TileGridLayout.centeringOffsets(
-            rowWidths: grid.layout.rows.map { $0.map { slots[$0] } }, padding: AppWindowsPanelLayout.gridPadding, within: grid.layout.maxX)
+            rowWidths: grid.layout.rows.map { $0.map { slots[$0] } }, padding: DockPreviewLayout.gridPadding, within: grid.layout.maxX)
         var origins = grid.layout.origins
         for (row, indexes) in grid.layout.rows.enumerated() { indexes.forEach { origins[$0].x += offsets[row] } }
         return origins
@@ -103,8 +103,8 @@ final class AppWindowsView: NSView {
         overflowLabel.stringValue = "+\(hiddenCount) more"
         let height = overflowLabel.fittingSize.height
         overflowLabel.frame = CGRect(
-            x: origin.x, y: origin.y + (AppWindowsPanelLayout.tileHeight - height) / 2,
-            width: AppWindowsPanelLayout.overflowTileWidth, height: height)
+            x: origin.x, y: origin.y + (DockPreviewLayout.tileHeight - height) / 2,
+            width: DockPreviewLayout.overflowTileWidth, height: height)
     }
 
     /// Tiles move under a pointer that is still when they are laid out again, and when the panel moves.

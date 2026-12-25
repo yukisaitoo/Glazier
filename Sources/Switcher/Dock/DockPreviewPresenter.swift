@@ -4,7 +4,7 @@ import DesktopModel
 /// Shows one app's windows in the Dock preview's panel and keeps them up to date while it is on screen. It
 /// decides nothing about when the panel shows or goes: `DockPreviews` does.
 @MainActor
-final class AppWindowsPresenter {
+final class DockPreviewPresenter {
     /// The longest a preview waits for its app's icon and for fresh pictures of all the windows it will show. A window that changed since
     /// it was last captured, as one that plays a video has, would otherwise show the old picture and then jump.
     /// One picture lands in about 45 ms, and more take about 40 ms each, so this is only reached when macOS answers
@@ -22,10 +22,10 @@ final class AppWindowsPresenter {
     var onReveal: (_ missingPictures: Int) -> Void = { _ in }
 
     private let desktop: SwitcherDesktop
-    private let view = AppWindowsView()
-    private let panel: AppWindowsPanel
+    private let view = DockPreviewView()
+    private let panel: DockPreviewPanel
     private let icons: AppIconCache
-    private var anchor = AppWindowsPanelAnchor.centered(screen: .zero)
+    private var anchor = DockPreviewAnchor.centered(screen: .zero)
     private let longestWait: DispatchTimeInterval
     private var shownWindowIDs: Set<CGWindowID> = []
     /// The windows `show` asked fresh pictures of.
@@ -37,9 +37,9 @@ final class AppWindowsPresenter {
     private var refreshIsPending = false
 
     init(settings: SwitcherSettings, desktop: SwitcherDesktop, icons: AppIconCache = AppIconCache(),
-         longestWait: DispatchTimeInterval = AppWindowsPresenter.longestWait) {
+         longestWait: DispatchTimeInterval = DockPreviewPresenter.longestWait) {
         (self.settings, self.desktop, self.icons, self.longestWait) = (settings, desktop, icons, longestWait)
-        panel = AppWindowsPanel(content: view)
+        panel = DockPreviewPanel(content: view)
         icons.onLoad = { [weak self] processID, hasIcon in self?.iconArrived(of: processID, hasIcon) }
         view.onPick = { [weak self] windowID in
             desktop.focus(windowID) {}
@@ -57,7 +57,7 @@ final class AppWindowsPresenter {
     /// Puts the app's windows beside its Dock icon, once their pictures are fresh and the app's icon is there. Does
     /// nothing for an app with no window to list. A panel that is already up goes on showing the app before until
     /// then, and moves over without fading.
-    func show(_ processID: pid_t, anchor: AppWindowsPanelAnchor) {
+    func show(_ processID: pid_t, anchor: DockPreviewAnchor) {
         let wasShowing = self.processID != nil
         (self.processID, self.anchor) = (processID, anchor)
         // Before anything is captured: a capture asked for by a panel is dropped unless the desktop has been told
@@ -144,23 +144,23 @@ final class AppWindowsPresenter {
     /// The app's windows, in the order the preview lists them.
     private func listed() -> [DesktopWindow] {
         guard let processID else { return [] }
-        return AppWindowsListResolver.list(
+        return DockPreviewListResolver.list(
             of: desktop.windows(), processID: processID, currentSpaceOnly: settings.dockPreviewsCurrentSpaceOnly,
             visibleSpaces: desktop.visibleSpaces())
     }
 
     /// The room the panel has beside its icon.
     private var room: CGSize {
-        CGSize(width: AppWindowsPanelLayout.widthMax(anchor: anchor), height: AppWindowsPanelLayout.heightMax(anchor: anchor))
+        CGSize(width: DockPreviewLayout.widthMax(anchor: anchor), height: DockPreviewLayout.heightMax(anchor: anchor))
     }
 
     private var scale: CGFloat { NSScreen.screens.first { $0.frame.intersects(anchor.screen) }?.backingScaleFactor ?? 2 }
 
     /// One image per app serves the small icon and the one that stands in for a picture. In pixels.
-    private var iconSide: Int { Int((AppWindowsPanelLayout.thumbnailBox.height * scale).rounded()) }
+    private var iconSide: Int { Int((DockPreviewLayout.thumbnailBox.height * scale).rounded()) }
 
     private func shownCount(of windows: [DesktopWindow]) -> Int {
-        AppWindowsPanelLayout.shownCount(windowSizes: windows.map { $0.frame?.size }, room: room)
+        DockPreviewLayout.shownCount(windowSizes: windows.map { $0.frame?.size }, room: room)
     }
 
     /// Reads the app's windows again, lays them out and sizes the panel. Returns the windows it shows. The panel
@@ -183,7 +183,7 @@ final class AppWindowsPresenter {
         panel.appearance = NSAppearance(named: isDark ? .vibrantDark : .vibrantLight)
         let (size, shownCount) = view.show(
             contents, windowSizes: windows.map { $0.frame?.size }, look: .dockPreview(isDark: isDark, scale: scale), room: room)
-        let frame = NSRect(origin: AppWindowsPanelLayout.panelOrigin(panelSize: size, anchor: anchor), size: size)
+        let frame = NSRect(origin: DockPreviewLayout.panelOrigin(panelSize: size, anchor: anchor), size: size)
         if panel.frame != frame {
             panel.setFrame(frame, display: true)
             view.hoverUnderPointer()

@@ -5,9 +5,9 @@ import Testing
 
 /// The view alone, in no window, with made-up clicks handed to it.
 @MainActor
-@Suite struct AppWindowsViewTests {
+@Suite struct DockPreviewViewTests {
     private let windows = SwitcherSample.windows(3)
-    private let view = AppWindowsView()
+    private let view = DockPreviewView()
     /// In the panel's own coordinates, y growing downward: the middle of the first tile's picture, its close button, and
     /// the panel's padding.
     private let picture = CGPoint(x: 100, y: 100), closeButton = CGPoint(x: 21, y: 23), padding = CGPoint(x: 3, y: 3)

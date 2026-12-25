@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where the per-app window panel goes. Frames are Cocoa screen coordinates (origin bottom-left).
-enum AppWindowsPanelAnchor: Equatable {
+enum DockPreviewAnchor: Equatable {
     /// Centered in a screen's visible frame, for a panel with no Dock icon to go beside.
     case centered(screen: CGRect)
     /// Next to a Dock icon, `gap` away from the Dock's edge, kept inside `screen`.
@@ -21,7 +21,7 @@ enum DockEdge: Equatable {
 }
 
 /// The panel's sizes and placement, as arithmetic.
-enum AppWindowsPanelLayout {
+enum DockPreviewLayout {
     static let thumbnailBox = CGSize(width: 280, height: 180)
     /// A narrow window's tile hugs its thumbnail, but always fits the title row's buttons and app icon; the title
     /// truncates.
@@ -123,7 +123,7 @@ enum AppWindowsPanelLayout {
         return grid(widths: widths, widthMax: room.width, heightMax: room.height).shownCount
     }
 
-    static func widthMax(anchor: AppWindowsPanelAnchor) -> CGFloat {
+    static func widthMax(anchor: DockPreviewAnchor) -> CGFloat {
         anchor.screen.width * maxWidthRatio
     }
 
@@ -134,7 +134,7 @@ enum AppWindowsPanelLayout {
     /// The panel's room along the screen's height. Above a bottom Dock it starts `gap` above the icon, not at the
     /// visible frame's bottom: with an auto-hidden Dock the visible frame reaches almost to the screen's edge,
     /// under the icons.
-    static func heightMax(anchor: AppWindowsPanelAnchor) -> CGFloat {
+    static func heightMax(anchor: DockPreviewAnchor) -> CGFloat {
         switch anchor {
         case .dockItem(let item, .bottom, let gap, let screen): return screen.maxY - max(screen.minY, item.maxY + gap)
         case .dockItem(_, _, _, let screen): return screen.height
@@ -146,7 +146,7 @@ enum AppWindowsPanelLayout {
         TileGridLayout.compute(TileGridLayout.Input(widths: widths, tileHeight: tileHeight, widthMax: widthMax, padding: gridPadding))
     }
 
-    static func panelOrigin(panelSize: CGSize, anchor: AppWindowsPanelAnchor) -> CGPoint {
+    static func panelOrigin(panelSize: CGSize, anchor: DockPreviewAnchor) -> CGPoint {
         switch anchor {
         case .centered(let screen):
             return clamp(CGPoint(x: screen.midX - panelSize.width / 2, y: screen.midY - panelSize.height / 2), panelSize, screen)

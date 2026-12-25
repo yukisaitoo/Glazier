@@ -4,7 +4,7 @@ import Input
 import os
 
 /// Dock previews: resting the pointer on a running app's Dock icon shows that app's windows beside it. The Dock
-/// says when the icon under the pointer changes, `DockHoverPolicy` decides, and `AppWindowsPresenter` shows.
+/// says when the icon under the pointer changes, `DockHoverPolicy` decides, and `DockPreviewPresenter` shows.
 /// They run whether the window switcher is on or off. Their settings and the app exceptions are kept with its.
 @MainActor
 public final class DockPreviews {
@@ -14,7 +14,7 @@ public final class DockPreviews {
     public var onEnded: (DockPreviewReport) -> Void = { _ in }
 
     private let desktop: SwitcherDesktop
-    private let presenter: AppWindowsPresenter
+    private let presenter: DockPreviewPresenter
     private let pointer = PointerMonitor()
     private var settings: SwitcherSettings
     private var endObservation: (() -> Void)?
@@ -34,7 +34,7 @@ public final class DockPreviews {
 
     public init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
         (self.settings, self.desktop) = (settings, desktop)
-        presenter = AppWindowsPresenter(settings: settings, desktop: desktop)
+        presenter = DockPreviewPresenter(settings: settings, desktop: desktop)
         presenter.onHide = { [weak self] in
             self?.handle(.hid)
             self?.showingChanged()
@@ -78,7 +78,7 @@ public final class DockPreviews {
     }
 
     private func tellPictureSize() {
-        let (box, scale) = (AppWindowsPanelLayout.thumbnailBox, NSScreen.screens.map(\.backingScaleFactor).max() ?? 2)
+        let (box, scale) = (DockPreviewLayout.thumbnailBox, NSScreen.screens.map(\.backingScaleFactor).max() ?? 2)
         desktop.setPictureMaxPixelSize(.dockPreviews, CGSize(width: box.width * scale, height: box.height * scale))
     }
 

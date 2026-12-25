@@ -157,7 +157,7 @@ A `.defaultTap` at `.cgSessionEventTap` for mouse buttons sees each press before
 
 `NSEvent.addGlobalMonitorForEvents` gives an app that holds Accessibility a copy of the mouse events that go to other apps: the pointer moving, a button going down. It can hold nothing back, and it hears nothing of the app's own windows, which need a local monitor. Both call their handler on the main thread. No event tap is made.
 
-- **Checked:** Not checked, `AltTab: src/app-windows-panel/AppWindowsPanel.swift` (`installClickMonitor`) for presses, Apple's reference for the pointer moving.
+- **Checked:** Not checked, `AltTab: src/app-windows-panel/DockPreviewPanel.swift` (`installClickMonitor`) for presses, Apple's reference for the pointer moving.
 - **Used by:** `PointerMonitor`, which runs only while a Dock preview is up or waits for the pointer to leave its icon.
 - **Recheck when:** a Dock preview stays on screen after the pointer has left it.
 

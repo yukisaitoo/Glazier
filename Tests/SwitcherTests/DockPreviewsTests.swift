@@ -34,7 +34,7 @@ import Testing
         let asked = Asked()
         let previews = DockPreviews(settings: settings(switcher: false, previews: true), desktop: asked.desktop)
         #expect(asked.isHoverWatched && asked.isObserved)
-        #expect(asked.demand.maxPixelSize.height >= AppWindowsPanelLayout.thumbnailBox.height)
+        #expect(asked.demand.maxPixelSize.height >= DockPreviewLayout.thumbnailBox.height)
         previews.stop()
     }
 

@@ -144,7 +144,7 @@ public enum SwitcherSample {
         let contents = windows(count).map {
             TileContent($0, icon: icon, picture: .icon, capture: dockPicture(of: $0, withSheet: withSheet))
         }
-        let view = AppWindowsView()
+        let view = DockPreviewView()
         _ = view.show(
             contents, windowSizes: windows(count).map { $0.frame?.size },
             look: .dockPreview(isDark: isDark, scale: 2),
@@ -161,7 +161,7 @@ public enum SwitcherSample {
         var desktop = SwitcherDesktop(windows: { made })
         desktop.picture = { id in made.first { $0.id == id }.flatMap { dockPicture(of: $0, withSheet: withSheet) } }
         desktop.visibleSpaces = { [1] }
-        let presenter = AppWindowsPresenter(settings: SwitcherSettings(isEnabled: true), desktop: desktop)
+        let presenter = DockPreviewPresenter(settings: SwitcherSettings(isEnabled: true), desktop: desktop)
         presenter.show(running, anchor: .centered(screen: NSScreen.main?.visibleFrame ?? .zero))
         return { presenter.hide() }
     }

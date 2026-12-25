@@ -31,7 +31,7 @@ Use the lowest tier that can prove the claim, and name the tier when you say tha
 | **T0 Compiler** | Strict concurrency, lint, warnings as errors. | No |
 | **T1 Pure logic** | Every decision: where a snap goes, what a key does, which windows are listed, which shortcuts clash. Plain values in, a result out. | No |
 | **T2 Simulated desktop** | A made-up desktop plays events to the window tracking in many orders: a window appears, an app hangs, the Space changes halfway. | No |
-| **T3 Offscreen render** | How a view looks, drawn to a picture with no window on screen, light and dark. `AppWindowsPresenterTests` is the one exception: its panel is on screen, far outside every display. | No |
+| **T3 Offscreen render** | How a view looks, drawn to a picture with no window on screen, light and dark. `DockPreviewPresenterTests` is the one exception: its panel is on screen, far outside every display. | No |
 | **T4 Live but polite** | Real macOS, touching only a window of our own: moved by the calls a feature makes, and read back through Accessibility and the window server. | A window may show while nobody is using the Mac. Keyboard and pointer are left alone. |
 | **T5 Hands-on** | Real keys, real changes of focus, Mission Control, trackpad swipes, the pointer on the Dock. | Yes |
 

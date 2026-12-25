@@ -68,4 +68,4 @@ Attaching a child window sends no event. So the app's other surfaces are only ca
 - A window that takes the place of one that closed during the wait is captured when the preview shows.
 - A tile keeps the width its window gives it, also when a sheet makes the picture wider. Which windows fit is decided before the pictures are there.
 
-`AppWindowsPresenterTests` and `PreviewWaitTests` hold these.
+`DockPreviewPresenterTests` and `PreviewWaitTests` hold these.

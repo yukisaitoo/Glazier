@@ -5,7 +5,7 @@ import AppKit
 /// tracking from listing it as a window.
 /// See docs/research/panels.md "A panel that never has the keyboard still takes clicks, the first one included".
 @MainActor
-final class AppWindowsPanel: NSPanel {
+final class DockPreviewPanel: NSPanel {
     static let fadeInDuration = 0.12
 
     init(content: NSView) {

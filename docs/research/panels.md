@@ -7,14 +7,14 @@ Panels that Glazier shows while another app is the active one: the Space number,
 A borderless, non-activating `NSPanel` at `.statusBar` level, ordered in with `orderFrontRegardless()`, shows in front of other apps' windows. It does not become the key window, and the front app stays the front app.
 
 - **Checked:** By hand, 27.2.1, 2026-12-20: `scripts/probe-space-number.sh` at `4431116`, fields `level`, `isKey`, `isOnActiveSpace`, `frontmostBefore` and `frontmostAfter`. The owner saw it over a full screen app too. Not checked: over the menu bar.
-- **Used by:** `SpaceNumberPanel`, `AppWindowsPanel`.
+- **Used by:** `SpaceNumberPanel`, `DockPreviewPanel`.
 
 ## A panel hides while its app is not active unless hidesOnDeactivate is false
 
 An `NSPanel` has `hidesOnDeactivate` true by default, where an `NSWindow` has it false. Glazier is hardly ever the active app, so every panel of ours sets it to false.
 
 - **Checked:** Not checked: the defaults are from Apple's reference, from memory, and nobody tried a panel left at true.
-- **Used by:** `SpaceNumberPanel`, `SnapPreviewPanel`, `SwitcherPanel`, `AppWindowsPanel`.
+- **Used by:** `SpaceNumberPanel`, `SnapPreviewPanel`, `SwitcherPanel`, `DockPreviewPanel`.
 - **Recheck when:** a panel does not show, or goes when another app comes to the front.
 
 ## A non-activating panel takes keys and leaves the front app in front
@@ -38,8 +38,8 @@ When the panel is ordered out, the app that was in front gets the keyboard again
 
 A borderless `.nonactivatingPanel` whose `canBecomeKey` is false can be clicked without its app becoming active and without taking the keyboard from the app in front. Its view gets the very first click when `acceptsFirstMouse` answers true. At `.statusBar` level it shows above the Dock.
 
-- **Checked:** Not checked, `AltTab: src/app-windows-panel/AppWindowsPanel.swift`, `AppWindowTile.swift`.
-- **Used by:** `AppWindowsPanel`, `AppWindowsView`.
+- **Checked:** Not checked, `AltTab: src/app-windows-panel/DockPreviewPanel.swift`, `AppWindowTile.swift`.
+- **Used by:** `DockPreviewPanel`, `DockPreviewView`.
 - **Recheck when:** a click on a Dock preview does nothing, or takes the keyboard from the app in front.
 
 ## A tracking area that is always active reports the pointer to a panel of an app that is not active
@@ -47,7 +47,7 @@ A borderless `.nonactivatingPanel` whose `canBecomeKey` is false can be clicked 
 An `NSTrackingArea` with `.activeAlways` sends `mouseMoved`, `mouseEntered` and `mouseExited` whatever the state of its window and app. So a panel follows the pointer over itself with no event tap. With `.inVisibleRect` the area follows the view's visible part and needs no rebuilding when the view changes size.
 
 - **Checked:** Not checked, Apple's reference for `NSTrackingArea.Options.activeAlways`.
-- **Used by:** `TileGridView`, `AppWindowsView`.
+- **Used by:** `TileGridView`, `DockPreviewView`.
 - **Recheck when:** the highlight does not follow the pointer.
 
 ## A panel can be ordered directly under another app's window
@@ -63,7 +63,7 @@ An `NSTrackingArea` with `.activeAlways` sends `mouseMoved`, `mouseEntered` and 
 A window with `.canJoinAllSpaces` is on screen before, during and after a switch, also when it was ordered under another app's window. A window without it stays on the Space it was ordered in on. `.fullScreenAuxiliary` lets either kind show over a full screen app.
 
 - **Checked:** By hand, 27.2.1: the Space number stays up and changes its number through fast switches (2026-12-20), and the snap preview is still there after a window is held at a side edge until the Space changes (2026-12-24). Not checked: a window on one Space (`ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:50-60`).
-- **Used by:** `SpaceNumberPanel`, `SnapPreviewPanel`, `SwitcherPanel`, `AppWindowsPanel`.
+- **Used by:** `SpaceNumberPanel`, `SnapPreviewPanel`, `SwitcherPanel`, `DockPreviewPanel`.
 - **Recheck when:** the box blinks between fast switches.
 
 ## A window on one Space moves to the active Space only by being ordered out and in

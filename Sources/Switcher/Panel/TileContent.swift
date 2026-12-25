@@ -25,7 +25,7 @@ struct TileLook {
     }
 
     static func dockPreview(isDark: Bool, scale: CGFloat) -> TileLook {
-        TileLook(fontSize: AppWindowsPanelLayout.fontSize, isMedium: false, isDark: isDark, scale: scale)
+        TileLook(fontSize: DockPreviewLayout.fontSize, isMedium: false, isDark: isDark, scale: scale)
     }
 }
 

@@ -2,7 +2,7 @@ import CoreGraphics
 import DesktopModel
 
 /// Which of an app's windows a Dock preview lists, and in what order.
-enum AppWindowsListResolver {
+enum DockPreviewListResolver {
     /// The app's windows, the window focused last first, and minimised
     /// windows and those of a hidden app after the others. With `currentSpaceOnly`, a window on no Space that is
     /// showing is left out, unless it is minimised: macOS does not say reliably which Space a minimised window
