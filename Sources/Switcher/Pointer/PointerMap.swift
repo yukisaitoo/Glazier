@@ -28,6 +28,18 @@ struct PointerMap: Equatable, Sendable {
         case tile(CGWindowID)
         /// On one of the window buttons of a tile.
         case button(DesktopWindow.Command, CGWindowID)
+
+        /// The window of the tile it is on.
+        var windowID: CGWindowID? {
+            switch self {
+            case .tile(let windowID), .button(_, let windowID): windowID
+            case .outside, .panel: nil
+            }
+        }
+
+        var command: DesktopWindow.Command? {
+            if case .button(let command, _) = self { command } else { nil }
+        }
     }
 
     /// False while no panel is showing. Every point is then outside.
@@ -45,5 +57,16 @@ struct PointerMap: Equatable, Sendable {
         let inGrid = CGPoint(x: point.x - viewport.minX, y: point.y - viewport.minY + scrollOffset)
         guard let tile = tiles.first(where: { $0.frame.contains(inGrid) }) else { return .panel }
         return tile.buttons.first { $0.frame.contains(inGrid) }.map { .button($0.command, tile.windowID) } ?? .tile(tile.windowID)
+    }
+}
+
+extension PointerMap.Tile {
+    /// The tile of `content` with its corner at `origin`.
+    init(_ content: TileContent, _ layout: TileLayout, at origin: CGPoint) {
+        self.init(
+            windowID: content.windowID, frame: CGRect(origin: origin, size: layout.size),
+            buttons: zip(content.buttons, layout.buttons).map { command, frame in
+                PointerMap.Button(command: command, frame: frame.offsetBy(dx: origin.x, dy: origin.y))
+            })
     }
 }

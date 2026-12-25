@@ -18,7 +18,7 @@ final class SwitcherPresenter {
     static let longestWait = DispatchTimeInterval.milliseconds(300)
 
     private let desktop: SwitcherDesktop
-    private let grid = TileGridView()
+    private let tileView = TileGridView()
     private let panel: SwitcherPanel
     private let icons = AppIconCache()
     private var list: [DesktopWindow] = []
@@ -37,9 +37,9 @@ final class SwitcherPresenter {
 
     init(settings: SwitcherSettings, desktop: SwitcherDesktop) {
         (self.settings, self.desktop) = (settings, desktop)
-        panel = SwitcherPanel(content: grid)
+        panel = SwitcherPanel(content: tileView)
         icons.onLoad = { [weak self] _, hasIcon in if hasIcon { self?.iconArrived() } }
-        grid.onScroll = { [weak self] in self?.publishPointerMap() }
+        tileView.onScroll = { [weak self] in self?.publishPointerMap() }
     }
 
     /// The panel as a window, for telling which keys are meant for it.
@@ -53,10 +53,10 @@ final class SwitcherPresenter {
         self.display = display
         metrics = metrics(on: display)
         selection = SwitcherSelection()
-        grid.restHover()
-        grid.followSelection()
+        tileView.restHover()
+        tileView.followSelection()
         // Before `isShowing`: a scroll publishes the pointer map, and the panel's place is still the last opening's.
-        grid.scrollToTop()
+        tileView.scrollToTop()
         (isShowing, isRevealed) = (true, false)
         panel.present(at: fill(windows, hasFrontmostApp: hasFrontmostApp), isDark: isDark)
         revealOnceThePicturesAreFresh()
@@ -69,7 +69,7 @@ final class SwitcherPresenter {
     private func revealOnceThePicturesAreFresh() {
         let ids = list.map(\.id), selected = selectedWindow?.id
         let order = selected.map { first in [first] + ids.filter { $0 != first } } ?? ids
-        let wanted = Self.awaited(grid.tilesInView.map { list[$0] })
+        let wanted = Self.awaited(tileView.tilesInView.map { list[$0] })
         let awaited = desktop.capturePictures(order, wanted).intersection(wanted)
         guard !awaited.isEmpty else { return reveal(missingPictures: 0) }
         wait.begin(Set(awaited.map(PreviewWait.Item.picture)))
@@ -149,19 +149,19 @@ final class SwitcherPresenter {
         case .previous: selection.step(by: -1, in: list, isRepeat: isRepeat)
         case .rowAbove, .rowBelow:
             guard let from = selection.index, let target = TileRowResolver.index(
-                from: from, rowStep: direction == .rowBelow ? 1 : -1, in: grid.grid, wraps: !isRepeat) else { return }
+                from: from, rowStep: direction == .rowBelow ? 1 : -1, in: tileView.grid, wraps: !isRepeat) else { return }
             selection.pick(target, in: list)
         }
-        grid.restHover()
-        grid.followSelection()
-        grid.select(selection.index, scrollsIntoView: true)
+        tileView.restHover()
+        tileView.followSelection()
+        tileView.select(selection.index, scrollsIntoView: true)
     }
 
     /// Selects the tile of the window with this ID, as a click on it does. False when the list no longer has it.
     func select(_ windowID: CGWindowID) -> Bool {
         guard let index = list.firstIndex(where: { $0.id == windowID }) else { return false }
         selection.pick(index, in: list)
-        grid.select(selection.index, scrollsIntoView: false)
+        tileView.select(selection.index, scrollsIntoView: false)
         return true
     }
 
@@ -196,7 +196,7 @@ final class SwitcherPresenter {
     /// size, and which tile is under the pointer is only known once it has.
     private func layOut(_ windows: [DesktopWindow], hasFrontmostApp: Bool) {
         panel.place(at: fill(windows, hasFrontmostApp: hasFrontmostApp), isDark: isDark)
-        grid.hoverUnderPointer()
+        tileView.hoverUnderPointer()
     }
 
     /// The windows as tiles, laid out, with the selection brought in line. Returns the panel's frame in AppKit's
@@ -222,8 +222,8 @@ final class SwitcherPresenter {
             return content
         }
         icons.keep(only: Set(list.map(\.processID)))
-        let size = grid.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: display.scale))
-        grid.select(selection.index, scrollsIntoView: !selection.isUsersPick && !grid.isScrolledByUser)
+        let size = tileView.show(contents, TileStyle(metrics: metrics, isDark: isDark, scale: display.scale))
+        tileView.select(selection.index, scrollsIntoView: !selection.isUsersPick && !tileView.isScrolledByUser)
         panelOrigin = Self.origin(ofPanel: size, on: display)
         publishPointerMap()
         return Self.frame(ofPanel: size, on: display)
@@ -232,13 +232,11 @@ final class SwitcherPresenter {
     /// Without tiles until the panel can be seen, so that a click never acts on a window the user has not been shown.
     private func publishPointerMap() {
         guard isShowing else { return }
-        let placed = isRevealed ? list.indices.map {
-            PointerMap.Tile(windowID: list[$0].id, frame: grid.grid.frames[$0], buttons: grid.buttons[$0])
-        } : []
-        onPointerMap(PointerMap(
-            isOpen: true, panel: CGRect(origin: panelOrigin, size: grid.frame.size),
-            viewport: grid.viewport.offsetBy(dx: panelOrigin.x, dy: panelOrigin.y), scrollOffset: grid.scrollOffset,
-            tiles: placed))
+        var map = tileView.map
+        map.panel.origin = panelOrigin
+        map.viewport = map.viewport.offsetBy(dx: panelOrigin.x, dy: panelOrigin.y)
+        if !isRevealed { map.tiles = [] }
+        onPointerMap(map)
     }
 
     private func iconArrived() {
@@ -250,7 +248,7 @@ final class SwitcherPresenter {
         selection = SwitcherSelection()
         (isShowing, isRevealed) = (false, false)
         wait.end()
-        grid.clear()
+        tileView.clear()
         onPointerMap(PointerMap())
     }
 

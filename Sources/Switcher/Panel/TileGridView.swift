@@ -22,8 +22,8 @@ final class TileGridView: NSView {
     private let moreLabel = NSTextField(labelWithString: "")
     private(set) var tiles: [TileLayer] = []
     private var isDark = false
-    /// Each tile's window buttons, in the document view's coordinates as `grid.frames` are.
-    private(set) var buttons: [[PointerMap.Button]] = []
+    /// Where the tiles and their buttons are, in the document view's coordinates as `grid.frames` are.
+    private var placed: [PointerMap.Tile] = []
     private var selected: Int?
     /// Whether the user has scrolled the list since `followSelection`.
     private(set) var isScrolledByUser = false
@@ -84,29 +84,22 @@ final class TileGridView: NSView {
         isDark = style.isDark
         let layouts = contents.map { TileLayout($0.picture, metrics: metrics, buttons: $0.buttons.count) }
         let spacing = SwitcherMetrics.tileSpacing
-        let placed = TileGridLayout.compute(TileGridLayout.Input(
-            widths: layouts.map(\.size.width), tileHeight: metrics.tileHeight, widthMax: metrics.maxGridWidth, padding: spacing))
+        let widths = layouts.map(\.size.width)
+        let layout = TileGridLayout.compute(TileGridLayout.Input(
+            widths: widths, tileHeight: metrics.tileHeight, widthMax: metrics.maxGridWidth, padding: spacing))
         // An empty grid still has a width, for the line of text.
-        let gridWidth = placed.maxX == 0 ? min(metrics.maxGridWidth, 320) : min(placed.maxX, metrics.maxGridWidth)
-        let gridHeight = min(placed.maxY, metrics.maxGridHeight)
-        let offsets = TileGridLayout.centeringOffsets(
-            rowWidths: placed.rows.map { $0.map { layouts[$0].size.width } }, padding: spacing, within: gridWidth)
-        var frames = zip(placed.origins, layouts).map { CGRect(origin: $0, size: $1.size) }
-        for (row, indexes) in placed.rows.enumerated() { indexes.forEach { frames[$0].origin.x += offsets[row] } }
-        grid = TileRowResolver.Grid(rows: placed.rows, frames: frames, width: gridWidth)
-        buttons = contents.indices.map { index in
-            let origin = frames[index].origin
-            return zip(contents[index].buttons, layouts[index].buttons).map {
-                PointerMap.Button(command: $0, frame: $1.offsetBy(dx: origin.x, dy: origin.y))
-            }
-        }
-        toolTipSet.show(contents, layouts, at: frames.map(\.origin), style.look)
+        let gridWidth = layout.maxX == 0 ? min(metrics.maxGridWidth, 320) : min(layout.maxX, metrics.maxGridWidth)
+        let gridHeight = min(layout.maxY, metrics.maxGridHeight)
+        let origins = layout.centredOrigins(widths: widths, padding: spacing, within: gridWidth)
+        placed = contents.indices.map { PointerMap.Tile(contents[$0], layouts[$0], at: origins[$0]) }
+        grid = TileRowResolver.Grid(rows: layout.rows, frames: placed.map(\.frame), width: gridWidth)
+        toolTipSet.show(contents, layouts, at: origins, style.look)
         describeTiles(contents)
         // The tiles have moved: what the pointer is on is worked out afresh below.
         (hovered, hoveredButton, hover.isHidden) = (nil, nil, true)
         withoutAnimation {
-            tiles.show(contents, layouts, at: frames.map(\.origin), style.look, in: document.layer)
-            arrange(gridSize: CGSize(width: gridWidth, height: gridHeight), documentSize: CGSize(width: gridWidth, height: placed.maxY))
+            tiles.show(contents, layouts, at: origins, style.look, in: document.layer)
+            arrange(gridSize: CGSize(width: gridWidth, height: gridHeight), documentSize: CGSize(width: gridWidth, height: layout.maxY))
         }
         emptyLabel.isHidden = !contents.isEmpty
         showMore()
@@ -147,6 +140,12 @@ final class TileGridView: NSView {
 
     /// How far down the tiles are scrolled.
     var scrollOffset: CGFloat { scrollView.contentView.bounds.minY }
+
+    /// The tiles as they show now, measured from this view's top left corner.
+    var map: PointerMap {
+        PointerMap(
+            isOpen: true, panel: CGRect(origin: .zero, size: frame.size), viewport: viewport, scrollOffset: scrollOffset, tiles: placed)
+    }
 
     /// The tiles that show now, in whole or in part, as places in the list last shown.
     var tilesInView: [Int] {
@@ -227,9 +226,9 @@ final class TileGridView: NSView {
     /// Tiles move under a pointer that is still when the list is laid out again or scrolled, and when the panel moves.
     func hoverUnderPointer() {
         guard hoverPolicy.isAwake, let window else { return }
-        let point = document.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
-        let index = document.visibleRect.contains(point) ? grid.frames.firstIndex { $0.contains(point) } : nil
-        hover(index, button: index.flatMap { buttons[$0].first { $0.frame.contains(point) }?.command })
+        let point = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+        let place = map.place(of: CGPoint(x: point.x, y: bounds.height - point.y))
+        hover(placed.firstIndex { $0.windowID == place.windowID }, button: place.command)
     }
 
     private func arrange(gridSize: CGSize, documentSize: CGSize) {

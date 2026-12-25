@@ -1,6 +1,6 @@
 import Foundation
 
-/// The switcher's grid, as arithmetic. Tiles of a fixed height and their own widths are laid left to right until
+/// The grid of the switcher and of a Dock preview, as arithmetic. Tiles of a fixed height and their own widths are laid left to right until
 /// the next one would cross `widthMax`, then a new row starts. The grid view owns the AppKit half (measuring a
 /// tile, assigning a frame, sizing the panel) and this owns the placement, so the wrapping, the totals the panel
 /// is sized from, and the row centering are pinned by `TileGridLayoutTests` at any width and any tile size.
@@ -23,6 +23,14 @@ enum TileGridLayout {
         /// last row. Both include the padding that follows the tile.
         var maxX: CGFloat
         var maxY: CGFloat
+
+        /// The origins with each row in the middle of `width`. `widths` and `padding` are the ones it was laid out with.
+        func centredOrigins(widths: [CGFloat], padding: CGFloat, within width: CGFloat) -> [CGPoint] {
+            let offsets = TileGridLayout.centeringOffsets(rowWidths: rows.map { $0.map { widths[$0] } }, padding: padding, within: width)
+            var centred = origins
+            for (row, indexes) in rows.enumerated() { indexes.forEach { centred[$0].x += offsets[row] } }
+            return centred
+        }
     }
 
     static func compute(_ input: Input) -> Result {

@@ -60,14 +60,7 @@ final class DockPreviewView: NSView {
         let origins = Self.centredOrigins(grid, widths: layouts.map(\.size.width))
         let shown = Array(contents.prefix(grid.shownCount))
         withoutAnimation { tiles.show(shown, layouts, at: origins, look, in: content.layer) }
-        let placed = shown.indices.map { index in
-            let origin = origins[index]
-            return PointerMap.Tile(
-                windowID: shown[index].windowID, frame: CGRect(origin: origin, size: layouts[index].size),
-                buttons: zip(shown[index].buttons, layouts[index].buttons).map {
-                    PointerMap.Button(command: $0, frame: $1.offsetBy(dx: origin.x, dy: origin.y))
-                })
-        }
+        let placed = shown.indices.map { PointerMap.Tile(shown[$0], layouts[$0], at: origins[$0]) }
         let size = CGSize(width: grid.layout.maxX, height: grid.layout.maxY)
         setFrameSize(size)
         glass.frame = bounds
@@ -89,12 +82,8 @@ final class DockPreviewView: NSView {
     /// Where the tiles go, and after them the count of the rest, with each row in the middle of the panel as in the
     /// switcher.
     private static func centredOrigins(_ grid: DockPreviewLayout.Grid, widths: [CGFloat]) -> [CGPoint] {
-        let slots = widths.prefix(grid.shownCount) + (grid.hiddenCount > 0 ? [DockPreviewLayout.overflowTileWidth] : [])
-        let offsets = TileGridLayout.centeringOffsets(
-            rowWidths: grid.layout.rows.map { $0.map { slots[$0] } }, padding: DockPreviewLayout.gridPadding, within: grid.layout.maxX)
-        var origins = grid.layout.origins
-        for (row, indexes) in grid.layout.rows.enumerated() { indexes.forEach { origins[$0].x += offsets[row] } }
-        return origins
+        let slots = Array(widths.prefix(grid.shownCount)) + (grid.hiddenCount > 0 ? [DockPreviewLayout.overflowTileWidth] : [])
+        return grid.layout.centredOrigins(widths: slots, padding: DockPreviewLayout.gridPadding, within: grid.layout.maxX)
     }
 
     private func showOverflow(_ hiddenCount: Int, at origin: CGPoint?) {
@@ -116,11 +105,7 @@ final class DockPreviewView: NSView {
     /// its symbol. `point` is in the window's coordinates, nil for a pointer that has left.
     private func showHover(under point: CGPoint?) {
         hovered = point.map { map.place(of: content.convert($0, from: nil)) } ?? .outside
-        let (windowID, button): (CGWindowID?, DesktopWindow.Command?) = switch hovered {
-        case .tile(let windowID): (windowID, nil)
-        case .button(let command, let windowID): (windowID, command)
-        case .outside, .panel: (nil, nil)
-        }
+        let (windowID, button) = (hovered.windowID, hovered.command)
         withoutAnimation {
             for (tile, placed) in zip(tiles, map.tiles) {
                 tile.showButtons(isActive: placed.windowID == windowID, hovered: placed.windowID == windowID ? button : nil)

@@ -157,11 +157,27 @@ import TestSupport
     @Test func eachTilesButtonsAreWhereItsLayoutPutsThem() {
         let view = TileGridView()
         view.show(contents(5), TileStyle(metrics: metrics, isDark: false, scale: 2))
-        #expect(view.buttons.map(\.count) == [3, 3, 1, 3, 0])
-        #expect(view.buttons[1].map(\.command) == [.close, .toggleMinimized, .toggleFullScreen])
+        let buttons = view.map.tiles.map(\.buttons)
+        #expect(buttons.map(\.count) == [3, 3, 1, 3, 0])
+        #expect(buttons[1].map(\.command) == [.close, .toggleMinimized, .toggleFullScreen])
         let tile = view.grid.frames[1]
-        #expect(view.buttons[1][0].frame.origin == CGPoint(x: tile.minX + 10, y: tile.minY + 13))
-        #expect(view.buttons[1].allSatisfy { tile.contains($0.frame) })
+        #expect(buttons[1][0].frame.origin == CGPoint(x: tile.minX + 10, y: tile.minY + 13))
+        #expect(buttons[1].allSatisfy { tile.contains($0.frame) })
+    }
+
+    /// The hover and the click tap both ask this map, so a tile lights up exactly where a click would take it.
+    @Test func theMapFindsATileWhereItShowsOnceTheListIsScrolled() throws {
+        let view = TileGridView()
+        view.show(contents(40), TileStyle(metrics: metrics, isDark: false, scale: 2))
+        view.select(39, scrollsIntoView: true)
+        let (last, viewport) = (view.grid.frames[39], view.viewport)
+        let shown = last.offsetBy(dx: viewport.minX, dy: viewport.minY - view.scrollOffset)
+        #expect(viewport.contains(shown))
+        #expect(view.map.place(of: CGPoint(x: shown.midX, y: shown.midY)) == .tile(139))
+        let close = try #require(view.map.tiles[39].buttons.first?.frame)
+            .offsetBy(dx: viewport.minX, dy: viewport.minY - view.scrollOffset)
+        #expect(view.map.place(of: CGPoint(x: close.midX, y: close.midY)) == .button(.close, 139))
+        #expect(view.map.place(of: CGPoint(x: viewport.minX / 2, y: shown.midY)) == .panel)
     }
 
     /// The tile's buttons are in colour in both, so only the symbol differs.
