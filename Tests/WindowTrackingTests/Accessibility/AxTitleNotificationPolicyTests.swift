@@ -2,7 +2,7 @@ import XCTest
 @testable import WindowTracking
 
 /// Pins `AxTitleNotificationPolicy.verdict` (applied by `AxObserverRegistry.refreshTitle`) and
-/// `pushCoversTitle` (applied by `Applications.refreshWindowTitleAndTabs`).
+/// `pushCoversTitle` (applied by `WindowReads.refreshWindowTitle`).
 final class AxTitleNotificationPolicyTests: XCTestCase {
     // MARK: - A. The window's own rename
 
