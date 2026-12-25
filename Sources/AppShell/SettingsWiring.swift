@@ -33,9 +33,9 @@ extension AppDelegate {
             settings.set(shortcut, for: action.shortcutKey)
             shortcutsChanged()
         }
-        model.restoreDefaultShortcuts = { [weak self] in
+        model.restoreDefaultShortcuts = { [weak self] ids in
             guard let self else { return }
-            Action.allCases.forEach { self.settings.reset($0.shortcutKey) }
+            ids.compactMap(Action.init(rawValue:)).forEach { self.settings.reset($0.shortcutKey) }
             shortcutsChanged()
         }
         model.setSpaces = { [weak self] in self?.applySpaceSettings($0) }
@@ -72,8 +72,8 @@ extension AppDelegate {
         model.switcher = SwitcherSettings(from: settings)
         model.startFailures = startFailures
         model.macOSTilesOnDrag = SystemTiling.isOn
-        model.shortcutRows = HotkeyPlan.page(
-            hotkeyTable, features: enabledFeatures, systemShortcuts: SystemShortcuts.enabled(), failures: hotkeys?.failures ?? [:]
+        model.shortcutRows = HotkeyPlan.rows(
+            hotkeyTable, systemShortcuts: SystemShortcuts.enabled(), failures: hotkeys?.failures ?? [:]
         ) { settings.value($0.shortcutKey) }
     }
 

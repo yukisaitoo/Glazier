@@ -2,10 +2,9 @@ import Actions
 import Input
 import Settings
 import SettingsUI
-import Switcher
 
-/// Which hotkeys the app asks macOS for and which rows the Shortcuts page shows, worked out from the features that are
-/// on and the user's shortcuts. `shortcut` looks up the user's shortcut for an action.
+/// Which hotkeys the app asks macOS for and which shortcut rows the feature pages show, worked out from the features
+/// that are on and the user's shortcuts. `shortcut` looks up the user's shortcut for an action.
 enum HotkeyPlan {
     /// Every action that has a shortcut, leaving out those of a feature that is not among `features`. An action
     /// whose shortcut cannot be changed goes in as a fixed hotkey.
@@ -18,47 +17,33 @@ enum HotkeyPlan {
         return HotkeyTable(Dictionary(uniqueKeysWithValues: chosen), fixed: Dictionary(uniqueKeysWithValues: fixed))
     }
 
-    /// One row for each action whose shortcut the user can change, whether its feature is on or not: a table would
-    /// leave out one that is off. The row of a feature that is not among `features` cannot be used.
-    static func rows(features: Set<Action.Feature>, shortcut: (Action) -> Shortcut?) -> [SettingsModel.ShortcutRow] {
-        Action.changeable.map { action in
-            SettingsModel.ShortcutRow(
-                id: action.rawValue, title: action.title, group: action.feature?.title, shortcut: shortcut(action),
-                isEnabled: action.feature.map(features.contains) ?? true)
-        }
-    }
-
-    /// The heading of the keys that work while the switcher is open and nowhere else.
-    static let inSwitcherTitle = "While the Window Switcher Is Open"
-
-    /// Every row of the Shortcuts page, with the advice on what is wrong with its shortcut. `table` holds the hotkeys the
-    /// app asks macOS for, so nothing is reported against the shortcuts of a feature that is not running. `failures`
-    /// is keyed by action.
-    static func page(
-        _ table: HotkeyTable, features: Set<Action.Feature>, systemShortcuts: Set<Shortcut>,
-        failures: [String: HotkeyRegistry.Failure], shortcut: (Action) -> Shortcut?
+    /// The shortcut rows of every feature's page: the actions whose shortcut the user can change, with the advice on what is
+    /// wrong with it, then Command Tab, which only shows its keys. An action has its row whether its feature is on or not.
+    /// Command Shift Tab has none: it is Command Tab held with Shift, and the switcher's own list of keys has Shift Tab.
+    /// `table` holds the hotkeys the app asks macOS for, so nothing is reported against the shortcuts of a feature that is
+    /// not running. `failures` is keyed by action.
+    static func rows(
+        _ table: HotkeyTable, systemShortcuts: Set<Shortcut>, failures: [String: HotkeyRegistry.Failure], shortcut: (Action) -> Shortcut?
     ) -> [SettingsModel.ShortcutRow] {
-        let advised = ShortcutAdvice.adding(
-            to: rows(features: features, shortcut: shortcut), problems: table.problems(systemShortcuts: systemShortcuts),
-            failures: failures, fixedTitles: fixedTitles)
-        return page(advised, features: features)
+        let changeable = Action.changeable.compactMap { action in
+            action.feature.map {
+                SettingsModel.ShortcutRow(id: action.rawValue, title: action.title, page: page(of: $0), shortcut: shortcut(action))
+            }
+        }
+        let trigger = SettingsModel.ShortcutRow(
+            id: Action.showSwitcher.rawValue, title: Action.showSwitcher.title, page: .windowSwitcher, shortcut: nil,
+            fixedKeys: Action.showSwitcher.fixedShortcut.map { [$0] } ?? [])
+        return ShortcutAdvice.adding(
+            to: changeable, problems: table.problems(systemShortcuts: systemShortcuts), failures: failures, fixedTitles: fixedTitles
+        ) + [trigger]
     }
 
-    /// The features in the order of the sidebar, and last the long box of keys that only work while the switcher is
-    /// open. `changeable` are the rows from `rows`. The others only show their keys. Command Shift Tab has no row of its
-    /// own: it is the trigger held with Shift, and the list has Shift Tab.
-    private static func page(_ changeable: [SettingsModel.ShortcutRow], features: Set<Action.Feature>) -> [SettingsModel.ShortcutRow] {
-        let (group, isEnabled) = (Action.Feature.switcher.title, features.contains(.switcher))
-        let trigger = SettingsModel.ShortcutRow(
-            id: Action.showSwitcher.rawValue, title: Action.showSwitcher.title, group: group, shortcut: nil,
-            fixedKeys: Action.showSwitcher.fixedShortcut.map { [$0] } ?? [], isEnabled: isEnabled)
-        let inSwitcher = SwitcherKeyPolicy.listedKeys.map { row in
-            SettingsModel.ShortcutRow(
-                id: "switcher.\(row.title)", title: row.title, group: inSwitcherTitle, shortcut: nil, fixedKeys: row.keys,
-                isEnabled: isEnabled)
+    private static func page(of feature: Action.Feature) -> SettingsPage {
+        switch feature {
+        case .spaces: .spaces
+        case .snapping: .windowSnapping
+        case .switcher: .windowSwitcher
         }
-        let isSpaces = { (row: SettingsModel.ShortcutRow) in row.group == Action.Feature.spaces.title }
-        return changeable.filter { !isSpaces($0) } + [trigger] + changeable.filter(isSpaces) + inSwitcher
     }
 
     /// The names of the actions whose shortcut cannot be changed, for the advice on a row that asks for one of them.

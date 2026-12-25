@@ -37,18 +37,17 @@ import Testing
     }
 
     @Test func eachShortcutScenarioShowsTheProblemItIsNamedFor() throws {
-        #expect(try advice(in: "shortcuts-fine").isEmpty)
-        #expect(try scenario("shortcuts-fine").state.shortcuts.allSatisfy { $0.shortcut != nil })
-        #expect(try advice(in: "shortcuts-none").isEmpty)
-        #expect(try scenario("shortcuts-none").state.shortcuts.contains { $0.shortcut == nil })
-        #expect(try advice(in: "shortcuts-shared").count == 2)
-        #expect(try advice(in: "shortcuts-system").map { $0.hasPrefix("macOS also uses") } == [true])
-        #expect(try advice(in: "shortcuts-claimed").map { $0.hasPrefix("Another app uses") } == [true])
-        #expect(try advice(in: "shortcuts-refused") == ["This shortcut can’t be used. Choose another."])
+        #expect(try advice(in: "snapping-shortcut-none").isEmpty)
+        #expect(try scenario("snapping-shortcut-none").state.shortcuts.contains { $0.shortcut == nil })
+        #expect(try advice(in: "spaces-shortcut-shared").count == 2)
+        #expect(try advice(in: "spaces-shortcut-shared-snapping").contains { $0.hasPrefix("“Move window to the left half” uses") })
+        #expect(try advice(in: "spaces-shortcut-system").map { $0.hasPrefix("macOS also uses") } == [true])
+        #expect(try advice(in: "spaces-shortcut-claimed").map { $0.hasPrefix("Another app uses") } == [true])
+        #expect(try advice(in: "spaces-shortcut-refused") == ["This shortcut can’t be used. Choose another."])
     }
 
     @Test func theRecordingScenarioNamesARowThatExists() throws {
-        let recording = try scenario("shortcuts-recording")
+        let recording = try scenario("spaces-shortcut-recording")
         #expect(recording.state.shortcuts.contains { $0.id == recording.recordsShortcutOf })
     }
 }

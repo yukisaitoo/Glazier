@@ -34,8 +34,9 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | Decision | Why |
 | --- | --- |
 | A feature's on and off switch is the first row of its own page. General holds none. | A feature and everything about it are in one place. |
-| Every shortcut is on the Shortcuts page and nowhere else. Each feature page ends in a "Shortcuts…" button. | One place to look, and no sentence has to say where the shortcuts are. |
-| The Shortcuts page lists the switcher's keys as plain text. | They cannot be changed, and a list is how a user learns them. |
+| A feature's shortcuts are at the end of its own page. There is no page for shortcuts alone. | A feature and everything about it are in one place. |
+| Restore Default Shortcuts resets the shortcuts of the page it is on and no others. | A button changes only what the user can see beside it. |
+| The Window Switcher page lists the switcher's keys as plain text. | They cannot be changed, and a list is how a user learns them. |
 | Opening Settings has no shortcut. | It is in the menu, and opening the app again opens it too. |
 | The sidebar has plain system symbols, and nothing on a page is drawn by hand where a standard control exists. | It should read as part of macOS. |
 | Settings and setup use standard controls, which macOS adapts for VoiceOver, Increase Contrast and Reduce Motion. In what Glazier draws itself, the switcher and its tiles have names for VoiceOver, and the snap preview follows Reduce Motion. | Standard controls get this right without extra code. Checked so far: how the standard controls look with increased contrast. Not tried: VoiceOver in the drawn panels. |

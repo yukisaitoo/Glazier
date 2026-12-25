@@ -5,7 +5,7 @@ How Glazier should look, read and behave. The model is Apple's own apps, with wo
 ## Principles
 
 1. **It should feel built in.** Standard controls, system fonts, system colours, SF Symbols, the system's materials. No custom chrome where a standard control exists. A person who knows System Settings already knows Glazier's.
-2. **One of everything.** One menu bar item, one settings window, one onboarding, one Shortcuts page for all three features.
+2. **One of everything.** One menu bar item, one settings window, one onboarding, one page for each feature with everything about it.
 3. **Say what it does, in the user's words.** "Move window to the left half", not "Left Half action". No internal names, no "experimental".
 4. **A setting earns its place.** Every setting is a choice a real person would want to make. Tuning values stay out of the window. A default that is right for nearly everyone is not a setting.
 5. **Never leave the user stuck.** Every permission step says why it is needed. Every shortcut conflict says what it conflicts with and what to do. A part that is switched on and could not start says so in the second line of its switch.
@@ -37,9 +37,9 @@ On a page:
 - Settings that belong together share one box.
 - An explanation is the second line of its control's label, drawn by the form. It is never a row of its own.
 - Nothing is drawn by hand where the form has a way to show it: no coloured status marks, no text sizes set by hand.
-- Each feature page ends in a "Shortcuts…" button under its last box, at the right, as System Settings > Desktop & Dock has. It works while the feature is off. No sentence on the page says what the shortcuts are.
+- A feature's shortcuts are at the end of its page, in a box headed "Shortcuts". Under the box, at the right, Restore Default Shortcuts resets those and no others. The keys that work while the switcher is open have a box of their own after it.
 
-On the Shortcuts page, related shortcuts share a box under a heading, with the features in the order of the sidebar. One that can be changed is a button to record a new one, with a small cross to remove it. One that cannot is plain text with nothing to click. The shortcuts of a feature that is off are grey. A shortcut with a problem gets one sentence that says what is wrong and what to do, and so does one that was just typed and turned down.
+A shortcut that can be changed is a button to record a new one, with a small cross to remove it. One that cannot is plain text with nothing to click. A shortcut with a problem gets one sentence that says what is wrong and what to do, and so does one that was just typed and turned down.
 
 An app on the built-in list of exceptions goes by its name whether or not it is installed. Restore Built-In Apps puts back the ones that were removed and touches nothing else.
 

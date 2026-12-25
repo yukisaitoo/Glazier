@@ -42,9 +42,9 @@ import Testing
 
     @Test func rowsGetTheirAdviceAndNameEachOtherByTitle() {
         let rows = [
-            SettingsModel.ShortcutRow(id: "left", title: "Move left a Space", shortcut: nil),
-            SettingsModel.ShortcutRow(id: "right", title: "Move right a Space", group: "Spaces", shortcut: nil),
-            SettingsModel.ShortcutRow(id: "fill", title: "Fill the screen", shortcut: nil)
+            SettingsModel.ShortcutRow(id: "left", title: "Move left a Space", page: .spaces, shortcut: nil),
+            SettingsModel.ShortcutRow(id: "right", title: "Move right a Space", page: .spaces, shortcut: nil),
+            SettingsModel.ShortcutRow(id: "fill", title: "Fill the screen", page: .windowSnapping, shortcut: nil)
         ]
         let problems: [String: [HotkeyTable.Problem]] = ["left": [.sharedWith(["right"])]]
         let advised = ShortcutAdvice.adding(to: rows, problems: problems, failures: ["right": .claimedByAnotherApp])
@@ -53,6 +53,6 @@ import Testing
             "Another app uses this shortcut. Choose another, or change it in that app.",
             nil
         ])
-        #expect(advised.map(\.group) == [nil, "Spaces", nil])
+        #expect(advised.map(\.page) == [.spaces, .spaces, .windowSnapping])
     }
 }

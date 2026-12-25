@@ -47,6 +47,13 @@ struct WindowSwitcherPage: View {
                 Text("Dock Previews")
             }
             exceptions
+            Group {
+                ShortcutsSection(page: .windowSwitcher, model: model)
+                Section("While the Switcher Is Open") {
+                    ForEach(SwitcherKeyPolicy.listedKeys, id: \.title) { FixedShortcutRow(title: $0.title, keys: $0.keys) }
+                }
+            }
+            .disabled(!model.switcher.isEnabled)
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $isChoosingApp, allowedContentTypes: [.application]) { result in
@@ -92,8 +99,6 @@ struct WindowSwitcherPage: View {
             .disabled(!isUsed)
         } header: {
             Text("App Exceptions")
-        } footer: {
-            ShortcutsButton(model: model)
         }
     }
 

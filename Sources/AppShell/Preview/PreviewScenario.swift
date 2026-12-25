@@ -33,7 +33,7 @@ struct PreviewScenario: Identifiable, Equatable {
     var recordsShortcutOf: String?
 
     static let all: [PreviewScenario] = onboarding + menu + general + snapping + spaces + spaceNumber + switcherPage + switcher
-        + shortcuts + permissions + about
+        + permissions + about
 
     private static func scenario(
         _ id: String, _ group: String, _ title: String, _ surface: Surface, hint: String? = nil,
@@ -75,6 +75,9 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("general-menu-bar-hidden", "General", "Show in menu bar off", .settings(.general)) { $0.showsMenuBarItem = false }
     ]
 
+    private static let recordHint = "Click a shortcut and type Shift A to see one turned down. A shortcut the running Glazier holds "
+        + "fires there and cannot be recorded here."
+
     private static let snapping = [
         scenario("snapping-off", "Window Snapping", "Off", .settings(.windowSnapping)) { $0.snapping.isEnabled = false },
         scenario("snapping-on", "Window Snapping", "On", .settings(.windowSnapping)),
@@ -89,8 +92,16 @@ struct PreviewScenario: Identifiable, Equatable {
         },
         scenario("snapping-failed", "Window Snapping", "On, could not start", .settings(.windowSnapping)) {
             $0.startFailures[.snapping] = .missingInMacOS
+        },
+        scenario("snapping-shortcut-none", "Window Snapping", "An action with no shortcut", .settings(.windowSnapping), hint: recordHint) {
+            $0.setShortcut("fillScreen", nil)
         }
     ]
+
+    private static let controlLeft = Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control])
+    private static let controlOptionLeft = Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control, .option])
+    private static let controlCommandLeft = Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control, .command])
+    private static let controlCommandRight = Shortcut(keyCode: UInt32(kVK_RightArrow), modifiers: [.control, .command])
 
     private static let spaces = [
         scenario("spaces-off", "Spaces", "Off", .settings(.spaces)) { $0.spaces.isEnabled = false },
@@ -99,7 +110,32 @@ struct PreviewScenario: Identifiable, Equatable {
             $0.startFailures[.spaces] = .refusedByMacOS
         },
         scenario("spaces-swipes", "Spaces", "On, trackpad swipes too", .settings(.spaces)) { $0.spaces.overridesSwipe = true },
-        scenario("spaces-number", "Spaces", "On, Space number shown", .settings(.spaces)) { $0.spaces.showsNumber = true }
+        scenario("spaces-number", "Spaces", "On, Space number shown", .settings(.spaces)) { $0.spaces.showsNumber = true },
+        scenario("spaces-shortcut-shared", "Spaces", "Two actions on one shortcut", .settings(.spaces), hint: recordHint) {
+            $0.setShortcut("nextSpace", controlCommandLeft)
+        },
+        scenario(
+            "spaces-shortcut-shared-snapping", "Spaces", "A shortcut that snapping uses too", .settings(.spaces), hint: recordHint
+        ) {
+            $0.setShortcut("nextSpace", controlOptionLeft)
+        },
+        scenario("spaces-shortcut-system", "Spaces", "A shortcut macOS also uses", .settings(.spaces), hint: recordHint) {
+            $0.setShortcut("previousSpace", controlLeft)
+            $0.systemShortcuts = [controlLeft]
+        },
+        scenario("spaces-shortcut-claimed", "Spaces", "A shortcut another app has claimed", .settings(.spaces), hint: recordHint) {
+            $0.failures = [controlCommandRight: .claimedByAnotherApp]
+        },
+        scenario("spaces-shortcut-refused", "Spaces", "A shortcut macOS turns down", .settings(.spaces), hint: recordHint) {
+            // -50 is paramErr, a stand-in: the page never shows the number.
+            $0.failures = [controlCommandRight: .refused(-50)]
+        },
+        {
+            var recording = scenario(
+                "spaces-shortcut-recording", "Spaces", "A shortcut being recorded", .settings(.spaces), hint: recordHint)
+            recording.recordsShortcutOf = "previousSpace"
+            return recording
+        }()
     ]
 
     private static let spaceNumberHint = "In the preview the box goes after a moment, as it does in use: click Show Again to see "
@@ -175,43 +211,6 @@ struct PreviewScenario: Identifiable, Equatable {
             "dock-preview-sheet", "Dock preview", "A sheet hangs past the first window", .dockPreview(windows: 3, withSheet: true),
             hint: dockPreviewHint),
         scenario("dock-preview-many", "Dock preview", "More windows than fit", .dockPreview(windows: 24), hint: dockPreviewHint)
-    ]
-
-    private static let controlLeft = Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control])
-    private static let controlCommandLeft = Shortcut(keyCode: UInt32(kVK_LeftArrow), modifiers: [.control, .command])
-    private static let controlCommandRight = Shortcut(keyCode: UInt32(kVK_RightArrow), modifiers: [.control, .command])
-    private static let recordHint = "Click a shortcut and type Shift A to see one turned down. A shortcut the running Glazier holds "
-        + "fires there and cannot be recorded here."
-
-    private static let shortcuts = [
-        scenario("shortcuts-fine", "Shortcuts", "Nothing wrong", .settings(.shortcuts), hint: recordHint),
-        scenario("shortcuts-none", "Shortcuts", "An action with no shortcut", .settings(.shortcuts), hint: recordHint) {
-            $0.setShortcut("fillScreen", nil)
-        },
-        scenario("shortcuts-shared", "Shortcuts", "Two actions on one shortcut", .settings(.shortcuts), hint: recordHint) {
-            $0.setShortcut("nextSpace", controlCommandLeft)
-        },
-        scenario("shortcuts-system", "Shortcuts", "A shortcut macOS also uses", .settings(.shortcuts), hint: recordHint) {
-            $0.setShortcut("previousSpace", controlLeft)
-            $0.systemShortcuts = [controlLeft]
-        },
-        scenario("shortcuts-claimed", "Shortcuts", "A shortcut another app has claimed", .settings(.shortcuts), hint: recordHint) {
-            $0.failures = [controlCommandRight: .claimedByAnotherApp]
-        },
-        scenario("shortcuts-refused", "Shortcuts", "A shortcut macOS turns down", .settings(.shortcuts), hint: recordHint) {
-            // -50 is paramErr, a stand-in: the page never shows the number.
-            $0.failures = [controlCommandRight: .refused(-50)]
-        },
-        scenario("shortcuts-features-off", "Shortcuts", "Snapping and the switcher off", .settings(.shortcuts)) {
-            ($0.snapping.isEnabled, $0.switcher.isEnabled) = (false, false)
-        },
-        {
-            var recording = scenario(
-                "shortcuts-recording", "Shortcuts", "A shortcut being recorded", .settings(.shortcuts), hint: recordHint
-            )
-            recording.recordsShortcutOf = "previousSpace"
-            return recording
-        }()
     ]
 
     private static let permissions = [

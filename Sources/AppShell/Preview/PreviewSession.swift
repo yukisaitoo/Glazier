@@ -55,7 +55,7 @@ final class PreviewSession {
         model.setSnapping = { [weak self] snapping in self?.change { $0.snapping = snapping } }
         model.setSwitcher = { [weak self] switcher in self?.change { $0.switcher = switcher } }
         model.setShortcut = { [weak self] id, shortcut in self?.change { $0.setShortcut(id, shortcut) } }
-        model.restoreDefaultShortcuts = { [weak self] in self?.change { $0.restoreDefaultShortcuts() } }
+        model.restoreDefaultShortcuts = { [weak self] ids in self?.change { $0.restoreDefaultShortcuts(ids) } }
         model.grant = { [weak self] step in self?.changePermissions { $0.grant(step) } }
         onboarding.actions = OnboardingView.Actions(grant: model.grant)
     }

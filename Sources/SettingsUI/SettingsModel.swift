@@ -10,7 +10,6 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     case windowSnapping
     case windowSwitcher
     case spaces
-    case shortcuts
     case permissions
     case about
 
@@ -18,13 +17,12 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
 
     /// The pages as the sidebar lists them, top to bottom, in the groups it keeps apart: the app, its features, the rest.
     /// `SettingsPageTests` checks that no page is left out.
-    public static let groups: [[Self]] = [[.general], [.windowSnapping, .windowSwitcher, .spaces], [.shortcuts, .permissions, .about]]
+    public static let groups: [[Self]] = [[.general], [.windowSnapping, .windowSwitcher, .spaces], [.permissions, .about]]
 
     public var title: String {
         switch self {
         case .general: "General"
         case .spaces: "Spaces"
-        case .shortcuts: "Shortcuts"
         case .permissions: "Permissions"
         case .about: "About"
         case .windowSnapping: "Window Snapping"
@@ -36,7 +34,6 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .general: "gearshape"
         case .spaces: "rectangle.3.group"
-        case .shortcuts: "keyboard"
         case .permissions: "lock.shield"
         case .about: "info.circle"
         case .windowSnapping: "rectangle.split.2x1"
@@ -51,32 +48,27 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
 @Observable
 public final class SettingsModel {
     public struct ShortcutRow: Identifiable, Equatable {
-        /// The action's name, which `setShortcut` takes. A row for a key that is not an action, such as one that works
-        /// only while the switcher is open, has an ID of its own.
+        /// The action's name, which `setShortcut` takes.
         public let id: String
         public var title: String
-        /// The heading the row goes under. The page draws one box per heading, in the order the rows come.
-        public var group: String?
+        /// The page of the feature the action belongs to, which shows the row.
+        public var page: SettingsPage
         public var shortcut: Shortcut?
         /// What is wrong with the shortcut and what to do about it, or nil.
         public var advice: String?
         /// The keys of a row that only shows them, any one of which does what the row says. Such a row has no
         /// `shortcut` and nothing to record.
         public var fixedKeys: [Shortcut]
-        /// False while the row's feature is off: its shortcut does nothing then, and cannot be changed.
-        public var isEnabled: Bool
 
         public init(
-            id: String, title: String, group: String? = nil, shortcut: Shortcut?, advice: String? = nil, fixedKeys: [Shortcut] = [],
-            isEnabled: Bool = true
+            id: String, title: String, page: SettingsPage, shortcut: Shortcut?, advice: String? = nil, fixedKeys: [Shortcut] = []
         ) {
             self.id = id
             self.title = title
-            self.group = group
+            self.page = page
             self.shortcut = shortcut
             self.advice = advice
             self.fixedKeys = fixedKeys
-            self.isEnabled = isEnabled
         }
     }
 
@@ -113,7 +105,7 @@ public final class SettingsModel {
     public var setSnapping: (SnapSettings) -> Void = { _ in }
     public var setSwitcher: (SwitcherSettings) -> Void = { _ in }
     public var setShortcut: (_ id: String, Shortcut?) -> Void = { _, _ in }
-    public var restoreDefaultShortcuts: () -> Void = {}
+    public var restoreDefaultShortcuts: (_ ids: [String]) -> Void = { _ in }
     /// Called when a shortcut field starts and stops listening for keys.
     public var setRecording: (Bool) -> Void = { _ in }
     public var grant: (PermissionFlow.Step) -> Void = { _ in }

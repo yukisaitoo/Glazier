@@ -34,7 +34,7 @@ struct PreviewState: Equatable {
     var spaces = SpaceSettings(isEnabled: true, overridesSwipe: false)
     var snapping = SnapSettings(isEnabled: true)
     var switcher = SwitcherSettings(isEnabled: true)
-    /// The shortcut of each action the user can change. The page puts the rows in its own order.
+    /// The shortcut of each action the user can change. Each page shows those of its feature.
     var shortcuts = Action.changeable.map(ShortcutSlot.init)
     /// The shortcuts macOS is taken to use itself.
     var systemShortcuts: Set<Shortcut> = []
@@ -83,11 +83,13 @@ struct PreviewState: Equatable {
         shortcuts[index].shortcut = shortcut
     }
 
-    mutating func restoreDefaultShortcuts() {
-        for index in shortcuts.indices { shortcuts[index].shortcut = shortcuts[index].defaultShortcut }
+    mutating func restoreDefaultShortcuts(_ ids: [String]) {
+        for index in shortcuts.indices where ids.contains(shortcuts[index].id) {
+            shortcuts[index].shortcut = shortcuts[index].defaultShortcut
+        }
     }
 
-    /// The Shortcuts page's rows, with the advice the app would give.
+    /// The shortcut rows of every feature's page, with the advice the app would give.
     var shortcutRows: [SettingsModel.ShortcutRow] {
         var features = Set<Action.Feature>()
         if spaces.isEnabled { features.insert(.spaces) }
@@ -95,9 +97,9 @@ struct PreviewState: Equatable {
         if switcher.isEnabled { features.insert(.switcher) }
         let typed = { (action: Action) in shortcuts.first { $0.id == action.rawValue }?.shortcut }
         let table = HotkeyPlan.table(features: features, shortcut: typed)
-        return HotkeyPlan.page(
-            table, features: features, systemShortcuts: systemShortcuts,
-            failures: table.registrable.compactMapValues { failures[$0] }, shortcut: typed)
+        return HotkeyPlan.rows(
+            table, systemShortcuts: systemShortcuts, failures: table.registrable.compactMapValues { failures[$0] },
+            shortcut: typed)
     }
 
     /// Puts the values on the settings window's model.

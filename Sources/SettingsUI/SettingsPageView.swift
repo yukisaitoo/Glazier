@@ -13,7 +13,6 @@ public struct SettingsPageView: View {
         case .general: GeneralPage(model: model)
         case .windowSnapping: WindowSnappingPage(model: model)
         case .spaces: SpacesPage(model: model)
-        case .shortcuts: ShortcutsPage(model: model)
         case .permissions: PermissionsPage(model: model)
         case .about: AboutPage(version: model.version)
         case .windowSwitcher: WindowSwitcherPage(model: model)

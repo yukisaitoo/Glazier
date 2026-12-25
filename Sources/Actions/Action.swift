@@ -20,15 +20,6 @@ public enum Action: String, CaseIterable, Sendable {
         case spaces
         case snapping
         case switcher
-
-        /// The name of the feature's settings page, and the heading its shortcuts go under.
-        public var title: String {
-            switch self {
-            case .spaces: "Spaces"
-            case .snapping: "Window Snapping"
-            case .switcher: "Window Switcher"
-            }
-        }
     }
 
     public var feature: Feature? {
@@ -54,7 +45,7 @@ public enum Action: String, CaseIterable, Sendable {
         case menu
     }
 
-    /// The name shown in menus and on the Shortcuts page.
+    /// The name shown in menus and in Settings.
     public var title: String {
         switch self {
         case .openSettings: "Open Settings"
@@ -74,7 +65,7 @@ public enum Action: String, CaseIterable, Sendable {
     public static var changeable: [Action] { allCases.filter { $0.hasShortcut && $0.fixedShortcut == nil } }
 
     /// The shortcut of an action whose shortcut cannot be changed. What `shortcutKey` stores for it is never read.
-    /// `HotkeyPlan.page` says which of these the Shortcuts page shows.
+    /// `HotkeyPlan.rows` says which of these Settings shows.
     public var fixedShortcut: Shortcut? {
         switch self {
         case .showSwitcher: Shortcut(keyCode: UInt32(kVK_Tab), modifiers: [.command])

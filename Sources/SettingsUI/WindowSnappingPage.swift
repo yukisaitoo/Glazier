@@ -17,10 +17,10 @@ struct WindowSnappingPage: View {
                     Text("Press a shortcut again to cycle sizes")
                     Text("Half of the screen, then two thirds, then one third.")
                 }
-                .disabled(!model.snapping.isEnabled)
-            } footer: {
-                ShortcutsButton(model: model)
             }
+            .disabled(!model.snapping.isEnabled)
+            ShortcutsSection(page: .windowSnapping, model: model)
+                .disabled(!model.snapping.isEnabled)
         }
         .formStyle(.grouped)
     }

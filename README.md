@@ -12,7 +12,7 @@ It is a personal app with public source. There is no download, no notarized buil
 - **Window switcher.** Command Tab shows a panel of windows, not apps, each with a picture. It takes the place of the macOS app switcher while Glazier runs. In the panel, W closes the selected window, M minimizes it, F makes it full screen and Q quits its app. Option Q force quits the app, which loses its unsaved work. Resting the pointer on a Dock icon shows that app's windows.
 - **Spaces.** Control Command with the Left or Right arrow goes to the next Space with no slide, and so can a trackpad swipe. Picking a window on another Space goes there instantly too.
 
-Each feature has a page in Settings with its own switch. The shortcuts for snapping and Spaces can be changed on the Shortcuts page.
+Each feature has a page in Settings with its own switch. The shortcuts for snapping and Spaces can be changed on that feature's page.
 
 ## Requirements
 

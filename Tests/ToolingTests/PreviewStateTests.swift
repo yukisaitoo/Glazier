@@ -61,11 +61,20 @@ import Testing
         #expect(advice(for: "nextSpace", in: state) == nil)
     }
 
+    @Test func restoringTheDefaultsOfOnePageLeavesTheOthersAlone() {
+        var state = PreviewState()
+        state.setShortcut("fillScreen", nil)
+        let snappingChanged = state
+        state.setShortcut("nextSpace", nil)
+        state.restoreDefaultShortcuts(["previousSpace", "nextSpace"])
+        #expect(state == snappingChanged)
+    }
+
     @Test func aChangedShortcutIsShownUntilTheDefaultsAreRestored() {
         var state = PreviewState()
         state.setShortcut("nextSpace", state.shortcuts[0].shortcut)
         #expect(advice(for: "nextSpace", in: state) != nil)
-        state.restoreDefaultShortcuts()
+        state.restoreDefaultShortcuts(["nextSpace"])
         #expect(state == PreviewState())
     }
 }

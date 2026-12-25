@@ -5,11 +5,11 @@ import Testing
 @Suite struct SettingsModelTests {
     @Test func leavingAboutGoesBackToThePageItReplaced() {
         let model = SettingsModel()
-        model.page = .shortcuts
+        model.page = .windowSwitcher
         model.showAbout()
         #expect(model.page == .about)
         model.leaveAbout()
-        #expect(model.page == .shortcuts)
+        #expect(model.page == .windowSwitcher)
     }
 
     @Test func aboutChosenTwiceStillGoesBackToTheEarlierPage() {
@@ -33,7 +33,7 @@ import Testing
 
     @Test func aboutChosenLaterStaysOpen() {
         let model = SettingsModel()
-        model.page = .shortcuts
+        model.page = .windowSwitcher
         model.showAbout()
         model.page = .general
         model.page = .about
