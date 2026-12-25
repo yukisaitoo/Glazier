@@ -34,6 +34,7 @@ People configure an app once and leave, so nothing is there whose only use is on
 On a page:
 
 - A feature's switch is the first row, in a box by itself. The rest of the page is disabled while it is off. Dock previews are the exception: they work with the switcher off, so their box stays live. The app exceptions stay live while either is on.
+- Until setup is finished no feature runs, so all of each feature's page is disabled, and the second line of its switch says why. Losing Screen Recording later disables nothing: the features still work, without pictures.
 - Settings that belong together share one box.
 - An explanation is the second line of its control's label, drawn by the form. It is never a row of its own.
 - Nothing is drawn by hand where the form has a way to show it: no coloured status marks, no text sizes set by hand.

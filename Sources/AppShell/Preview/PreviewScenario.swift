@@ -93,6 +93,9 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("snapping-failed", "Window Snapping", "On, could not start", .settings(.windowSnapping)) {
             $0.startFailures[.snapping] = .missingInMacOS
         },
+        scenario("snapping-not-set-up", "Window Snapping", "On, setup not finished", .settings(.windowSnapping)) {
+            ($0.screenRecording, $0.hasStarted) = (.notGranted, false)
+        },
         scenario("snapping-shortcut-none", "Window Snapping", "An action with no shortcut", .settings(.windowSnapping), hint: recordHint) {
             $0.setShortcut("fillScreen", nil)
         }
@@ -108,6 +111,9 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("spaces-on", "Spaces", "On", .settings(.spaces)),
         scenario("spaces-failed", "Spaces", "On, could not start", .settings(.spaces)) {
             $0.startFailures[.spaces] = .refusedByMacOS
+        },
+        scenario("spaces-not-set-up", "Spaces", "On, setup not finished", .settings(.spaces)) {
+            ($0.screenRecording, $0.hasStarted) = (.notGranted, false)
         },
         scenario("spaces-swipes", "Spaces", "On, trackpad swipes too", .settings(.spaces)) { $0.spaces.overridesSwipe = true },
         scenario("spaces-number", "Spaces", "On, Space number shown", .settings(.spaces)) { $0.spaces.showsNumber = true },
@@ -180,6 +186,9 @@ struct PreviewScenario: Identifiable, Equatable {
         },
         scenario("switcher-page-failed", "Window Switcher", "On, could not start", .settings(.windowSwitcher)) {
             $0.startFailures[.switcher] = .commandTabTaken
+        },
+        scenario("switcher-page-not-set-up", "Window Switcher", "On, setup not finished", .settings(.windowSwitcher)) {
+            ($0.screenRecording, $0.hasStarted) = (.notGranted, false)
         },
         scenario("switcher-page-previews-failed", "Window Switcher", "On, Dock previews could not start", .settings(.windowSwitcher)) {
             $0.startFailures[.dockPreviews] = .otherCopyRunning

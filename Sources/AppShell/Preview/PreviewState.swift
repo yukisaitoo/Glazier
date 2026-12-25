@@ -108,7 +108,7 @@ struct PreviewState: Equatable {
         (model.loginItem, model.showsMenuBarItem, model.spaces, model.snapping) = (loginItem, showsMenuBarItem, spaces, snapping)
         model.switcher = switcher
         (model.accessibility, model.screenRecording) = (accessibility, screenRecording)
-        (model.startFailures, model.macOSTilesOnDrag) = (shownFailures, macOSTilesOnDrag)
+        (model.isSetUp, model.startFailures, model.macOSTilesOnDrag) = (hasStarted, shownFailures, macOSTilesOnDrag)
         model.shortcutRows = shortcutRows
         model.version = "Version 1.0"
     }

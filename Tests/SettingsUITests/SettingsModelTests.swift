@@ -1,4 +1,4 @@
-import SettingsUI
+@testable import SettingsUI
 import Testing
 
 @MainActor
@@ -39,6 +39,15 @@ import Testing
         model.page = .about
         model.leaveAbout()
         #expect(model.page == .about)
+    }
+
+    @Test func beforeSetupIsFinishedEveryFeatureSaysSo() {
+        let model = SettingsModel()
+        model.startFailures = [.spaces: .refusedByMacOS]
+        #expect(model.failure(of: .spaces) == .refusedByMacOS)
+        #expect(model.failure(of: .snapping) == nil)
+        model.isSetUp = false
+        #expect([.spaces, .snapping, .switcher].map(model.failure) == Array(repeating: .setupUnfinished, count: 3))
     }
 
     @Test func aPageChosenAfterAboutStays() {

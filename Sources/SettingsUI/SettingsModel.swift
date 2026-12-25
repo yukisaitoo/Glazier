@@ -93,6 +93,9 @@ public final class SettingsModel {
     public var switcher = SwitcherSettings(isEnabled: false)
     public var accessibility = PermissionStatus.notGranted
     public var screenRecording = PermissionStatus.notGranted
+    /// Whether the features have started. Until then none runs, and their pages cannot be used. A permission lost later does
+    /// not make it false: `PermissionChangePolicy` says what happens then.
+    public var isSetUp = true
     /// The parts that are switched on and do not run, or not all of them.
     public var startFailures: [StartFailure.Part: StartFailure] = [:]
     /// Whether macOS too tiles a window dragged to a screen edge.
@@ -111,6 +114,11 @@ public final class SettingsModel {
     public var grant: (PermissionFlow.Step) -> Void = { _ in }
 
     public init() {}
+
+    /// What a feature's page says under its main switch about why the feature does not run.
+    func failure(of part: StartFailure.Part) -> StartFailure? {
+        isSetUp ? startFailures[part] : .setupUnfinished
+    }
 
     /// Shows About in place of the open page, until `leaveAbout`.
     public func showAbout() {

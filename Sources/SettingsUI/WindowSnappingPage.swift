@@ -6,27 +6,30 @@ struct WindowSnappingPage: View {
 
     var body: some View {
         Form {
-            Section {
-                Toggle(isOn: binding(\.isEnabled)) {
-                    Text("Snap windows")
-                    Text(note)
+            Group {
+                Section {
+                    Toggle(isOn: binding(\.isEnabled)) {
+                        Text("Snap windows")
+                        Text(note)
+                    }
                 }
-            }
-            Section {
-                Toggle(isOn: binding(\.cyclesSizes)) {
-                    Text("Press a shortcut again to cycle sizes")
-                    Text("Half of the screen, then two thirds, then one third.")
+                Section {
+                    Toggle(isOn: binding(\.cyclesSizes)) {
+                        Text("Press a shortcut again to cycle sizes")
+                        Text("Half of the screen, then two thirds, then one third.")
+                    }
                 }
-            }
-            .disabled(!model.snapping.isEnabled)
-            ShortcutsSection(page: .windowSnapping, model: model)
                 .disabled(!model.snapping.isEnabled)
+                ShortcutsSection(page: .windowSnapping, model: model)
+                    .disabled(!model.snapping.isEnabled)
+            }
+            .disabled(!model.isSetUp)
         }
         .formStyle(.grouped)
     }
 
     private var note: String {
-        if let failure = model.startFailures[.snapping] { return failure.text }
+        if let failure = model.failure(of: .snapping) { return failure.text }
         let use = "Drag a window to a screen edge or press a shortcut."
         guard model.snapping.isEnabled, model.macOSTilesOnDrag else { return use }
         return use + " macOS tiles dragged windows too: you can turn that off in System Settings > Desktop & Dock."

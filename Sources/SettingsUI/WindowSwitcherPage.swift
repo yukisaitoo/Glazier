@@ -8,50 +8,53 @@ struct WindowSwitcherPage: View {
 
     var body: some View {
         Form {
-            Section {
-                Toggle(isOn: binding(\.isEnabled)) {
-                    Text("Show the window switcher")
-                    Text(model.startFailures[.switcher]?.text ?? "Takes the place of the macOS app switcher.")
-                }
-            }
             Group {
                 Section {
-                    Toggle("Keep the switcher open after releasing Command", isOn: binding(\.staysOpenOnRelease))
-                }
-                Section {
-                    sizePicker(\.size)
-                    Picker("Show on", selection: binding(\.showOn)) {
-                        Text("Active screen").tag(SwitcherScreenResolver.ShowOn.activeScreen)
-                        Text("Screen with the pointer").tag(SwitcherScreenResolver.ShowOn.screenWithPointer)
-                        Text("Screen with the menu bar").tag(SwitcherScreenResolver.ShowOn.screenWithMenuBar)
+                    Toggle(isOn: binding(\.isEnabled)) {
+                        Text("Show the window switcher")
+                        Text(model.failure(of: .switcher)?.text ?? "Takes the place of the macOS app switcher.")
                     }
-                }
-            }
-            .disabled(!model.switcher.isEnabled)
-            Section {
-                Toggle(isOn: binding(\.showsDockPreviews)) {
-                    Text("Show an app’s windows on hover")
-                    if let failure = model.startFailures[.dockPreviews] { Text(failure.text) }
                 }
                 Group {
-                    sizePicker(\.dockPreviewSize)
-                    Picker("Show windows from", selection: binding(\.dockPreviewsCurrentSpaceOnly)) {
-                        Text("All Spaces").tag(false)
-                        Text("The current Space").tag(true)
+                    Section {
+                        Toggle("Keep the switcher open after releasing Command", isOn: binding(\.staysOpenOnRelease))
+                    }
+                    Section {
+                        sizePicker(\.size)
+                        Picker("Show on", selection: binding(\.showOn)) {
+                            Text("Active screen").tag(SwitcherScreenResolver.ShowOn.activeScreen)
+                            Text("Screen with the pointer").tag(SwitcherScreenResolver.ShowOn.screenWithPointer)
+                            Text("Screen with the menu bar").tag(SwitcherScreenResolver.ShowOn.screenWithMenuBar)
+                        }
                     }
                 }
-                .disabled(!model.switcher.showsDockPreviews)
-            } header: {
-                Text("Dock Previews")
-            }
-            exceptions
-            Group {
-                ShortcutsSection(page: .windowSwitcher, model: model)
-                Section("While the Switcher Is Open") {
-                    ForEach(SwitcherKeyPolicy.listedKeys, id: \.title) { FixedShortcutRow(title: $0.title, keys: $0.keys) }
+                .disabled(!model.switcher.isEnabled)
+                Section {
+                    Toggle(isOn: binding(\.showsDockPreviews)) {
+                        Text("Show an app’s windows on hover")
+                        if let failure = model.startFailures[.dockPreviews] { Text(failure.text) }
+                    }
+                    Group {
+                        sizePicker(\.dockPreviewSize)
+                        Picker("Show windows from", selection: binding(\.dockPreviewsCurrentSpaceOnly)) {
+                            Text("All Spaces").tag(false)
+                            Text("The current Space").tag(true)
+                        }
+                    }
+                    .disabled(!model.switcher.showsDockPreviews)
+                } header: {
+                    Text("Dock Previews")
                 }
+                exceptions
+                Group {
+                    ShortcutsSection(page: .windowSwitcher, model: model)
+                    Section("While the Switcher Is Open") {
+                        ForEach(SwitcherKeyPolicy.listedKeys, id: \.title) { FixedShortcutRow(title: $0.title, keys: $0.keys) }
+                    }
+                }
+                .disabled(!model.switcher.isEnabled)
             }
-            .disabled(!model.switcher.isEnabled)
+            .disabled(!model.isSetUp)
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $isChoosingApp, allowedContentTypes: [.application]) { result in

@@ -8,6 +8,8 @@ public enum StartFailure: Equatable, Sendable {
         case spaces
     }
 
+    /// No feature starts before both permissions are there.
+    case setupUnfinished
     case otherCopyRunning
     /// macOS no longer has a private call the part depends on.
     case missingInMacOS
@@ -21,6 +23,7 @@ public enum StartFailure: Equatable, Sendable {
     /// Shown under the part's switch, in place of what is said there otherwise.
     public var text: String {
         switch self {
+        case .setupUnfinished: "Not running: Glazier needs both permissions. See the Permissions page."
         case .otherCopyRunning: "Not running: another copy of Glazier is open. Quit that one, and this starts by itself."
         case .missingInMacOS: "Not running: this version of macOS no longer allows it."
         case .refusedByMacOS: "Not running: macOS turned it down. Quit Glazier and open it again."

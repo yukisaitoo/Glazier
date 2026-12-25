@@ -43,8 +43,8 @@ extension PermissionFlow.Step {
 
     var detail: String {
         switch self {
-        case .accessibility: "Required. Lets Glazier move, resize and switch windows, and switch Spaces."
-        case .screenRecording: "Required. Lets Glazier show pictures of your windows in the switcher and in Dock previews."
+        case .accessibility: "Lets Glazier move, resize and switch windows, and switch Spaces."
+        case .screenRecording: "Lets Glazier show pictures of your windows in the switcher and in Dock previews."
         }
     }
 }

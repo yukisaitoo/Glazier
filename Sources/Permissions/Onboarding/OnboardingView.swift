@@ -100,7 +100,7 @@ public struct OnboardingView: View {
         switch step {
         case .accessibility: return "Glazier needs your permission to move and switch windows. \(instruction)"
         case .screenRecording:
-            return "Window previews need one more permission. \(instruction) Setup is then done, and this window closes."
+            return "Glazier needs one more permission before it can start. \(instruction) Setup is then done, and this window closes."
         }
     }
 

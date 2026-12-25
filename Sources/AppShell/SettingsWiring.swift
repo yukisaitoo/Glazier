@@ -70,7 +70,7 @@ extension AppDelegate {
         model.spaces = SpaceSettings(from: settings)
         model.snapping = SnapSettings(from: settings)
         model.switcher = SwitcherSettings(from: settings)
-        model.startFailures = startFailures
+        (model.isSetUp, model.startFailures) = (hasStarted, startFailures)
         model.macOSTilesOnDrag = SystemTiling.isOn
         model.shortcutRows = HotkeyPlan.rows(
             hotkeyTable, systemShortcuts: SystemShortcuts.enabled(), failures: hotkeys?.failures ?? [:]

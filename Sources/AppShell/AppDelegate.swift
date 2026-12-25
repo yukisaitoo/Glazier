@@ -130,6 +130,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startDockPreviews()
             hotkeys = registerHotkeys()
             matchSystemCommandTab()
+            // Settings can be open while the last permission is given.
+            refreshSettings()
             outcomes.watchMainThread()
         case .showOnboarding:
             offerStep()
