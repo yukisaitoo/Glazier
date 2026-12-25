@@ -17,25 +17,47 @@
   </picture>
 </p>
 
-## Switch windows, not apps
+## Switch windows
 
-Press <kbd>Command</kbd> <kbd>Tab</kbd> and you see every window, not just every app. The panel stays open when you let go, so you can take your time. Choose a window with <kbd>Return</kbd> or a click, or tidy up while you're there:
+Press <kbd>Command</kbd> <kbd>Tab</kbd> and you see every window, not just every app.
 
-| Key | What it does to the selected window |
-| --- | --- |
-| <kbd>W</kbd> | Closes it |
-| <kbd>M</kbd> | Minimizes it, or brings it back |
-| <kbd>F</kbd> | Enters or leaves full screen |
-| <kbd>Q</kbd> | Quits its app |
+<p align="center"><img src="docs/images/switcher-diagram.svg" width="880" alt="A desktop with four overlapping windows. Command Tab shows a panel with a picture of each one."></p>
+
+The panel stays open when you let go, so you can take your time. If you'd rather let go of Command to choose, there's a setting for that. Windows are sorted by app name instead of jumping around, so you learn where to look.
+
+Move with <kbd>Tab</kbd> or the arrow keys, and choose with <kbd>Return</kbd> or a click. You can also tidy up while you're there:
+
+| Key                            | What it does to the selected window           |
+| ------------------------------ | --------------------------------------------- |
+| <kbd>W</kbd>                   | Closes it                                     |
+| <kbd>M</kbd>                   | Minimizes it, or brings it back               |
+| <kbd>F</kbd>                   | Enters or leaves full screen                  |
+| <kbd>Q</kbd>                   | Quits its app                                 |
 | <kbd>Option</kbd> <kbd>Q</kbd> | Force quits its app, and unsaved work is lost |
 
-If you'd rather let go of Command to choose, there's a setting for that. You can also rest the pointer on a Dock icon to see that app's windows.
+### Dock previews
+
+Rest the pointer on a Dock icon to see all of that app's windows, with the one you used last first.
+
+<p align="center"><img src="docs/images/dock-preview-diagram.svg" width="880" alt="The pointer rests on a browser in the Dock. A panel above it shows the browser's three windows."></p>
+
+Click a picture to go to that window, or use the buttons above it to close, minimize or make it full screen. Dock previews have their own switch, so you can use them without the window switcher, or the other way round.
 
 ## Snap windows into place
 
 <p align="center"><img src="docs/images/snapping.svg" width="880" alt="Control Option Left Arrow gives a window half the screen, then two thirds, then one third. Control Option Return fills the screen."></p>
 
-All four arrow keys work, so you get the top and bottom halves too. Or drag a window to the left or right edge for half the screen, or to the top edge to fill it. You'll see where it will land before you let go.
+Use the keyboard, or drag a window to the edge of the screen. When you drag, you'll see where it will land before you let go.
+
+| Shortcut | Or drag to | Where the window goes |
+| --- | --- | --- |
+| <kbd>Control</kbd> <kbd>Option</kbd> <kbd>←</kbd> | The left edge | Left half |
+| <kbd>Control</kbd> <kbd>Option</kbd> <kbd>→</kbd> | The right edge | Right half |
+| <kbd>Control</kbd> <kbd>Option</kbd> <kbd>↑</kbd> | The top end of either side edge | Top half |
+| <kbd>Control</kbd> <kbd>Option</kbd> <kbd>↓</kbd> | The bottom end of either side edge | Bottom half |
+| <kbd>Control</kbd> <kbd>Option</kbd> <kbd>Return</kbd> | The top edge | Fills the screen |
+
+Press the same arrow shortcut again to go from half to two thirds, then one third.
 
 ## Change Spaces without the slide
 
