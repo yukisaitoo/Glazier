@@ -21,8 +21,8 @@ final class WindowEventReducerPhantomTests: XCTestCase {
             cgsPhantomLatch: latchedPhantom, isOrderedIn: isOrderedIn, creationOrder: 1)
     }
 
-    private func state(_ windows: [TrackedWindow], appIsActive: Bool = false) -> TrackedWindowState {
-        var s = TrackedWindowState()
+    private func state(_ windows: [TrackedWindow], appIsActive: Bool = false) -> TrackingState {
+        var s = TrackingState()
         s.windows = windows
         s.apps[Self.slackPid] = ApplicationState(pid: Self.slackPid, bundleIdentifier: "com.tinyspeck.slackmacgap",
                                     localizedName: "Slack", isHidden: false)

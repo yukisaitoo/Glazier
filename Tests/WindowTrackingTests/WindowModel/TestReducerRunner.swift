@@ -2,14 +2,14 @@ import CoreGraphics
 @testable import WindowTracking
 import Foundation
 
-/// Drives the pure `WindowEventReducer` from an initial `TrackedWindowState` through a sequence of steps, so an
+/// Drives the pure `WindowEventReducer` from an initial `TrackingState` through a sequence of steps, so an
 /// adapter-layer regression becomes a failing unit test instead of a live session.
 ///
 /// The runner stands in for the IO shell: `removeWindow` is applied via a pure twin; async requests (AX
 /// reads, WS queries) are recorded, and the caller supplies their results as later inputs, so it picks every ordering
 /// (races are data here). A surface replacement is NOT modelled: after `.windowDestroyed`, a new wid with the same AX
 /// element enters through `.track` at the back, where the shell gives it the old one's focus time and creation order
-/// (`TrackedWindowState.inheritRetiredSurface`).
+/// (`TrackingState.inheritRetiredSurface`).
 /// Attention is shell-side too: `AttentionEngine` decides which window an activation, an AX focus answer or a
 /// click names and commits it as `.attentionCommitted`, so a replay that wants the MRU to move feeds that input
 /// itself.
@@ -24,7 +24,7 @@ final class TestReducerRunner {
         case setSpaces(visible: [UInt64])
     }
 
-    private(set) var state: TrackedWindowState
+    private(set) var state: TrackingState
     /// every async OS request the reducer made (AX reads / WS queries / discoveries), in order
     private(set) var requests = [ReducerEffect]()
     /// every `.refreshUi` the reduction asked for, in order. Recorded because it is the reducer's ONLY way
@@ -37,7 +37,7 @@ final class TestReducerRunner {
     private var clock: TimeInterval = 1
     private let tick: TimeInterval = 0.001
 
-    init(initial: TrackedWindowState) { state = initial }
+    init(initial: TrackingState) { state = initial }
 
     /// The windows a list would show, in the order of their numbers.
     var listed: [CGWindowID] { state.windows.filter { !$0.isPhantom }.map(\.wid).sorted() }
@@ -57,7 +57,7 @@ final class TestReducerRunner {
         case .setSpaces(let visible):
             state.visibleSpaces = visible
         case .input(let input):
-            // What the shell stamps on every dispatch (`TrackedWindowState.now`): replayed, not read from a
+            // What the shell stamps on every dispatch (`TrackingState.now`): replayed, not read from a
             // clock. An input that carries its own `now` sets it; anything else advances by a tick. Always
             // above zero, since zero is "never focused" and could not move the MRU.
             clock = max(clock + tick, inputTime(input) ?? 0)
@@ -107,7 +107,7 @@ final class TestReducerRunner {
     }
 }
 
-extension TrackedWindowState {
+extension TrackingState {
     /// The window at the front of the MRU, i.e. the one the model currently calls "where the user is".
     var mruFrontWid: CGWindowID? { windows.first { $0.lastFocusOrder == 0 }?.wid }
     /// Every window, most recently focused first.

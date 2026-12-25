@@ -9,8 +9,8 @@ struct WindowEventReducerConfirmedCloseTests {
     private static let front: CGWindowID = 10, other: CGWindowID = 20, next: CGWindowID = 11
 
     /// The front window, another app's window behind it, and behind that the front app's next one.
-    private func state() -> TrackedWindowState {
-        var state = TrackedWindowState()
+    private func state() -> TrackingState {
+        var state = TrackingState()
         state.windows = [trackedWindow(Self.front, Self.pid, order: 0), trackedWindow(Self.other, Self.otherPid, order: 1),
                          trackedWindow(Self.next, Self.pid, order: 2)]
         state.frontmostPid = Self.pid

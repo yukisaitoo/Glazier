@@ -14,7 +14,7 @@ enum ReducerEffect: Equatable {
     /// batched WS geometry/fullscreen query; feeds back `windowServerStateRead`
     /// (`Applications.updateWindowStatesViaWindowServer`); one active batch plus a deduplicated pending set
     case queryWindowServerState(wids: [CGWindowID])
-    /// the same query, after the length of an OS animation (`TrackedWindowStateBridge.recheckInterval`)
+    /// the same query, after the length of an OS animation (`TrackingStateBridge.recheckInterval`)
     case queryWindowServerStateLater(wids: [CGWindowID])
     /// set `application.focusedWindow` and say that the focus moved
     case applyFocus(CGWindowID)
@@ -23,7 +23,7 @@ enum ReducerEffect: Equatable {
     /// `TrackingHooks.windowsChanged(wids)`: capture `wids`, then repaint whatever is open.
     /// `onlyWhileSwitcherOpen` skips the capture unless a UI that shows pictures is open; without it the
     /// capture runs with everything closed as well. The shell passes every change on: see
-    /// `TrackedWindowStateBridge`.
+    /// `TrackingStateBridge`.
     case refreshUi(wids: [CGWindowID], onlyWhileSwitcherOpen: Bool)
     /// remove the window from the live model (`Windows.removeWindows`, view/scheduler/subscription cleanup)
     case removeWindow(CGWindowID)
@@ -48,6 +48,6 @@ enum ReducerEffect: Equatable {
     /// (`FocusedWindowReads.onActivation`)
     case readFocusedWindowOnActivation(pid: pid_t)
     /// One fact about what this input decided. The shell joins them into one line per input
-    /// (`TrackedWindowStateBridge.logDecisions`); the replay harness records them individually as the step's trace.
+    /// (`TrackingStateBridge.logDecisions`); the replay harness records them individually as the step's trace.
     case log(String)
 }

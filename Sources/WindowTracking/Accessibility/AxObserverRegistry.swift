@@ -366,7 +366,7 @@ class AxObserverRegistry {
         DispatchQueue.main.async {
             guard let window = Windows.byWindowId[wid], window.application.pid == process.pid else { return }
             Logger.debug { "axDestroy #\(wid) pid=\(process.pid) → reconciling" }
-            TrackedWindowStateBridge.dispatch(.axElementEnded(wid: wid))
+            TrackingStateBridge.dispatch(.axElementEnded(wid: wid))
         }
     }
 

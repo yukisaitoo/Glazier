@@ -50,13 +50,13 @@ enum FocusedWindowReads {
             FocusIntents.shared.heardBack(pid: pid)
         }
         if let wid {
-            return TrackedWindowStateBridge.dispatch(.axFocusedWindowRead(pid: pid, wid: wid,
+            return TrackingStateBridge.dispatch(.axFocusedWindowRead(pid: pid, wid: wid,
                 viaActivationRead: viaActivationRead))
         }
         // A windowless app, one refusing the read, or one that never answered. The activation read reports it:
         // the model asked for that read and would otherwise keep waiting on it forever.
         guard viaActivationRead else { return }
-        TrackedWindowStateBridge.dispatch(.axFocusedWindowReadFailed(pid: pid))
+        TrackingStateBridge.dispatch(.axFocusedWindowReadFailed(pid: pid))
     }
 
     /// See `FocusIntentPolicy.answeredTooEarly`.

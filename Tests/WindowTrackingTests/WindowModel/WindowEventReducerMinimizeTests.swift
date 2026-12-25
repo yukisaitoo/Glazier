@@ -19,8 +19,8 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
             position: Self.chromePosition)
     }
 
-    private func state(_ windows: [TrackedWindow], frontmost: pid_t) -> TrackedWindowState {
-        var s = TrackedWindowState()
+    private func state(_ windows: [TrackedWindow], frontmost: pid_t) -> TrackingState {
+        var s = TrackingState()
         s.windows = windows
         s.apps[Self.chromePid] = ApplicationState(pid: Self.chromePid,
             bundleIdentifier: "com.google.Chrome", localizedName: "Google Chrome", isHidden: false)
@@ -31,11 +31,11 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         return s
     }
 
-    private func order(_ state: TrackedWindowState, _ wid: CGWindowID) -> Int? {
+    private func order(_ state: TrackingState, _ wid: CGWindowID) -> Int? {
         state.window(wid)?.lastFocusOrder
     }
 
-    private func minimized(_ state: TrackedWindowState, _ wid: CGWindowID) -> Bool? {
+    private func minimized(_ state: TrackingState, _ wid: CGWindowID) -> Bool? {
         state.window(wid)?.isMinimized
     }
 
@@ -59,7 +59,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
     }
 
     /// The captured desktop: two Chrome windows and a Finder window on one Space, Chrome frontmost by default.
-    private func desktop(frontmost: pid_t = WindowEventReducerMinimizeTests.chromePid) -> TrackedWindowState {
+    private func desktop(frontmost: pid_t = WindowEventReducerMinimizeTests.chromePid) -> TrackingState {
         let finderFirst = frontmost == Self.finderPid
         return state([
             chromeWindow(Self.restoredWid, order: finderFirst ? 1 : 0),

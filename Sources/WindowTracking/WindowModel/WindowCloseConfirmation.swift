@@ -188,7 +188,7 @@ enum WindowCloseConfirmation {
         pendingAxEnds[wid] = nil
         if let fresh = pending.freshElement { Windows.byWindowId[wid]?.rebindAxElement(fresh) }
         if verdict == .confirmedClosed { confirmedClosed.insert(wid) }
-        TrackedWindowStateBridge.dispatch(.axElementReconciled(wid: wid, verdict: verdict))
+        TrackingStateBridge.dispatch(.axElementReconciled(wid: wid, verdict: verdict))
         guard AxElementEndPolicy.asksAgain(verdict, ax: pending.ax,
             isAskedAgainAlready: pending.isAskedAgainAlready) else { return }
         Windows.byWindowId[wid].map(removeIfClosed)
@@ -249,7 +249,7 @@ enum WindowCloseConfirmation {
                 // CGS keeps listing it and the app can still hand back an element for it (see
                 // `confirmedClosed`).
                 confirmedClosed.insert(wid)
-                TrackedWindowStateBridge.dispatch(.livenessConfirmedDead(wid: wid))
+                TrackingStateBridge.dispatch(.livenessConfirmedDead(wid: wid))
                 return
             }
             Windows.byWindowId[wid]?.rebindAxElement(fresh)

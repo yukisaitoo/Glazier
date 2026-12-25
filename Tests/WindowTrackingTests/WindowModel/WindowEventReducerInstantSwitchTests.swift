@@ -10,8 +10,8 @@ struct WindowEventReducerInstantSwitchTests {
     private static let born: CGWindowID = 5002
 
     /// One window, of the frontmost app, on the one visible Space.
-    private func state() -> TrackedWindowState {
-        var state = TrackedWindowState()
+    private func state() -> TrackingState {
+        var state = TrackingState()
         state.windows = [trackedWindow(Self.tracked, Self.pid, order: 0)]
         state.apps[Self.pid] = ApplicationState(pid: Self.pid, bundleIdentifier: "com.apple.TextEdit", localizedName: "TextEdit", isHidden: false)
         state.visibleSpaces = [1]

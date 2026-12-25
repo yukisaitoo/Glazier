@@ -5,9 +5,9 @@ import Testing
 private let app: pid_t = 100
 private let otherApp: pid_t = 200
 
-struct TrackedWindowStateTests {
+struct TrackingStateTests {
     @Test func dropsWhatIsRememberedForAWindowThatLeft() {
-        var carried = TrackedWindowState.Carried()
+        var carried = TrackingState.Carried()
         carried.recentlyCreated = [1]
         carried.pendingSpaceRemoval = [1: 3]
         carried.pendingFocusPromotion = [1: .asserted(at: 1)]
@@ -15,7 +15,7 @@ struct TrackedWindowStateTests {
         carried.offScreen = [1]
         carried.orderedInUntracked = [1]
         carried.dropRemovedWindow(1)
-        var expected = TrackedWindowState.Carried()
+        var expected = TrackingState.Carried()
         expected.offScreen = [1]
         expected.orderedInUntracked = [1]
         #expect(carried == expected)
@@ -24,13 +24,13 @@ struct TrackedWindowStateTests {
     // MARK: - a surface replaced under the same AX element
 
     /// The retired surface is wid 1, last focused at 10. Its replacement is wid 9, at the back of the order.
-    private static func afterReplacement(others: [TrackedWindow]) -> TrackedWindowState {
-        var state = TrackedWindowState()
+    private static func afterReplacement(others: [TrackedWindow]) -> TrackingState {
+        var state = TrackingState()
         state.windows = others + [trackedWindow(9, app, order: others.count, creationOrder: 50)]
         return state
     }
 
-    private static func retired() -> TrackedWindowState.RetiredSurface {
+    private static func retired() -> TrackingState.RetiredSurface {
         .init(wid: 1, focusedAt: 10, focusRank: 0, creationOrder: 4)
     }
 
@@ -70,14 +70,14 @@ struct TrackedWindowStateTests {
         var state = Self.afterReplacement(others: [
             Self.window(2, otherApp, order: 0, focusedAt: 0), Self.window(3, otherApp, order: 1, focusedAt: 0)
         ])
-        let retired = TrackedWindowState.RetiredSurface(wid: 1, focusedAt: 0, focusRank: 1, creationOrder: 4)
+        let retired = TrackingState.RetiredSurface(wid: 1, focusedAt: 0, focusRank: 1, creationOrder: 4)
         _ = state.inheritRetiredSurface(9, from: retired, mayRestoreFocus: false)
         #expect(state.windows.sorted { $0.lastFocusOrder < $1.lastFocusOrder }.map(\.wid) == [2, 9, 3])
     }
 
     /// A new window is assumed to be on the current Space until something answers.
     @Test func aSpaceEventReplacesAnAssumedSpaceAndAddsToAKnownOne() {
-        var state = TrackedWindowState()
+        var state = TrackingState()
         state.windows = [trackedWindow(1, 7, order: 0, spaceIds: [1]), trackedWindow(2, 7, order: 1, spaceIds: [1])]
         state.windows[1].spaceMembershipObservation = .known([1])
         for wid: CGWindowID in [1, 2] { _ = state.applySpaceMembershipDelta(wid, spaceId: 5, added: true) }

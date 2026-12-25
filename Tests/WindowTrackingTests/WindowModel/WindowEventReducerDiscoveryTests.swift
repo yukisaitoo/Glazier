@@ -2,20 +2,20 @@ import XCTest
 @testable import WindowTracking
 
 final class WindowEventReducerDiscoveryTests: XCTestCase {
-    private func geometry(_ state: inout TrackedWindowState, _ now: TimeInterval, wid: CGWindowID = 7,
+    private func geometry(_ state: inout TrackingState, _ now: TimeInterval, wid: CGWindowID = 7,
                           resized: Bool = false, transitioning: Bool = false) -> [ReducerEffect] {
         state.now = now
         return WindowEventReducer.reduce(&state, .windowMovedOrResized(wid: wid, resized: resized,
             inSpaceTransition: transitioning))
     }
 
-    private func landed(_ state: inout TrackedWindowState, accepted: Bool) {
+    private func landed(_ state: inout TrackingState, accepted: Bool) {
         _ = WindowEventReducer.reduce(&state, .discoveryLanded(wid: 7, accepted: accepted, newlyTracked: false,
             spaceMembership: .unavailable, isOrderedIn: true))
     }
 
     func testFrameByFrameRejectedPopupDiscoversOncePerSecond() {
-        var state = TrackedWindowState()
+        var state = TrackingState()
         var discoveries = 0
         for frame in 0..<180 {
             discoveries += geometry(&state, Double(frame) / 60).filter { $0 == .discoverWindow(wid: 7) }.count
@@ -25,7 +25,7 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     }
 
     func testInFlightDiscoveryAlsoCapsSubsequentMoves() {
-        var state = TrackedWindowState()
+        var state = TrackingState()
         XCTAssertEqual(geometry(&state, 4), [.discoverWindow(wid: 7)])
         XCTAssertEqual(geometry(&state, 4.01), [])
         XCTAssertEqual(geometry(&state, 4.99), [])
@@ -33,7 +33,7 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     }
 
     func testZeroSizeCreationKeepsItsFirstMoveAndResizeDiscovery() {
-        var state = TrackedWindowState()
+        var state = TrackingState()
         XCTAssertEqual(WindowEventReducer.reduce(&state, .windowCreated(wid: 7, now: 4,
             inSpaceTransition: false)), [.discoverWindow(wid: 7)])
         landed(&state, accepted: false)
@@ -47,7 +47,7 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     func testFocusAndOrderInCanDiscoverChangedSemanticsDuringCap() {
         for input in [ReducerInput.windowFocused(wid: 7, now: 4.01),
                       .windowOrderedIn(wid: 7, now: 4.01, inSpaceTransition: false)] {
-            var state = TrackedWindowState()
+            var state = TrackingState()
             _ = geometry(&state, 4)
             XCTAssertTrue(WindowEventReducer.reduce(&state, input).contains(.discoverWindow(wid: 7)))
             XCTAssertNil(state.carried.moveDiscoveryAt[7])
@@ -55,14 +55,14 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     }
 
     func testAdmissionClearsTheMoveAttempt() {
-        var state = TrackedWindowState()
+        var state = TrackingState()
         _ = geometry(&state, 4)
         landed(&state, accepted: true)
         XCTAssertNil(state.carried.moveDiscoveryAt[7])
     }
 
     func testTrackedGeometryIsNeverCapped() {
-        var state = TrackedWindowState()
+        var state = TrackingState()
         state.windows = [trackedWindow(7, 42, "Document", order: 0, size: CGSize(width: 300, height: 200),
             position: .zero, creationOrder: 0)]
         state.carried.moveDiscoveryAt[7] = 4
@@ -74,7 +74,7 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     func testDestroyAndCreateClearCapBeforeWindowIdReuse() {
         for input in [ReducerInput.windowDestroyed(wid: 7),
                       .windowCreated(wid: 7, now: 4.01, inSpaceTransition: false)] {
-            var state = TrackedWindowState()
+            var state = TrackingState()
             _ = geometry(&state, 4)
             _ = WindowEventReducer.reduce(&state, input)
             XCTAssertNil(state.carried.moveDiscoveryAt[7])
@@ -85,7 +85,7 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     /// A wid that joined a Space untracked, or whose snapshots read transparent, and is destroyed before it
     /// lands leaves nothing behind for a later owner of the wid.
     func testDestroyDrainsTheUntrackedJoinAndTransparentRereads() {
-        var s = TrackedWindowState()
+        var s = TrackingState()
         s.visibleSpaces = [1]
         _ = WindowEventReducer.reduce(&s, .spaceMembershipChanged(wid: 7, spaceId: 1, added: true, now: 1, inSpaceTransition: false))
         s.carried.transparentRereads[7] = 2
@@ -96,7 +96,7 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     }
 
     func testSpaceTransitionDoesNotSpendTheFirstMoveAfterSettling() {
-        var state = TrackedWindowState()
+        var state = TrackingState()
         _ = geometry(&state, 4)
         _ = WindowEventReducer.reduce(&state, .spaceTransitionStarted)
         XCTAssertEqual(geometry(&state, 4.01, transitioning: true), [])
@@ -106,14 +106,14 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     }
 
     func testEachWindowHasItsOwnLeadingAttempt() {
-        var state = TrackedWindowState()
+        var state = TrackingState()
         _ = geometry(&state, 4)
         XCTAssertEqual(geometry(&state, 4.01, wid: 8), [.discoverWindow(wid: 8)])
         XCTAssertEqual(geometry(&state, 4.02), [])
     }
 
     func testLazyExpirationAndHardCapBoundMissingDestroyEvents() {
-        var state = TrackedWindowState()
+        var state = TrackingState()
         for wid: CGWindowID in 1...300 {
             _ = geometry(&state, Double(wid) / 1000, wid: wid)
             XCTAssertLessThanOrEqual(state.carried.moveDiscoveryAt.count, 256)
@@ -131,8 +131,8 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     /// Finder Cmd+T up to the moment attention names the new tab: the tab is created and joins the Space
     /// untracked, the tab it replaced leaves it, and attention admits the new wid from its row.
     private func cmdTAdmittedOnAttention(spaceIds: [UInt64] = [1],
-                                         others: [TrackedWindow] = []) -> TrackedWindowState {
-        var state = TrackedWindowState()
+                                         others: [TrackedWindow] = []) -> TrackingState {
+        var state = TrackingState()
         state.windows = [trackedWindow(Self.outgoing, Self.finderPid, order: 0, isOrderedIn: true)] + others
         state.apps[Self.finderPid] = ApplicationState(pid: Self.finderPid,
             bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false)
@@ -149,13 +149,13 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     }
 
     @discardableResult
-    private func reduce(_ state: inout TrackedWindowState, _ now: TimeInterval, _ input: ReducerInput) -> [ReducerEffect] {
+    private func reduce(_ state: inout TrackingState, _ now: TimeInterval, _ input: ReducerInput) -> [ReducerEffect] {
         state.now = now
         return WindowEventReducer.reduce(&state, input)
     }
 
     @discardableResult
-    private func landed(_ state: inout TrackedWindowState, _ now: TimeInterval, spaceIds: [UInt64] = [1]) -> [ReducerEffect] {
+    private func landed(_ state: inout TrackingState, _ now: TimeInterval, spaceIds: [UInt64] = [1]) -> [ReducerEffect] {
         reduce(&state, now, .discoveryLanded(wid: Self.incoming, accepted: true, newlyTracked: false,
             spaceMembership: .known(spaceIds), isOrderedIn: !spaceIds.isEmpty))
     }
@@ -191,8 +191,8 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     }
 
     /// Attention admits a window from its row without the ordered-in bit. Its landing carries it.
-    private func landingOnAnAdmittedWindow(_ prepare: (inout TrackedWindowState) -> Void = { _ in }) -> Bool? {
-        var state = TrackedWindowState()
+    private func landingOnAnAdmittedWindow(_ prepare: (inout TrackingState) -> Void = { _ in }) -> Bool? {
+        var state = TrackingState()
         state.windows = [trackedWindow(Self.incoming, Self.finderPid, order: 0)]
         state.apps[Self.finderPid] = ApplicationState(pid: Self.finderPid,
             bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false)
@@ -219,7 +219,7 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     /// A tab of a quick run of new ones left its Space before attention admitted it. Its landing still names that Space.
     func testABackgroundTabAdmittedOnAttentionDoesNotGetBackTheSpaceItLeft() {
         func landing(rejoins: Bool) -> TrackedWindow? {
-            var state = TrackedWindowState()
+            var state = TrackingState()
             state.visibleSpaces = [1]
             reduce(&state, 1, .spaceMembershipChanged(wid: Self.incoming, spaceId: 1, added: true, now: 1, inSpaceTransition: false))
             reduce(&state, 1.1, .spaceMembershipChanged(wid: Self.incoming, spaceId: 1, added: false, now: 1.1,

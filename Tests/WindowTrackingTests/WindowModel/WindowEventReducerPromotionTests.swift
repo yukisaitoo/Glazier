@@ -8,8 +8,8 @@ struct WindowEventReducerPromotionTests {
     private static let pid: pid_t = 4711
     private static let shown: CGWindowID = 5002
 
-    private func state() -> TrackedWindowState {
-        var state = TrackedWindowState()
+    private func state() -> TrackingState {
+        var state = TrackingState()
         state.windows = [trackedWindow(5001, Self.pid, order: 0)]
         state.visibleSpaces = [1]
         state.frontmostPid = Self.pid

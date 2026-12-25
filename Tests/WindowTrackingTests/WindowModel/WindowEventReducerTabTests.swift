@@ -18,8 +18,8 @@ struct WindowEventReducerTabTests {
         return tab
     }
 
-    private static func state(_ windows: [TrackedWindow]) -> TrackedWindowState {
-        var state = TrackedWindowState()
+    private static func state(_ windows: [TrackedWindow]) -> TrackingState {
+        var state = TrackingState()
         state.windows = windows
         state.visibleSpaces = [1]
         state.frontmostPid = terminal

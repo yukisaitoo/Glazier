@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// The pure orchestration reducer: evolves a `TrackedWindowState` in response to one `ReducerInput` and returns the
+/// The pure orchestration reducer: evolves a `TrackingState` in response to one `ReducerInput` and returns the
 /// `ReducerEffect`s the shell must execute. This is where the ADAPTER-LAYER decisions live: which event or
 /// async read result changes the model how. So a recorded debug log replays as a unit test (see `TestReducerRunner`). The phantom verdict is `PhantomWindowDetector`'s; the reducer only
 /// says when it is asked and applies it.
@@ -17,7 +17,7 @@ enum WindowEventReducer {
 
     /// Evolve the state by one input and return the effects to execute. Covers what `WindowServerEvents.route`
     /// and its `handle` dispatch; the shell routes events here and executes the effects, it decides nothing itself.
-    static func reduce(_ state: inout TrackedWindowState, _ input: ReducerInput) -> [ReducerEffect] {
+    static func reduce(_ state: inout TrackingState, _ input: ReducerInput) -> [ReducerEffect] {
         switch input {
         case .windowCreated(let wid, _, let inSpaceTransition):
             state.carried.moveDiscoveryAt.removeValue(forKey: wid)
@@ -116,7 +116,7 @@ enum WindowEventReducer {
 
     // MARK: - WS-event branches
 
-    private static func windowDestroyed(_ state: inout TrackedWindowState, wid: CGWindowID) -> [ReducerEffect] {
+    private static func windowDestroyed(_ state: inout TrackingState, wid: CGWindowID) -> [ReducerEffect] {
         // For a wid never discovered too: nothing else drains what is remembered for one created and destroyed
         // without a landing.
         state.carried.dropRemovedWindow(wid)
@@ -137,7 +137,7 @@ enum WindowEventReducer {
     /// A rejected popup can move every display frame. Reserve the leading attempt before async
     /// discovery, so both in-flight and completed rejections share the cap. No timer or permanent verdict:
     /// later movement can observe changed semantics; resize and explicit lifecycle/focus signals bypass it.
-    private static func shouldDiscoverAfterGeometry(_ state: inout TrackedWindowState, wid: CGWindowID,
+    private static func shouldDiscoverAfterGeometry(_ state: inout TrackingState, wid: CGWindowID,
                                                     resized: Bool, inSpaceTransition: Bool) -> Bool {
         guard state.window(wid) == nil else { return true }
         guard !inSpaceTransition else { return false }
@@ -161,7 +161,7 @@ enum WindowEventReducer {
     /// (and clears the minimized flag, below). Untracked → mutable physical or semantic evidence may now make the
     /// surface admissible, so discover it again (moves are rate-limited above). Standard and main windows do not wait
     /// for non-zero geometry.
-    private static func movedResizedOrOrderedIn(_ state: inout TrackedWindowState, wid: CGWindowID, orderedIn: Bool,
+    private static func movedResizedOrOrderedIn(_ state: inout TrackingState, wid: CGWindowID, orderedIn: Bool,
                                                 now: TimeInterval, inSpaceTransition: Bool) -> [ReducerEffect] {
         // Consumed here whatever we decide below, and for untracked wids too, so the set stays self-draining
         // and mirrors the WindowServer's own on-screen bit rather than accumulating our interpretation of it.
@@ -210,7 +210,7 @@ enum WindowEventReducer {
         return [.discoverWindow(wid: wid)]
     }
 
-    private static func windowOrderedOut(_ state: inout TrackedWindowState, wid: CGWindowID,
+    private static func windowOrderedOut(_ state: inout TrackingState, wid: CGWindowID,
                                          inSpaceTransition: Bool) -> [ReducerEffect] {
         // Recorded BEFORE the transition guard below, and for untracked wids too: the order-outs this set
         // exists to remember are exactly the ones a Space switch causes, and they can land on either side
@@ -241,7 +241,7 @@ enum WindowEventReducer {
     /// **An 808 is not attention** (docs/window-tracking/focus.md "Only two things may move a window to the front of
     /// the order"). It stays as evidence that a window EXISTS: an 808 for a wid we do not track yet discovers just
     /// that window, rather than a whole inventory.
-    private static func windowFocused(_ state: inout TrackedWindowState, wid: CGWindowID) -> [ReducerEffect] {
+    private static func windowFocused(_ state: inout TrackingState, wid: CGWindowID) -> [ReducerEffect] {
         guard state.window(wid) != nil else { return [.discoverWindow(wid: wid)] }
         state.carried.recentlyCreated.remove(wid)
         return []
@@ -250,7 +250,7 @@ enum WindowEventReducer {
     /// Closing or minimizing the window that holds MRU slot 0 hands the front to whoever held slot 1, which can belong
     /// to a DIFFERENT app than the one still frontmost. Re-front the frontmost app's own next window instead; no later
     /// event is sure to correct it. See docs/window-tracking/focus.md "When the first window goes".
-    private static func refrontAfterFocusedWindowBecomesUnavailable(_ state: inout TrackedWindowState,
+    private static func refrontAfterFocusedWindowBecomesUnavailable(_ state: inout TrackingState,
                                                                     wid: CGWindowID) -> [ReducerEffect] {
         guard let window = state.window(wid), window.lastFocusOrder == 0,
               let pid = state.frontmostPid, window.pid == pid else { return [] }
@@ -261,7 +261,7 @@ enum WindowEventReducer {
         return applyFocusAndBump(&state, wid: successor.wid, at: nil, .structuralRepair)
     }
 
-    private static func attentionCommitted(_ state: inout TrackedWindowState, wid: CGWindowID,
+    private static func attentionCommitted(_ state: inout TrackingState, wid: CGWindowID,
                                            at: TimeInterval) -> [ReducerEffect] {
         guard let window = state.window(wid) else { return [] }
         var effects = applyFocusAndBump(&state, wid: wid, at: at, .attentionReducer)
@@ -287,7 +287,7 @@ enum WindowEventReducer {
     ///
     /// `source` says what entitles this call to write: an attention decision, or a structural repair, which is not a
     /// claim about the user at all. A raw physical event is neither.
-    private static func applyFocusAndBump(_ state: inout TrackedWindowState, wid: CGWindowID,
+    private static func applyFocusAndBump(_ state: inout TrackingState, wid: CGWindowID,
                                           at: TimeInterval?,
                                           _ source: AttentionWriteSource) -> [ReducerEffect] {
         var effects: [ReducerEffect] = [.applyFocus(wid), .log(state.mruBumpLog(wid, source))]
@@ -303,7 +303,7 @@ enum WindowEventReducer {
     /// 1325/1326 carry (spaceId, wid) in the payload, so update just that window's spaceIds — no CGS
     /// re-query / full rescan. This is also all a tab switch is from here: the tab that went to the back leaves the
     /// Space and is hidden by it, and the one that came forward joins it (docs/window-tracking/tabs.md).
-    private static func spaceMembershipChanged(_ state: inout TrackedWindowState, wid: CGWindowID, spaceId: UInt64,
+    private static func spaceMembershipChanged(_ state: inout TrackingState, wid: CGWindowID, spaceId: UInt64,
                                                added: Bool, now: TimeInterval,
                                                inSpaceTransition: Bool) -> [ReducerEffect] {
         guard let window = state.window(wid) else {
@@ -323,7 +323,7 @@ enum WindowEventReducer {
     }
 
     /// A wid that is not tracked yet joined a Space.
-    private static func untrackedWindowJoinedSpace(_ state: inout TrackedWindowState, wid: CGWindowID, spaceId: UInt64, now: TimeInterval,
+    private static func untrackedWindowJoinedSpace(_ state: inout TrackingState, wid: CGWindowID, spaceId: UInt64, now: TimeInterval,
                                                    inSpaceTransition: Bool) -> [ReducerEffect] {
         // cancels a removal remembered by `untrackedWindowLeftSpace`
         state.carried.pendingSpaceRemoval.removeValue(forKey: wid)
@@ -343,7 +343,7 @@ enum WindowEventReducer {
     }
 
     /// A wid that is not tracked yet left a Space.
-    private static func untrackedWindowLeftSpace(_ state: inout TrackedWindowState, wid: CGWindowID, spaceId: UInt64) -> [ReducerEffect] {
+    private static func untrackedWindowLeftSpace(_ state: inout TrackingState, wid: CGWindowID, spaceId: UInt64) -> [ReducerEffect] {
         // Remember the removal so discovery can honor the empty Space (a tab of a quick run, sent to the back before
         // it's tracked); a later add cancels it. Dropped, it would leave the tab shown as a separate window until the
         // next show.
@@ -362,7 +362,7 @@ enum WindowEventReducer {
 
     /// The creates a transition discounted, for the wids that outlived it: the same reaction a create gets
     /// outside one, in wid order, so a replay is the same every time.
-    private static func spaceTransitionEnded(_ state: inout TrackedWindowState) -> [ReducerEffect] {
+    private static func spaceTransitionEnded(_ state: inout TrackingState) -> [ReducerEffect] {
         let stillUntracked = state.carried.createdInSpaceTransition.filter { state.window($0) == nil }.sorted()
         state.carried.createdInSpaceTransition.removeAll()
         state.carried.recentlyCreated.formUnion(stillUntracked)
@@ -373,7 +373,7 @@ enum WindowEventReducer {
     /// Space topology + per-window membership (cached for the switcher's hot path), re-read
     /// fullscreen for the current Space (the Safari full-screen-video window emits no resize/move event),
     /// and repaint any open switcher.
-    private static func spaceChangeSettled(_ state: inout TrackedWindowState) -> [ReducerEffect] {
+    private static func spaceChangeSettled(_ state: inout TrackingState) -> [ReducerEffect] {
         [.refreshSpacesTopologyAndSync, .queryWindowServerState(wids: state.windows.map(\.wid)),
          .refreshUi(wids: widsOnVisibleSpaces(state), onlyWhileSwitcherOpen: false)]
     }
@@ -385,7 +385,7 @@ enum WindowEventReducer {
     ///
     /// `visibleSpaces` is already current (the leading edge re-read it); membership is read before this pass's own
     /// sync lands, which is fine since a Space switch does not move windows between Spaces.
-    private static func widsOnVisibleSpaces(_ state: TrackedWindowState) -> [CGWindowID] {
+    private static func widsOnVisibleSpaces(_ state: TrackingState) -> [CGWindowID] {
         state.windows.filter { $0.spaceIds.contains { state.visibleSpaces.contains($0) } }.map(\.wid)
     }
 
@@ -394,7 +394,7 @@ enum WindowEventReducer {
     /// The apply-side of `Applications.addDiscoveredWindow`, after the shell acquired/discriminated the
     /// window and applied its raw AX/WS attributes. Decisions owned here: what happened to the wid while it was
     /// untracked, its Spaces and on-screen bit, the MRU promotion, the re-render.
-    private static func discoveryLanded(_ state: inout TrackedWindowState, wid: CGWindowID, accepted: Bool,
+    private static func discoveryLanded(_ state: inout TrackingState, wid: CGWindowID, accepted: Bool,
                                         newlyTracked: Bool, spaceMembership: SpaceMembershipObservation,
                                         isOrderedIn: Bool) -> [ReducerEffect] {
         if accepted { state.carried.moveDiscoveryAt.removeValue(forKey: wid) }
@@ -473,7 +473,7 @@ enum WindowEventReducer {
     /// The time at which a window found now came forward while it was still untracked, or nil when it did not. The time
     /// of the signal and not of the landing: discovery is async, the user may already have focused something else, and
     /// `noteFocus` slots it behind that.
-    private static func promotionTime(_ promotion: TrackedWindowState.FocusPromotion?, pid: pid_t,
+    private static func promotionTime(_ promotion: TrackingState.FocusPromotion?, pid: pid_t,
                                       wasJustCreated: Bool) -> TimeInterval? {
         switch promotion {
         // Armed by a join of the visible Space. For a wid with no create event that can only be saying "the user
@@ -493,7 +493,7 @@ enum WindowEventReducer {
     /// write the WindowServer-owned facts. Re-capture
     /// only on-screen windows: a window that just ordered out can't be screenshotted (a capture grabs a
     /// torn-down/blank "skeleton"), so keep its last on-screen frame and just refresh the layout.
-    private static func windowServerStateRead(_ state: inout TrackedWindowState, _ snapshots: [WsWindowSnapshot]) -> [ReducerEffect] {
+    private static func windowServerStateRead(_ state: inout TrackingState, _ snapshots: [WsWindowSnapshot]) -> [ReducerEffect] {
         var changedAny = false
         var toCapture = [CGWindowID]()
         var focusRepairs = [ReducerEffect]()
@@ -571,7 +571,7 @@ enum WindowEventReducer {
     /// only SILENCE is ambiguous. The map is built by enumerating every Space, so a window appended mid-flight usually
     /// IS in it, and skipping that would leave the window on `Window.init`'s current-Space GUESS. See
     /// docs/window-tracking/spaces-and-visibility.md "An empty answer is not a verdict".
-    private static func spacesSynced(_ state: inout TrackedWindowState, windowToSpaces: [CGWindowID: [UInt64]],
+    private static func spacesSynced(_ state: inout TrackingState, windowToSpaces: [CGWindowID: [UInt64]],
                                      queried: Set<CGWindowID>, answered: Set<CGWindowID>,
                                      placedByWindowServer: Set<CGWindowID>,
                                      topologyChanged: Bool) -> [ReducerEffect] {
@@ -601,7 +601,7 @@ enum WindowEventReducer {
 
     /// The phantom-detection pass (the apply-side of `Applications.refreshWindowsViaWindowServer`): the CGS verdict
     /// per window via the kernel, latched; re-render only windows whose DERIVED phantom actually flipped.
-    private static func cgsWindowListsRead(_ state: inout TrackedWindowState, visible: Set<CGWindowID>,
+    private static func cgsWindowListsRead(_ state: inout TrackingState, visible: Set<CGWindowID>,
                                            all: Set<CGWindowID>, queried: Set<CGWindowID>) -> [ReducerEffect] {
         var effects = [ReducerEffect]()
         var changed = [CGWindowID]()

@@ -62,10 +62,10 @@ enum SpaceMembershipObservation: Equatable {
 }
 
 /// The pure, replayable snapshot of the window model: everything the event-handling ORCHESTRATION reads and writes,
-/// lifted off the live object graph into one value type. `WindowEventReducer` evolves it as `(TrackedWindowState,
+/// lifted off the live object graph into one value type. `WindowEventReducer` evolves it as `(TrackingState,
 /// ReducerInput) -> [ReducerEffect]`; the adapters shrink to an IO shell that snapshots, reduces, applies, and
 /// executes effects. So a debug-log recording replays as a unit test.
-struct TrackedWindowState: Equatable {
+struct TrackingState: Equatable {
     var windows = [TrackedWindow]()
     var apps = [pid_t: ApplicationState]()
 
@@ -90,14 +90,14 @@ struct TrackedWindowState: Equatable {
 
     /// **Everything the reducer remembers that has NO home in the live model.** The bridge can rebuild the fields
     /// above from the model on every dispatch; these have nowhere to be rebuilt FROM.
-    /// `TrackedWindowStateBridge.snapshot()` starts from a fresh `TrackedWindowState()`, so a field it does not carry
+    /// `TrackingStateBridge.snapshot()` starts from a fresh `TrackingState()`, so a field it does not carry
     /// is empty at the start of every single input, and a set written by one event and read by the next silently never
     /// fires. No replay test can catch that: `TestReducerRunner` threads one state through a whole scenario and never
     /// round-trips it through the bridge.
     ///
     /// They are grouped into ONE value so the bridge parks the whole thing in one assignment each way. Add fields
-    /// HERE, not to `TrackedWindowState`. If a new field truly belongs at the top level,
-    /// `TrackedWindowStateFieldsTests` fails until it is classified.
+    /// HERE, not to `TrackingState`. If a new field truly belongs at the top level,
+    /// `TrackingStateFieldsTests` fails until it is classified.
     struct Carried: Equatable {
         /// **Wids the WindowServer said were newly created, rather than existing surfaces shown again.** A create
         /// event (811) is the only thing that tells the two apart, and the difference decides whether an arrival
@@ -120,7 +120,7 @@ struct TrackedWindowState: Equatable {
         /// wids that received physical promotion evidence (a visible-Space join or an order-in in the front app)
         /// while still untracked, with the time it happened. `.discoveryLanded` consumes it as structural repair,
         /// so a rediscovered tab or re-shown window is neither stranded at the back nor wrongly given a front the
-        /// user has since left. Cleared on destroy/removal. See `TrackedWindowState.FocusPromotion`.
+        /// user has since left. Cleared on destroy/removal. See `TrackingState.FocusPromotion`.
         var pendingFocusPromotion = [CGWindowID: FocusPromotion]()
         /// Leading move-discovery attempts, including those whose asynchronous admission has not landed yet.
         var moveDiscoveryAt = [CGWindowID: TimeInterval]()

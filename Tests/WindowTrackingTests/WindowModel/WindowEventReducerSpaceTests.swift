@@ -12,8 +12,8 @@ final class WindowEventReducerSpaceTests: XCTestCase {
     private static let widB: CGWindowID = 5002
 
     /// One window on each of two Spaces, sitting on Space 1 — the shape a Space switch acts on.
-    private func state() -> TrackedWindowState {
-        var s = TrackedWindowState()
+    private func state() -> TrackingState {
+        var s = TrackingState()
         s.windows = [trackedWindow(Self.widA, Self.pid, order: 0),
                      trackedWindow(Self.widB, Self.pid, order: 1, spaceIds: [2])]
         s.apps[Self.pid] = ApplicationState(pid: Self.pid, bundleIdentifier: "com.apple.TextEdit",

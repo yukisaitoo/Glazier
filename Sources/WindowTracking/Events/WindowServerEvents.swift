@@ -50,7 +50,7 @@ class WindowServerEvents {
             if let app = runningApp(note), let pid = Applications.knownPid(app) {
                 Applications.frontmostPid = pid
                 let isTracked = Applications.findOrCreate(pid) != nil
-                TrackedWindowStateBridge.dispatch(.appActivated(pid: pid, now: ProcessInfo.processInfo.systemUptime))
+                TrackingStateBridge.dispatch(.appActivated(pid: pid, now: ProcessInfo.processInfo.systemUptime))
                 if isTracked { TrackingHooks.focusedWindowChanged() }
                 // An app the user just went to is worth one more subscription attempt if its earlier ones
                 // were refused: it is demonstrably alive and it is the app whose semantics matter next.
@@ -121,7 +121,7 @@ class WindowServerEvents {
             // Space. The wake-ups bring the expensive half once the burst is over and the look at the windows
             // born meanwhile.
             let reaction = spaceTransition.spaceChanged(at: ProcessInfo.processInfo.systemUptime)
-            TrackedWindowStateBridge.dispatch(.spaceTransitionStarted)
+            TrackingStateBridge.dispatch(.spaceTransitionStarted)
             wakeUpForSpaceTransition(at: reaction.settleWakeUp)
             wakeUpForSpaceTransition(at: reaction.endWakeUp)
         case .windowCreated:
@@ -136,7 +136,7 @@ class WindowServerEvents {
             break
         }
         // The raw notification is NOT logged here: the reducer logs the input plus everything it decided as
-        // one line (`TrackedWindowStateBridge.dispatch`). A raw 1329/1401 is not itself a reducer input (its
+        // one line (`TrackingStateBridge.dispatch`). A raw 1329/1401 is not itself a reducer input (its
         // inputs are `.spaceTransitionStarted` and `.spaceChangeSettled`), so `route` logs it.
         route(n, w0, space, widInSpace, at)
     }
@@ -149,26 +149,26 @@ class WindowServerEvents {
                               _ widInSpace: CGWindowID, _ now: TimeInterval) {
         switch n {
         case .windowFocused:
-            TrackedWindowStateBridge.dispatch(.windowFocused(wid: w0, now: now))
+            TrackingStateBridge.dispatch(.windowFocused(wid: w0, now: now))
         case .windowDestroyed:
-            TrackedWindowStateBridge.dispatch(.windowDestroyed(wid: w0))
+            TrackingStateBridge.dispatch(.windowDestroyed(wid: w0))
         case .windowMoved, .windowResized:
-            TrackedWindowStateBridge.dispatch(.windowMovedOrResized(wid: w0, resized: n == .windowResized,
+            TrackingStateBridge.dispatch(.windowMovedOrResized(wid: w0, resized: n == .windowResized,
                 inSpaceTransition: inSpaceTransition))
         // Minimize is not its own event: it orders out, like hiding, and the state read tells them apart.
         case .windowOrderedOut:
-            TrackedWindowStateBridge.dispatch(.windowOrderedOut(wid: w0, inSpaceTransition: inSpaceTransition))
+            TrackingStateBridge.dispatch(.windowOrderedOut(wid: w0, inSpaceTransition: inSpaceTransition))
         case .windowOrderedIn:
-            TrackedWindowStateBridge.dispatch(.windowOrderedIn(wid: w0, now: now, inSpaceTransition: inSpaceTransition))
+            TrackingStateBridge.dispatch(.windowOrderedIn(wid: w0, now: now, inSpaceTransition: inSpaceTransition))
         // The payload carries (spaceId, wid): membership is free, no query.
         case .windowAddedToSpace, .windowRemovedFromSpace:
             guard !isOwnWindow(widInSpace) || Windows.byWindowId[widInSpace] != nil else { return }
-            TrackedWindowStateBridge.dispatch(.spaceMembershipChanged(wid: widInSpace, spaceId: space,
+            TrackingStateBridge.dispatch(.spaceMembershipChanged(wid: widInSpace, spaceId: space,
                 added: n == .windowAddedToSpace, now: now, inSpaceTransition: inSpaceTransition))
         // Possibly untracked: the reducer acquires its AX element and decides whether it is a real window.
         case .windowCreated:
             guard !isOwnWindow(w0) else { return }
-            TrackedWindowStateBridge.dispatch(.windowCreated(wid: w0, now: now, inSpaceTransition: inSpaceTransition))
+            TrackingStateBridge.dispatch(.windowCreated(wid: w0, now: now, inSpaceTransition: inSpaceTransition))
         case .spaceCurrentChanged, .activeSpaceChanged:
             // Everything a Space change sets off is in `handle`. Logged at a level that is kept for a while,
             // so that its time can be set beside the Space switcher's own lines afterwards.
@@ -190,7 +190,7 @@ class WindowServerEvents {
         let delay = max(0, uptime - ProcessInfo.processInfo.systemUptime)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             for due in spaceTransition.due(atWakeUp: uptime) {
-                TrackedWindowStateBridge.dispatch(due == .settled ? .spaceChangeSettled : .spaceTransitionEnded)
+                TrackingStateBridge.dispatch(due == .settled ? .spaceChangeSettled : .spaceTransitionEnded)
             }
         }
     }

@@ -1,16 +1,16 @@
 import Cocoa
 
-/// The IO seam between the live model (`Windows.list` and its `Window` objects) and the pure `WindowEventReducer`: SNAPSHOT the live model into a `TrackedWindowState`, run the reducer, APPLY
+/// The IO seam between the live model (`Windows.list` and its `Window` objects) and the pure `WindowEventReducer`: SNAPSHOT the live model into a `TrackingState`, run the reducer, APPLY
 /// the resulting state back onto the live objects, EXECUTE the effects. Runs synchronously on the main
 /// thread, so the snapshot can't race the model.
 ///
 /// The per-window half of that is ONE value, not a field list: a live `Window` holds its `TrackedWindow`
 /// (`Window.tracked`), so snapshot reads it and apply hands the reduced one back whole. Everything else on
 /// `Window` (thumbnail pixels, AX element, screenId…) stays shell-owned and is touched through effects.
-class TrackedWindowStateBridge {
+class TrackingStateBridge {
     /// Orchestration state with no live-model home — what happened to wids not tracked yet, the
-    /// off-screen set — parked here between dispatches. See `TrackedWindowState.Carried`.
-    static var carried = TrackedWindowState.Carried()
+    /// off-screen set — parked here between dispatches. See `TrackingState.Carried`.
+    static var carried = TrackingState.Carried()
     /// How long the shell waits before the re-reads `WindowEventReducer.transparentRereadLimit` bounds.
     private static let recheckInterval: TimeInterval = 0.4
 
@@ -87,24 +87,24 @@ class TrackedWindowStateBridge {
         return "\(name) #\(full[wid].dropFirst(5))"
     }
 
-    /// Builds a FRESH `TrackedWindowState()` per dispatch; reducer memory is parked wholesale as `state.carried` (why
-    /// it must be: `TrackedWindowState.Carried`). Everything else is a PROJECTION rebuilt from the live model:
+    /// Builds a FRESH `TrackingState()` per dispatch; reducer memory is parked wholesale as `state.carried` (why
+    /// it must be: `TrackingState.Carried`). Everything else is a PROJECTION rebuilt from the live model:
     /// `Windows.list`, the app list, the `Spaces` topology, the frontmost pid.
-    static func snapshot() -> TrackedWindowState {
-        var state = TrackedWindowState()
+    static func snapshot() -> TrackingState {
+        var state = TrackingState()
         state.windows = Windows.list.map(\.tracked)
         for app in Applications.list { state.apps[app.pid] = app.state }
         state.carried = carried
         state.visibleSpaces = Spaces.visibleSpaces
         state.frontmostPid = Applications.frontmostPid
         // The time of the input about to be reduced. Stamped here so no reducer branch reads a clock itself
-        // (a pure reducer can't) yet every MRU write can say WHEN it happened — see `TrackedWindowState.now`.
+        // (a pure reducer can't) yet every MRU write can say WHEN it happened — see `TrackingState.now`.
         state.now = ProcessInfo.processInfo.systemUptime
         return state
     }
 
     /// Write the reduced state back onto the live model; one record per window.
-    static func apply(_ state: TrackedWindowState) {
+    static func apply(_ state: TrackingState) {
         carried = state.carried
         Applications.frontmostPid = state.frontmostPid
         for window in state.windows { Windows.byWindowId[window.wid]?.tracked = window }

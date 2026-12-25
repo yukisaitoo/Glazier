@@ -9,7 +9,7 @@ class Window {
     private typealias FocusTarget = (wid: CGWindowID, pid: pid_t, element: AXUIElement?, isMinimized: Bool)
 
     /// **The single backing record for every fact the reducer owns** (`TrackedWindow`), held as ONE value so
-    /// the bridge moves it whole: `TrackedWindowStateBridge.snapshot` reads it and `apply` writes the
+    /// the bridge moves it whole: `TrackingStateBridge.snapshot` reads it and `apply` writes the
     /// reduced one back. A field added to `TrackedWindow` therefore crosses in both directions by
     /// construction; a field-by-field copy cannot promise that.
     ///
@@ -78,7 +78,7 @@ class Window {
     }
 
     deinit {
-        // debug, not info: `TrackedWindowState.removalLog` already names every removal WITH the reason that
+        // debug, not info: `TrackingState.removalLog` already names every removal WITH the reason that
         // condemned it, which is the whole point of logging one
         Logger.debug { self.debugId }
     }
@@ -412,13 +412,13 @@ class Window {
     }
 
     /// Only for a window the reducer has not seen yet (`init`, `Windows.findOrCreateCandidate`); every later Space
-    /// answer goes through `TrackedWindowState.applyWindowSpaces`.
+    /// answer goes through `TrackingState.applyWindowSpaces`.
     func setSpacesAndScreen(_ answer: [CGSSpaceID]) {
         tracked.spaceIds = answer
         updateScreenId()
     }
 
-    /// Internal (not private): also invoked by `TrackedWindowStateBridge` for the reducer's `updateScreenId` effect
+    /// Internal (not private): also invoked by `TrackingStateBridge` for the reducer's `updateScreenId` effect
     /// — an `NSScreen`-coupled derivation the pure layer can't do.
     func updateScreenId() {
         screenId = NSScreen.screens.first { isOnScreen($0) }?.cachedUuid()
@@ -461,7 +461,7 @@ class Window {
                 // This shell cache feeds actions and shortcut checks; the attention model independently owns
                 // whether the per-app fact moves the visible front.
                 app.focusedWindow = window
-                TrackedWindowStateBridge.dispatch(.axFocusedWindowRead(pid: app.pid, wid: window.cgWindowId,
+                TrackingStateBridge.dispatch(.axFocusedWindowRead(pid: app.pid, wid: window.cgWindowId,
                     viaActivationRead: false))
             }
         }

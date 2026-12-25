@@ -155,7 +155,7 @@ class Applications {
                 // nil when a read of the topology alone was issued since: that one is newer, and applied already.
                 let topologyChanged = Spaces.applyTopology(snapshot, issuedAt: topologySequence) ?? false
                 let windowToSpaces = windowToSpacesMap.filter { !overtaken.contains($0.key) }
-                TrackedWindowStateBridge.dispatch(.spacesSynced(windowToSpaces: windowToSpaces,
+                TrackingStateBridge.dispatch(.spacesSynced(windowToSpaces: windowToSpaces,
                     queried: Set(trackedWids).subtracting(overtaken), answered: Set(windowToSpaces.keys),
                     placedByWindowServer: placedByWindowServer,
                     topologyChanged: topologyChanged))
@@ -242,7 +242,7 @@ class Applications {
                 acquisitionRetries = acquisitionRetries.filter { allWids.contains($0.key) }
                 // phantom detection reuses this same all-Space fetch; the per-window verdicts + latches are
                 // the reducer's `.cgsWindowListsRead` branch
-                TrackedWindowStateBridge.dispatch(.cgsWindowListsRead(visible: visibleWids, all: allWids,
+                TrackingStateBridge.dispatch(.cgsWindowListsRead(visible: visibleWids, all: allWids,
                     queried: queriedWids))
             }
         }
@@ -334,7 +334,7 @@ class Applications {
                 let (window, newlyTracked) = Windows.findOrCreate(element, raw, app, semantic, isFullscreen, isMinimized)
                 let pending = consumePendingAxCreation(wid: wid, pid: app.pid)
                 if let pending { window?.rebindAxElement(pending.element) }
-                TrackedWindowStateBridge.dispatch(.discoveryLanded(wid: wid, accepted: window != nil,
+                TrackingStateBridge.dispatch(.discoveryLanded(wid: wid, accepted: window != nil,
                     newlyTracked: newlyTracked, spaceMembership: spaceMembership, isOrderedIn: WsWindowState.isVisible(raw)))
                 // `raw` was read before the Spaces were, and it has just replaced the frame of any event since. It also
                 // holds what no other read brings for a window that was open at launch: an alpha of 0.
@@ -408,7 +408,7 @@ class Applications {
                 let fresh = decoded.filter { windowStateReads.accepts($0.0.wid) && Windows.byWindowId[$0.0.wid] != nil }
                 guard !fresh.isEmpty else { return }
                 Windows.reevaluatePhysicalEvidence(fresh.map { $0.0 })
-                TrackedWindowStateBridge.dispatch(.windowServerStateRead(fresh.map { $0.1 }))
+                TrackingStateBridge.dispatch(.windowServerStateRead(fresh.map { $0.1 }))
             }
         }
     }
@@ -609,7 +609,7 @@ class Applications {
     private static func setTitle(_ title: String, of window: Window) {
         guard window.title != title else { return }
         window.title = title
-        TrackedWindowStateBridge.dispatch(.titleChanged(wid: window.cgWindowId))
+        TrackingStateBridge.dispatch(.titleChanged(wid: window.cgWindowId))
     }
 
     /// A title an app PUSHED through its own AX observer (`AxObserverRegistry.refreshTitle`), applied on the same path

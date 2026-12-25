@@ -11,8 +11,8 @@ final class WindowEventReducerFocusTests: XCTestCase {
     private static let finderWid: CGWindowID = 664        // "Liebesleid"
 
     /// A one-Space state with the REAPER and Finder apps, the given windows and the given frontmost pid.
-    private func state(_ windows: [TrackedWindow], frontmost: pid_t) -> TrackedWindowState {
-        var s = TrackedWindowState()
+    private func state(_ windows: [TrackedWindow], frontmost: pid_t) -> TrackingState {
+        var s = TrackingState()
         s.windows = windows
         s.apps[Self.reaperPid] = ApplicationState(pid: Self.reaperPid,
             bundleIdentifier: "com.cockos.reaper", localizedName: "REAPER", isHidden: false)
@@ -23,7 +23,7 @@ final class WindowEventReducerFocusTests: XCTestCase {
         return s
     }
 
-    private func order(_ state: TrackedWindowState, _ wid: CGWindowID) -> Int? {
+    private func order(_ state: TrackingState, _ wid: CGWindowID) -> Int? {
         state.window(wid)?.lastFocusOrder
     }
 
@@ -107,7 +107,7 @@ final class WindowEventReducerFocusTests: XCTestCase {
     // MARK: nothing physical may move the order
 
     /// Finder in front with REAPER's window behind it; used by the attention tests in this section.
-    private func twoAppState() -> TrackedWindowState {
+    private func twoAppState() -> TrackingState {
         var s = state([trackedWindow(Self.reaperMainWid, Self.reaperPid, "REAPER", order: 1),
                        trackedWindow(Self.finderWid, Self.finderPid, "Finder", order: 0)],
                       frontmost: Self.finderPid)
@@ -203,7 +203,7 @@ final class WindowEventReducerFocusTests: XCTestCase {
     private static let reaperStaleWid: CGWindowID = 4601
 
     /// The wids in the order the switcher would draw them.
-    private func mruWids(_ state: TrackedWindowState) -> [CGWindowID] {
+    private func mruWids(_ state: TrackingState) -> [CGWindowID] {
         state.windows.sorted { $0.lastFocusOrder < $1.lastFocusOrder }.map(\.wid)
     }
 

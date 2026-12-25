@@ -20,7 +20,7 @@ class AttentionEngine {
     private static var lazilyAssigned = Set<pid_t>()
 
     /// A dispatch just ran. Returns the window the attention model decided to put in front, for the bridge to
-    /// apply inside the same dispatch (`TrackedWindowStateBridge.dispatch`).
+    /// apply inside the same dispatch (`TrackingStateBridge.dispatch`).
     @discardableResult
     static func dispatched(_ input: ReducerInput) -> AttentionDriver.Outcome {
         if case let .axFocusedWindowRead(pid, wid, viaActivationRead) = input,
@@ -31,8 +31,8 @@ class AttentionEngine {
                 return AttentionDriver.Outcome()
             }
             // Its answer is already stamped, with the sequence the read was issued at.
-            withRepresentedWindow(wid, pid: pid, success: { TrackedWindowStateBridge.dispatch(input) }) {
-                TrackedWindowStateBridge.dispatch(.axFocusedWindowReadFailed(pid: pid))
+            withRepresentedWindow(wid, pid: pid, success: { TrackingStateBridge.dispatch(input) }) {
+                TrackingStateBridge.dispatch(.axFocusedWindowReadFailed(pid: pid))
             }
             return AttentionDriver.Outcome()
         }
@@ -45,7 +45,7 @@ class AttentionEngine {
     /// through its own AX observer.
     private static func commit(_ wid: CGWindowID) {
         Windows.promoteAttentionEvidence(wid)
-        TrackedWindowStateBridge.dispatch(.attentionCommitted(wid: wid, at: ProcessInfo.processInfo.systemUptime))
+        TrackingStateBridge.dispatch(.attentionCommitted(wid: wid, at: ProcessInfo.processInfo.systemUptime))
     }
 
     /// See `AttentionDriver.windowInvalidated`.

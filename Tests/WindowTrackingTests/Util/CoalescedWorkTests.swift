@@ -151,8 +151,8 @@ final class CoalescedWorkTests: XCTestCase {
         XCTAssertTrue(queue.jobs.isEmpty)
     }
 
-    private func visibilityState(_ visible: Bool) -> TrackedWindowState {
-        var state = TrackedWindowState()
+    private func visibilityState(_ visible: Bool) -> TrackingState {
+        var state = TrackingState()
         var window = trackedWindow(1, 42, order: 0)
         window.isOrderedIn = visible
         state.windows = [window]

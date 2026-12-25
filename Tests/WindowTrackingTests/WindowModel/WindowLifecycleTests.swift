@@ -9,8 +9,8 @@ final class WindowLifecycleTests: XCTestCase {
     private static let reaperMainWid: CGWindowID = 4274   // "Country Dance - REAPER v7.78"
 
     /// A one-Space state with the REAPER and Finder apps, the given windows and the given frontmost pid.
-    private func state(_ windows: [TrackedWindow], frontmost: pid_t) -> TrackedWindowState {
-        var s = TrackedWindowState()
+    private func state(_ windows: [TrackedWindow], frontmost: pid_t) -> TrackingState {
+        var s = TrackingState()
         s.windows = windows
         s.apps[Self.reaperPid] = ApplicationState(pid: Self.reaperPid,
             bundleIdentifier: "com.cockos.reaper", localizedName: "REAPER", isHidden: false)

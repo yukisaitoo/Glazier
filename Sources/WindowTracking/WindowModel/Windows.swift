@@ -4,7 +4,7 @@ class Windows {
     static var list = [Window]()
     private(set) static var byWindowId = [CGWindowID: Window]()
     private struct SurfaceRetirement {
-        let surface: TrackedWindowState.RetiredSurface
+        let surface: TrackingState.RetiredSurface
         let pid: pid_t
         let element: AXUIElement
         let expiresAt: TimeInterval
@@ -208,7 +208,7 @@ class Windows {
         let now = ProcessInfo.processInfo.systemUptime
         pruneSurfaceRetirements(now: now)
         guard let window = byWindowId[wid], let element = window.axUiElement else { return }
-        let surface = TrackedWindowState.RetiredSurface(wid: wid, focusedAt: window.focusedAt,
+        let surface = TrackingState.RetiredSurface(wid: wid, focusedAt: window.focusedAt,
             focusRank: window.lastFocusOrder, creationOrder: window.creationOrder)
         surfaceRetirements.append(SurfaceRetirement(surface: surface, pid: window.application.pid, element: element,
             expiresAt: now + surfaceRetirementLifetime, thumbnail: window.thumbnail, capturedArea: window.capturedArea,
@@ -235,10 +235,10 @@ class Windows {
         let retirement = surfaceRetirements.remove(at: i)
         window.thumbnail = retirement.thumbnail
         window.capturedArea = retirement.capturedArea
-        var state = TrackedWindowStateBridge.snapshot()
+        var state = TrackingStateBridge.snapshot()
         let restoresFocus = state.inheritRetiredSurface(newWid, from: retirement.surface,
             mayRestoreFocus: retirement.wasFocusedWindow && window.application.focusedWindow == nil)
-        TrackedWindowStateBridge.apply(state)
+        TrackingStateBridge.apply(state)
         // Not restored, the app's `focusedWindow` stays nil until its next focused-window read (on activation).
         if restoresFocus { window.application.focusedWindow = window }
         Logger.debug { "surface continuity #\(retirement.surface.wid)→#\(newWid) pid=\(retirement.pid)" }
@@ -251,7 +251,7 @@ class Windows {
             Applications.dropWindowStateReads([wid])
             AxObserverRegistry.noteTrackedElement(pid: w.application.pid, wid: wid, element: nil)
             byWindowId.removeValue(forKey: wid)
-            TrackedWindowStateBridge.carried.dropRemovedWindow(wid)
+            TrackingStateBridge.carried.dropRemovedWindow(wid)
             AttentionEngine.windowInvalidated(wid)
             // deliberately no `WindowServerEvents.unsubscribe`: leaving the model doesn't mean the wid is
             // gone from the WindowServer, and a wid that comes back only announces itself through the

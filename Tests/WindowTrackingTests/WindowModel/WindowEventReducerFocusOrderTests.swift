@@ -4,8 +4,8 @@ import XCTest
 /// The order of windows across several picks, and when windows are shown again.
 final class WindowEventReducerFocusOrderTests: XCTestCase {
     /// Terminal (pid 500) with Space 3 on screen.
-    private func state(_ windows: [TrackedWindow], frontmostPid: pid_t = 500) -> TrackedWindowState {
-        var state = TrackedWindowState()
+    private func state(_ windows: [TrackedWindow], frontmostPid: pid_t = 500) -> TrackingState {
+        var state = TrackingState()
         state.windows = windows
         state.apps[500] = ApplicationState(pid: 500, bundleIdentifier: "com.apple.Terminal", localizedName: "Terminal", isHidden: false)
         state.visibleSpaces = [3]
