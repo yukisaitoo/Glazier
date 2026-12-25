@@ -30,10 +30,6 @@ extension CGWindow {
         return value(kCGWindowOwnerPID, pid_t.self)
     }
 
-    func ownerName() -> String? {
-        return value(kCGWindowOwnerName, String.self)
-    }
-
     private func value<T>(_ key: CFString, _ type: T.Type) -> T? {
         return self[key] as? T
     }

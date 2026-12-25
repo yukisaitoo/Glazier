@@ -18,8 +18,4 @@ class LightweightTimer {
     init() {
         start = mach_absolute_time()
     }
-
-    func hasElapsed(milliseconds: Double) -> Bool {
-        elapsedMilliseconds >= milliseconds
-    }
 }
