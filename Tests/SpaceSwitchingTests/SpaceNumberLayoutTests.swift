@@ -1,5 +1,5 @@
 import Foundation
-import SpaceSwitching
+@testable import SpaceSwitching
 import Testing
 
 @Suite struct SpaceNumberLayoutTests {

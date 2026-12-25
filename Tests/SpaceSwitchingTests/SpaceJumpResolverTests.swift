@@ -1,5 +1,5 @@
 import DesktopModel
-import SpaceSwitching
+@testable import SpaceSwitching
 import Testing
 import TestSupport
 

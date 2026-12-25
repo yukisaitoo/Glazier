@@ -2,8 +2,8 @@
 ///
 /// The box is on every Space, so it can stay up through switches made one after another and only its number
 /// changes.
-public struct SpaceNumberPolicy: Equatable, Sendable {
-    public enum Event: Equatable, Sendable {
+struct SpaceNumberPolicy: Equatable, Sendable {
+    enum Event: Equatable, Sendable {
         /// A switch is about to be posted. It may still fail to post, and then no `didSwitch` follows.
         case willSwitch
         /// A switch this app made has landed on the Space at `index`, counted from the left, starting at 0.
@@ -13,7 +13,7 @@ public struct SpaceNumberPolicy: Equatable, Sendable {
         case settingsChanged
     }
 
-    public enum Effect: Equatable, Sendable {
+    enum Effect: Equatable, Sendable {
         /// Put the box on the active Space with this number, fully visible, and start the timer.
         case show(String)
         /// Keep the box up with no number in it, and start the timer again.
@@ -25,18 +25,16 @@ public struct SpaceNumberPolicy: Equatable, Sendable {
     }
 
     /// Seconds a number stays up.
-    public static let showTime = 0.6
+    static let showTime = 0.6
     /// Seconds the box takes to fade out.
-    public static let fadeTime = 0.2
+    static let fadeTime = 0.2
 
     /// Whether a number, or the blank box between two switches, is up and not yet fading. Kept here because the
     /// panel cannot be asked: a window's alpha does not say how far a fade has got.
     /// See docs/research/panels.md "Setting alpha through the animator ends a fade that is under way".
-    public private(set) var isShowing = false
+    private(set) var isShowing = false
 
-    public init() {}
-
-    public mutating func effect(of event: Event, settings: SpaceSettings) -> Effect? {
+    mutating func effect(of event: Event, settings: SpaceSettings) -> Effect? {
         guard settings.showsNumber else {
             defer { isShowing = false }
             return isShowing ? .hideNow : nil

@@ -1,5 +1,5 @@
 import Settings
-import SpaceSwitching
+@testable import SpaceSwitching
 import Testing
 import TestSupport
 

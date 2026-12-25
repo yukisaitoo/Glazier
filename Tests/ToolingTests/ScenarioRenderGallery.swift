@@ -3,7 +3,7 @@ import AppKit
 import Foundation
 import Permissions
 @testable import SettingsUI
-import SpaceSwitching
+@testable import SpaceSwitching
 import SwiftUI
 import Switcher
 import Testing

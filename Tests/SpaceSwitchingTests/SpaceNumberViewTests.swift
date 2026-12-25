@@ -1,5 +1,5 @@
 import AppKit
-import SpaceSwitching
+@testable import SpaceSwitching
 import Testing
 import TestSupport
 

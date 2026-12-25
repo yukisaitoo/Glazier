@@ -1,4 +1,4 @@
-import SpaceSwitching
+@testable import SpaceSwitching
 import Testing
 
 @Suite struct SpaceNumberPolicyTests {
