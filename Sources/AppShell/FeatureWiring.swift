@@ -157,11 +157,11 @@ extension AppDelegate {
 extension AppDelegate {
     private var snappingLog: Logger { Logger(subsystem: Bundle.main.bundleIdentifier ?? "Glazier", category: "snapping") }
 
-    /// Gives each snapping action its handler, and starts drag to snap if it is on. With snapping off the actions
+    /// Gives each snapping action its handler, and starts drag to snap. With snapping off the actions
     /// have no handler, as the Space actions have none with Space switching off.
     func startSnapping() {
         let snapSettings = SnapSettings(from: settings)
-        (startFailures[.snapping], startFailures[.dragToSnap]) = (nil, nil)
+        startFailures[.snapping] = nil
         guard snapSettings.isEnabled else { return }
         guard tracksWindows else {
             startFailures[.snapping] = .missingInMacOS
@@ -175,10 +175,10 @@ extension AppDelegate {
                 snapper.press(layout, cyclesSizes: SnapSettings(from: settings).cyclesSizes)
             }
         }
-        guard snapSettings.snapsOnDrag, dragSnapper == nil, let eventTaps else { return }
+        guard dragSnapper == nil, let eventTaps else { return }
         dragSnapper = DragSnapper(taps: eventTaps, snapper: snapper)
         if dragSnapper == nil {
-            startFailures[.dragToSnap] = .refusedByMacOS
+            startFailures[.snapping] = .dragRefusedByMacOS
             snappingLog.error("macOS refused the mouse tap, so drag to snap is off")
         }
     }
@@ -186,8 +186,8 @@ extension AppDelegate {
     /// Saves the settings and makes the running app match them: the handlers, the mouse tap and the hotkeys.
     func applySnapSettings(_ snapSettings: SnapSettings) {
         snapSettings.write(to: settings)
-        if !snapSettings.isEnabled { Action.allCases.filter { $0.snapLayout != nil }.forEach(dispatcher.removeHandler) }
-        if !snapSettings.isEnabled || !snapSettings.snapsOnDrag {
+        if !snapSettings.isEnabled {
+            Action.allCases.filter { $0.snapLayout != nil }.forEach(dispatcher.removeHandler)
             dragSnapper?.stop()
             dragSnapper = nil
         }

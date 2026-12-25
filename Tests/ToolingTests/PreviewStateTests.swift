@@ -36,7 +36,7 @@ import Testing
     /// The app takes the sentence away when a part is switched off, and brings it back when the part fails again.
     @Test func aPartThatIsSwitchedOffHasNotFailed() {
         var state = PreviewState()
-        let parts: [StartFailure.Part] = [.switcher, .dockPreviews, .snapping, .dragToSnap, .spaces]
+        let parts: [StartFailure.Part] = [.switcher, .dockPreviews, .snapping, .spaces]
         for part in parts { state.startFailures[part] = .refusedByMacOS }
         #expect(state.shownFailures == state.startFailures)
         func gone(_ change: (inout PreviewState) -> Void) -> Set<StartFailure.Part> {
@@ -47,8 +47,7 @@ import Testing
         // Dock previews run with the switcher off.
         #expect(gone { $0.switcher.isEnabled = false } == [.switcher])
         #expect(gone { $0.switcher.showsDockPreviews = false } == [.dockPreviews])
-        #expect(gone { $0.snapping.isEnabled = false } == [.snapping, .dragToSnap])
-        #expect(gone { $0.snapping.snapsOnDrag = false } == [.dragToSnap])
+        #expect(gone { $0.snapping.isEnabled = false } == [.snapping])
         #expect(gone { $0.spaces.isEnabled = false } == [.spaces])
     }
 

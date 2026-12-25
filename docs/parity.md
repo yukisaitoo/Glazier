@@ -21,7 +21,7 @@ What Glazier has from InstantSpaceSwitcher (Space switching), Rectangle (window 
 | Left, right, top and bottom half | Control Option with an arrow key by default. |
 | Maximize | Named "Fill the screen". Control Option Return by default. |
 | Repeat a shortcut to cycle sizes | One mode of Rectangle's seven: half, two thirds, one third. A switch turns it off, and a repeated press then gives the half again. |
-| Drag to a screen edge to snap, with a preview | The top edge fills the screen and a side edge gives that half. The top and bottom ends of a side edge give the top and bottom half. The bottom edge gives nothing. A switch turns it off. |
+| Drag to a screen edge to snap, with a preview | The top edge fills the screen and a side edge gives that half. The top and bottom ends of a side edge give the top and bottom half. The bottom edge gives nothing. On whenever snapping is on. |
 | A snapped window dragged away gets its old size back | Always, unless the window was moved or resized since the snap. |
 | Pause while Mission Control is open | App Exposé and Show Desktop too. |
 | Skip full screen windows | For a shortcut as well as for a drag. |

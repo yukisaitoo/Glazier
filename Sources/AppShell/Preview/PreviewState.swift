@@ -50,7 +50,6 @@ struct PreviewState: Equatable {
             case .switcher: switcher.isEnabled
             case .dockPreviews: switcher.showsDockPreviews
             case .snapping: snapping.isEnabled
-            case .dragToSnap: snapping.isEnabled && snapping.snapsOnDrag
             case .spaces: spaces.isEnabled
             }
         }

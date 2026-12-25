@@ -9,16 +9,9 @@ struct WindowSnappingPage: View {
             Section {
                 Toggle(isOn: binding(\.isEnabled)) {
                     Text("Snap windows")
-                    Text(model.startFailures[.snapping]?.text ?? "Drag a window to a screen edge or press a shortcut.")
+                    Text(note)
                 }
             }
-            Section {
-                Toggle(isOn: binding(\.snapsOnDrag)) {
-                    Text("Snap windows dragged to a screen edge")
-                    if let dragNote { Text(dragNote) }
-                }
-            }
-            .disabled(!model.snapping.isEnabled)
             Section {
                 Toggle(isOn: binding(\.cyclesSizes)) {
                     Text("Press a shortcut again to cycle sizes")
@@ -32,10 +25,11 @@ struct WindowSnappingPage: View {
         .formStyle(.grouped)
     }
 
-    private var dragNote: String? {
-        if let failure = model.startFailures[.dragToSnap] { return failure.text }
-        guard model.snapping.isEnabled, model.snapping.snapsOnDrag, model.macOSTilesOnDrag else { return nil }
-        return "macOS tiles windows dragged to an edge too. You can turn that off in System Settings > Desktop & Dock."
+    private var note: String {
+        if let failure = model.startFailures[.snapping] { return failure.text }
+        let use = "Drag a window to a screen edge or press a shortcut."
+        guard model.snapping.isEnabled, model.macOSTilesOnDrag else { return use }
+        return use + " macOS tiles dragged windows too: you can turn that off in System Settings > Desktop & Dock."
     }
 
     private func binding(_ field: WritableKeyPath<SnapSettings, Bool>) -> Binding<Bool> {

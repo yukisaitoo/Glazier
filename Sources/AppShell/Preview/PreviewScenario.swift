@@ -81,14 +81,11 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("snapping-no-cycling", "Window Snapping", "On, a repeated shortcut does nothing", .settings(.windowSnapping)) {
             $0.snapping.cyclesSizes = false
         },
-        scenario("snapping-no-drag", "Window Snapping", "On, dragging to an edge does nothing", .settings(.windowSnapping)) {
-            $0.snapping.snapsOnDrag = false
-        },
         scenario("snapping-macos-tiles-too", "Window Snapping", "On, macOS tiles windows too", .settings(.windowSnapping)) {
             $0.macOSTilesOnDrag = true
         },
         scenario("snapping-drag-failed", "Window Snapping", "On, drag to snap could not start", .settings(.windowSnapping)) {
-            $0.startFailures[.dragToSnap] = .refusedByMacOS
+            $0.startFailures[.snapping] = .dragRefusedByMacOS
         },
         scenario("snapping-failed", "Window Snapping", "On, could not start", .settings(.windowSnapping)) {
             $0.startFailures[.snapping] = .missingInMacOS

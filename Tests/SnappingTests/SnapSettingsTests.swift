@@ -6,14 +6,14 @@ import TestSupport
 struct SnapSettingsTests {
     @Test func aNewUserHasEverythingOn() throws {
         let store = SettingsStore(defaults: try TemporaryDefaults.empty())
-        #expect(SnapSettings(from: store) == SnapSettings(isEnabled: true, cyclesSizes: true, snapsOnDrag: true))
+        #expect(SnapSettings(from: store) == SnapSettings(isEnabled: true, cyclesSizes: true))
     }
 
     @Test func everySettingIsReadBackAsWritten() throws {
         let defaults = try TemporaryDefaults.empty()
         let both = [
-            SnapSettings(isEnabled: true, cyclesSizes: false, snapsOnDrag: true),
-            SnapSettings(isEnabled: false, cyclesSizes: true, snapsOnDrag: false)
+            SnapSettings(isEnabled: true, cyclesSizes: false),
+            SnapSettings(isEnabled: false, cyclesSizes: true)
         ]
         for written in both {
             written.write(to: SettingsStore(defaults: defaults))
