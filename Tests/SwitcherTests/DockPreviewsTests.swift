@@ -34,7 +34,19 @@ import Testing
         let asked = Asked()
         let previews = DockPreviews(settings: settings(switcher: false, previews: true), desktop: asked.desktop)
         #expect(asked.isHoverWatched && asked.isObserved)
-        #expect(asked.demand.maxPixelSize.height >= DockPreviewLayout.thumbnailBox.height)
+        #expect(asked.demand.maxPixelSize.height >= DockPreviewLayout(size: .medium).thumbnailBox.height)
+        previews.stop()
+    }
+
+    /// Captured for the old size, a picture would be blurred when it is drawn larger.
+    @Test func aLargerSizeChosenWhileTheyRunAsksForLargerPictures() {
+        let asked = Asked()
+        var settings = settings(switcher: false, previews: true)
+        let previews = DockPreviews(settings: settings, desktop: asked.desktop)
+        let before = asked.demand.maxPixelSize
+        settings.dockPreviewSize = .large
+        previews.update(settings)
+        #expect(asked.demand.maxPixelSize.height > before.height)
         previews.stop()
     }
 

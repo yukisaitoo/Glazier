@@ -67,10 +67,10 @@ public final class DockPreviews {
 
     private func apply() {
         guard settings.showsDockPreviews else { return stop() }
+        tellPictureSize()
         guard endObservation == nil else { return }
         desktop.watchDockHover(true)
         endObservation = desktop.observe { [weak self] in self?.desktopChanged($0) }
-        tellPictureSize()
         // A display added, taken away or set to another resolution changes how large a picture is drawn.
         screenObservation = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -78,7 +78,8 @@ public final class DockPreviews {
     }
 
     private func tellPictureSize() {
-        let (box, scale) = (DockPreviewLayout.thumbnailBox, NSScreen.screens.map(\.backingScaleFactor).max() ?? 2)
+        let box = DockPreviewLayout(size: settings.dockPreviewSize).thumbnailBox
+        let scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
         desktop.setPictureMaxPixelSize(.dockPreviews, CGSize(width: box.width * scale, height: box.height * scale))
     }
 

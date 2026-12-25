@@ -2,26 +2,37 @@
 import XCTest
 
 final class DockPreviewLayoutTests: XCTestCase {
+    private let layout = DockPreviewLayout(size: .medium)
     private let box = CGSize(width: 280, height: 180)
     private let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
 
     // MARK: - Thumbnail size
 
     func testLandscapeWindowFillsTheBoxHeight() {
-        XCTAssertEqual(DockPreviewLayout.thumbnailSize(windowSize: CGSize(width: 1200, height: 900)), CGSize(width: 240, height: 180))
+        XCTAssertEqual(layout.thumbnailSize(windowSize: CGSize(width: 1200, height: 900)), CGSize(width: 240, height: 180))
     }
 
     func testVeryWideWindowIsLimitedByTheBoxWidth() {
-        XCTAssertEqual(DockPreviewLayout.thumbnailSize(windowSize: CGSize(width: 2800, height: 900)), CGSize(width: 280, height: 90))
+        XCTAssertEqual(layout.thumbnailSize(windowSize: CGSize(width: 2800, height: 900)), CGSize(width: 280, height: 90))
     }
 
     func testPortraitWindowKeepsItsAspectRatio() {
-        XCTAssertEqual(DockPreviewLayout.thumbnailSize(windowSize: CGSize(width: 600, height: 1200)), CGSize(width: 90, height: 180))
+        XCTAssertEqual(layout.thumbnailSize(windowSize: CGSize(width: 600, height: 1200)), CGSize(width: 90, height: 180))
     }
 
     func testUnknownOrEmptySizeGetsTheWholeBox() {
-        XCTAssertEqual(DockPreviewLayout.thumbnailSize(windowSize: nil), box)
-        XCTAssertEqual(DockPreviewLayout.thumbnailSize(windowSize: CGSize(width: 0, height: 500)), box)
+        XCTAssertEqual(layout.thumbnailSize(windowSize: nil), box)
+        XCTAssertEqual(layout.thumbnailSize(windowSize: CGSize(width: 0, height: 500)), box)
+    }
+
+    /// The panel grows with the setting, and a larger one fits fewer windows in the same room.
+    func testTheSizeSettingChangesTheThumbnailsAndHowManyFit() {
+        let layouts = SwitcherMetrics.Size.allCases.map(DockPreviewLayout.init)
+        let windows = Array(repeating: CGSize(width: 1440, height: 900) as CGSize?, count: 60)
+        let counts = layouts.map { $0.shownCount(windowSizes: windows, room: CGSize(width: 1152, height: 800)) }
+        XCTAssertEqual(layouts.map(\.thumbnailBox.width), [200, 280, 380])
+        XCTAssertGreaterThan(counts[0], counts[1])
+        XCTAssertGreaterThan(counts[1], counts[2])
     }
 
     // MARK: - Tile width
@@ -33,7 +44,7 @@ final class DockPreviewLayoutTests: XCTestCase {
 
     /// A FaceTime call's window is portrait: its thumbnail is 108pt wide, and the tile only adds its insets.
     func testPortraitThumbnailSetsTheTileWidth() {
-        let thumbnail = DockPreviewLayout.thumbnailSize(windowSize: CGSize(width: 600, height: 1000))
+        let thumbnail = layout.thumbnailSize(windowSize: CGSize(width: 600, height: 1000))
         XCTAssertEqual(thumbnail.width, 108)
         XCTAssertEqual(DockPreviewLayout.tileWidth(thumbnailWidth: thumbnail.width), 120)
     }
@@ -84,19 +95,19 @@ final class DockPreviewLayoutTests: XCTestCase {
     /// 252pt tiles at a 1152pt grid width: 4 per row (8 + 4 × 260 = 1048; a 5th would end at 1308).
     private let tile = CGFloat(252)
     private let gridWidth = CGFloat(1152)
-    private var rowHeight: CGFloat { DockPreviewLayout.tileHeight + DockPreviewLayout.gridPadding }
+    private var rowHeight: CGFloat { layout.tileHeight + DockPreviewLayout.gridPadding }
 
     private func heightFor(rows: Int) -> CGFloat { DockPreviewLayout.gridPadding + CGFloat(rows) * rowHeight }
 
     func testExactFitShowsEveryWindowWithNoLabel() {
-        let grid = DockPreviewLayout.grid(widths: Array(repeating: tile, count: 12), widthMax: gridWidth, heightMax: heightFor(rows: 3))
+        let grid = layout.grid(widths: Array(repeating: tile, count: 12), widthMax: gridWidth, heightMax: heightFor(rows: 3))
         XCTAssertEqual(grid.shownCount, 12)
         XCTAssertEqual(grid.hiddenCount, 0)
         XCTAssertEqual(grid.layout.rows.count, 3)
     }
 
     func testOneRowTooManyGivesTheLastKeptSlotToTheLabel() {
-        let grid = DockPreviewLayout.grid(
+        let grid = layout.grid(
             widths: Array(repeating: tile, count: 12), widthMax: gridWidth, heightMax: heightFor(rows: 3) - 1)
         XCTAssertEqual(grid.shownCount, 7)
         XCTAssertEqual(grid.hiddenCount, 5)
@@ -106,29 +117,29 @@ final class DockPreviewLayoutTests: XCTestCase {
     }
 
     func testHiddenCountIsEveryWindowThatDidNotFit() {
-        let grid = DockPreviewLayout.grid(widths: Array(repeating: tile, count: 30), widthMax: gridWidth, heightMax: heightFor(rows: 2))
+        let grid = layout.grid(widths: Array(repeating: tile, count: 30), widthMax: gridWidth, heightMax: heightFor(rows: 2))
         XCTAssertEqual(grid.shownCount, 7)
         XCTAssertEqual(grid.hiddenCount, 23)
     }
 
     func testGridNeverTallerThanItsRoom() {
         for height in stride(from: heightFor(rows: 1), through: 1200, by: 37) {
-            let grid = DockPreviewLayout.grid(widths: Array(repeating: tile, count: 40), widthMax: gridWidth, heightMax: height)
+            let grid = layout.grid(widths: Array(repeating: tile, count: 40), widthMax: gridWidth, heightMax: height)
             XCTAssertLessThanOrEqual(grid.layout.maxY, height)
         }
     }
 
     func testNarrowLabelNeverStartsANewRow() {
         let widths: [CGFloat] = [172, 292, 172, 292, 172, 292, 172, 292]
-        let grid = DockPreviewLayout.grid(widths: widths, widthMax: 1000, heightMax: heightFor(rows: 1))
+        let grid = layout.grid(widths: widths, widthMax: 1000, heightMax: heightFor(rows: 1))
         XCTAssertEqual(grid.layout.rows, [[0, 1, 2, 3]])
         XCTAssertEqual(grid.shownCount, 3)
         XCTAssertEqual(grid.hiddenCount, 5)
     }
 
     func testAtLeastOneWindowOnAScreenShorterThanOneRow() {
-        let grid = DockPreviewLayout.grid(widths: Array(repeating: tile, count: 6), widthMax: gridWidth, heightMax: 100)
-        XCTAssertEqual(DockPreviewLayout.maxRows(heightMax: 100), 1)
+        let grid = layout.grid(widths: Array(repeating: tile, count: 6), widthMax: gridWidth, heightMax: 100)
+        XCTAssertEqual(layout.maxRows(heightMax: 100), 1)
         XCTAssertEqual(grid.shownCount, 3)
         XCTAssertEqual(grid.hiddenCount, 3)
     }
@@ -137,12 +148,12 @@ final class DockPreviewLayoutTests: XCTestCase {
     /// = 414pt of grid: 80% of a 517.5pt screen. Below that the label takes a second row.
     func testNarrowScreenWithRoomForOneRowPutsTheLabelOnASecondRow() {
         XCTAssertEqual(DockPreviewLayout.overflowTileWidth, 98)
-        let narrow = DockPreviewLayout.grid(widths: [292, 292], widthMax: 413, heightMax: heightFor(rows: 1))
+        let narrow = layout.grid(widths: [292, 292], widthMax: 413, heightMax: heightFor(rows: 1))
         XCTAssertEqual(narrow.layout.rows, [[0], [1]])
         XCTAssertEqual(narrow.shownCount, 1)
         XCTAssertEqual(narrow.hiddenCount, 1)
         XCTAssertEqual(narrow.layout.maxY, heightFor(rows: 2))
-        let wide = DockPreviewLayout.grid(
+        let wide = layout.grid(
             widths: [292, 292], widthMax: 518 * DockPreviewLayout.maxWidthRatio, heightMax: heightFor(rows: 1))
         XCTAssertEqual(wide.layout.rows, [[0, 1]])
     }
@@ -152,7 +163,7 @@ final class DockPreviewLayoutTests: XCTestCase {
         let item = CGRect(x: 220, y: 4, width: 60, height: 66)
         let visible = CGRect(x: 0, y: 4, width: 500, height: 500)
         let anchor = DockPreviewAnchor.dockItem(item: item, edge: .bottom, gap: 8, screen: visible)
-        let grid = DockPreviewLayout.grid(
+        let grid = layout.grid(
             widths: [292, 292], widthMax: visible.width * DockPreviewLayout.maxWidthRatio,
             heightMax: DockPreviewLayout.heightMax(anchor: anchor))
         XCTAssertEqual(grid.layout.maxY, heightFor(rows: 2))
@@ -176,7 +187,7 @@ final class DockPreviewLayoutTests: XCTestCase {
         let item = CGRect(x: 700, y: 4, width: 60, height: 66)
         let visible = CGRect(x: 0, y: 4, width: 1440, height: 871)
         let anchor = DockPreviewAnchor.dockItem(item: item, edge: .bottom, gap: 8, screen: visible)
-        let grid = DockPreviewLayout.grid(
+        let grid = layout.grid(
             widths: Array(repeating: tile, count: 40), widthMax: gridWidth, heightMax: DockPreviewLayout.heightMax(anchor: anchor))
         let origin = DockPreviewLayout.panelOrigin(panelSize: CGSize(width: grid.layout.maxX, height: grid.layout.maxY), anchor: anchor)
         XCTAssertEqual(origin.y, item.maxY + 8)
@@ -185,7 +196,7 @@ final class DockPreviewLayoutTests: XCTestCase {
 
     /// One portrait window: the panel is its 120pt tile plus the grid padding, with no margin beside it.
     func testOnePortraitWindowPanelHugsItsTile() {
-        let grid = DockPreviewLayout.grid(widths: [120], widthMax: gridWidth, heightMax: heightFor(rows: 1))
+        let grid = layout.grid(widths: [120], widthMax: gridWidth, heightMax: heightFor(rows: 1))
         XCTAssertEqual(grid.layout.maxX, 8 + 120 + 8)
         XCTAssertEqual(grid.layout.origins, [CGPoint(x: 8, y: 8)])
     }
@@ -201,18 +212,18 @@ final class DockPreviewLayoutTests: XCTestCase {
 
     /// The row: 6 of inset, a title row of 18, and the same buttons and gap as the switcher's.
     func testWindowButtonsStartTheTitleRowAsInTheSwitcher() {
-        let tile = DockPreviewLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 3, pictureSize: nil)
+        let tile = layout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 3, pictureSize: nil)
         XCTAssertEqual(tile.buttons, [6, 27, 48].map { CGRect(x: $0, y: 8, width: 14, height: 14) })
         XCTAssertEqual(tile.icon, CGRect(x: 70, y: 7, width: 16, height: 16))
-        let none = DockPreviewLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 0, pictureSize: nil)
+        let none = layout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 0, pictureSize: nil)
         XCTAssertTrue(none.buttons.isEmpty)
         XCTAssertEqual(none.icon.minX, 6)
     }
 
     func testStandInIconStaysTheSizeOfAnIconAndTheTileKeepsItsWidth() {
-        let box = DockPreviewLayout.thumbnailSize(windowSize: CGSize(width: 1280, height: 800))
-        let with = DockPreviewLayout.tile(thumbnailSize: box, buttons: 3, pictureSize: box)
-        let without = DockPreviewLayout.tile(thumbnailSize: box, buttons: 3, pictureSize: nil)
+        let box = layout.thumbnailSize(windowSize: CGSize(width: 1280, height: 800))
+        let with = layout.tile(thumbnailSize: box, buttons: 3, pictureSize: box)
+        let without = layout.tile(thumbnailSize: box, buttons: 3, pictureSize: nil)
         XCTAssertEqual(with.size, without.size)
         XCTAssertEqual(without.picture.width, 86)
         XCTAssertEqual(without.picture.height, 86)
@@ -223,25 +234,25 @@ final class DockPreviewLayoutTests: XCTestCase {
     /// The measured case of `CaptureArea`: a small TextEdit window with its Save sheet hanging below it.
     func testPictureWithASheetKeepsItsOwnShape() {
         let window = CGSize(width: 389, height: 188), capture = CGSize(width: 390, height: 286)
-        let thumbnail = DockPreviewLayout.thumbnailSize(windowSize: window)
-        let size = DockPreviewLayout.pictureSize(capture, windowSize: window)
+        let thumbnail = layout.thumbnailSize(windowSize: window)
+        let size = layout.pictureSize(capture, windowSize: window)
         XCTAssertEqual(thumbnail, CGSize(width: 280, height: 135))
         XCTAssertEqual(size, CGSize(width: 245, height: 180))
-        let tile = DockPreviewLayout.tile(thumbnailSize: thumbnail, buttons: 3, pictureSize: size)
+        let tile = layout.tile(thumbnailSize: thumbnail, buttons: 3, pictureSize: size)
         // The window says how wide the tile is, and the picture is in the middle of it.
-        XCTAssertEqual(tile.size, DockPreviewLayout.tile(thumbnailSize: thumbnail, buttons: 3, pictureSize: thumbnail).size)
+        XCTAssertEqual(tile.size, layout.tile(thumbnailSize: thumbnail, buttons: 3, pictureSize: thumbnail).size)
         XCTAssertEqual(tile.picture, CGRect(x: 24, y: 28, width: 245, height: 180))
     }
 
     /// A narrow window's thumbnail is rounded to whole points, and fitting it a second time would lose one.
     func testPictureOfTheWindowAloneIsAsLargeAsItsThumbnail() {
         for size in [CGSize(width: 1280, height: 800), CGSize(width: 149, height: 1200), CGSize(width: 389, height: 188)] {
-            XCTAssertEqual(DockPreviewLayout.pictureSize(size, windowSize: size), DockPreviewLayout.thumbnailSize(windowSize: size))
+            XCTAssertEqual(layout.pictureSize(size, windowSize: size), layout.thumbnailSize(windowSize: size))
         }
     }
 
     func testTitleSitsALittleLowerInItsRowAndEndsWhereTheRowDoes() {
-        let tile = DockPreviewLayout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 3, pictureSize: nil)
+        let tile = layout.tile(thumbnailSize: CGSize(width: 280, height: 175), buttons: 3, pictureSize: nil)
         XCTAssertEqual(tile.title.minY, DockPreviewLayout.tileInset + 1)
         XCTAssertEqual(tile.title.maxY, DockPreviewLayout.tileInset + DockPreviewLayout.titleHeight)
     }

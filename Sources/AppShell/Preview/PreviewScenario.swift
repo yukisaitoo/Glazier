@@ -210,7 +210,18 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario(
             "dock-preview-sheet", "Dock preview", "A sheet hangs past the first window", .dockPreview(windows: 3, withSheet: true),
             hint: dockPreviewHint),
-        scenario("dock-preview-many", "Dock preview", "More windows than fit", .dockPreview(windows: 24), hint: dockPreviewHint)
+        scenario("dock-preview-many", "Dock preview", "More windows than fit", .dockPreview(windows: 24), hint: dockPreviewHint),
+        scenario("dock-preview-small", "Dock preview", "Small", .dockPreview(windows: 3), hint: dockPreviewHint) {
+            $0.switcher.dockPreviewSize = .small
+        },
+        scenario("dock-preview-large", "Dock preview", "Large", .dockPreview(windows: 3), hint: dockPreviewHint) {
+            $0.switcher.dockPreviewSize = .large
+        },
+        scenario(
+            "dock-preview-large-many", "Dock preview", "Large, more windows than fit", .dockPreview(windows: 24), hint: dockPreviewHint
+        ) {
+            $0.switcher.dockPreviewSize = .large
+        }
     ]
 
     private static let permissions = [

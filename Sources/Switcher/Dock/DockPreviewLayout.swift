@@ -20,9 +20,20 @@ enum DockEdge: Equatable {
     case right
 }
 
-/// The panel's sizes and placement, as arithmetic.
-enum DockPreviewLayout {
-    static let thumbnailBox = CGSize(width: 280, height: 180)
+/// The panel's sizes and placement, as arithmetic, for one size setting. The setting changes the thumbnails alone: the
+/// title row is the same at every size.
+struct DockPreviewLayout {
+    /// The room a window's thumbnail has.
+    let thumbnailBox: CGSize
+
+    init(size: SwitcherMetrics.Size) {
+        thumbnailBox = switch size {
+        case .small: CGSize(width: 200, height: 130)
+        case .medium: CGSize(width: 280, height: 180)
+        case .large: CGSize(width: 380, height: 245)
+        }
+    }
+
     /// A narrow window's tile hugs its thumbnail, but always fits the title row's buttons and app icon; the title
     /// truncates.
     static let minTileWidth = NativeLook.windowButtonsLeading(count: 3) + iconSize + iconTitleSpacing
@@ -37,7 +48,8 @@ enum DockPreviewLayout {
     static let tileInset = CGFloat(6)
     /// A tile, top to bottom: one row with the window buttons, the app icon and the title, then the thumbnail — as in
     /// the switcher.
-    static let tileHeight = tileInset + titleHeight + rowSpacing + thumbnailBox.height + tileInset
+    var tileHeight: CGFloat { Self.thumbnailTop + thumbnailBox.height + Self.tileInset }
+    private static let thumbnailTop = tileInset + titleHeight + rowSpacing
     static let gridPadding = CGFloat(8)
     /// Concentric corners: thumbnail, then the tile around it, then the panel around the tiles.
     static let tileCornerRadius = NativeLook.thumbnailCornerRadius + tileInset
@@ -47,7 +59,11 @@ enum DockPreviewLayout {
 
     /// Fills the box's height and keeps the window's aspect ratio, unless that makes it wider than the box.
     /// An unknown or empty size (windowless apps, a window not read yet) gets the whole box.
-    static func thumbnailSize(windowSize: CGSize?, in box: CGSize = thumbnailBox) -> CGSize {
+    func thumbnailSize(windowSize: CGSize?) -> CGSize {
+        Self.thumbnailSize(windowSize: windowSize, in: thumbnailBox)
+    }
+
+    private static func thumbnailSize(windowSize: CGSize?, in box: CGSize) -> CGSize {
         guard let windowSize, windowSize.width > 0, windowSize.height > 0 else { return box }
         let aspect = windowSize.width / windowSize.height
         let width = box.height * aspect
@@ -57,10 +73,10 @@ enum DockPreviewLayout {
 
     /// The size a window's picture is drawn at. It has a shape of its own when a sheet hangs past the window. The tile
     /// keeps the width the window gives it: which windows fit is decided before their pictures are there.
-    static func pictureSize(_ capture: CGSize, windowSize: CGSize?) -> CGSize {
+    func pictureSize(_ capture: CGSize, windowSize: CGSize?) -> CGSize {
         let thumbnail = thumbnailSize(windowSize: windowSize)
         guard capture != windowSize else { return thumbnail }
-        return thumbnailSize(windowSize: capture, in: CGSize(width: thumbnail.width, height: thumbnailBox.height))
+        return Self.thumbnailSize(windowSize: capture, in: CGSize(width: thumbnail.width, height: thumbnailBox.height))
     }
 
     static func tileWidth(thumbnailWidth: CGFloat) -> CGFloat {
@@ -71,16 +87,18 @@ enum DockPreviewLayout {
     /// thumbnail. A window that offers no button starts with its icon at the edge. The app icon that stands in for a
     /// missing picture stays the size of an icon, as in the switcher, in the middle of the thumbnail's place.
     /// `pictureSize` is that of the picture, nil while there is none.
-    static func tile(thumbnailSize: CGSize, buttons count: Int, pictureSize: CGSize?) -> TileLayout {
-        let width = tileWidth(thumbnailWidth: thumbnailSize.width)
+    func tile(thumbnailSize: CGSize, buttons count: Int, pictureSize: CGSize?) -> TileLayout {
+        let width = Self.tileWidth(thumbnailWidth: thumbnailSize.width)
         let icon = CGRect(
-            x: tileInset + NativeLook.windowButtonsLeading(count: count), y: tileInset + ((titleHeight - iconSize) / 2).rounded(),
-            width: iconSize, height: iconSize)
-        let titleX = icon.maxX + iconTitleSpacing
+            x: Self.tileInset + NativeLook.windowButtonsLeading(count: count),
+            y: Self.tileInset + ((Self.titleHeight - Self.iconSize) / 2).rounded(),
+            width: Self.iconSize, height: Self.iconSize)
+        let titleX = icon.maxX + Self.iconTitleSpacing
         let title = CGRect(
-            x: titleX, y: tileInset + titleDrop, width: max(0, width - titleX - tileInset), height: titleHeight - titleDrop)
+            x: titleX, y: Self.tileInset + Self.titleDrop, width: max(0, width - titleX - Self.tileInset),
+            height: Self.titleHeight - Self.titleDrop)
         let place = { (size: CGSize) in
-            CGRect(origin: CGPoint(x: ((width - size.width) / 2).rounded(), y: tileInset + titleHeight + rowSpacing), size: size)
+            CGRect(origin: CGPoint(x: ((width - size.width) / 2).rounded(), y: Self.thumbnailTop), size: size)
         }
         let thumbnail = place(thumbnailSize)
         let standIn = min(thumbnailSize.width, thumbnailSize.height, (thumbnailBox.height * SwitcherMetrics.standInIconShare).rounded())
@@ -88,8 +106,8 @@ enum DockPreviewLayout {
             ?? thumbnail.insetBy(dx: (thumbnail.width - standIn) / 2, dy: (thumbnail.height - standIn) / 2)
         return TileLayout(
             size: CGSize(width: width, height: tileHeight),
-            buttons: NativeLook.windowButtonFrames(count: count, inset: tileInset, rowHeight: titleHeight), icon: icon, title: title,
-            picture: shown)
+            buttons: NativeLook.windowButtonFrames(count: count, inset: Self.tileInset, rowHeight: Self.titleHeight),
+            icon: icon, title: title, picture: shown)
     }
 
     /// The slot that says how many windows didn't fit.
@@ -108,18 +126,18 @@ enum DockPreviewLayout {
     /// so putting it in a tile's slot never makes the grid taller. The exception is the at-least-one-window case:
     /// when one row fits and it holds a single tile, the label goes after that window, and when `widthMax` has no room
     /// for the two side by side it takes a second row, so the grid outgrows `heightMax`.
-    static func grid(widths: [CGFloat], widthMax: CGFloat, heightMax: CGFloat) -> Grid {
+    func grid(widths: [CGFloat], widthMax: CGFloat, heightMax: CGFloat) -> Grid {
         let all = layout(widths, widthMax)
         let rows = maxRows(heightMax: heightMax)
         guard all.rows.count > rows else { return Grid(layout: all, shownCount: widths.count, hiddenCount: 0) }
         let shown = max(1, all.rows.prefix(rows).joined().count - 1)
-        return Grid(layout: layout(Array(widths.prefix(shown)) + [overflowTileWidth], widthMax),
+        return Grid(layout: layout(Array(widths.prefix(shown)) + [Self.overflowTileWidth], widthMax),
             shownCount: shown, hiddenCount: widths.count - shown)
     }
 
     /// How many of these windows the panel has room for.
-    static func shownCount(windowSizes: [CGSize?], room: CGSize) -> Int {
-        let widths = windowSizes.map { tileWidth(thumbnailWidth: thumbnailSize(windowSize: $0).width) }
+    func shownCount(windowSizes: [CGSize?], room: CGSize) -> Int {
+        let widths = windowSizes.map { Self.tileWidth(thumbnailWidth: thumbnailSize(windowSize: $0).width) }
         return grid(widths: widths, widthMax: room.width, heightMax: room.height).shownCount
     }
 
@@ -127,8 +145,8 @@ enum DockPreviewLayout {
         anchor.screen.width * maxWidthRatio
     }
 
-    static func maxRows(heightMax: CGFloat) -> Int {
-        max(1, Int(((heightMax - gridPadding) / (tileHeight + gridPadding)).rounded(.down)))
+    func maxRows(heightMax: CGFloat) -> Int {
+        max(1, Int(((heightMax - Self.gridPadding) / (tileHeight + Self.gridPadding)).rounded(.down)))
     }
 
     /// The panel's room along the screen's height. Above a bottom Dock it starts `gap` above the icon, not at the
@@ -142,8 +160,8 @@ enum DockPreviewLayout {
         }
     }
 
-    private static func layout(_ widths: [CGFloat], _ widthMax: CGFloat) -> TileGridLayout.Result {
-        TileGridLayout.compute(TileGridLayout.Input(widths: widths, tileHeight: tileHeight, widthMax: widthMax, padding: gridPadding))
+    private func layout(_ widths: [CGFloat], _ widthMax: CGFloat) -> TileGridLayout.Result {
+        TileGridLayout.compute(TileGridLayout.Input(widths: widths, tileHeight: tileHeight, widthMax: widthMax, padding: Self.gridPadding))
     }
 
     static func panelOrigin(panelSize: CGSize, anchor: DockPreviewAnchor) -> CGPoint {

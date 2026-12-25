@@ -19,12 +19,7 @@ struct WindowSwitcherPage: View {
                     Toggle("Keep the switcher open after releasing Command", isOn: binding(\.staysOpenOnRelease))
                 }
                 Section {
-                    Picker("Size", selection: binding(\.size)) {
-                        Text("Small").tag(SwitcherMetrics.Size.small)
-                        Text("Medium").tag(SwitcherMetrics.Size.medium)
-                        Text("Large").tag(SwitcherMetrics.Size.large)
-                    }
-                    .pickerStyle(.segmented)
+                    sizePicker(\.size)
                     Picker("Show on", selection: binding(\.showOn)) {
                         Text("Active screen").tag(SwitcherScreenResolver.ShowOn.activeScreen)
                         Text("Screen with the pointer").tag(SwitcherScreenResolver.ShowOn.screenWithPointer)
@@ -38,9 +33,12 @@ struct WindowSwitcherPage: View {
                     Text("Show an app’s windows on hover")
                     if let failure = model.startFailures[.dockPreviews] { Text(failure.text) }
                 }
-                Picker("Show windows from", selection: binding(\.dockPreviewsCurrentSpaceOnly)) {
-                    Text("All Spaces").tag(false)
-                    Text("The current Space").tag(true)
+                Group {
+                    sizePicker(\.dockPreviewSize)
+                    Picker("Show windows from", selection: binding(\.dockPreviewsCurrentSpaceOnly)) {
+                        Text("All Spaces").tag(false)
+                        Text("The current Space").tag(true)
+                    }
                 }
                 .disabled(!model.switcher.showsDockPreviews)
             } header: {
@@ -100,6 +98,15 @@ struct WindowSwitcherPage: View {
         } header: {
             Text("App Exceptions")
         }
+    }
+
+    private func sizePicker(_ field: WritableKeyPath<SwitcherSettings, SwitcherMetrics.Size>) -> some View {
+        Picker("Size", selection: binding(field)) {
+            Text("Small").tag(SwitcherMetrics.Size.small)
+            Text("Medium").tag(SwitcherMetrics.Size.medium)
+            Text("Large").tag(SwitcherMetrics.Size.large)
+        }
+        .pickerStyle(.segmented)
     }
 
     private func binding<Value>(_ field: WritableKeyPath<SwitcherSettings, Value>) -> Binding<Value> {

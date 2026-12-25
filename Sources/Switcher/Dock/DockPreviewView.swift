@@ -49,14 +49,14 @@ final class DockPreviewView: NSView {
 
     /// Lays out a tile for each of the first windows that fit the room, and the count of the rest. Returns the
     /// size the panel takes and how many windows it shows.
-    func show(_ contents: [TileContent], look: TileLook, room: CGSize) -> (size: CGSize, shownCount: Int) {
+    func show(_ contents: [TileContent], look: TileLook, layout: DockPreviewLayout, room: CGSize) -> (size: CGSize, shownCount: Int) {
         isDark = look.isDark
         let layouts = contents.map { tile in
-            DockPreviewLayout.tile(
-                thumbnailSize: DockPreviewLayout.thumbnailSize(windowSize: tile.windowSize), buttons: tile.buttons.count,
-                pictureSize: tile.capture.map { DockPreviewLayout.pictureSize($0.size, windowSize: tile.windowSize) })
+            layout.tile(
+                thumbnailSize: layout.thumbnailSize(windowSize: tile.windowSize), buttons: tile.buttons.count,
+                pictureSize: tile.capture.map { layout.pictureSize($0.size, windowSize: tile.windowSize) })
         }
-        let grid = DockPreviewLayout.grid(widths: layouts.map(\.size.width), widthMax: room.width, heightMax: room.height)
+        let grid = layout.grid(widths: layouts.map(\.size.width), widthMax: room.width, heightMax: room.height)
         let origins = Self.centredOrigins(grid, widths: layouts.map(\.size.width))
         let shown = Array(contents.prefix(grid.shownCount))
         withoutAnimation { tiles.show(shown, layouts, at: origins, look, in: content.layer) }
@@ -66,7 +66,7 @@ final class DockPreviewView: NSView {
         glass.frame = bounds
         content.frame = bounds
         map = PointerMap(isOpen: true, panel: bounds, viewport: bounds, scrollOffset: 0, tiles: placed)
-        showOverflow(grid.hiddenCount, at: origins.last)
+        showOverflow(grid.hiddenCount, at: origins.last, tileHeight: layout.tileHeight)
         toolTips.show(shown, layouts, at: origins, look)
         hoverUnderPointer()
         return (size, grid.shownCount)
@@ -86,13 +86,13 @@ final class DockPreviewView: NSView {
         return grid.layout.centredOrigins(widths: slots, padding: DockPreviewLayout.gridPadding, within: grid.layout.maxX)
     }
 
-    private func showOverflow(_ hiddenCount: Int, at origin: CGPoint?) {
+    private func showOverflow(_ hiddenCount: Int, at origin: CGPoint?, tileHeight: CGFloat) {
         overflowLabel.isHidden = hiddenCount == 0
         guard hiddenCount > 0, let origin else { return }
         overflowLabel.stringValue = "+\(hiddenCount) more"
         let height = overflowLabel.fittingSize.height
         overflowLabel.frame = CGRect(
-            x: origin.x, y: origin.y + (DockPreviewLayout.tileHeight - height) / 2,
+            x: origin.x, y: origin.y + (tileHeight - height) / 2,
             width: DockPreviewLayout.overflowTileWidth, height: height)
     }
 

@@ -113,7 +113,7 @@ final class PreviewSession {
             spaceNumber.switchDidLand(index: 1, isMissionControlOpen: false)
             if isBlank { spaceNumber.switchWillStart() }
         case .dockPreview(let windows, let withSheet):
-            hideDockPreview = SwitcherSample.showDockPreview(windows: windows, withSheet: withSheet)
+            hideDockPreview = SwitcherSample.showDockPreview(windows: windows, withSheet: withSheet, settings: state.switcher)
         case .switcher(let windows, let pictures):
             windowSwitcher = SwitcherSample.switcher(windows: windows, settings: state.switcher, pictures: pictures)
             // On a later turn: the picker's click must finish first, or its window takes the keyboard back.

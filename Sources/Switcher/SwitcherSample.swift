@@ -138,27 +138,29 @@ public enum SwitcherSample {
 
     /// The content of a Dock preview for `count` made-up windows of one app, laid out for a room of `room`. For
     /// drawing offscreen: it is in no window. `withSheet`: a sheet hangs past the first window.
-    public static func dockPreviewView(windows count: Int, withSheet: Bool = false, room: CGSize, isDark: Bool) -> NSView {
+    public static func dockPreviewView(
+        windows count: Int, withSheet: Bool = false, size: SwitcherMetrics.Size, room: CGSize, isDark: Bool
+    ) -> NSView {
         let icon = icon(at: apps[1].path)
         let contents = windows(count).map {
             TileContent($0, icon: icon, capture: dockPicture(of: $0, withSheet: withSheet))
         }
         let view = DockPreviewView()
         _ = view.show(
-            contents, look: .dockPreview(isDark: isDark, scale: 2), room: room)
+            contents, look: .dockPreview(isDark: isDark, scale: 2), layout: DockPreviewLayout(size: size), room: room)
         return view
     }
 
     /// A Dock preview of `count` made-up windows in the middle of the main screen, with the icons of an app that
     /// is running. Picking a window brings none forward and closes the preview. Call the closure it returns to
     /// take the preview away.
-    public static func showDockPreview(windows count: Int, withSheet: Bool = false) -> () -> Void {
+    public static func showDockPreview(windows count: Int, withSheet: Bool = false, settings: SwitcherSettings) -> () -> Void {
         let running = NSWorkspace.shared.runningApplications.first { $0.activationPolicy == .regular }?.processIdentifier ?? 0
         let made = windows(count, processIDs: [running])
         var desktop = SwitcherDesktop(windows: { made })
         desktop.picture = { id in made.first { $0.id == id }.flatMap { dockPicture(of: $0, withSheet: withSheet) } }
         desktop.visibleSpaces = { [1] }
-        let presenter = DockPreviewPresenter(settings: SwitcherSettings(isEnabled: true), desktop: desktop)
+        let presenter = DockPreviewPresenter(settings: settings, desktop: desktop)
         presenter.show(running, anchor: .centered(screen: NSScreen.main?.visibleFrame ?? .zero))
         return { presenter.hide() }
     }

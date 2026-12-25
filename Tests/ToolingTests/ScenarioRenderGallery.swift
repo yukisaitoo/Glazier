@@ -72,7 +72,8 @@ import TestSupport
             // The room above a Dock at the bottom of the owner's display.
             let room = CGSize(width: 1344, height: 900)
             try write(scenario) {
-                SwitcherSample.dockPreviewView(windows: windows, withSheet: withSheet, room: room, isDark: $0)
+                SwitcherSample.dockPreviewView(
+                    windows: windows, withSheet: withSheet, size: state.switcher.dockPreviewSize, room: room, isDark: $0)
             }
             return "image"
         case .switcher(let windows, let pictures):

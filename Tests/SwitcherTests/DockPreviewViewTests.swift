@@ -15,6 +15,7 @@ import Testing
     private func show() {
         _ = view.show(
             windows.map { TileContent($0, icon: nil, capture: nil) }, look: .dockPreview(isDark: false, scale: 2),
+            layout: DockPreviewLayout(size: .medium),
             room: CGSize(width: 2000, height: 1000))
     }
 

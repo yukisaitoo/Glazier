@@ -19,6 +19,7 @@ import TestSupport
         ]
         // The second sample keeps the defaults, so each of the two is written both ways.
         (both[0].showsDockPreviews, both[0].dockPreviewsCurrentSpaceOnly) = (false, true)
+        both[0].dockPreviewSize = .small
         for written in both {
             written.write(to: SettingsStore(defaults: defaults))
             #expect(SwitcherSettings(from: SettingsStore(defaults: defaults)) == written)
@@ -34,9 +35,11 @@ import TestSupport
     @Test func aSizeOrScreenNameThisVersionDoesNotKnowReadsAsTheDefault() throws {
         let defaults = try TemporaryDefaults.empty()
         defaults.set("enormous", forKey: SwitcherSettings.sizeKey.name)
+        defaults.set("enormous", forKey: SwitcherSettings.dockPreviewSizeKey.name)
         defaults.set("everyScreen", forKey: SwitcherSettings.showOnKey.name)
         let settings = SwitcherSettings(from: SettingsStore(defaults: defaults))
         #expect(settings.size == .medium)
+        #expect(settings.dockPreviewSize == .medium)
         #expect(settings.showOn == .activeScreen)
     }
 

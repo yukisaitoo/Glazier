@@ -149,6 +149,8 @@ final class DockPreviewPresenter {
             visibleSpaces: desktop.visibleSpaces())
     }
 
+    private var layout: DockPreviewLayout { DockPreviewLayout(size: settings.dockPreviewSize) }
+
     /// The room the panel has beside its icon.
     private var room: CGSize {
         CGSize(width: DockPreviewLayout.widthMax(anchor: anchor), height: DockPreviewLayout.heightMax(anchor: anchor))
@@ -157,10 +159,10 @@ final class DockPreviewPresenter {
     private var scale: CGFloat { NSScreen.screens.first { $0.frame.intersects(anchor.screen) }?.backingScaleFactor ?? 2 }
 
     /// One image per app serves the small icon and the one that stands in for a picture. In pixels.
-    private var iconSide: Int { Int((DockPreviewLayout.thumbnailBox.height * scale).rounded()) }
+    private var iconSide: Int { Int((layout.thumbnailBox.height * scale).rounded()) }
 
     private func shownCount(of windows: [DesktopWindow]) -> Int {
-        DockPreviewLayout.shownCount(windowSizes: windows.map { $0.frame?.size }, room: room)
+        layout.shownCount(windowSizes: windows.map { $0.frame?.size }, room: room)
     }
 
     /// Reads the app's windows again, lays them out and sizes the panel. Returns the windows it shows. The panel
@@ -182,7 +184,7 @@ final class DockPreviewPresenter {
         icons.keep(only: Set(desktop.windows().map(\.processID)))
         panel.appearance = NSAppearance(named: isDark ? .vibrantDark : .vibrantLight)
         let (size, shownCount) = view.show(
-            contents, look: .dockPreview(isDark: isDark, scale: scale), room: room)
+            contents, look: .dockPreview(isDark: isDark, scale: scale), layout: layout, room: room)
         let frame = NSRect(origin: DockPreviewLayout.panelOrigin(panelSize: size, anchor: anchor), size: size)
         if panel.frame != frame {
             panel.setFrame(frame, display: true)
