@@ -2,7 +2,7 @@
 
 <h1 align="center">Glazier</h1>
 
-<p align="center">Snap windows, switch windows and change Spaces, from one small Mac menu bar app.</p>
+<p align="center">Snap windows, switch windows and change Spaces.</p>
 
 <p align="center">
   <a href="https://github.com/yukisaitoo/Glazier/releases/latest"><b>Download</b></a> ·
