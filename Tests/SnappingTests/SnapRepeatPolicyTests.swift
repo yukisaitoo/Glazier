@@ -27,6 +27,6 @@ struct SnapRepeatPolicyTests {
 
     @Test func fillTheScreenDoesNotCycle() {
         #expect(SnapRepeatPolicy.fraction(for: .fill, after: entry(.fill, count: 1), cyclesSizes: true) == .half)
-        #expect(!SnapLayout.fill.hasSize)
+        #expect(!SnapLayout.fill.canCycleSize)
     }
 }

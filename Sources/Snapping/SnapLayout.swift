@@ -20,7 +20,7 @@ public struct SnapLayout: Hashable, Sendable {
     public static let fill = SnapLayout(horizontal: .full, vertical: .full)
 
     /// Whether the layout sits against an edge, and so has a size that a repeated shortcut can cycle.
-    var hasSize: Bool { horizontal != .full || vertical != .full }
+    var canCycleSize: Bool { horizontal != .full || vertical != .full }
 }
 
 /// How much of the visible frame a layout that sits against an edge takes, along the axis it does not fill.

@@ -8,7 +8,7 @@ struct DragSample: Sendable {
     enum Kind: Sendable {
         case down
         case dragged
-        case upped
+        case up
     }
 
     let kind: Kind

@@ -141,7 +141,7 @@ final class DockPreviewView: NSView {
     /// Taken here, so that the button coming up is this view's too.
     override func mouseDown(with event: NSEvent) { take(.down(.left), event) }
 
-    override func mouseUp(with event: NSEvent) { take(.upped(.left), event) }
+    override func mouseUp(with event: NSEvent) { take(.up(.left), event) }
 
     private func take(_ press: PointerPolicy.Event, _ event: NSEvent) {
         switch pointer.handle(press, at: content.convert(event.locationInWindow, from: nil), map: map).effect {

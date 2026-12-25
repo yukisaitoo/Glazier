@@ -150,8 +150,8 @@ At `.cgSessionEventTap` both window fields of a mouse event, `mouseEventWindowUn
 
 A `.defaultTap` at `.cgSessionEventTap` for mouse buttons sees each press before the app under the pointer. A press it returns nil for reaches no app, its own included: the panel's views never see it. Let a button's coming up through when its going down was not swallowed. It ends a drag begun in another app, and swallowing it leaves what is dragged stuck to the pointer. The event's location is in points from the top left of the main display.
 
-- **Checked:** By hand, 27.2.1, 2026-12-21, only that macOS makes such a tap: no `macOS refused the mouse button tap` in the log. Our code only: `PointerPolicyTests.theEndOfADragBegunBeforeThePanelShowedPasses` and `PointerPolicyTests.theWatchForgetsHeldButtonsWhenThePanelCloses`. Not checked: the rest, `AltTab: src/events/CursorEvents.swift:36-45, 68-101`.
-- **Used by:** `PointerPolicy`, `PointerWatch`, `WindowSwitcher`.
+- **Checked:** By hand, 27.2.1, 2026-12-21, only that macOS makes such a tap: no `macOS refused the mouse button tap` in the log. Our code only: `PointerPolicyTests.theEndOfADragBegunBeforeThePanelShowedPasses` and `PointerPolicyTests.theClickTapForgetsHeldButtonsWhenThePanelCloses`. Not checked: the rest, `AltTab: src/events/CursorEvents.swift:36-45, 68-101`.
+- **Used by:** `PointerPolicy`, `ClickTapState`, `WindowSwitcher`.
 
 ## A global monitor hears the pointer and mouse presses that go to other apps
 

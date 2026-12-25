@@ -43,7 +43,7 @@ struct DragWatchPolicy {
         guard windowID != 0 else { return nil }
         look(at: frame)
         windowID = 0
-        return DragSample(kind: .upped, point: point, motion: motion)
+        return DragSample(kind: .up, point: point, motion: motion)
     }
 
     private mutating func look(at frame: CGRect?) {

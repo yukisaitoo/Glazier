@@ -25,7 +25,7 @@ public final class WindowSwitcher {
     private let taps: EventTapService?
     private var tap: EventTapService.Tap?
     private var clickTap: EventTapService.Tap?
-    private let pointer = PointerWatch()
+    private let clickTapState = ClickTapState()
     private var settings: SwitcherSettings
     private var policy: SwitcherKeyPolicy
     private let desktop: SwitcherDesktop
@@ -61,15 +61,15 @@ public final class WindowSwitcher {
             guard tap != nil else { return nil }
             clickTap = taps.add(
                 "switcher clicks", at: .cgSessionEventTap, events: Self.buttonEvents, canSwallow: true, startsEnabled: false
-            ) { [pointer, weak self] type, event in
+            ) { [clickTapState, weak self] type, event in
                 guard let press = PointerPolicy.Event(type) else { return event }
-                let verdict = pointer.decide(press, at: event.location)
+                let verdict = clickTapState.decide(press, at: event.location)
                 if let effect = verdict.effect { DispatchQueue.main.async { MainActor.assumeIsolated { self?.clicked(effect) } } }
                 return verdict.swallows ? nil : event
             }
             if clickTap == nil { log.error("macOS refused the mouse button tap, so clicks in the switcher do nothing") }
         }
-        presenter.onPointerMap = { [pointer] in pointer.publish($0) }
+        presenter.onPointerMap = { [clickTapState] in clickTapState.publish($0) }
         presenter.onReveal = { [weak self] windows, missing in
             self?.session?.shown(at: ProcessInfo.processInfo.systemUptime, windows: windows, missingPictures: missing)
         }

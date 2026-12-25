@@ -40,7 +40,7 @@ public final class DragSnapper {
             switch sample.kind {
             case .down: run(policy.effects(of: .mouseDown(press(sample)), displays: displays))
             case .dragged: run(policy.effects(of: .dragged(sample.point, sample.motion), displays: displays))
-            case .upped: run(policy.effects(of: .mouseUp(sample.point, sample.motion), displays: displays))
+            case .up: run(policy.effects(of: .mouseUp(sample.point, sample.motion), displays: displays))
             }
         }
     }

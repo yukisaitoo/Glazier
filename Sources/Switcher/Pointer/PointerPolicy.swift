@@ -18,17 +18,17 @@ struct PointerPolicy: Equatable, Sendable {
 
     enum Event: Equatable, Sendable {
         case down(Button)
-        case upped(Button)
+        case up(Button)
 
         /// Nil for an event that is no button going down or coming up.
         init?(_ type: CGEventType) {
             switch type {
             case .leftMouseDown: self = .down(.left)
-            case .leftMouseUp: self = .upped(.left)
+            case .leftMouseUp: self = .up(.left)
             case .rightMouseDown: self = .down(.right)
-            case .rightMouseUp: self = .upped(.right)
+            case .rightMouseUp: self = .up(.right)
             case .otherMouseDown: self = .down(.other)
-            case .otherMouseUp: self = .upped(.other)
+            case .otherMouseUp: self = .up(.other)
             default: return nil
             }
         }
@@ -66,7 +66,7 @@ struct PointerPolicy: Equatable, Sendable {
             guard button != .right || place == .outside else { return .pass }
             held[button] = place
             return .swallow
-        case .upped(let button):
+        case .up(let button):
             guard let pressed = held.removeValue(forKey: button) else { return .pass }
             guard button == .left, map.isOpen else { return .swallow }
             // A press acts only where it began: on the same tile, the same button, or outside as it began.

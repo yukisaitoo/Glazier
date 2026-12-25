@@ -3,7 +3,7 @@ import DesktopModel
 
 /// Where an open panel and its tiles are, for placing the pointer on them. `panel`, `viewport` and the point given to
 /// `place(of:)` share one coordinate space, in points with y growing downward, which whoever makes the map chooses.
-/// The switcher publishes one in screen coordinates for the click tap (`PointerWatch`), and a Dock preview keeps one in
+/// The switcher publishes one in screen coordinates for the click tap (`ClickTapState`), and a Dock preview keeps one in
 /// the coordinates of its content view.
 struct PointerMap: Equatable, Sendable {
     struct Tile: Equatable, Sendable {

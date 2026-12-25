@@ -12,7 +12,7 @@ struct DragInboxTests {
         #expect(inbox.add(sample(.down)))
         #expect(!inbox.add(sample(.dragged)))
         #expect(inbox.drain().count == 2)
-        #expect(inbox.add(sample(.upped)))
+        #expect(inbox.add(sample(.up)))
     }
 
     @Test func aDragSampleStillWaitingIsReplacedByTheNext() {
@@ -27,10 +27,10 @@ struct DragInboxTests {
     @Test func aMouseUpIsNeverDroppedAndKeepsItsPlace() {
         let inbox = DragInbox()
         _ = inbox.add(sample(.dragged, x: 1))
-        _ = inbox.add(sample(.upped))
+        _ = inbox.add(sample(.up))
         _ = inbox.add(sample(.down))
         _ = inbox.add(sample(.dragged, x: 2))
-        #expect(inbox.drain().map(\.kind) == [.dragged, .upped, .down, .dragged])
+        #expect(inbox.drain().map(\.kind) == [.dragged, .up, .down, .dragged])
         #expect(inbox.drain().isEmpty)
     }
 }

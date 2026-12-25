@@ -4,7 +4,7 @@ import Synchronization
 /// What the main thread and the click tap share: the map of the panel, and the policy that remembers which
 /// buttons are down. The main thread holds the lock only to store a new map, so the tap thread never waits on
 /// work the main thread is doing.
-final class PointerWatch: Sendable {
+final class ClickTapState: Sendable {
     private struct State {
         var map = PointerMap()
         var policy = PointerPolicy()
