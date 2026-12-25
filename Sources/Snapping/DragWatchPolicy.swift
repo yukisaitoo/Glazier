@@ -21,7 +21,7 @@ struct DragWatchPolicy {
     }
 
     /// `windows` is every window on screen, front to back.
-    mutating func mouseDown(at point: CGPoint, windows: [MissionControlOverlay.Surface]) -> DragSample {
+    mutating func mouseDown(at point: CGPoint, windows: [OnScreenWindow]) -> DragSample {
         let hit = windows.first { $0.windowID != nil && $0.layer == 0 && $0.bounds?.contains(point) == true }
         (windowID, initial, motion, looks) = (hit?.windowID ?? 0, hit?.bounds, .none, 0)
         return DragSample(kind: .down, point: point, windowID: windowID, frame: initial)

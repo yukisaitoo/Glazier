@@ -134,8 +134,8 @@ While one of its gestures is up, the `WindowManager` process has overlay windows
 
 Tell them by owner, level and size, which `CGWindowListCopyWindowInfo` gives without Screen Recording. Names need it. Count a shield only when it is at least as large as a screen: with Stage Manager, some Macs list a surface of 66 by 82 at level 19 while nothing is up.
 
-- **Checked:** By hand, 27.2.1, 2026-12-20, for Mission Control and for nothing up, one display, Stage Manager off: turn on the Space number, switch inside Mission Control and read the `landed on Space` lines in the log, which list the window manager's windows. `scripts/doctor.sh` has the check `window manager gesture`. Our code only: `MissionControlOverlayTests`. Not checked: App Exposé, Show Desktop and Stage Manager (`AltTab: src/macos/MissionControlOverlay.swift`, measured on 27.0).
-- **Used by:** `MissionControlOverlay`, `MissionControl`.
+- **Checked:** By hand, 27.2.1, 2026-12-20, for Mission Control and for nothing up, one display, Stage Manager off: turn on the Space number, switch inside Mission Control and read the `landed on Space` lines in the log, which list the window manager's windows. `scripts/doctor.sh` has the check `window manager gesture`. Our code only: `MissionControlResolverTests`. Not checked: App Exposé, Show Desktop and Stage Manager (`AltTab: src/macos/MissionControlOverlay.swift`, measured on 27.0).
+- **Used by:** `MissionControlResolver`, `MissionControl`.
 - **Recheck when:** the Space number shows after a switch made inside Mission Control.
 
 ## The shield is off screen when a switch made inside Mission Control lands

@@ -269,13 +269,13 @@ private func coreDidSwitch(_ index: UInt32, _ display: CFString?) {
 /// What the window manager had on screen at one moment: the gesture that reads as, and the levels and sizes of its
 /// windows, for the log.
 private struct MissionControlLook {
-    let gesture: MissionControlOverlay.Gesture
+    let gesture: MissionControl.Gesture
     let description: String
 
     init() {
-        let surfaces = MissionControl.surfaces()
-        gesture = MissionControl.gesture(in: surfaces)
-        let ofTheWindowManager = surfaces.filter { $0.ownerName == MissionControlOverlay.windowManagerProcessName }
+        let onScreen = OnScreenWindow.all()
+        gesture = MissionControl.gesture(in: onScreen)
+        let ofTheWindowManager = onScreen.filter { $0.ownerName == MissionControl.windowManagerProcessName }
         let windows = ofTheWindowManager.map { "\($0.layer ?? 0) \(Int($0.bounds?.width ?? 0))x\(Int($0.bounds?.height ?? 0))" }
         description = "\(gesture), window manager windows [\(windows.joined(separator: ", "))]"
     }

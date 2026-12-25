@@ -7,8 +7,8 @@ struct DragWatchPolicyTests {
     private let frame = rect(100, 100, 800, 600)
     private let inside = CGPoint(x: 200, y: 110)
 
-    private func listed(_ windowID: CGWindowID?, layer: Int, _ bounds: CGRect?) -> MissionControlOverlay.Surface {
-        MissionControlOverlay.Surface(windowID: windowID, ownerName: nil, layer: layer, bounds: bounds)
+    private func listed(_ windowID: CGWindowID?, layer: Int, _ bounds: CGRect?) -> OnScreenWindow {
+        OnScreenWindow(windowID: windowID, ownerName: nil, layer: layer, bounds: bounds)
     }
 
     /// A press on window 7, which is where `frame` says.

@@ -221,7 +221,7 @@ enum DoctorProbe {
     /// See docs/research/spaces.md "Mission Control and App Exposé are read from the window manager's overlay windows".
     private static func windowManagerGesture() -> Check {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        let owner = MissionControlOverlay.windowManagerProcessName
+        let owner = MissionControl.windowManagerProcessName
         let itsWindows = windows.filter { $0[kCGWindowOwnerName as String] as? String == owner }
         let levels = itsWindows.compactMap { $0[kCGWindowLayer as String] as? Int }.sorted()
         return Check(name: "window manager gesture", .information, detail: "\(MissionControl.gesture()), its window levels: \(levels)")

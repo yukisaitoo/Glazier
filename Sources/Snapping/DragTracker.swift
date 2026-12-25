@@ -35,7 +35,7 @@ final class DragTracker: @unchecked Sendable {
     func sample(_ type: CGEventType, _ event: CGEvent) -> DragSample? {
         switch type {
         case .leftMouseDown:
-            let windows = MissionControl.surfaces()
+            let windows = OnScreenWindow.all()
             var sample = policy.mouseDown(at: event.location, windows: windows)
             sample.missionControlIsUp = MissionControl.gesture(in: windows) != .none
             return sample

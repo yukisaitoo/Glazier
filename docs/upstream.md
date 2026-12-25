@@ -32,7 +32,7 @@ Paths are under `src/`.
 | `WindowTracking`: pictures of windows (`WindowCapture/`), with their use in `Switcher` | `window-capture/`, `kit/LightImageView.swift`, `switcher/Switcher.swift` | `0399fee` |
 | `WindowTracking`: close, minimise, full screen. `Switcher`: `QuitPolicy`, `AppQuitter`, `WindowButtonImage` | `window-model/Window.swift`, `switcher/QuitPolicy.swift`, `ShortcutActions.swift`, `kit/TrafficLightButton.swift` | `faf249a` |
 | `WindowTracking`: `DockEvents` and unread counts. `Switcher`: `DockBadgeLayout`, `DockBadgeImage` | `events/DockEvents.swift`, `dock-previews/DockPreviews.swift`, `window-model/Applications.swift`, `switcher/main-window/DockBadgeView.swift` | `6c5ee60` |
-| `DesktopModel`: `MissionControl`, `MissionControlOverlay` | `macos/MissionControl.swift`, `MissionControlOverlay.swift` | `d0a930a` |
+| `DesktopModel`: `MissionControl`, `MissionControlResolver` | `macos/MissionControl.swift`, `MissionControlOverlay.swift` | `d0a930a` |
 | `Switcher`: `SwitcherListResolver`, `AppException`, `AppExceptionPolicy`, `LossyDecodableArray` | `window-model/WindowFilterResolver.swift`, `WindowOrderResolver.swift`, `ExceptionMatcher.swift`, `preferences/ExceptionEntry.swift`, `LossyDecodableArray.swift` | `70ce44f` |
 | `Switcher`: `SwitcherKeyPolicy`, `SystemCommandTab`, `ExitSignals`, `WindowSwitcher`. `Input`: a hotkey's key coming up | `switcher/ShortcutDispatch.swift`, `ShortcutBinding.swift`, `events/KeyboardEvents.swift`, `main.swift` | `5dbc0dd` |
 | `Switcher`: the panel (`Panel/`). `Input`: `KeyMonitor` | `switcher/main-window/`, `switcher/`, `kit/NativeLook.swift`, `EffectView.swift` | `ac3988f`, `e576e6a` |

@@ -3,25 +3,24 @@ import Foundation
 
 /// Asks the window server which of the window manager's gestures is on screen right now.
 public enum MissionControl {
+    public enum Gesture: Equatable, Sendable {
+        case none
+        case missionControl
+        case appExpose
+        case showDesktop
+    }
+
+    /// The process name the window server records as the owner of the windows a gesture draws. It is not localized.
+    public static let windowManagerProcessName = "WindowManager"
+
     /// One round trip to the window server on the calling thread, which may be any thread.
-    public static func gesture() -> MissionControlOverlay.Gesture {
-        gesture(in: surfaces())
+    public static func gesture() -> Gesture {
+        gesture(in: OnScreenWindow.all())
     }
 
-    public static func gesture(in surfaces: [MissionControlOverlay.Surface]) -> MissionControlOverlay.Gesture {
-        MissionControlOverlay.gesture(surfaces, screenSizes: displaySizes())
-    }
-
-    /// Every window on screen, front to back. One round trip to the window server, on any thread.
-    public static func surfaces() -> [MissionControlOverlay.Surface] {
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        return windows.map { window in
-            MissionControlOverlay.Surface(
-                windowID: window[kCGWindowNumber as String] as? CGWindowID, ownerName: window[kCGWindowOwnerName as String] as? String,
-                layer: window[kCGWindowLayer as String] as? Int,
-                bounds: (window[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
-            )
-        }
+    /// `windows` is every window on screen.
+    public static func gesture(in windows: [OnScreenWindow]) -> Gesture {
+        MissionControlResolver.gesture(windows, screenSizes: displaySizes())
     }
 
     /// From CoreGraphics and not from `NSScreen`: these are in the same points as a window's bounds, and can be
