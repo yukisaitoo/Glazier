@@ -29,6 +29,8 @@ Each is written the same way everywhere, so that it can be searched for.
 | `Not checked` | Read in a source app or in Apple's documentation, or worked out from something else. A strong lead, not a fact. |
 | `Our code only` | A test holds our side of the rule and would stay green if macOS changed. |
 
+A script followed by a commit, as in "`scripts/probe-window-move.sh` at `4431116`", is no longer in the repo. Check that commit out to run it.
+
 ## Names of the source apps' files
 
 `AltTab:`, `ISS:` (InstantSpaceSwitcher) and `Rectangle:` stand before a path in those projects, at the commits listed in `docs/upstream.md`.
@@ -46,5 +48,5 @@ Each is written the same way everywhere, so that it can be searched for.
 | [dock.md](dock.md) | The Dock's row of icons, as Accessibility shows it. |
 | [private-api.md](private-api.md) | Every private symbol Glazier calls, and how `scripts/doctor.sh` checks it. |
 | [ui-and-build.md](ui-and-build.md) | The settings window, the app icon, where settings are stored, how long log lines last. |
-| [testing-facts.md](testing-facts.md) | Checks on real windows, drawing with no window on screen, and a display with no hardware behind it. |
+| [testing-facts.md](testing-facts.md) | Checks on real windows, and drawing with no window on screen. |
 | [window-tracking-facts.md](window-tracking-facts.md) | What only `WindowTracking` relies on: the window server's events and bits, and which windows an app lists. Measured by AltTab. How the engine uses it is in `docs/window-tracking/`. |

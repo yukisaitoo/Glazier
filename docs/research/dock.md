@@ -27,7 +27,7 @@ The Dock makes its list of icons anew after a wake, a change of displays, a chan
 
 So the current list is compared with the subscribed one on wake, on a screen change, and whenever another app comes to the front: a Dock setting is changed in System Settings, and leaving it brings another app forward. After the first two and after a Dock launch it is compared once more 3 seconds later, since the Dock may still be building its list.
 
-- **Checked:** Not checked, `AltTab: src/dock-previews/DockPreviews.swift` (`dockMayHaveRebuiltList`), `src/events/DockEvents.swift` (`checkHoverSubscription`). `scripts/probe-dock-hover.sh` writes with each hover whether the list is still the one it subscribed to. It has not been run.
+- **Checked:** Not checked, `AltTab: src/dock-previews/DockPreviews.swift` (`dockMayHaveRebuiltList`), `src/events/DockEvents.swift` (`checkHoverSubscription`). `scripts/probe-dock-hover.sh` at `4431116` writes with each hover whether the list is still the one it subscribed to. It has not been run.
 - **Used by:** `DockEvents.dockMayHaveRebuiltList`.
 - **Recheck when:** Dock previews stop showing after a wake or a change of displays.
 

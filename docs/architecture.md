@@ -41,8 +41,7 @@ All code lives in one Swift package. Of the app's own modules, each may use the 
 | Module | What it owns |
 | --- | --- |
 | `TestSupport` | The offscreen renderer and throwaway settings for tests. |
-| `GlazierFixture` | A program with one plain window, for probes to move and capture. |
-| `VirtualDisplayAPI` | Declarations for a display with no hardware. Used by `GlazierFixture`. |
+| `GlazierFixture` | A program with one plain window, for probes to move. |
 
 ## Two rules
 

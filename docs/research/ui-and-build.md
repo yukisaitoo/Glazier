@@ -37,7 +37,7 @@ Mission Control's picture of a window leaves out every layer with the compositin
 
 So use `Color.secondary`. It looks as `.secondary` does and dims with the text when the window goes to the back. With `.secondary` the icons vanish as Mission Control opens, only while Glazier is the active app. A colour with no filter stays brighter than the text beside it at the back. Putting the image in a `Text` does not help: its place keeps the compositing filter. The row highlight of a window at the back is AppKit's own, has the compositing filter too and may be missing: nothing here can change that.
 
-- **Checked:** By hand, 27.2.1, 2026-12-22: `scripts/probe-settings-focus.sh`, open Mission Control between the beeps, and look at the `screen-*.png` pictures. The filters are the `ImageLayer` lines under `CellHostingView` in the outline it writes, and in that of `scripts/probe-settings-window.sh general` for a window at the back. Not checked: the moment Mission Control closes.
+- **Checked:** By hand, 27.2.1, 2026-12-22: `scripts/probe-settings-focus.sh` at `4431116`, open Mission Control between the beeps, and look at the `screen-*.png` pictures. The filters are the `ImageLayer` lines under `CellHostingView` in the outline it writes, and in that of `scripts/probe-settings-window.sh general` for a window at the back. Not checked: the moment Mission Control closes.
 - **Used by:** `SettingsSidebar`.
 - **Recheck when:** a macOS update. If all icons stay with the plain `Label(title, systemImage:)`, go back to it.
 

@@ -6,7 +6,7 @@ Panels that Glazier shows while another app is the active one: the Space number,
 
 A borderless, non-activating `NSPanel` at `.statusBar` level, ordered in with `orderFrontRegardless()`, shows in front of other apps' windows. It does not become the key window, and the front app stays the front app.
 
-- **Checked:** By hand, 27.2.1, 2026-12-20: `scripts/probe-space-number.sh`, fields `level`, `isKey`, `isOnActiveSpace`, `frontmostBefore` and `frontmostAfter`. The owner saw it over a full screen app too. Not checked: over the menu bar.
+- **Checked:** By hand, 27.2.1, 2026-12-20: `scripts/probe-space-number.sh` at `4431116`, fields `level`, `isKey`, `isOnActiveSpace`, `frontmostBefore` and `frontmostAfter`. The owner saw it over a full screen app too. Not checked: over the menu bar.
 - **Used by:** `SpaceNumberPanel`, `AppWindowsPanel`.
 
 ## A panel hides while its app is not active unless hidesOnDeactivate is false
@@ -86,7 +86,7 @@ A window's `alphaValue` changes in the window server at once, and a changed labe
 
 Set `animator().alphaValue` again, in an animation group of duration 0, and it replaces the fade that runs. Reading `alphaValue` during a fade does not say how far it has got, so "is the box up" is a flag of our own.
 
-- **Checked:** Not checked, `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:11-13, 125-129`. `scripts/probe-space-number.sh` shows only the ends: alpha 1, then 0.
+- **Checked:** Not checked, `ISS: Sources/InstantSpaceSwitcher/UI/OSDWindow.swift:11-13, 125-129`. `scripts/probe-space-number.sh` at `4431116` shows only the ends: alpha 1, then 0.
 - **Used by:** `SpaceNumberPanel`, `SpaceNumberPolicy`, `SnapPreviewPanel`.
 - **Recheck when:** a box that was fading stays half visible after a switch.
 
@@ -94,7 +94,7 @@ Set `animator().alphaValue` again, in an animation group of duration 0, and it r
 
 An `NSVisualEffectView` that fills a clear, borderless window gets its round corners from `maskImage`, a small rounded square with cap insets. A corner radius on its layer is not enough: with that, and the window's own shadow on, the owner saw something square behind the corners. The mask and `hasShadow = false` went in together, and which of the two cured it was not tried. Keep both.
 
-- **Checked:** By hand, 27.2.1, 2026-12-20: `scripts/probe-space-number.sh`, the picture ending in `-on-screen.png`.
+- **Checked:** By hand, 27.2.1, 2026-12-20: `scripts/probe-space-number.sh` at `4431116`, the picture ending in `-on-screen.png`.
 - **Used by:** `SpaceNumberView`, `SpaceNumberPanel`, `SnapPreviewView`, `SnapPreviewPanel`.
 - **Recheck when:** a square shows behind the corners of the box or of the snap preview.
 

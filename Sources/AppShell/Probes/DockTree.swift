@@ -53,7 +53,7 @@ enum DockTree {
     }
 
     /// The doctor's check of everything Dock previews and the unread count read, short of a hover: that needs the
-    /// pointer over the Dock, which `DockHoverProbe` watches.
+    /// pointer over the Dock.
     static func doctorCheck() -> DoctorProbe.Check {
         let name = "dock icon list"
         guard let pid = dockProcess() else { return .init(name: name, passed: false, detail: "the Dock is not running") }

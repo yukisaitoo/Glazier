@@ -67,14 +67,14 @@ The permission daemon (tccd) posts `com.apple.tcc.access.changed` right after ea
 
 Owner, layer and bounds of every window can be read without the permission.
 
-- **Checked:** By hand, 27.2, 2026-12-17, for owner, layer and bounds: `scripts/probe-window-move.sh` on a build without the permission. Not checked: what a change does while the app runs (`AltTab: src/macos/SystemPermissions.swift:199-245`, measured on 27).
+- **Checked:** By hand, 27.2, 2026-12-17, for owner, layer and bounds: `scripts/probe-window-move.sh` at `4431116` on a build without the permission. Not checked: what a change does while the app runs (`AltTab: src/macos/SystemPermissions.swift:199-245`, measured on 27).
 - **Used by:** `PermissionReader`.
 
 ## Capturing a window needs Screen Recording
 
 Without it, `SCShareableContent` fails with `SCStreamError` -3801, "The user declined TCCs for application, window, display capture". Only that error is about the permission. Any other says that the capture service was interrupted or found no display.
 
-- **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh` before the permission was given, field `errors`.
+- **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh` at `4431116` before the permission was given, field `errors`.
 - **Used by:** `PermissionReader.isReadable`, everything that captures.
 
 ## Asking ScreenCaptureKit without the permission shows the prompt, and the call can hang

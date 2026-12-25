@@ -45,9 +45,8 @@ let package = Package(
             // SkyLight is a private framework: the SDK lists it outside the folder the linker searches by itself.
             linkerSettings: [.unsafeFlags(["-F/System/Library/PrivateFrameworks"]), .linkedFramework("SkyLight")]
         ),
-        .target(name: "VirtualDisplayAPI", cSettings: strictC),
         .target(name: "TestSupport", dependencies: ["DesktopModel"], swiftSettings: strict),
-        .executableTarget(name: "GlazierFixture", dependencies: ["VirtualDisplayAPI"], swiftSettings: strict),
+        .executableTarget(name: "GlazierFixture", swiftSettings: strict),
         .testTarget(name: "ActionsTests", dependencies: ["Actions", "Input", "Settings"], swiftSettings: strict),
         .testTarget(
             name: "AppShellTests",

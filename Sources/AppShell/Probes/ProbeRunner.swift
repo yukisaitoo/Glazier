@@ -15,8 +15,6 @@ enum ProbeRunner {
             write(await PermissionProbe.run(request: request), to: output)
         case .desktopSnapshot(let earlier, let ignored):
             write(DesktopSnapshotProbe.run(compareTo: earlier, ignoringProcesses: ignored.map { [$0] } ?? []), to: output)
-        case .accessibilityOutline(let pid, let depth):
-            write(AccessibilityOutlineProbe.run(pid: pid, depth: depth), to: output)
         case .desktopModel:
             write(await DesktopModelProbe.run(), to: output)
         case .doctor(let keyTap):
@@ -30,8 +28,6 @@ enum ProbeRunner {
 
     private static func run(_ probe: ProbeCommand.SwitcherProbe, output: String) async {
         switch probe {
-        case .dockHover(let seconds):
-            write(await DockHoverProbe.run(seconds: seconds), to: output)
         case .switcherList:
             write(await SwitcherListProbe.run(), to: output)
         case .pictureTimes:
@@ -50,14 +46,6 @@ enum ProbeRunner {
         case .windowCaptures(let folder):
             let folder = URL(fileURLWithPath: folder)
             write(await SettingsWindowProbe.captureEveryPage(into: folder, untilOwnerIsBack: untilOwnerIsBack), to: output)
-        case .windowWatch(let bundleID, let seconds, let folder):
-            write(await WindowWatchProbe.run(bundleID: bundleID, seconds: seconds, folder: URL(fileURLWithPath: folder)), to: output)
-        case .settingsFocus(let seconds, let folder):
-            write(await SettingsFocusProbe.run(seconds: seconds, folder: URL(fileURLWithPath: folder)), to: output)
-        case .spaceNumber:
-            write(await SpaceNumberProbe.run(capturePath: output + ".png", untilOwnerIsBack: untilOwnerIsBack), to: output)
-        case .windowMove(let pid):
-            write(await WindowMoveProbe.run(pid: pid, capturePath: output + ".png", untilOwnerIsBack: untilOwnerIsBack), to: output)
         case .snap(let windowID, let pid):
             write(await SnapProbe.run(windowID: windowID, pid: pid, untilOwnerIsBack: untilOwnerIsBack), to: output)
         }

@@ -15,9 +15,9 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 
 ### What may touch the owner's screen
 
-- Never take over the keyboard, pointer or screen without saying so first and letting the owner start it. The owner also starts the preview, which brings windows forward, and the hands-on probes (`probe-settings-focus.sh`, `probe-dock-hover.sh`, `probe-switcher-keys.sh`).
-- Four probes (`probe-snap.sh`, `probe-window-move.sh`, `probe-settings-window.sh`, `probe-space-number.sh`) and `gallery.sh --captures` put a window on screen only once nobody has used the Mac for 20 seconds, and stop when somebody comes back. They need no go-ahead, but say in chat which one will run, what will show and for how long, before it runs, and say when it is over.
-- Never without the owner's go-ahead for that run: `probe-virtual-display.sh`, which changes the screen resolution, `probe-command-tab.sh` and `probe-switcher-keys.sh`, which switch macOS's Command Tab off while they run, and `doctor.sh --key-tap`, which may bring up a permission prompt.
+- Never take over the keyboard, pointer or screen without saying so first and letting the owner start it. The owner also starts the preview, which brings windows forward, and the hands-on probe (`probe-switcher-keys.sh`).
+- Two probes (`probe-snap.sh`, `probe-settings-window.sh`) and `gallery.sh --captures` put a window on screen only once nobody has used the Mac for 20 seconds, and stop when somebody comes back. They need no go-ahead, but say in chat which one will run, what will show and for how long, before it runs, and say when it is over.
+- Never without the owner's go-ahead for that run: `probe-command-tab.sh` and `probe-switcher-keys.sh`, which switch macOS's Command Tab off while they run, and `doctor.sh --key-tap`, which may bring up a permission prompt.
 - A probe may read the app's settings and never writes them.
 
 ## Where things are

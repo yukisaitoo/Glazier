@@ -9,30 +9,24 @@ struct ProbeCommand: Equatable {
     enum Kind: Equatable {
         case permissions(request: Bool)
         case desktopSnapshot(compareTo: String?, ignoringProcess: Int32?)
-        case accessibilityOutline(pid: Int32, depth: Int)
         case desktopModel
         case doctor(keyTap: Bool)
         case switcher(SwitcherProbe)
         case window(WindowProbe)
     }
 
-    /// The probes for the window switcher and the Dock.
+    /// The probes for the window switcher.
     enum SwitcherProbe: Equatable {
-        case dockHover(seconds: Int)
         case switcherList
         case pictureTimes
         case commandTab(step: String)
         case switcherKeys(seconds: Int)
     }
 
-    /// The probes that put a window on screen, move one or watch one.
+    /// The probes that put a window on screen or move one.
     enum WindowProbe: Equatable {
         case settingsWindow(page: SettingsPage)
         case windowCaptures(folder: String)
-        case windowWatch(bundleID: String, seconds: Int, folder: String)
-        case settingsFocus(seconds: Int, folder: String)
-        case spaceNumber
-        case windowMove(pid: Int32)
         /// `pid` is the fixture's, whose window it is.
         case snap(windowID: UInt32, pid: Int32)
     }
@@ -61,9 +55,6 @@ struct ProbeCommand: Equatable {
         case "desktop-snapshot":
             return .desktopSnapshot(
                 compareTo: try optional("--compare-to", in: arguments), ignoringProcess: try number("--ignore-pid", in: arguments))
-        case "accessibility-outline":
-            return .accessibilityOutline(
-                pid: try requiredNumber("--pid", for: name, in: arguments), depth: try number("--depth", in: arguments) ?? 4)
         case "desktop-model":
             return .desktopModel
         case "doctor":
@@ -77,7 +68,6 @@ struct ProbeCommand: Equatable {
 
     private static func switcherProbe(named name: String, _ arguments: [String]) throws(ArgumentError) -> SwitcherProbe? {
         switch name {
-        case "dock-hover": .dockHover(seconds: try number("--seconds", in: arguments) ?? 25)
         case "switcher-list": .switcherList
         case "picture-times": .pictureTimes
         case "command-tab": .commandTab(step: try optional("--step", in: arguments) ?? "state")
@@ -90,15 +80,6 @@ struct ProbeCommand: Equatable {
         switch name {
         case "settings-window": .settingsWindow(page: try page(in: arguments))
         case "window-captures": .windowCaptures(folder: try required("--dir", for: name, in: arguments))
-        case "window-watch":
-            .windowWatch(
-                bundleID: try required("--bundle-id", for: name, in: arguments), seconds: try number("--seconds", in: arguments) ?? 12,
-                folder: try required("--dir", for: name, in: arguments))
-        case "settings-focus":
-            .settingsFocus(
-                seconds: try number("--seconds", in: arguments) ?? 20, folder: try required("--dir", for: name, in: arguments))
-        case "space-number": .spaceNumber
-        case "window-move": .windowMove(pid: try requiredNumber("--pid", for: name, in: arguments))
         case "snap":
             .snap(
                 windowID: try requiredNumber("--window", for: name, in: arguments),

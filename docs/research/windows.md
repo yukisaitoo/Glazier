@@ -80,7 +80,7 @@ One `AXObserver` for each app, never one for each window, all on one run-loop th
 
 Setting another app's window size and position through Accessibility changes the frame and nothing else. The front app stays in front, and the window keeps its place in the stack.
 
-- **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh`, with and without `--front`: compare `frontmostBefore` with `frontmostAfter` and `stackIndexBefore` with `stackIndexAfter`. Again on 27.2.1, 2026-12-21, with `scripts/probe-snap.sh`. Not checked: a minimised, hidden or full screen window, another Space, a second display.
+- **Checked:** By hand, 27.2, 2026-12-17: `scripts/probe-window-move.sh` at `4431116`, with and without `--front`: compare `frontmostBefore` with `frontmostAfter` and `stackIndexBefore` with `stackIndexAfter`. Again on 27.2.1, 2026-12-21, with `scripts/probe-snap.sh`. Not checked: a minimised, hidden or full screen window, another Space, a second display.
 - **Used by:** `Snapper`, every probe that moves a window.
 
 ### A window's size depends on whether size or position is written first
