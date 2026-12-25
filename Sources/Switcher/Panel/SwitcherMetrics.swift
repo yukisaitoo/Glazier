@@ -66,16 +66,16 @@ public struct SwitcherMetrics: Equatable, Sendable {
         (iconSize, fontSize) = (size.iconSize, size.fontSize)
         self.titleHeight = titleHeight
         self.displaySize = displaySize
-        widthOnDisplay = TilesPanelLayout.comfortableWidth(physicalWidth.map(Double.init))
-        let shape = TilesPanelLayout.panelAspectRatio(
+        widthOnDisplay = SwitcherPanelLayout.widthShare(physicalWidth.map(Double.init))
+        let shape = SwitcherPanelLayout.panelAspectRatio(
             screenWidth: displaySize.width, screenHeight: displaySize.height, widthOnScreen: widthOnDisplay)
-        let (narrowest, widest) = TilesPanelLayout.goodValuesForThumbnailsWidthMinMax(shape, CGFloat(rows))
+        let (narrowest, widest) = SwitcherPanelLayout.tileWidthShares(shape, CGFloat(rows))
         tileWidthShares = narrowest...widest
     }
 
     /// The widest and the tallest the grid of tiles may be: the panel at its largest, less its padding.
     var maxGridWidth: CGFloat { (displaySize.width * widthOnDisplay - Self.panelPadding * 2).rounded() }
-    var maxGridHeight: CGFloat { (displaySize.height * TilesPanelLayout.maxHeightOnScreen - Self.panelPadding * 2).rounded() }
+    var maxGridHeight: CGFloat { (displaySize.height * SwitcherPanelLayout.maxHeightOnScreen - Self.panelPadding * 2).rounded() }
 
     /// Every tile has this height: the rows share the grid's greatest height, after the spacing above the first
     /// row and below each row.

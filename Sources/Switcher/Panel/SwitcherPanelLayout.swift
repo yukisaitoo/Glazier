@@ -1,6 +1,6 @@
 import Foundation
 
-enum TilesPanelLayout {
+enum SwitcherPanelLayout {
     /// The share of the screen's height the switcher may take.
     static let maxHeightOnScreen = CGFloat(0.8)
 
@@ -14,7 +14,7 @@ enum TilesPanelLayout {
     /// only that much of a bigger screen
     /// Let's clamp at 90% like Windows 11
     /// Let's clamp at 45% (value for the biggest, 60" screens)
-    static func comfortableWidth(_ physicalWidth: Double?) -> Double {
+    static func widthShare(_ physicalWidth: Double?) -> Double {
         if let physicalWidth {
             return min(0.9, max(0.45, 600.0 / physicalWidth))
         }
@@ -29,7 +29,7 @@ enum TilesPanelLayout {
     /// The narrowest and the widest a tile may be, as shares of the grid's greatest width, such that:
     /// * fullscreen windows fill their tile vertically
     /// * narrow windows have enough width that a few words can be read from their title
-    static func goodValuesForThumbnailsWidthMinMax(_ aspectRatio: CGFloat, _ rowsCount: CGFloat) -> (CGFloat, CGFloat) {
+    static func tileWidthShares(_ aspectRatio: CGFloat, _ rowsCount: CGFloat) -> (CGFloat, CGFloat) {
         let minRatio: CGFloat
         let maxRatio: CGFloat
         if aspectRatio >= 1 {

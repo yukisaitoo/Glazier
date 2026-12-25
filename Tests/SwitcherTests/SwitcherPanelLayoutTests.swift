@@ -1,7 +1,7 @@
 @testable import Switcher
 import XCTest
 
-final class TilesPanelLayoutTests: XCTestCase {
+final class SwitcherPanelLayoutTests: XCTestCase {
     private struct Screen {
         let model: String
         let pixels: CGSize
@@ -33,10 +33,10 @@ final class TilesPanelLayoutTests: XCTestCase {
 
     func testGoodValuesForThumbnailsWidthMinMax() {
         for screen in screens {
-            let panelRatio = TilesPanelLayout.panelAspectRatio(
+            let panelRatio = SwitcherPanelLayout.panelAspectRatio(
                 screenWidth: screen.pixels.width, screenHeight: screen.pixels.height, widthOnScreen: screen.widths.flat)
             for (rows, expected) in zip([2, 3, 4] as [CGFloat], screen.tiles) {
-                let (narrowest, widest) = TilesPanelLayout.goodValuesForThumbnailsWidthMinMax(panelRatio, rows)
+                let (narrowest, widest) = SwitcherPanelLayout.tileWidthShares(panelRatio, rows)
                 XCTAssertEqual(narrowest, expected.lowerBound, accuracy: 0.01, "\(screen.model) rows=\(rows)")
                 XCTAssertEqual(widest, expected.upperBound, accuracy: 0.01, "\(screen.model) rows=\(rows)")
             }
@@ -45,9 +45,9 @@ final class TilesPanelLayoutTests: XCTestCase {
 
     func testComfortableWidth() {
         for screen in screens {
-            XCTAssertEqual(TilesPanelLayout.comfortableWidth(screen.millimetres.width), screen.widths.flat, accuracy: 0.01, screen.model)
+            XCTAssertEqual(SwitcherPanelLayout.widthShare(screen.millimetres.width), screen.widths.flat, accuracy: 0.01, screen.model)
             XCTAssertEqual(
-                TilesPanelLayout.comfortableWidth(screen.millimetres.height), screen.widths.onItsSide, accuracy: 0.01, screen.model)
+                SwitcherPanelLayout.widthShare(screen.millimetres.height), screen.widths.onItsSide, accuracy: 0.01, screen.model)
         }
     }
 
@@ -55,7 +55,7 @@ final class TilesPanelLayoutTests: XCTestCase {
     /// default, the same clamp Windows 11 uses. Without this, ultrawides would fall to 0.45 just
     /// because we lack the data, which is worse than picking a sane default.
     func testComfortableWidthFallsBackToDefaultWhenPhysicalWidthIsNil() {
-        XCTAssertEqual(TilesPanelLayout.comfortableWidth(nil), 0.9)
+        XCTAssertEqual(SwitcherPanelLayout.widthShare(nil), 0.9)
     }
 
     /// Portrait-oriented usage (aspectRatio < 1) takes the second formula branch with different constants. The
@@ -63,22 +63,22 @@ final class TilesPanelLayoutTests: XCTestCase {
     /// vertical screen gets.
     func testGoodValuesForThumbnailsWidthMinMaxPortrait() {
         for (rows, expected) in [(5, 0.26), (6, 0.217), (7, 0.186)] as [(CGFloat, CGFloat)] {
-            let (narrowest, widest) = TilesPanelLayout.goodValuesForThumbnailsWidthMinMax(0.5, rows)
+            let (narrowest, widest) = SwitcherPanelLayout.tileWidthShares(0.5, rows)
             XCTAssertEqual(narrowest, expected, accuracy: 0.001, "rows=\(rows)")
             XCTAssertEqual(widest, 0.30, accuracy: 0.001, "rows=\(rows)")
         }
         // 16 rows, more than the Size preference picks, exercises the lower clamp
-        let (narrowest, widest) = TilesPanelLayout.goodValuesForThumbnailsWidthMinMax(0.5, 16)
+        let (narrowest, widest) = SwitcherPanelLayout.tileWidthShares(0.5, 16)
         XCTAssertEqual(narrowest, 0.09, accuracy: 0.001)
         XCTAssertEqual(widest, 0.131, accuracy: 0.001)
     }
 
-    /// A 16:9 TV over ~1.2m wide driven at a 16:10 resolution gets comfortableWidth 0.45 and a panel ratio below 1,
+    /// A 16:9 TV over ~1.2m wide driven at a 16:10 resolution gets widthShare 0.45 and a panel ratio below 1,
     /// so the portrait formula runs with landscape row counts and its min lands far above 0.30.
     func testGoodValuesForThumbnailsWidthMinMaxLargeTvAt16By10() {
-        let panelRatio = TilesPanelLayout.panelAspectRatio(screenWidth: 2560, screenHeight: 1600, widthOnScreen: 0.45)
+        let panelRatio = SwitcherPanelLayout.panelAspectRatio(screenWidth: 2560, screenHeight: 1600, widthOnScreen: 0.45)
         for rows: CGFloat in [2, 3] {
-            let (narrowest, widest) = TilesPanelLayout.goodValuesForThumbnailsWidthMinMax(panelRatio, rows)
+            let (narrowest, widest) = SwitcherPanelLayout.tileWidthShares(panelRatio, rows)
             XCTAssertEqual(narrowest, 0.30, accuracy: 0.001)
             XCTAssertEqual(widest, 0.30, accuracy: 0.001)
         }
@@ -88,12 +88,12 @@ final class TilesPanelLayoutTests: XCTestCase {
     func testGoodValuesForThumbnailsWidthMinMaxNeverInverts() {
         for screen in screens {
             let (width, height) = (screen.pixels.width, screen.pixels.height)
-            let flat = TilesPanelLayout.panelAspectRatio(screenWidth: width, screenHeight: height, widthOnScreen: screen.widths.flat)
-            let onItsSide = TilesPanelLayout.panelAspectRatio(
+            let flat = SwitcherPanelLayout.panelAspectRatio(screenWidth: width, screenHeight: height, widthOnScreen: screen.widths.flat)
+            let onItsSide = SwitcherPanelLayout.panelAspectRatio(
                 screenWidth: height, screenHeight: width, widthOnScreen: screen.widths.onItsSide)
             for (panelRatio, rowCounts) in [(flat, 2...4), (onItsSide, 5...7)] {
                 for rows in rowCounts {
-                    let (narrowest, widest) = TilesPanelLayout.goodValuesForThumbnailsWidthMinMax(panelRatio, CGFloat(rows))
+                    let (narrowest, widest) = SwitcherPanelLayout.tileWidthShares(panelRatio, CGFloat(rows))
                     XCTAssertGreaterThanOrEqual(narrowest, 0.09, screen.model)
                     XCTAssertLessThanOrEqual(narrowest, widest, "\(screen.model) rows=\(rows)")
                     XCTAssertLessThanOrEqual(widest, 0.30, screen.model)
