@@ -136,6 +136,11 @@ Two rules use history, because the present does not hold the answer.
 
 A wrong handover would hide a window, so it is narrow: same app, not during a Space change, and only within that time. The two halves can arrive in either order. One of them is often a window that is not known yet, and then the note waits until it is.
 
+**A successor that is still to come.** When a tab opens, the old one is on no Space before the new one is found, and then it looks just like a tab of a window beside it at the same frame. If it joined that one, its own window would have no tile until the new tab is found. So unless the two are linked already:
+
+- By looks, a held tab that nothing has replaced yet joins no window that was there before. The leave may be told before the join, so at that moment only the hold says that a tab is being made.
+- By title, a tab is not taken while the handover names a successor that is not known or has no size yet. The hold does not count there, since the window whose tab bar was read may be that very successor.
+
 **Two windows at one frame on two Spaces.** The tabs of both are on no Space, and nothing says whose they are. So they are left alone until each is selected and its own tab bar speaks. A window that last named another tab bar is not kept in the group by its link. Otherwise both windows would become one tile, on one of the Spaces.
 
 ## Which tab stands for its window

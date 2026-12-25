@@ -403,6 +403,24 @@ struct TrackedWindowState: Equatable {
         w.isPhantom(app: appState(w.pid), held: held, groups: groups, spaceIdsOf: { window($0)?.spaceIds })
     }
 
+    /// The window that took `wid`'s place on its Space and is not tracked yet. When several name it, the largest wid:
+    /// an arbitrary pick, but the same in every process, so a replay agrees with the live run (Dictionary order is
+    /// seeded per process).
+    func exactUntrackedSuccessor(of wid: CGWindowID) -> CGWindowID? {
+        carried.pendingHandoverEdge.filter { joiner, edge in
+            edge.pendingSideJoined && edge.partnerWid == wid && window(joiner) == nil
+        }.keys.max()
+    }
+
+    /// The handover names the tab that took this one's place, and that tab is not tracked or not drawable yet. A
+    /// window at the same frame is another window then, whatever the frame says (two windows filling the screen:
+    /// `testASameFrameNeighbourDoesNotEndTheHoldWhileTheNewTabIsStillComing`).
+    func awaitsSuccessor(_ w: TrackedWindow) -> Bool {
+        if let wid = w.wid, exactUntrackedSuccessor(of: wid) != nil { return true }
+        guard let successor = w.replacedByWid.flatMap({ window($0) }), !isTabbed(successor) else { return false }
+        return !TabGroupResolver.isPresentable(successor.size)
+    }
+
     // MARK: kernel projections
 
     /// The `TabWindow` snapshot the tab kernels see, for the reducer and the live `TabGroups` alike:
@@ -426,6 +444,7 @@ struct TrackedWindowState: Equatable {
             lastLeftSpaceId: w.lastLeftSpaceId,
             replacedByWid: w.replacedByWid,
             replacedWid: w.replacedWid,
+            awaitsSuccessor: awaitsSuccessor(w),
             tabCount: w.tabCount,
             tabGroupToken: table.tokenByWid[wid],
             groupFormedByTabCountOnly: table.groupId(of: wid).map { table.countOnlyGroups.contains($0) } ?? false)

@@ -138,7 +138,6 @@ Each has a test that says what should happen and is expected to fail (`testKnown
 
 | What goes wrong | When | Where |
 | --- | --- | --- |
-| **A window has no tile** until the new tab is found | Two windows of an app at one frame, one with tabs, and a new tab opens in the other | `TabGroupResolver.resolveGroup` folds the outgoing tab into the neighbour. Its successor is not known yet, so the handover does not speak |
 | **A tab is filed under the wrong window,** for good. Selecting it leaves the other window without a tile for a moment | Two windows at one frame on one desktop with three tabs each when Glazier starts. Not in Terminal, whose tabs are not found by title | `resolveGroup`: the count vouches for each window alone. `matchByTitle` then never takes a tab from a group that is on screen |
 | **Tabs of two windows change places** | The same on two desktops with equal titles, when a tab opens and a read of the old tab's bar lands late | `matchByTitle`: the check for a window at the same frame on another Space asks for the reader's own Space, and that is a lent one by then |
 | **The tile is the wrong tab** until the window has focus again | The user goes to a tab nobody has seen yet and back before it is found | `inheritGroupOnArrival` makes the late tab the one shown, though the old one is on screen again |

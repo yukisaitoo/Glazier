@@ -594,8 +594,33 @@ final class TabGroupResolverTests: XCTestCase {
         let visible = tw(wid: 1, spaceIds: [1], tabbedSiblingWids: [1, 3])
         var held = tw(wid: 2, spaceIds: [1], title: "~")
         held.isHeld = true
+        held.replacedByWid = 1
         XCTAssertEqual(TabGroupResolver.geometryGroups([visible, held]),
             [GeometryGroup(visibleWid: 1, backgroundWids: [2])])
+    }
+
+    /// Two windows at one frame, one with tabs. A new tab opens in the other, and its old tab is on no Space before the
+    /// new one is known: the window beside it must not take it.
+    func testATabWhoseSuccessorIsStillToComeJoinsNoWindowThatWasThere() {
+        let neighbour = tw(wid: 1, spaceIds: [1], tabbedSiblingWids: [1, 3], tabCount: 2)
+        var outgoing = tw(wid: 2, spaceIds: [])
+        outgoing.isHeld = true
+        XCTAssertEqual(TabGroupResolver.geometryGroups([neighbour, outgoing]), [])
+        // The window found in this pass may be that tab, and a tab of the neighbour's own group stays with it.
+        XCTAssertEqual(TabGroupResolver.geometryGroups([neighbour, outgoing], newlyDiscovered: 1).map(\.backgroundWids), [[2]])
+        outgoing.tabbedSiblingWids = [1, 2, 3]
+        XCTAssertEqual(TabGroupResolver.geometryGroups([neighbour, outgoing]).map(\.backgroundWids), [[2]])
+    }
+
+    func testATabWhoseSuccessorIsStillToComeIsNotClaimedByTitle() {
+        let neighbour = tw(wid: 1, title: "~", isOrderedIn: true)
+        var outgoing = tw(wid: 2, spaceIds: [], title: "~")
+        outgoing.awaitsSuccessor = true
+        let claimed = { TabGroupResolver.matchSiblings(active: neighbour, axTitles: ["~", "~"],
+                                                       sameAppWindows: [neighbour, outgoing]).matchedWids }
+        XCTAssertEqual(claimed(), [])
+        outgoing.tabbedSiblingWids = [1, 2]
+        XCTAssertEqual(claimed(), [2])
     }
 
     func testDynamicTitleMismatchKeepsSibling() {

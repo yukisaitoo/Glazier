@@ -34,6 +34,18 @@ final class WindowEventReducerHandoverTests: XCTestCase {
         XCTAssertEqual(harness.state.window(101)?.replacedWid, 100)
     }
 
+    /// macOS publishes a new tab at 0x0 and sizes it later.
+    func testATabAwaitsItsSuccessorUntilThatHasASize() {
+        var s = handoverState()
+        let (outgoing, incoming) = (s.windowIndex(100)!, s.windowIndex(101)!)
+        XCTAssertFalse(s.awaitsSuccessor(s.windows[outgoing]))
+        s.windows[outgoing].replacedByWid = 101
+        s.windows[incoming].size = .zero
+        XCTAssertTrue(s.awaitsSuccessor(s.windows[outgoing]))
+        s.windows[incoming].size = CGSize(width: 800, height: 600)
+        XCTAssertFalse(s.awaitsSuccessor(s.windows[outgoing]))
+    }
+
     /// Time-pairing alone crosses wires between apps — one app's tab backgrounding while another's window
     /// arrives on the same Space is a coincidence, not a handover. The pid is known here, so it is checked
     /// here, rather than left for a consumer to catch later.

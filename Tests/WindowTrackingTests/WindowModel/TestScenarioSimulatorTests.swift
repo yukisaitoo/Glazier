@@ -382,6 +382,22 @@ final class TestScenarioSimulatorTests: XCTestCase {
         }
     }
 
+    /// The old tab leaves its Space before anyone knows which tab took its place, and looks just like a tab of the
+    /// window beside it.
+    func testANewTabBesideAWindowAtTheSameFrameHidesNeither() {
+        for os in Self.titleKinds {
+            assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .newWindow(pid: 1), .openTab(window: 1), .show], os)
+            assertCorrect([.newWindow(pid: 1), .openTab(window: 0), .newWindow(pid: 1), .openTab(window: 1), .openTab(window: 0), .show], os)
+        }
+    }
+
+    /// The tab bar of the other window is read late, and its titles name the tab that is just being replaced.
+    func testALateTabReadLeavesTheTabBeingReplacedToItsOwnWindow() {
+        assertCorrect([.show, .switchTab(window: 1, tab: 0), .show],
+                      .init(duplicateTitles: true, reusesTabWindows: false, stacksWindows: true,
+                            preexisting: [.init(pid: 2, tabs: 2, desktop: 1), .init(pid: 2, tabs: 2)]))
+    }
+
     // MARK: - known faults (docs/window-tracking/simulator.md "Known faults")
 
     /// States the right behaviour of a rule that is wrong today. It fails once the rule is right: then drop the wrapping.
@@ -392,11 +408,6 @@ final class TestScenarioSimulatorTests: XCTestCase {
         XCTExpectFailure(whatGoesWrong, options: options) {
             assertCorrect(scenario, os, requireCompleteGroups: requireCompleteGroups, file: file, line: line)
         }
-    }
-
-    func testKnownFaultANewTabHidesTheOtherWindowAtItsFrame() {
-        assertKnownFault("showed 0 tiles", [.newWindow(pid: 1), .openTab(window: 0), .newWindow(pid: 1), .openTab(window: 1), .show],
-                         .init(stacksWindows: true))
     }
 
     func testKnownFaultATabFoundAtLaunchIsFiledUnderTheOtherWindowAtItsFrame() {

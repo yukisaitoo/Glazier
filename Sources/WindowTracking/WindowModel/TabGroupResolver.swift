@@ -51,6 +51,10 @@ struct TabWindow: Equatable {
     /// replaced the previous representative or a group member is a tab SWITCH; one that replaced an unrelated
     /// window, or nobody, is a drag-out candidate. The full rule is `dragOutVerdict`.
     var replacedWid: CGWindowID?
+    /// The tab that took this window's place is not tracked or not drawable yet (`TrackedWindowState.awaitsSuccessor`),
+    /// so a window that is here is some other one, however alike the two look: docs/window-tracking/tabs.md "Telling windows
+    /// apart that look the same".
+    var awaitsSuccessor = false
     /// How many tabs the window's own AXTabGroup last reported (0 = none read, or not tabbed). Exact, where the TITLES
     /// are not: it confirms a geometry cluster when titles can't, and BOUNDS it (`geometryGroups`).
     var tabCount = 0
@@ -277,6 +281,15 @@ enum TabGroupResolver {
         // window" rule as the line above, but keyed on the handover rather than the Space — and it reaches
         // the case that one cannot, where the two windows SHARE a Space (see `belongsToTheWindowThatReplacedIt`).
         background = background.filter { !belongsToTheWindowThatReplacedIt($0, among: members, visible: visible) }
+        // ...nor a held tab that nothing has replaced yet, unless it is linked to the visible. A new tab is being made,
+        // and macOS may tell of the leave before the join. Only a window found in this very pass can be that tab
+        // (`testANewTabBesideAWindowAtTheSameFrameHidesNeither`).
+        if visible.wid != newlyDiscovered {
+            background = background.filter {
+                $0.tabbedSiblingWids?.contains(visible.wid) == true
+                    || !($0.isHeld && $0.replacedByWid == nil)
+            }
+        }
         // ...nor a tab nobody has linked yet while another window genuinely shares this frame on another
         // Space: it is Space-less, so it could be either window's (maximized windows on two Spaces).
         // Its own window's tab bar names it right after this pass, by title or once it is selected.
@@ -567,6 +580,9 @@ enum TabGroupResolver {
                     && !belongsToAWindowOnAnotherSpace(s, activeOn: active)
                     && !belongsToAnotherVisibleGroup(s, active, sameAppWindows)
                     && !wasReplacedInAnotherWindow(s, active, sameAppWindows)
+                    // A hold alone does not count here, as it does on the geometry path: the active may be the very tab
+                    // the held one waits for, and this read does not say.
+                    && (!s.awaitsSuccessor || s.tabbedSiblingWids?.contains(active.wid) == true)
                     && (positionsCompatible(active, s) || zeroSizedMergeWids.contains(s.wid))
                     && !(twinElsewhere && s.tabbedSiblingWids == nil && ambiguousTitles.contains(title))
             }
@@ -842,7 +858,11 @@ enum TabGroupResolver {
     /// Can this window be drawn as a tile? A window with no size, or a degenerate one, has no thumbnail to
     /// show, and the OS genuinely publishes a new tab at 0×0 before sizing it.
     static func isPresentable(_ window: TabWindow) -> Bool {
-        guard let size = window.size else { return false }
+        isPresentable(window.size)
+    }
+
+    static func isPresentable(_ size: CGSize?) -> Bool {
+        guard let size else { return false }
         return size.width > 0 && size.height > 0
     }
 

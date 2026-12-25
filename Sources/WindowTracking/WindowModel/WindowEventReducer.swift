@@ -736,7 +736,7 @@ enum WindowEventReducer {
     /// leaving the windowed Space (`testMintedTabPairingIgnoresARepresentativeLeavingAnotherSpace`).
     private static func armInheritanceAtLeave(_ state: inout TrackedWindowState, wid: CGWindowID, spaceId: UInt64, now: TimeInterval) {
         let members = state.groups.siblingWids(of: wid) ?? [wid]
-        if let joiner = exactUntrackedSuccessor(of: wid, in: state) {
+        if let joiner = state.exactUntrackedSuccessor(of: wid) {
             state.carried.pendingGroupInheritance[joiner] = members
         } else if now - state.carried.lastUntrackedVisibleSpaceJoinAt < recentPairingWindow,
            let joiner = state.carried.lastUntrackedVisibleSpaceJoinWid, joiner != wid,
@@ -777,14 +777,6 @@ enum WindowEventReducer {
         // stale link.
         effects.append(contentsOf: reconcileTabsForAppEffects(state, pid: pid))
         return effects
-    }
-
-    /// When several untracked joiners name `wid`, the largest wid: an arbitrary pick, but the same in every
-    /// process, so a replay agrees with the live run (Dictionary order is seeded per process).
-    private static func exactUntrackedSuccessor(of wid: CGWindowID, in state: TrackedWindowState) -> CGWindowID? {
-        state.carried.pendingHandoverEdge.filter { joiner, edge in
-            edge.pendingSideJoined && edge.partnerWid == wid && state.window(joiner) == nil
-        }.keys.max()
     }
 
     /// The leave-first half of a tab handover, for a NEW tab only: the outgoing representative is already
@@ -1530,7 +1522,7 @@ enum WindowEventReducer {
         }
         let sameApp = state.windows.filter { $0.pid == window.pid && $0.wid != nil }
         guard TabGroupResolver.shouldReleaseHold(isTabbed: state.isTabbed(window),
-                hasPresentableReplacement: !awaitsKnownSuccessor(state, window) && TabGroupResolver.hasPresentableReplacement(
+                hasPresentableReplacement: !state.awaitsSuccessor(window) && TabGroupResolver.hasPresentableReplacement(
                     for: state.tabWindow(window), among: sameApp.map { state.tabWindow($0) }),
                 attemptsExhausted: attempt >= holdReleaseMaxAttempts) else {
             return [.scheduleHoldReleaseCheck(wid: wid, attempt: attempt + 1)]
@@ -1539,15 +1531,6 @@ enum WindowEventReducer {
         // Claimed by the incoming tab ⇒ already a hidden background tab, nothing to redraw.
         guard !state.isTabbed(window) else { return [] }
         return [.refreshUi(wids: [wid], onlyWhileSwitcherOpen: true)]
-    }
-
-    /// The handover names the tab that took the held one's place, and that tab is not tracked or not drawable yet. A
-    /// window at the same frame is another window then, whatever the frame says (two windows filling the screen:
-    /// `testASameFrameNeighbourDoesNotEndTheHoldWhileTheNewTabIsStillComing`).
-    private static func awaitsKnownSuccessor(_ state: TrackedWindowState, _ held: TrackedWindow) -> Bool {
-        if let wid = held.wid, exactUntrackedSuccessor(of: wid, in: state) != nil { return true }
-        guard let successor = held.replacedByWid.flatMap({ state.window($0) }), !state.isTabbed(successor) else { return false }
-        return !TabGroupResolver.isPresentable(state.tabWindow(successor))
     }
 
     /// A group member that joined a Space is optimistically its group's new active tab (see
