@@ -11,7 +11,7 @@ struct AppExceptionRow: Identifiable, Equatable {
     /// What the exception does, in a few words, for the row's trailing edge. All three rules in words would leave the
     /// app's name no room, so they are counted.
     var summary: String {
-        switch (exception.isHiddenFromSwitcher, exception.ignoresCommandTab, exception.isLeftOutOfDockPreviews) {
+        switch (exception.isHiddenFromSwitcher, exception.getsCommandTab, exception.isLeftOutOfDockPreviews) {
         case (false, false, false): "Nothing set"
         case (true, false, false): "Not in switcher"
         case (false, true, false): "Gets Command Tab"

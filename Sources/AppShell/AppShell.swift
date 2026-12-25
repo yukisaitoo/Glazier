@@ -202,7 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !tracksWindows { features.remove(.snapping) }
         if windowSwitcher == nil { features.remove(.switcher) }
         var table = HotkeyPlan.table(features: features) { settings.value($0.shortcutKey) }
-        table.registersFixed = windowSwitcher?.isShortcutOff != true
+        table.registersFixed = windowSwitcher?.frontAppGetsCommandTab != true
         return table
     }
 

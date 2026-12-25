@@ -14,8 +14,8 @@ public enum AppExceptionPolicy {
     }
 
     /// Whether the switcher's shortcut is left alone while this app is in front.
-    public static func switchesShortcutOff(bundleID: String?, exceptions: [AppException]) -> Bool {
-        applies(to: bundleID, exceptions) { $0.ignoresCommandTab }
+    public static func getsCommandTab(bundleID: String?, exceptions: [AppException]) -> Bool {
+        applies(to: bundleID, exceptions) { $0.getsCommandTab }
     }
 
     public static func leavesOutOfDockPreviews(bundleID: String?, exceptions: [AppException]) -> Bool {

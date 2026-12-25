@@ -3,10 +3,10 @@ import Testing
 
 @Suite struct AppExceptionPolicyTests {
     private func entry(
-        _ bundle: String, hidden: Bool = false, ignoresCommandTab: Bool = false, dock: Bool = false
+        _ bundle: String, hidden: Bool = false, getsCommandTab: Bool = false, dock: Bool = false
     ) -> AppException {
         AppException(
-            bundleIdentifier: bundle, isHiddenFromSwitcher: hidden, ignoresCommandTab: ignoresCommandTab, isLeftOutOfDockPreviews: dock)
+            bundleIdentifier: bundle, isHiddenFromSwitcher: hidden, getsCommandTab: getsCommandTab, isLeftOutOfDockPreviews: dock)
     }
 
     @Test func anEntryCoversItsOwnIDAndTheIDsUnderItAtADot() {
@@ -38,17 +38,17 @@ import Testing
     }
 
     @Test func anAppWithNoBundleIDIsNeverAnException() {
-        let exceptions = [entry("com.foo", hidden: true, ignoresCommandTab: true, dock: true)]
+        let exceptions = [entry("com.foo", hidden: true, getsCommandTab: true, dock: true)]
         #expect(!AppExceptionPolicy.hidesFromSwitcher(bundleID: nil, exceptions: exceptions))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: nil, exceptions: exceptions))
+        #expect(!AppExceptionPolicy.getsCommandTab(bundleID: nil, exceptions: exceptions))
         #expect(!AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: nil, exceptions: exceptions))
     }
 
     @Test func theShortcutIsOffForACoveredAppWhoseEntrySaysSo() {
-        let ignoring = [entry("com.foo", ignoresCommandTab: true)]
-        #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo.bar", exceptions: ignoring))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo", exceptions: [entry("com.foo")]))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.bar", exceptions: ignoring))
+        let receiving = [entry("com.foo", getsCommandTab: true)]
+        #expect(AppExceptionPolicy.getsCommandTab(bundleID: "com.foo.bar", exceptions: receiving))
+        #expect(!AppExceptionPolicy.getsCommandTab(bundleID: "com.foo", exceptions: [entry("com.foo")]))
+        #expect(!AppExceptionPolicy.getsCommandTab(bundleID: "com.bar", exceptions: receiving))
     }
 
     @Test func aCoveredAppIsLeftOutOfDockPreviewsWhenItsEntrySaysSo() {
@@ -57,20 +57,20 @@ import Testing
         #expect(AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: "com.foo.bar", exceptions: two))
         #expect(!AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: "com.foobar", exceptions: [entry("com.foo", dock: true)]))
         #expect(!AppExceptionPolicy.leavesOutOfDockPreviews(
-            bundleID: "com.foo", exceptions: [entry("com.foo", hidden: true, ignoresCommandTab: true)]))
+            bundleID: "com.foo", exceptions: [entry("com.foo", hidden: true, getsCommandTab: true)]))
     }
 
     @Test func theThreeRulesAreSeparate() {
         let dockOnly = [entry("com.foo", dock: true)]
         #expect(!AppExceptionPolicy.hidesFromSwitcher(bundleID: "com.foo", exceptions: dockOnly))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.foo", exceptions: dockOnly))
+        #expect(!AppExceptionPolicy.getsCommandTab(bundleID: "com.foo", exceptions: dockOnly))
     }
 
     @Test func theBuiltInListLeavesRemoteDesktopsTheirCommandTab() {
         let builtIn = AppException.builtIn
-        #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.parallels.desktop.console", exceptions: builtIn))
-        #expect(AppExceptionPolicy.switchesShortcutOff(bundleID: "com.utmapp.UTM", exceptions: builtIn))
-        #expect(!AppExceptionPolicy.switchesShortcutOff(bundleID: "com.apple.FaceTime", exceptions: builtIn))
+        #expect(AppExceptionPolicy.getsCommandTab(bundleID: "com.parallels.desktop.console", exceptions: builtIn))
+        #expect(AppExceptionPolicy.getsCommandTab(bundleID: "com.utmapp.UTM", exceptions: builtIn))
+        #expect(!AppExceptionPolicy.getsCommandTab(bundleID: "com.apple.FaceTime", exceptions: builtIn))
         #expect(AppExceptionPolicy.leavesOutOfDockPreviews(bundleID: "com.apple.FaceTime", exceptions: builtIn))
         #expect(AppExceptionPolicy.hidesFromSwitcher(bundleID: "com.apple.FaceTime", exceptions: builtIn))
         #expect(!AppExceptionPolicy.hidesFromSwitcher(bundleID: "com.apple.finder", exceptions: builtIn))

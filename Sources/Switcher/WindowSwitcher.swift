@@ -13,9 +13,9 @@ public final class WindowSwitcher {
     public var onHeard: (SwitcherKeyPolicy.Event, _ commandIsDown: Bool, [SwitcherKeyPolicy.Effect]) -> Void = { _, _, _ in }
     /// True while the app in front is one the exceptions leave Command Tab to. Whoever registers the hotkey for
     /// Command Tab leaves it out meanwhile, and the keys then reach that app: macOS's own Command Tab stays off.
-    public private(set) var isShortcutOff = false
-    /// Called after `isShortcutOff` has changed.
-    public var onShortcutOffChanged: () -> Void = {}
+    public private(set) var frontAppGetsCommandTab = false
+    /// Called after `frontAppGetsCommandTab` has changed.
+    public var onFrontAppGetsCommandTabChanged: () -> Void = {}
     /// Called when the panel is about to come up, for whatever has to make way for it.
     public var onWillOpen: () -> Void = {}
     /// Called when the panel has gone, or could not come up, with how it went.
@@ -93,12 +93,12 @@ public final class WindowSwitcher {
     }
 
     private func frontAppChanged() {
-        let isOff = AppExceptionPolicy.switchesShortcutOff(bundleID: desktop.frontAppBundleID(), exceptions: settings.exceptions)
-        guard isOff != isShortcutOff else { return }
-        isShortcutOff = isOff
-        log.info("Command Tab is \(isOff ? "left to the app in front" : "the switcher's again", privacy: .public)")
-        if isOff, policy.isOpen { close() }
-        onShortcutOffChanged()
+        let isGiven = AppExceptionPolicy.getsCommandTab(bundleID: desktop.frontAppBundleID(), exceptions: settings.exceptions)
+        guard isGiven != frontAppGetsCommandTab else { return }
+        frontAppGetsCommandTab = isGiven
+        log.info("Command Tab is \(isGiven ? "left to the app in front" : "the switcher's again", privacy: .public)")
+        if isGiven, policy.isOpen { close() }
+        onFrontAppGetsCommandTabChanged()
     }
 
     private static let buttonEvents = [

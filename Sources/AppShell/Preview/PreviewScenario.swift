@@ -138,10 +138,10 @@ struct PreviewScenario: Identifiable, Equatable {
         scenario("switcher-page-exceptions-long", "Window Switcher", "On, exceptions with several rules", .settings(.windowSwitcher)) {
             $0.switcher.exceptions = [
                 AppException(
-                    bundleIdentifier: "com.apple.ScreenSharing", isHiddenFromSwitcher: true, ignoresCommandTab: true,
+                    bundleIdentifier: "com.apple.ScreenSharing", isHiddenFromSwitcher: true, getsCommandTab: true,
                     isLeftOutOfDockPreviews: true),
                 AppException(
-                    bundleIdentifier: "com.example.an-app-that-is-gone", isHiddenFromSwitcher: true, ignoresCommandTab: true),
+                    bundleIdentifier: "com.example.an-app-that-is-gone", isHiddenFromSwitcher: true, getsCommandTab: true),
                 AppException(bundleIdentifier: "com.apple.TextEdit")
             ]
         },

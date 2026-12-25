@@ -14,7 +14,7 @@ import TestSupport
         var both = [
             SwitcherSettings(
                 isEnabled: true, staysOpenOnRelease: false, size: .large, showOn: .screenWithPointer,
-                exceptions: [AppException(bundleIdentifier: "com.foo", ignoresCommandTab: true)]),
+                exceptions: [AppException(bundleIdentifier: "com.foo", getsCommandTab: true)]),
             SwitcherSettings(isEnabled: false, staysOpenOnRelease: true, size: .small, showOn: .screenWithMenuBar)
         ]
         // The second sample keeps the defaults, so each of the two is written both ways.
@@ -63,7 +63,10 @@ import TestSupport
              3,
              {"bundleIdentifier":"com.c","isHiddenFromSwitcher":false,"ignoresCommandTab":true,"isLeftOutOfDockPreviews":true}]
             """
-        #expect(SwitcherSettings.exceptions(fromJSON: text).map(\.bundleIdentifier) == ["com.a", "com.c"])
+        #expect(SwitcherSettings.exceptions(fromJSON: text) == [
+            AppException(bundleIdentifier: "com.a", isHiddenFromSwitcher: true),
+            AppException(bundleIdentifier: "com.c", getsCommandTab: true, isLeftOutOfDockPreviews: true)
+        ])
     }
 
     @Test func textThatIsNotAListGivesTheBuiltInExceptions() {

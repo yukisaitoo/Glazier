@@ -6,7 +6,7 @@ import Testing
         running: Bool = true, hotkeysOn: Bool = true, refused: Bool = false, leftToFront: Bool = false, givenUp: Bool = false
     ) -> CommandTabPolicy.Effect {
         CommandTabPolicy.effect(CommandTabPolicy.Facts(
-            isSwitcherRunning: running, hotkeysAreOn: hotkeysOn, hotkeyWasRefused: refused, isLeftToTheFrontApp: leftToFront,
+            isSwitcherRunning: running, hotkeysAreOn: hotkeysOn, hotkeyWasRefused: refused, frontAppGetsCommandTab: leftToFront,
             isGivenUp: givenUp))
     }
 

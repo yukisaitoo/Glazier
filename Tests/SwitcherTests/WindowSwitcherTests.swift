@@ -23,24 +23,24 @@ import Testing
     }
 
     private let settings = SwitcherSettings(isEnabled: true, exceptions: [
-        AppException(bundleIdentifier: "com.example.remote", ignoresCommandTab: true)
+        AppException(bundleIdentifier: "com.example.remote", getsCommandTab: true)
     ])
 
     @Test func commandTabIsLeftToAListedAppWhileItIsInFront() throws {
         let front = Front()
         let switcher = try #require(WindowSwitcher(taps: nil, settings: settings, desktop: front.desktop))
         var changes = 0
-        switcher.onShortcutOffChanged = { changes += 1 }
-        #expect(!switcher.isShortcutOff)
+        switcher.onFrontAppGetsCommandTabChanged = { changes += 1 }
+        #expect(!switcher.frontAppGetsCommandTab)
         front.bundleID = "com.example.remote"
         front.announce()
-        #expect(switcher.isShortcutOff && changes == 1)
+        #expect(switcher.frontAppGetsCommandTab && changes == 1)
         // The same answer again is no change.
         front.announce()
         #expect(changes == 1)
         front.bundleID = "com.apple.finder"
         front.announce()
-        #expect(!switcher.isShortcutOff && changes == 2)
+        #expect(!switcher.frontAppGetsCommandTab && changes == 2)
         switcher.stop()
     }
 
@@ -48,7 +48,7 @@ import Testing
         let front = Front()
         front.bundleID = "com.example.remote"
         let switcher = try #require(WindowSwitcher(taps: nil, settings: settings, desktop: front.desktop))
-        #expect(switcher.isShortcutOff)
+        #expect(switcher.frontAppGetsCommandTab)
         switcher.stop()
     }
 
@@ -57,7 +57,7 @@ import Testing
         front.bundleID = "com.example.remote"
         let switcher = try #require(WindowSwitcher(taps: nil, settings: settings, desktop: front.desktop))
         switcher.update(SwitcherSettings(isEnabled: true, exceptions: []))
-        #expect(!switcher.isShortcutOff)
+        #expect(!switcher.frontAppGetsCommandTab)
         switcher.stop()
     }
 

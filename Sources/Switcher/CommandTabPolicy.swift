@@ -10,17 +10,17 @@ public enum CommandTabPolicy {
         /// Whether macOS turned the switcher's hotkey down when it was last asked for.
         public var hotkeyWasRefused: Bool
         /// Whether the hotkey is left out on purpose: the app in front gets Command Tab itself.
-        public var isLeftToTheFrontApp: Bool
+        public var frontAppGetsCommandTab: Bool
         /// Whether Command Tab was last given up because the hotkey was refused.
         public var isGivenUp: Bool
 
         public init(
-            isSwitcherRunning: Bool, hotkeysAreOn: Bool, hotkeyWasRefused: Bool, isLeftToTheFrontApp: Bool, isGivenUp: Bool
+            isSwitcherRunning: Bool, hotkeysAreOn: Bool, hotkeyWasRefused: Bool, frontAppGetsCommandTab: Bool, isGivenUp: Bool
         ) {
             self.isSwitcherRunning = isSwitcherRunning
             self.hotkeysAreOn = hotkeysAreOn
             self.hotkeyWasRefused = hotkeyWasRefused
-            self.isLeftToTheFrontApp = isLeftToTheFrontApp
+            self.frontAppGetsCommandTab = frontAppGetsCommandTab
             self.isGivenUp = isGivenUp
         }
     }
@@ -41,6 +41,6 @@ public enum CommandTabPolicy {
         guard facts.hotkeysAreOn else { return .nothing }
         guard !facts.hotkeyWasRefused else { return .giveUp }
         // Leaving the hotkey out also forgets that it was refused, which says nothing about whether the keys are free.
-        return facts.isLeftToTheFrontApp && facts.isGivenUp ? .nothing : .take
+        return facts.frontAppGetsCommandTab && facts.isGivenUp ? .nothing : .take
     }
 }

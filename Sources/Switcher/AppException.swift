@@ -4,16 +4,22 @@ public struct AppException: Codable, Equatable, Sendable {
     public var bundleIdentifier: String
     public var isHiddenFromSwitcher: Bool
     /// While the app is in front the switcher does not answer Command Tab, and the keys reach the app.
-    public var ignoresCommandTab: Bool
+    public var getsCommandTab: Bool
     public var isLeftOutOfDockPreviews: Bool
 
+    /// The names the list is stored under. A changed one makes every entry the user has stored unreadable.
+    private enum CodingKeys: String, CodingKey {
+        case bundleIdentifier, isHiddenFromSwitcher, isLeftOutOfDockPreviews
+        case getsCommandTab = "ignoresCommandTab"
+    }
+
     public init(
-        bundleIdentifier: String, isHiddenFromSwitcher: Bool = false, ignoresCommandTab: Bool = false,
+        bundleIdentifier: String, isHiddenFromSwitcher: Bool = false, getsCommandTab: Bool = false,
         isLeftOutOfDockPreviews: Bool = false
     ) {
         self.bundleIdentifier = bundleIdentifier
         self.isHiddenFromSwitcher = isHiddenFromSwitcher
-        self.ignoresCommandTab = ignoresCommandTab
+        self.getsCommandTab = getsCommandTab
         self.isLeftOutOfDockPreviews = isLeftOutOfDockPreviews
     }
 
@@ -26,5 +32,5 @@ public struct AppException: Codable, Equatable, Sendable {
         "com.apple.ScreenSharing", "com.microsoft.rdc.macos", "com.teamviewer.TeamViewer", "org.virtualbox.app.VirtualBoxVM",
         "com.parallels.", "com.citrix.XenAppViewer", "com.citrix.receiver.icaviewer.mac", "com.nicesoftware.dcvviewer",
         "com.vmware.fusion", "com.utmapp.UTM"
-    ].map { AppException(bundleIdentifier: $0, ignoresCommandTab: true) }
+    ].map { AppException(bundleIdentifier: $0, getsCommandTab: true) }
 }

@@ -3,23 +3,23 @@ import Switcher
 import Testing
 
 @Suite struct AppExceptionRowTests {
-    private func summary(hidden: Bool = false, ignoresCommandTab: Bool = false, dock: Bool = false) -> String {
+    private func summary(hidden: Bool = false, getsCommandTab: Bool = false, dock: Bool = false) -> String {
         AppExceptionRow(exception: AppException(
-            bundleIdentifier: "com.foo", isHiddenFromSwitcher: hidden, ignoresCommandTab: ignoresCommandTab,
+            bundleIdentifier: "com.foo", isHiddenFromSwitcher: hidden, getsCommandTab: getsCommandTab,
             isLeftOutOfDockPreviews: dock)).summary
     }
 
     @Test func theSummarySaysWhatTheExceptionDoes() {
         #expect(summary() == "Nothing set")
         #expect(summary(hidden: true) == "Not in switcher")
-        #expect(summary(ignoresCommandTab: true) == "Gets Command Tab")
-        #expect(summary(hidden: true, ignoresCommandTab: true) == "Not in switcher, gets Command Tab")
+        #expect(summary(getsCommandTab: true) == "Gets Command Tab")
+        #expect(summary(hidden: true, getsCommandTab: true) == "Not in switcher, gets Command Tab")
     }
 
     @Test func theSummarySaysSoWhenDockPreviewsAreLeftOutAndCountsAllThree() {
         #expect(summary(dock: true) == "No Dock preview")
-        #expect(summary(ignoresCommandTab: true, dock: true) == "Gets Command Tab, no Dock preview")
-        #expect(summary(hidden: true, ignoresCommandTab: true, dock: true) == "3 exceptions")
+        #expect(summary(getsCommandTab: true, dock: true) == "Gets Command Tab, no Dock preview")
+        #expect(summary(hidden: true, getsCommandTab: true, dock: true) == "3 exceptions")
     }
 
     @Test func faceTimeIsHiddenAndLeftOutOfDockPreviews() {
@@ -73,9 +73,9 @@ import Testing
 
     @Test func changingAndRemovingTouchOnlyTheirOwnEntry() {
         let list = [AppException(bundleIdentifier: "com.a"), AppException(bundleIdentifier: "com.b", isLeftOutOfDockPreviews: true)]
-        let changed = AppExceptionRow.changing("com.b", in: list) { $0.ignoresCommandTab = true }
+        let changed = AppExceptionRow.changing("com.b", in: list) { $0.getsCommandTab = true }
         #expect(changed[0] == list[0])
-        #expect(changed[1] == AppException(bundleIdentifier: "com.b", ignoresCommandTab: true, isLeftOutOfDockPreviews: true))
+        #expect(changed[1] == AppException(bundleIdentifier: "com.b", getsCommandTab: true, isLeftOutOfDockPreviews: true))
         #expect(AppExceptionRow.removing("com.a", from: list).map(\.bundleIdentifier) == ["com.b"])
     }
 }

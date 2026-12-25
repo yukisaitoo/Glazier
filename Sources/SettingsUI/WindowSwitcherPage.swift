@@ -74,7 +74,7 @@ struct WindowSwitcherPage: View {
                     Spacer()
                     Menu(row.summary) {
                         Toggle("Hide from the switcher", isOn: flag(row.id, \.isHiddenFromSwitcher))
-                        Toggle("Send Command Tab to this app", isOn: flag(row.id, \.ignoresCommandTab))
+                        Toggle("Send Command Tab to this app", isOn: flag(row.id, \.getsCommandTab))
                         Toggle("Leave out of Dock previews", isOn: flag(row.id, \.isLeftOutOfDockPreviews))
                         Divider()
                         Button("Remove") { set(AppExceptionRow.removing(row.id, from: model.switcher.exceptions)) }

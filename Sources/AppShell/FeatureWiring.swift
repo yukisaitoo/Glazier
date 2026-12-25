@@ -43,7 +43,7 @@ extension AppDelegate {
             return switcherLog.error("macOS refused the modifier key tap, so the window switcher is off")
         }
         windowSwitcher = switcher
-        switcher.onShortcutOffChanged = { [weak self] in self?.shortcutsChanged() }
+        switcher.onFrontAppGetsCommandTabChanged = { [weak self] in self?.shortcutsChanged() }
         dispatcher.setHandler(for: .showSwitcher) { switcher.triggerPressed() }
         dispatcher.setHandler(for: .showSwitcherBackward) { switcher.backTriggerPressed() }
         switcher.onWillOpen = { [weak self] in self?.dockPreviews?.hide() }
@@ -133,7 +133,8 @@ extension AppDelegate {
         let failure = hotkeys?.failures[Action.showSwitcher.rawValue]
         switch CommandTabPolicy.effect(CommandTabPolicy.Facts(
             isSwitcherRunning: windowSwitcher != nil, hotkeysAreOn: hotkeys?.isPaused == false, hotkeyWasRefused: failure != nil,
-            isLeftToTheFrontApp: windowSwitcher?.isShortcutOff ?? false, isGivenUp: startFailures[.switcher] == .commandTabTaken)) {
+            frontAppGetsCommandTab: windowSwitcher?.frontAppGetsCommandTab ?? false,
+            isGivenUp: startFailures[.switcher] == .commandTabTaken)) {
         case .nothing:
             break
         case .take:
