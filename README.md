@@ -74,9 +74,20 @@ macOS blocks it because Glazier isn't notarized: Apple charges a yearly fee for 
 Glazier then asks for two permissions, and needs both:
 
 - **System & App Protection Override** lets it move and switch your windows. Add Glazier with the **+** button and click **Override System Protections**. **Choose Apps** isn't enough, because Glazier works with every window. Before macOS 27.3 this list is called **Device Control and Data Access**, and you only turn Glazier on.
-- **Screen & System Audio Recording** lets it show pictures of your windows. It never records anything.
+- **Screen & System Audio Recording** lets it show pictures of your windows.
 
-Glazier never connects to the internet, so nothing leaves your Mac. That also means it can't tell you about updates. To hear about them, choose **Watch > Custom > Releases** on this page. To update, quit Glazier and install the new version the same way.
+> [!IMPORTANT]
+> **Is it safe?** While you set it up, macOS warns that Glazier can see and control everything on your Mac. Every app that asks for this permission gets the same warnings. Here is what you can check for yourself:
+>
+> 1. **It's fully open source.** Have your favorite AI agent give the code a look before you install it.
+> 2. **It's fully offline.** The app doesn't make a single network call, so nothing leaves your Mac. The flip side is that it can't update itself or tell you about new versions.
+> 3. **It records nothing except a log.** Pictures of your windows stay in memory and are never saved. The log says what Glazier did and in which app, never what you type. A window's title can end up in it when taking that window's picture fails. It goes to macOS's own log, not to a file of Glazier's, and macOS deletes old entries by itself, usually within days. To read it, run this in Terminal:
+>
+>    ```sh
+>    /usr/bin/log show --last 1d --info --predicate 'subsystem == "com.yukisaitoo.Glazier"'
+>    ```
+
+To hear about updates, choose **Watch > Custom > Releases** on this page. To update, quit Glazier and install the new version the same way.
 
 ## If something breaks
 
