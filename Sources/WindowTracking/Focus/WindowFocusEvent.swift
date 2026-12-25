@@ -3,9 +3,10 @@ import CoreGraphics
 /// CGSEventRecord layout used to make a window key through SLPSPostEventRecordTo.
 /// The callback consumes the buffer synchronously; both edges use the same window and coordinates.
 enum WindowFocusEvent {
-    /// The declared record is 0xf8 bytes. WindowServer on macOS 14.7.4+ can read past that length,
-    /// so the trailing bytes stay allocated and zeroed. See docs/research/window-tracking-facts.md.
-    static let bufferSize = 0x100
+    /// The declared record is 0xf8 bytes, and macOS can read past that length, up to the size of its own record. So the
+    /// buffer is well past that size, and zeroed.
+    /// See docs/research/window-tracking-facts.md "A window is made key with a press and a release outside of it".
+    static let bufferSize = 0x200
     private static let offContentPoint = CGPoint(x: 300_000, y: 300_000)
 
     static func post(windowId: CGWindowID, send: (UnsafeMutablePointer<UInt8>) -> Void) {

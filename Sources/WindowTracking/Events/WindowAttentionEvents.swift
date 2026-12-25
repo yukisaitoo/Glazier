@@ -21,7 +21,7 @@ class WindowAttentionEvents {
     /// the ids its private cousin `SLEventGetEventRecord` reads the same values from — cross-checked field by
     /// field against the raw `SLSEventRecord` on macOS 26.6.
     /// The force unwraps can't fail: an imported C enum's `init(rawValue:)` accepts any value.
-    private enum Fields {
+    enum Fields {
         static let targetPid = CGEventField(rawValue: 40)!
         static let windowId = CGEventField(rawValue: 51)!
         static let recordLength = CGEventField(rawValue: 50)!
@@ -29,8 +29,9 @@ class WindowAttentionEvents {
     }
     /// The mask is this bit alone. `CGEventType` has no case for AppKit-defined events.
     private static let appKitDefinedType = Int(NSEvent.EventType.appKitDefined.rawValue)
-    /// the record length every measured AppKit-defined event carried, used as the layout probe
-    private static let expectedRecordLength = 248
+    /// The lengths the fields above have been checked at, used as the layout probe: up to macOS 27.2, and from 27.3.1.
+    /// `scripts/probe-click-events.sh` checks another.
+    private static let checkedRecordLengths: Set<Int64> = [248, 288]
 
     /// What to listen for, on the annotated session tap, without swallowing anything. The app's one owner of
     /// event taps creates the tap and hands each event to `handle`.
@@ -39,25 +40,29 @@ class WindowAttentionEvents {
     /// Called on the tap's thread.
     static func handle(_ event: CGEvent) {
         guard event.type.rawValue == UInt32(appKitDefinedType) else { return }
-        decode(event)
+        guard let (kind, pid, wid) = target(of: event.getIntegerValueField) else { return }
+        DispatchQueue.main.async { deliver(kind, pid: pid, wid: wid) }
     }
 
-    /// **Fails closed on an unknown layout.** If the record length is not what every measurement produced,
-    /// the field ids may mean something else on this OS build and a wid read from them would be a guess. The
-    /// event is dropped and nothing is stamped.
-    private static func decode(_ event: CGEvent) {
-        let length = event.getIntegerValueField(Fields.recordLength)
-        guard length == expectedRecordLength else {
-            return Logger.warning { "attention tap: dropped an event of record length \(length), expected \(expectedRecordLength)" }
+    /// What an event says and of which window. Nil when it says nothing that is known.
+    ///
+    /// **Fails closed on an unknown layout.** At a record length nobody has checked, the field ids may mean something
+    /// else and a wid read from them would be a guess. The event is dropped and nothing is stamped.
+    static func target(of field: (CGEventField) -> Int64) -> (kind: AttentionSubtype, pid: pid_t, wid: CGWindowID)? {
+        let length = field(Fields.recordLength)
+        guard checkedRecordLengths.contains(length) else {
+            Logger.warning { "attention tap: dropped an event of unchecked record length \(length)" }
+            return nil
         }
-        let subtype = Int(event.getIntegerValueField(Fields.subtype))
+        let subtype = Int(field(Fields.subtype))
         guard let kind = AttentionSubtype(rawValue: subtype) else {
-            return Logger.debug { "attention tap: unhandled subtype \(subtype)" }
+            Logger.debug { "attention tap: unhandled subtype \(subtype)" }
+            return nil
         }
-        let wid = CGWindowID(truncatingIfNeeded: event.getIntegerValueField(Fields.windowId))
-        let pid = pid_t(truncatingIfNeeded: event.getIntegerValueField(Fields.targetPid))
-        guard wid != 0, pid > 0 else { return }
-        DispatchQueue.main.async { deliver(kind, pid: pid, wid: wid) }
+        let wid = CGWindowID(truncatingIfNeeded: field(Fields.windowId))
+        let pid = pid_t(truncatingIfNeeded: field(Fields.targetPid))
+        guard wid != 0, pid > 0 else { return nil }
+        return (kind, pid, wid)
     }
 
     private static func deliver(_ kind: AttentionSubtype, pid: pid_t, wid: CGWindowID) {

@@ -14,7 +14,7 @@ final class WindowFocusEventTests: XCTestCase {
     /// Every byte of the press: a point off the window's content, twice, the window, and zeroes up to the length the
     /// WindowServer reads, past the 0xF8 the record declares.
     func testThePressIsExactlyTheRecordTheWindowServerReads() {
-        var expected = [UInt8](repeating: 0, count: 0x100)
+        var expected = [UInt8](repeating: 0, count: 0x200)
         func put<T>(_ value: T, at offset: Int) {
             withUnsafeBytes(of: value) { expected.replaceSubrange(offset ..< offset + $0.count, with: $0) }
         }

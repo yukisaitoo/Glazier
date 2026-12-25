@@ -99,11 +99,13 @@ When a click activates a window, AppKit posts an event of type 13 that carries t
 
 - **It covers one case: a click on a window of another app, subtype 9.** For a click inside the app in front and for Command ` there is none, in two apps, with every filter off. 22 and 23 mean that a window gives focus up. They come in pairs, and one was seen naming the window that had just got it, so they say nothing about who has focus.
 - **Only a tap at `kCGAnnotatedSessionEventTap` sees it.** A tap at `kCGSessionEventTap` sees no event addressed to another process. `CGEventTapCreateForPid` does, with one tap per app.
+- **The record grew from 248 to 288 bytes with macOS 27.3.1,** and the fields kept their numbers: 40 for the process, 51 for the window, 83 for the subtype. An event of any other length is dropped, because its fields may have moved.
 - **It is a prediction.** Nothing confirms it. A hung app never takes the focus the click announced. The window server has raised its window all the same.
 - **A hung app delays it only while a focus request to that app is open.** Then every source is late: this event, 808, `NSWorkspace` and Accessibility all come when the app recovers, within 14 ms. Otherwise a hung app delays only Accessibility: this event came within 1 to 25 ms and the window server's within 30 to 41. So this event is never early while another source is stuck, and no rule may count on that.
 
-- **Checked:** Not checked here. AltTab measured it on macOS 26.6, all twelve ways of moving focus, eight trials with a hung app, and five minutes of ordinary use (17 events: 2 of subtype 9, 7 of 22, 8 of 23).
+- **Checked:** By hand, 27.3.1, 2026-12-25, for the length and the fields: `scripts/probe-click-events.sh`, 82 events of subtypes 4, 22 and 23, whose windows all belonged to the process named beside them. Not checked: that a click still sends subtype 9 on 27.3.1. The rest is not checked here. AltTab measured it on macOS 26.6, all twelve ways of moving focus, eight trials with a hung app, and five minutes of ordinary use (17 events: 2 of subtype 9, 7 of 22, 8 of 23).
 - **Used by:** `WindowAttentionEvents`.
+- **Recheck when:** the log has `dropped an event of unchecked record length`.
 
 ## A window is made key with a press and a release outside of it
 
@@ -111,7 +113,7 @@ When a click activates a window, AppKit posts an event of type 13 that carries t
 
 - **Never the press alone.** SDL then waits for the end of a click (`focusClickPending`) and does not lock the pointer, so games lose mouse look. Once a press is sent its release must follow, also when the user has switched again.
 - **The place is far off but finite,** in both fields: the global one at `0x10` and the one in the window at `0x20`. Zero means a click at the corner of the screen. Not-a-number is turned into a place inside the window by some apps. A place near the frame can hit an edge that resizes.
-- **The record is `0xf8` bytes long and `0x100` are allocated.** From macOS 14.7.4 on the window server can read past the end and stop at what lies there.
+- **The record is declared `0xf8` bytes long and `0x200` are allocated.** From macOS 14.7.4 on the window server can read past the end and stop at what lies there. On 27.3.1 its own record is `0x120` bytes long.
 - Other fields: the event type at `0x08`, a flag that must be set at `0x3a`, the window number at `0x3c`. Press and release are the same but for the type.
 
 - **Checked:** Not checked, read in AltTab. The read past the end is from its commit `782f1fe2`, which cites issue 123 of `karinushka/paneru`.
