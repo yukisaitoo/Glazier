@@ -18,7 +18,7 @@ final class DockPreviewView: NSView {
     private var tiles: [TileLayer] = []
     /// Where the tiles and their buttons are, in `content`'s coordinates, for placing the pointer.
     private var map = PointerMap()
-    private var hovered: PointerMap.Place = .outside
+    private(set) var hovered: PointerMap.Place = .outside
     private var pointer = PointerPolicy()
     private var isDark = false
 
@@ -101,8 +101,9 @@ final class DockPreviewView: NSView {
         showHover(under: window?.convertPoint(fromScreen: NSEvent.mouseLocation))
     }
 
-    /// The tile under the pointer is filled softly and has its buttons in colour, and the button under it shows
-    /// its symbol. `point` is in the window's coordinates, nil for a pointer that has left.
+    /// The tile under the pointer is filled as the switcher's selected one is, since a click picks it and nothing else is
+    /// selected here. It has its buttons in colour, and the button under the pointer shows its symbol. `point` is in the
+    /// window's coordinates, nil for a pointer that has left.
     private func showHover(under point: CGPoint?) {
         hovered = point.map { map.place(of: content.convert($0, from: nil)) } ?? .outside
         let (windowID, button) = (hovered.windowID, hovered.command)
@@ -111,13 +112,16 @@ final class DockPreviewView: NSView {
                 tile.showButtons(isActive: placed.windowID == windowID, hovered: placed.windowID == windowID ? button : nil)
             }
             guard let frame = map.tiles.first(where: { $0.windowID == windowID })?.frame else { return hover.isHidden = true }
-            hover.backgroundColor = NativeLook.hoverFill(isDark: isDark)
+            hover.backgroundColor = NativeLook.selectionFill(isDark: isDark)
             hover.frame = frame
             hover.isHidden = false
         }
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// A pointer that comes in and stops at once may send nothing more.
+    override func mouseEntered(with event: NSEvent) { showHover(under: event.locationInWindow) }
 
     override func mouseMoved(with event: NSEvent) { showHover(under: event.locationInWindow) }
 

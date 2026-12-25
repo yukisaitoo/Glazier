@@ -52,6 +52,15 @@ import Testing
         #expect(try click(from: CGPoint(x: -50, y: -50), to: CGPoint(x: -50, y: -50)).isEmpty)
     }
 
+    @Test func theTileUnderAPointerThatComesInLightsUpBeforeItMovesAgain() throws {
+        show()
+        let entered = try #require(NSEvent.enterExitEvent(
+            with: .mouseEntered, location: CGPoint(x: picture.x, y: view.bounds.height - picture.y), modifierFlags: [], timestamp: 0,
+            windowNumber: 0, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
+        view.mouseEntered(with: entered)
+        #expect(view.hovered == .tile(windows[0].id))
+    }
+
     @Test func aPressIsForgottenWhenThePreviewGoes() throws {
         show()
         let announced = try click(from: picture, to: picture) {

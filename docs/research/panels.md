@@ -44,9 +44,9 @@ A borderless `.nonactivatingPanel` whose `canBecomeKey` is false can be clicked 
 
 ## A tracking area that is always active reports the pointer to a panel of an app that is not active
 
-An `NSTrackingArea` with `.activeAlways` sends `mouseMoved`, `mouseEntered` and `mouseExited` whatever the state of its window and app. So a panel follows the pointer over itself with no event tap. With `.inVisibleRect` the area follows the view's visible part and needs no rebuilding when the view changes size.
+An `NSTrackingArea` with `.activeAlways` sends `mouseMoved`, `mouseEntered` and `mouseExited` whatever the state of its window and app. So a panel follows the pointer over itself with no event tap. A pointer that comes in is told as `mouseEntered`, and `mouseMoved` may only follow with its next movement, so what lights up under the pointer has to answer both. With `.inVisibleRect` the area follows the view's visible part and needs no rebuilding when the view changes size.
 
-- **Checked:** Not checked, Apple's reference for `NSTrackingArea.Options.activeAlways`.
+- **Checked:** Not checked, Apple's reference for `NSTrackingArea.Options.activeAlways`. Not checked either: whether a `mouseMoved` comes with the movement that enters.
 - **Used by:** `TileGridView`, `DockPreviewView`.
 - **Recheck when:** the highlight does not follow the pointer.
 
