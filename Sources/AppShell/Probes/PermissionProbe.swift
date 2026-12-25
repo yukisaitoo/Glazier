@@ -11,6 +11,7 @@ enum PermissionProbe {
     struct Result: Encodable {
         /// The public calls.
         let accessibility: Bool
+        let accessibilityForEveryApp: Bool
         let screenRecording: Bool
         /// What `PermissionTracker` reports, which is what the app acts on.
         let trackedAccessibility: String
@@ -31,7 +32,8 @@ enum PermissionProbe {
             tracker.checkSoon()
         }
         return Result(
-            accessibility: AXIsProcessTrusted(), screenRecording: CGPreflightScreenCaptureAccess(),
+            accessibility: AXIsProcessTrusted(), accessibilityForEveryApp: AxIsTrustedForEveryApp(false),
+            screenRecording: CGPreflightScreenCaptureAccess(),
             trackedAccessibility: String(describing: tracker.accessibility),
             trackedScreenRecording: String(describing: tracker.screenRecording),
             tccCheckAccessibility: TccCheckOwnAccess("kTCCServiceAccessibility" as CFString),

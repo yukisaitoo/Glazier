@@ -26,7 +26,7 @@ import json, sys
 result = json.load(open(sys.argv[1]))
 summary = result["summary"]
 if not result["tapCreated"]:
-    sys.exit("macOS did not let the test copy listen. Is Glazier allowed under Device Control and Data Access?")
+    sys.exit("macOS did not let the test copy listen. Is Glazier allowed under System & App Protection Override, for the whole Mac?")
 right, announced = summary["clicksThatNamedTheRightWindow"], summary["clicksAnnounced"]
 print(f"Done. {summary['mouseClicks']} clicks, {summary['events']} events, record lengths {summary['recordLengths']}.")
 print(f"Clicks announced: {announced}. Named the window under the pointer: {right}.")

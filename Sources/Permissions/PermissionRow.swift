@@ -5,12 +5,16 @@ import SwiftUI
 public struct PermissionRow: View {
     private let step: PermissionFlow.Step
     private let status: PermissionStatus
+    private let list: AccessibilityList
     private let grant: (() -> Void)?
 
     /// With no `grant`, the row only reports.
-    public init(_ step: PermissionFlow.Step, status: PermissionStatus, grant: (() -> Void)? = nil) {
+    public init(
+        _ step: PermissionFlow.Step, status: PermissionStatus, list: AccessibilityList = .current, grant: (() -> Void)? = nil
+    ) {
         self.step = step
         self.status = status
+        self.list = list
         self.grant = grant
     }
 
@@ -22,21 +26,20 @@ public struct PermissionRow: View {
                 Button(Self.grantTitle, action: grant)
             }
         } label: {
-            Text(step.title)
+            Text(step.title(in: list))
             Text(step.detail)
         }
     }
 
-    /// macOS grants nothing from inside an app: the button leads to the list where the user switches Glazier on.
+    /// macOS grants nothing from inside an app: the button leads to the list where the user allows Glazier.
     private static let grantTitle = "Open System Settings"
 }
 
 extension PermissionFlow.Step {
     /// The name of the permission's list in System Settings > Privacy & Security, so the user can find Glazier in it.
-    /// See docs/research/permissions.md "macOS 27 renamed the Accessibility list".
-    var title: String {
+    func title(in list: AccessibilityList) -> String {
         switch self {
-        case .accessibility: "Device Control and Data Access"
+        case .accessibility: list.name
         case .screenRecording: "Screen & System Audio Recording"
         }
     }

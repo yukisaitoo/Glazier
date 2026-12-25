@@ -26,7 +26,7 @@ enum PermissionReader {
         // permission daemon each time. See docs/research/permissions.md "AXIsProcessTrusted can hold a stale answer".
         let answer = TccCheckOwnAccess(accessibilityService as CFString)
         if answer != TccUnavailable { return answer == 1 ? .granted : .notGranted }
-        return AXIsProcessTrusted() ? .granted : .notGranted
+        return AxIsTrustedForEveryApp(false) ? .granted : .notGranted
     }
 
     /// Nil when macOS gave no answer in time or failed to give one. That is unknown, not a denial. It can take 6 seconds.

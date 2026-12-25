@@ -1,5 +1,6 @@
 import AppKit
 import notify
+import PrivateAPI
 
 /// The one owner of what the app knows about its permissions.
 ///
@@ -7,16 +8,34 @@ import notify
 /// `PermissionChangePolicy` relies on that: what it decides from is what is true when its effect is carried out.
 @MainActor
 public final class PermissionTracker {
-    /// Where the statuses come from and how a retry waits. Tests replace both.
+    /// Where the statuses come from, how a retry waits, and what a request does. Tests replace them all.
     struct System: Sendable {
         var accessibility: @Sendable () async -> PermissionStatus
         var screenRecording: @Sendable () async -> PermissionStatus?
         var sleep: @Sendable (TimeInterval) async -> Void
+        var hasNoEntry: @Sendable (PermissionFlow.Step) async -> Bool?
+        var ask: @MainActor (PermissionFlow.Step) -> Void
+        var openList: @MainActor (PermissionFlow.Step) -> Void
 
         static let live = System(
             accessibility: { await PermissionReader.accessibility() },
             screenRecording: { await PermissionReader.screenRecording() },
-            sleep: { try? await Task.sleep(for: .seconds($0)) }
+            sleep: { try? await Task.sleep(for: .seconds($0)) },
+            hasNoEntry: { step in
+                await PermissionReader.hasNoEntry(
+                    step == .accessibility ? PermissionReader.accessibilityService : PermissionReader.screenRecordingService)
+            },
+            ask: { step in
+                switch step {
+                case .accessibility: _ = AxIsTrustedForEveryApp(true)
+                case .screenRecording: CGRequestScreenCaptureAccess()
+                }
+            },
+            openList: { step in
+                let pane = step == .accessibility ? "Privacy_Accessibility" : "Privacy_ScreenCapture"
+                guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") else { return }
+                NSWorkspace.shared.open(url)
+            }
         )
     }
 
@@ -30,6 +49,7 @@ public final class PermissionTracker {
     public var onReading: () -> Void = {}
 
     private let system: System
+    private let list: AccessibilityList
     private var knowsScreenRecording = false
     private var retry = PermissionCheckRetry()
     private var checkRequested = false
@@ -42,8 +62,8 @@ public final class PermissionTracker {
         self.init(system: .live)
     }
 
-    init(system: System) {
-        self.system = system
+    init(system: System, list: AccessibilityList = .current) {
+        (self.system, self.list) = (system, list)
     }
 
     isolated deinit {
@@ -69,30 +89,21 @@ public final class PermissionTracker {
         requestCheck()
     }
 
-    /// Shows the macOS prompt for a permission. macOS only shows it while the app has no entry in that
-    /// permission's list, so once it has one, this opens the list in System Settings.
+    /// Leads the user to where a permission is given: the macOS prompt while the app has no entry in that permission's
+    /// list, and the list once it has one. From macOS 27.3 on the prompt may not show, so the list opens either way.
+    /// Asking still helps there: it puts the app among those the list offers to add.
     /// See docs/research/permissions.md "The permission prompt only shows while the app has no entry".
-    public func request(_ step: PermissionFlow.Step) {
+    @discardableResult
+    public func request(_ step: PermissionFlow.Step) -> Task<Void, Never> {
         Task {
-            let service = step == .accessibility ? PermissionReader.accessibilityService : PermissionReader.screenRecordingService
-            guard await PermissionReader.hasNoEntry(service) ?? true else {
-                openSettingsPane(for: step)
-                // The app may have the permission already, after a check that got no answer. The user finds the switch
-                // on then and changes nothing, so no notification comes.
-                return checkSoon()
-            }
-            switch step {
-            // The literal is the value of kAXTrustedCheckOptionPrompt, which Swift 6 rejects as shared mutable state.
-            case .accessibility: _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-            case .screenRecording: CGRequestScreenCaptureAccess()
-            }
+            let hasNoEntry = await system.hasNoEntry(step) ?? true
+            if hasNoEntry || list == .override { system.ask(step) }
+            guard !hasNoEntry || list == .override else { return }
+            system.openList(step)
+            // The app may have the permission already, after a check that got no answer. The user finds the switch
+            // on then and changes nothing, so no notification comes.
+            checkSoon()
         }
-    }
-
-    private func openSettingsPane(for step: PermissionFlow.Step) {
-        let pane = step == .accessibility ? "Privacy_Accessibility" : "Privacy_ScreenCapture"
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") else { return }
-        NSWorkspace.shared.open(url)
     }
 
     private func requestCheck() {

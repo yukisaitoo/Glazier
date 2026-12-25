@@ -33,18 +33,28 @@ Accessibility control of other apps and the private window server calls do not w
 - **Checked:** Not checked: all three source apps ship without a sandbox.
 - **Used by:** `scripts/build.sh`.
 
-## macOS 27 renamed the Accessibility list
+## From macOS 27.3 Accessibility is given for the whole Mac or for single apps
 
-In System Settings > Privacy & Security, "Accessibility" is now "Device Control and Data Access", and the Screen Recording list is headed "Screen & System Audio Recording". The old addresses still open them: `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility` and `?Privacy_ScreenCapture`.
+In System Settings > Privacy & Security, the list called "Accessibility" before macOS 27 is "Device Control and Data Access" from 27.0 on and "System & App Protection Override" from 27.3 on. In 27.3 "Accessibility" is a list of its own again, for assistive apps that Apple has let in. The Screen Recording list is headed "Screen & System Audio Recording". The old addresses still open them: `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility` and `?Privacy_ScreenCapture`.
 
-- **Checked:** By hand, 27.2.1, 2026-12-17: `plutil -convert json -o - /System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/Resources/Localizable.loctable`, keys `ACCESSIBILITY` and `SCREEN_CAPTURE_HEADER` under `en`, and the first address opened. Not checked: the second address.
-- **Used by:** `PermissionRow`, `PermissionTracker`.
+From 27.3 on the user adds an app with the + button and picks one of two buttons:
+
+- **"Override System Protections"** gives the whole Mac, as the switch did before. Glazier needs this one.
+- **"Choose Apps"**, which macOS highlights, gives single apps. `AXIsProcessTrusted` then says yes all the same. An Accessibility call to any other app fails with `kAXErrorAPIDisabled`, and an event tap is made and hears nothing, or is refused.
+
+So never take `AXIsProcessTrusted` for an answer. `kAXTrustedCheckOptionTargetBundleIdentifier` with `kAXTrustedCheckTargetAllApplications` asks about the whole Mac, and so should the permission daemon asked about `kTCCServiceAccessibility`: single apps are kept under `kTCCServiceAccessibilityPerTarget`. A grant from before 27.3 stays, for the whole Mac.
+
+- **Checked:** By hand, 27.3.1, 2026-12-25, for the names: `plutil -convert json -o - /System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/Resources/Localizable.loctable`, keys `ACCESSIBILITY`, `ACCESSIBILITY_APPS`, `ACCESSIBILITY_ADD_BYPASS`, `ACCESSIBILITY_ADD_CHOOSE_APPS` and `SCREEN_CAPTURE_HEADER` under `en`. That an old grant stays: the update to 27.3.1. Not checked: a grant for single apps. `AXUIElement.h` of the 27.3 SDK has what the calls answer, and the silent tap is from pull request 2022 of `rxhanson/Rectangle`.
+- **Used by:** `AccessibilityList`, `PermissionReader`, `PermissionTracker`, `OnboardingView`.
+- **Recheck when:** a feature does nothing though setup says "Allowed".
 
 ## The permission prompt only shows while the app has no entry
 
 macOS shows a permission's prompt only while the app is missing from that permission's list. Once it is in the list, switched on or off, the request returns and shows nothing, so the app has to open the list itself. The private `TCCAccessPreflight` tells the two apart: 2 means no entry. Test only for 2. What 0 means is less clear: it came back for a permission that was allowed and not listed.
 
-- **Checked:** By hand, 27.2, 2026-12-17, only that both permissions give 0 when granted: `scripts/doctor.sh`, field `permissions`. Not checked: the answer 2, and an entry that is switched off (`AltTab: src/macos/SystemPermissions.swift:97-115`, measured on 27).
+From macOS 27.3 on the Accessibility prompt does not show for an app that is not an assistive one, entry or not, and the Screen Recording prompt is not reliable. The request still puts the app under "Recently Requested" in the menu of the + button. So there the app asks and opens the list, every time.
+
+- **Checked:** By hand, 27.2, 2026-12-17, only that both permissions give 0 when granted: `scripts/doctor.sh`, field `permissions`. Not checked: the answer 2, and an entry that is switched off (`AltTab: src/macos/SystemPermissions.swift:97-115`, measured on 27). Nor what 27.3 does: pull requests 209 of `vladkens/nimbo` and 118 of `yjsoon/justnow`, and issue 3929 of `KiwiCanopy/KiwiDesk`.
 - **Used by:** `PermissionTracker.request`, `PermissionReader.hasNoEntry`.
 
 ## Permission changes arrive as a Darwin notification

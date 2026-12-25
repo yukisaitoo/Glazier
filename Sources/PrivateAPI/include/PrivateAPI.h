@@ -218,6 +218,12 @@ enum { TccUnavailable = -1 };
 /// (such as "kTCCServiceAccessibility") is granted right now. 1 granted, 0 not granted, or `TccUnavailable`.
 int TccCheckOwnAccess(CFStringRef service);
 
+/// `AXIsProcessTrustedWithOptions` about every app at once. Before macOS 27.3, which has no other kind of grant, it asks
+/// about the one there is. `AXIsProcessTrusted` alone says yes from 27.3 on when a single app may be controlled.
+/// With `asks`, macOS is told that this app wants the permission, and may ask the user.
+/// The two constants are looked up by name: the SDK has them from 27.3 on, and says to use them and not their values.
+bool AxIsTrustedForEveryApp(bool asks);
+
 /// `TCCAccessPreflight` for this process: its raw answer, or `TccUnavailable`.
 int TccPreflight(CFStringRef service);
 

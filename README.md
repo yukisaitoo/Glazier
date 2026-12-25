@@ -73,7 +73,7 @@ macOS blocks it because Glazier isn't notarized: Apple charges a yearly fee for 
 
 Glazier then asks for two permissions, and needs both:
 
-- **Device Control and Data Access** lets it move and switch your windows. This was called Accessibility before macOS 27.
+- **System & App Protection Override** lets it move and switch your windows. Add Glazier with the **+** button and click **Override System Protections**. **Choose Apps** isn't enough, because Glazier works with every window. Before macOS 27.3 this list is called **Device Control and Data Access**, and you only turn Glazier on.
 - **Screen & System Audio Recording** lets it show pictures of your windows. It never records anything.
 
 Glazier never connects to the internet, so nothing leaves your Mac. That also means it can't tell you about updates. To hear about them, choose **Watch > Custom > Releases** on this page. To update, quit Glazier and install the new version the same way.

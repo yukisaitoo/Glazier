@@ -50,7 +50,7 @@ import Testing
         nonisolated var system: PermissionTracker.System {
             PermissionTracker.System(
                 accessibility: { await self.accessibility() }, screenRecording: { await self.screenRecording() },
-                sleep: { await self.slept($0) })
+                sleep: { await self.slept($0) }, hasNoEntry: { _ in true }, ask: { _ in }, openList: { _ in })
         }
     }
 
@@ -141,5 +141,28 @@ import Testing
         await fake.release()
         await tracker.settled()
         #expect(await fake.reads == 2)
+    }
+
+    private func whatARequestDoes(hasNoEntry: Bool?, list: AccessibilityList) async -> [String] {
+        var system = FakeSystem([Reading(accessibility: .notGranted, screenRecording: .notGranted)]).system
+        var done: [String] = []
+        system.hasNoEntry = { _ in hasNoEntry }
+        system.ask = { _ in done.append("ask") }
+        system.openList = { _ in done.append("open") }
+        await PermissionTracker(system: system, list: list).request(.accessibility).value
+        return done
+    }
+
+    @Test func aRequestAsksOnceAndThenOpensTheList() async {
+        #expect(await whatARequestDoes(hasNoEntry: true, list: .switches) == ["ask"])
+        #expect(await whatARequestDoes(hasNoEntry: nil, list: .switches) == ["ask"])
+        #expect(await whatARequestDoes(hasNoEntry: false, list: .switches) == ["open"])
+    }
+
+    /// macOS 27.3 may answer a new app's request with nothing on screen, and the button must not seem dead.
+    @Test func aRequestAlwaysOpensTheListOfMacOS273() async {
+        for hasNoEntry in [true, false, nil] {
+            #expect(await whatARequestDoes(hasNoEntry: hasNoEntry, list: .override) == ["ask", "open"])
+        }
     }
 }

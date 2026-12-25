@@ -66,3 +66,20 @@ int TccPreflight(CFStringRef service) {
     int (*preflight)(CFStringRef, CFDictionaryRef) = tccSymbol("TCCAccessPreflight");
     return preflight ? preflight(service, NULL) : TccUnavailable;
 }
+
+bool AxIsTrustedForEveryApp(bool asks) {
+    CFStringRef *targetOption = dlsym(RTLD_DEFAULT, "kAXTrustedCheckOptionTargetBundleIdentifier");
+    CFStringRef *everyApp = dlsym(RTLD_DEFAULT, "kAXTrustedCheckTargetAllApplications");
+    const void *keys[2] = {kAXTrustedCheckOptionPrompt}, *values[2] = {asks ? kCFBooleanTrue : kCFBooleanFalse};
+    CFIndex count = 1;
+    if (targetOption && everyApp) {
+        keys[count] = *targetOption;
+        values[count] = *everyApp;
+        count++;
+    }
+    CFDictionaryRef options = CFDictionaryCreate(
+        NULL, keys, values, count, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    bool isTrusted = AXIsProcessTrustedWithOptions(options);
+    CFRelease(options);
+    return isTrusted;
+}

@@ -20,18 +20,20 @@ public struct OnboardingView: View {
     private let screenRecording: PermissionStatus
     private let menuBarGlyph: NSImage?
     private let showsMenuBarItem: Bool
+    private let list: AccessibilityList
     private let actions: Actions
 
     /// `menuBarGlyph` is the app's menu bar icon, drawn beside the line that says where the app lives.
     /// `showsMenuBarItem` is whether the user has it in the menu bar.
     public init(
         accessibility: PermissionStatus, screenRecording: PermissionStatus, menuBarGlyph: NSImage? = nil, showsMenuBarItem: Bool = true,
-        actions: Actions = Actions()
+        list: AccessibilityList = .current, actions: Actions = Actions()
     ) {
         self.accessibility = accessibility
         self.screenRecording = screenRecording
         self.menuBarGlyph = menuBarGlyph
         self.showsMenuBarItem = showsMenuBarItem
+        self.list = list
         self.actions = actions
     }
 
@@ -60,14 +62,14 @@ public struct OnboardingView: View {
     private func row(_ step: PermissionFlow.Step, status: PermissionStatus) -> some View {
         switch PermissionFlow.state(of: step, accessibility: accessibility, screenRecording: screenRecording) {
         case .live:
-            PermissionRow(step, status: status) { actions.grant(step) }
+            PermissionRow(step, status: status, list: list) { actions.grant(step) }
                 .keyboardShortcut(.defaultAction)
         // A style set on a row also replaces the grey the form gives its second line, so only this row gets one.
         case .upcoming:
-            PermissionRow(step, status: status)
+            PermissionRow(step, status: status, list: list)
                 .foregroundStyle(.secondary)
         case .done:
-            PermissionRow(step, status: status)
+            PermissionRow(step, status: status, list: list)
         }
     }
 
@@ -94,13 +96,29 @@ public struct OnboardingView: View {
     }
 
     private func explanation(for step: PermissionFlow.Step) -> String {
+        switch step {
+        case .accessibility: "Glazier needs your permission to move and switch windows. \(accessibilityInstruction)"
+        case .screenRecording:
+            """
+            Glazier needs one more permission before it can start. If macOS asks first, let it open System Settings. Then turn on \
+            Glazier in the list, or add it with the + button if it isn’t there. Setup is then done, and this window closes.
+            """
+        }
+    }
+
+    private var accessibilityInstruction: String {
+        switch list {
         // macOS shows a message of its own, and not the list, the first time a permission is asked for.
         // See docs/research/permissions.md "The permission prompt only shows while the app has no entry".
-        let instruction = "If macOS asks first, let it open System Settings. Then turn on Glazier in the list."
-        switch step {
-        case .accessibility: return "Glazier needs your permission to move and switch windows. \(instruction)"
-        case .screenRecording:
-            return "Glazier needs one more permission before it can start. \(instruction) Setup is then done, and this window closes."
+        case .switches: "If macOS asks first, let it open System Settings. Then turn on Glazier in the list."
+        // The buttons are named as macOS names them. It highlights Choose Apps, which is not enough.
+        case .override:
+            """
+            In the list, click the + button, choose Glazier, then click Override System Protections.
+
+            Choose Apps isn’t enough, because Glazier works with every window. If you clicked it, remove Glazier with the − \
+            button and add it again.
+            """
         }
     }
 
