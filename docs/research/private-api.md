@@ -15,7 +15,6 @@ All are there on macOS 27.2.1. "Compared" means that `doctor` calls it and holds
 | `CGSSetSymbolicHotKeyEnabled` | CoreGraphics | There |
 | `SLSWindowQueryWindows`, `SLSWindowQueryResultCopyWindows` and eleven `SLSWindowIterator*` calls | SkyLight | Compared with the public window list |
 | `SLSRegisterConnectionNotifyProc`, `SLSRequestNotificationsForWindows`, `_SLPSSetFrontProcessWithOptions`, `SLSSpaceSetFrontPSN`, `SLPSPostEventRecordTo` | SkyLight | There |
-| `SLSBridgedShowSpacesOperation`, `SLSBridgedHideSpacesOperation`, `SLSBridgedManagedDisplaySetCurrentSpaceOperation` | SkyLight, Objective-C classes | There, with the methods and argument types the call passes |
 | `_AXUIElementGetWindow` | HIServices | Compared: the number is that of a window of the app |
 | `_AXUIElementCreateWithRemoteToken` | HIServices | There |
 | `GetProcessForPID`, `GetProcessInformation` | HIServices | Called for its own process |
@@ -24,7 +23,7 @@ All are there on macOS 27.2.1. "Compared" means that `doctor` calls it and holds
 ## A symbol that goes missing must not stop the app from starting
 
 - Calls in CoreGraphics, SkyLight and HIServices are weak imports. Calling a missing one crashes, so each group has a function that says whether it is there: `SpaceCallsAreAvailable`, `WindowTrackingCallsAreAvailable`, `SystemShortcutCallsAreAvailable`, `MenuBarDisplayCallIsAvailable`.
-- The two TCC calls are looked up with `dlsym` in `/System/Library/PrivateFrameworks/TCC.framework/TCC` at first use, and the three SkyLight classes by name in the Objective-C runtime. Nothing is linked for them.
+- The two TCC calls are looked up with `dlsym` in `/System/Library/PrivateFrameworks/TCC.framework/TCC` at first use. Nothing is linked for them.
 - SkyLight is linked, with the search path `/System/Library/PrivateFrameworks` in the target's linker settings. SwiftPM accepts such a flag only in the root package.
 
 ## How a C declaration reaches Swift

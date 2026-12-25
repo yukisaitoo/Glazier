@@ -2,7 +2,7 @@
 
 How macOS Spaces are read and switched, and how to tell that Mission Control is open.
 
-Glazier switches in two ways. A shortcut or a trackpad swipe sends the Dock a faked swipe. A pick in the switcher goes straight to the window's Space with three private calls.
+Glazier switches in one way: it sends the Dock a faked swipe, for a shortcut, for a trackpad swipe, and for a pick of a window on another Space. A pick several Spaces away takes one swipe after another.
 
 ## An instant switch is a faked trackpad swipe sent to the Dock
 
@@ -27,7 +27,7 @@ The Dock ignores the swipe unless the serialized event carries a block of IOHID 
 
 A posted swipe counts as done when `NSWorkspace.activeSpaceDidChangeNotification` comes. Only then does the window server report the new Space, so a second swipe before that would be worked out from the old one and could overshoot. Until then another switch is refused, for at most 1 second. After that second the swipe is taken for dropped, and a later change of Space for the user's own.
 
-The notification does not say which display changed. The landing is read from the display the pointer was on when the swipe was posted. And any Space change ends the wait, also one caused by focusing a window on another Space or by the direct switch.
+The notification does not say which display changed. The landing is read from the display the pointer was on when the swipe was posted. And any Space change ends the wait, also one caused by focusing a window on another Space.
 
 - **Checked:** Not checked, `ISS: ISS.c:39-47, 484-493`. Not known: with two displays, whether the Dock switches the one the pointer is on when the swipe is posted or when it handles it. How long the notification takes is under "The window server announces a Space change three times, as NSWorkspace does once".
 - **Used by:** `SpaceSwitchCore`, `SpaceSwitcher`.
@@ -55,20 +55,28 @@ The Dock needs the real ended event of a trackpad swipe to close its gesture, al
 - **Checked:** Not checked, `ISS: ISS.c`, the comment in `handle_dock_swipe`.
 - **Used by:** `handle_dock_swipe` in `SpaceSwitchCore.c`.
 
-## A Space can be made current with three SkyLight operations
+## No private call takes an ordinary app to a Space
 
-SkyLight has Objective-C classes that each stand for one operation: an object is made from plain values and run with `-performWithWMBridgeDelegate`. Three of them, in this order, make a Space the one its display shows, with no swipe and no animation:
+What is left to an app that is not Apple's is the faked swipe. These don't work:
 
-1. `SLSBridgedShowSpacesOperation`, `initWithSpaces:` with the target
-2. `SLSBridgedHideSpacesOperation`, `initWithSpaces:` with the display's other Spaces
-3. `SLSBridgedManagedDisplaySetCurrentSpaceOperation`, `initWithDisplayIdentifier:spaceID:`
+- **SkyLight's bridged operations** (`SLSBridgedShowSpacesOperation` and the like, run with `-performWithWMBridgeDelegate`). They go to the `WindowManager` process, which from macOS 27.3 on refuses every one from every app. The caller gets no error. The log has `Rejecting bridged window management operation`.
+- **The plain calls** (`SLSShowSpaces`, `SLSHideSpaces`, `SLSManagedDisplaySetCurrentSpace`). The window server leaves an ordinary caller's Spaces out of the first two and reports success. The third alone changes the current Space and leaves the windows of the old one drawn.
+- **Asking the Dock** over XPC (`com.apple.dock.spaces`). It wants an entitlement of Apple's, and slides.
+- **macOS's own "Switch to Desktop N" shortcuts.** They slide, and are off until the user turns them on.
+- **A shorter slide.** Its 0.25 seconds are a constant in the Dock, and `workspaces-swoosh-animation-off` is no longer read. `workspaces-auto-swoosh` set to false keeps the Dock from following a window at all, for every app.
 
-The display identifier and the Space IDs are those of `CGSCopyManagedDisplaySpaces`. The change reaches the screen after the calls have returned: the notification came 17 to 30 ms later. Afterwards the Space's own front app is the active one, and the Dock knows the new Space, so a faked swipe works as before. Focusing the picked window then starts no slide.
+- **Checked:** By hand, 27.3.1, 2026-12-25, for the first: a build that ran the three operations, two picks, three refusals each in `/usr/bin/log show --last 5m --predicate 'eventMessage CONTAINS "Rejecting bridged"'`, and macOS slid. Not checked: the others, read in the disassembly of SkyLight, `WindowManager` and the Dock on 27.3.1. That the old windows stay drawn is from issue 3931 of `KiwiCanopy/KiwiDesk`.
+- **Used by:** `SpaceSwitcher.jump`, which makes do with the swipe.
 
-A class or method that is gone or takes other arguments switches the jump off, and a pick slides as macOS does it. Full screen Spaces are left to macOS: upstream does so and does not say why.
+## The Dock drops a faked swipe while it slides
 
-- **Checked:** By hand, 27.2.1, 2026-12-21, one display, three desktops, five picks, two of them two Spaces away: pick a window on another Space, then read the `jump to Space` and `WS` lines of `/usr/bin/log show --last 30m --info --predicate 'subsystem == "com.yukisaitoo.Glazier" AND (category == "spaces" OR category == "windows")' --style compact`. `scripts/doctor.sh`, check `direct Space switch calls exist`, says whether the classes are there. Not checked: Mission Control's highlight after a jump, a second display, a full screen Space, and a window that shows on every Space. The source is InstantSpaceSwitcher's branch `window-hold-switch-staging` at `31764b8`, `Sources/ISS/bridged_ops.c`.
-- **Used by:** `MakeSpaceCurrent`, `SpaceSwitcher.jump`, `SpaceJumpResolver`.
+While the Dock runs a switch of its own, it does not take a swipe, and focusing a window on another Space starts such a switch. So a jump swipes first and focuses the window once its Space shows.
+
+One swipe moves one Space, whatever its progress or velocity. Several sent at once seem to add up, and one too many runs past the last Space, which shows a black screen until the Dock comes back. So each step waits for the one before to land and looks at the Spaces again.
+
+- **Checked:** Not checked, read in the disassembly of the Dock on 27.3.1. By hand, 27.2.1 and 27.3.1, to 2026-12-25, that a swipe soon after a landing is taken: of the steps `scripts/report.py` keeps in `build/field`, 14 were posted within 250 ms of the landing before, the soonest after 63 ms, and all landed.
+- **Used by:** `SpaceSwitcher.jump`, `SpaceJumpResolver`.
+- **Recheck when:** the log has `jump to Space` lines that end in `notAnnounced`.
 
 ## Fronting a window on another Space makes macOS run its own animated switch
 
@@ -79,7 +87,7 @@ A class or method that is gone or takes other arguments switches the jump off, a
 
 ## The window server announces a Space change three times, as NSWorkspace does once
 
-One instant switch brings number 1329 (the current Space changed) twice and number 1401 (the active Space changed) once, all in the same millisecond. `NSWorkspace.activeSpaceDidChangeNotification` comes within a few milliseconds of them, 25 to 61 ms after the swipe is posted. After a faked swipe the first 1329 names the Space arrived on and the second the one left. After a direct switch that order is not fixed.
+One instant switch brings number 1329 (the current Space changed) twice and number 1401 (the active Space changed) once, all in the same millisecond. `NSWorkspace.activeSpaceDidChangeNotification` comes within a few milliseconds of them, 25 to 61 ms after the swipe is posted. After a faked swipe the first 1329 names the Space arrived on and the second the one left.
 
 - **Checked:** By hand, 27.2.1, 2026-12-21, one display, 75 switches by shortcut: turn on the Space number, switch, then compare the times of the `WS` lines (category `windows`) with the `landed on Space` lines (category `spaces`) in `/usr/bin/log show --last 10m --info --predicate 'subsystem == "com.yukisaitoo.Glazier"' --style compact`.
 - **Used by:** `SpaceTransitionPolicy`, for which one switch is one burst.

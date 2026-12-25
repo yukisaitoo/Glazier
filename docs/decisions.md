@@ -49,7 +49,7 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | Every Space switch is instant. There is no slide. | One behaviour, and nothing that has to know when a slide has ended. |
 | Mission Control is told from the window manager's overlay windows, in `DesktopModel`. | On macOS 27 the Dock's own windows no longer show it. |
 | The Space number box has one setting. It stays up 0.6 seconds and never shows in Mission Control. | A duration and a second switch were tuning values, not choices. |
-| Picking a window on another Space goes there with three private SkyLight operations, not with faked swipes one Space at a time. | It lands in one step. A pick of a full screen window is left to macOS. |
+| Picking a window on another Space goes there with the faked swipe of the Space shortcuts, one Space at a time, each step waiting for the one before. | macOS 27.3 closed every way to go there in one step. Swipes sent all at once can run past the last Space. A pick of a full screen window, or of one on another display than the pointer, is left to macOS, which slides. |
 | `DesktopModel` reads each display's Spaces straight from the window server for a jump. | A jump needs them fresh, and the tracking engine's copy can be a few milliseconds old. |
 
 ## Window snapping

@@ -37,10 +37,10 @@ public final class SpaceSwitcher {
     /// The step that was posted and has not landed: when it was, and the position of the Space it goes to.
     private var postedStep: (time: ContinuousClock.Instant, target: Int)?
 
-    /// A jump that has been asked for and not yet counted as over, with the focus that follows it. It is over when macOS
-    /// announces a Space change, whoever made it, or after `longestJump` with no announcement.
+    /// A jump under way, with the focus that follows it. Its start tells it from any other jump.
     private struct WaitingJump {
-        let jump: SpaceJumpResolver.Jump
+        /// What was left of the way when the last step was asked for.
+        var jump: SpaceJumpResolver.Jump
         let start = ContinuousClock.now
         let focus: @MainActor () -> Void
     }
@@ -75,36 +75,62 @@ public final class SpaceSwitcher {
         taps.perform { Self.apply(settings) }
     }
 
-    /// Takes the display of a tracked window straight to the window's Space, with no animation, and then runs
-    /// `focus`. Runs `focus` at once when `SpaceJumpResolver` finds nothing to jump to, and when macOS lacks the
-    /// calls: focusing the window then makes macOS slide to it. `focus` never runs for a jump that a newer one, or
+    /// Takes the display of a tracked window to the window's Space, one Space at a time with no animation, and then
+    /// runs `focus`. Runs `focus` at once when `SpaceJumpResolver` finds nothing to jump to, and when a step fails:
+    /// focusing the window then makes macOS slide to it. `focus` never runs for a jump that a newer one, or
     /// a switch the user made with this app's shortcuts or its trackpad swipe, has overtaken.
-    /// See docs/research/spaces.md "A Space can be made current with three SkyLight operations".
+    /// The focus comes last because it starts macOS's slide when the window's Space is not showing.
+    /// See docs/research/spaces.md "The Dock drops a faked swipe while it slides".
     public func jump(to windowID: CGWindowID, then focus: @escaping @MainActor () -> Void) {
         // A pick that needs no jump is focused at once, so an older jump still waiting must not focus after it.
         cancelJump()
         guard let window = Desktop.window(windowID) else { return focus() }
-        guard DirectSpaceSwitchCallsAreAvailable(),
-            let jump = SpaceJumpResolver.jump(
-                to: window, rows: Desktop.spaceRows(), isGestureUp: MissionControl.gesture() != .none),
-            MakeSpaceCurrent(jump.displayIdentifier as CFString, jump.space, jump.otherSpaces.map { NSNumber(value: $0) } as CFArray)
-        else {
+        let jump = SpaceJumpResolver.jump(
+            to: window, rows: Desktop.spaceRows(), pointerDisplay: Self.pointerDisplay(), isGestureUp: MissionControl.gesture() != .none)
+        guard let jump else {
             focus()
             let isElsewhere = !window.spaceIDs.isEmpty && Set(window.spaceIDs).isDisjoint(with: Desktop.spaces.visible)
             if isElsewhere { onEnded(SpaceSwitchReport(way: .jump, ending: .leftToMacOS)) }
             return
         }
-        Desktop.spaceSwitchPosted()
         onWillSwitch()
         let waiting = WaitingJump(jump: jump, focus: focus)
         waitingJump = waiting
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestJump) { [weak self] in
+        postStep(of: waiting)
+    }
+
+    private func postStep(of waiting: WaitingJump) {
+        let direction = waiting.jump.distance < 0 ? SSCDirectionLeft : SSCDirectionRight, start = waiting.start
+        taps.perform {
+            // The core calls back before `ssc_switch` returns, and the callbacks read this.
+            jumpBeingStepped = start
+            _ = ssc_switch(direction)
+            jumpBeingStepped = nil
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestJumpStep) { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, self.waitingJump?.start == waiting.start else { return }
-                self.finishJump("timedOut")
+                guard let self, self.waitingJump?.start == start, self.waitingJump?.jump == waiting.jump else { return }
+                let isThere = Desktop.spaceRows().contains { $0.current == waiting.jump.space }
+                self.finishJump(isThere ? .landed : .notAnnounced)
             }
         }
     }
+
+    /// A Space changed. Comes after the core has been told, so the core takes the next step.
+    private func continueJump() {
+        guard var waiting = waitingJump else { return }
+        switch SpaceJumpResolver.next(after: waiting.jump, rows: Desktop.spaceRows(), pointerDisplay: Self.pointerDisplay()) {
+        case .wait: return
+        case .arrived: finishJump(.landed)
+        case .giveUp: finishJump(.landedElsewhere)
+        case .step(let rest):
+            waiting.jump = rest
+            waitingJump = waiting
+            postStep(of: waiting)
+        }
+    }
+
+    private static func pointerDisplay() -> String? { ssc_copy_pointer_display() as String? }
 
     /// Drops a jump that is still waiting, so that its window is not focused. When the user goes somewhere themselves,
     /// a window picked a moment ago is not to pull them back.
@@ -140,11 +166,16 @@ public final class SpaceSwitcher {
             seconds: (time - posted.time) / .seconds(1)))
     }
 
-    fileprivate func switchWasDeclined(_ reason: SSCDeclineReason) {
+    /// `jump` is the start of the jump the switch was a step of, or nil when the user asked for it.
+    fileprivate func switchWasDeclined(_ reason: SSCDeclineReason, jump: ContinuousClock.Instant?) {
         let ending: SpaceSwitchReport.Ending = switch reason {
         case SSCDeclineReasonBusy: .busy
         case SSCDeclineReasonAtEdge: .atEdge
         default: .failed
+        }
+        if let jump {
+            if waitingJump?.start == jump { finishJump(ending) }
+            return
         }
         // Posting can fail after the switch was announced as about to be posted.
         if ending == .failed { postedStep = nil }
@@ -153,27 +184,27 @@ public final class SpaceSwitcher {
 
     /// The Space core gives up on a switch after a second (`kPendingSwitchTimeout` in `SpaceSwitchCore.c`).
     private static let longestLanding = 1.0
-    private static let longestJump = 0.15
+    /// Three times what the slowest step on record took. After it the user is better off with macOS's slide.
+    private static let longestJumpStep = 0.25
 
-    private func finishJump(_ ending: String) {
+    /// Ends the jump and focuses its window. macOS slides the rest of the way when the window's Space is not showing.
+    private func finishJump(_ ending: SpaceSwitchReport.Ending) {
         guard let waiting = waitingJump else { return }
         waitingJump = nil
         let jump = waiting.jump
-        let isThere = Desktop.spaceRows().contains { $0.current == jump.space }
         let took = ContinuousClock.now - waiting.start
         let waited = took.formatted(.units(allowed: [.milliseconds], width: .narrow))
         switchLog.info("""
-            jump to Space \(jump.index + 1) (id \(jump.space)), \(jump.distance) away: \
-            \(isThere ? "there" : "not there", privacy: .public) \(waited, privacy: .public) after the call, \
-            \(ending, privacy: .public)
+            jump to Space \(jump.index + 1) (id \(jump.space)): \(ending.rawValue, privacy: .public) \(waited, privacy: .public) \
+            after the pick, last step from \(abs(jump.distance)) away
             """)
         // The focus compares the window's Space with the current one, to tell whether it is leaving a Space. The
         // tracking hears of the change by its own route, which may not have come round yet.
         Desktop.rereadSpaces()
+        let isThere = ending == .landed
         if isThere { onDidSwitch(jump.index, false, jump.displayIdentifier) }
         waiting.focus()
-        onEnded(SpaceSwitchReport(
-            way: .jump, ending: isThere ? .landed : .notAnnounced, space: isThere ? jump.index : nil, seconds: took / .seconds(1)))
+        onEnded(SpaceSwitchReport(way: .jump, ending: ending, space: isThere ? jump.index : nil, seconds: took / .seconds(1)))
     }
 
     public func stop() {
@@ -199,7 +230,7 @@ public final class SpaceSwitcher {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 taps.perform { ssc_space_did_change() }
-                self?.finishJump("announced")
+                self?.continueJump()
             }
         })
         // System Settings posts this when the natural scrolling switch is changed.
@@ -220,13 +251,14 @@ public final class SpaceSwitcher {
 // class, so that Swift does not take them for main-actor code.
 
 private func coreWillSwitch(_ target: UInt32) {
-    let posted = ContinuousClock.now
+    let posted = ContinuousClock.now, isOfJump = jumpBeingStepped != nil
     if checksMissionControl { switchStart = (posted, MissionControlLook()) }
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
             // Queued before the Dock has acted on the swipe, so the model hears of the switch before any of its windows move.
             Desktop.spaceSwitchPosted()
-            SpaceSwitcher.active?.switchWasPosted(at: posted, to: Int(target))
+            // The user made any other switch, and it overtakes a jump.
+            if !isOfJump { SpaceSwitcher.active?.switchWasPosted(at: posted, to: Int(target)) }
         }
     }
 }
@@ -238,7 +270,8 @@ private func coreAsksWhetherAppExposeIsUp() -> Bool {
 }
 
 private func coreDeclinedSwitch(_ reason: SSCDeclineReason) {
-    DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.switchWasDeclined(reason) } }
+    let jump = jumpBeingStepped
+    DispatchQueue.main.async { MainActor.assumeIsolated { SpaceSwitcher.active?.switchWasDeclined(reason, jump: jump) } }
 }
 
 private func coreDidSwitch(_ index: UInt32, _ display: CFString?) {
@@ -280,6 +313,9 @@ private struct MissionControlLook {
         description = "\(gesture), window manager windows [\(windows.joined(separator: ", "))]"
     }
 }
+
+/// The start of the jump whose step the core is being asked for, or nil. Tap thread only.
+private nonisolated(unsafe) var jumpBeingStepped: ContinuousClock.Instant?
 
 /// When the swipe of the switch under way was posted, and what the window manager showed then. Tap thread only.
 private nonisolated(unsafe) var switchStart: (time: ContinuousClock.Instant, look: MissionControlLook)?

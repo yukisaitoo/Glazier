@@ -10,7 +10,6 @@ Glazier is built from three projects. This file records the commits it started f
 | AltTab, upstream of that fork | `lwouis/alt-tab-macos` | `950c1a4e` (11.10.2). The fork is 53 commits past it and no longer merges upstream. | GPL-3.0 |
 | InstantSpaceSwitcher, the owner's fork | `yukisaitoo/InstantSpaceSwitcher` | `e911ae9` | MIT |
 | InstantSpaceSwitcher, upstream | `jurplel/InstantSpaceSwitcher` | `2b883a9`. The fork is 21 commits ahead, 0 behind. | MIT |
-| InstantSpaceSwitcher, upstream branch `window-hold-switch-staging` | `jurplel/InstantSpaceSwitcher` | `31764b8`, the branch's head when the direct Space switch was carried | MIT |
 | Rectangle | `rxhanson/Rectangle` | `634b790` (after 2.0.5) | MIT |
 
 ## Which modules hold their code

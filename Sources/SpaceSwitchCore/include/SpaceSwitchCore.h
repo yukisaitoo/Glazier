@@ -5,8 +5,8 @@
 #include <stdbool.h>
 
 // The core keeps its state in file-level variables with no locking. Every function below that touches that
-// state must be called on one thread, the one the gesture tap runs on. ssc_space_position_in_display and
-// ssc_event_format_is_known touch no state and may be called anywhere.
+// state must be called on one thread, the one the gesture tap runs on. ssc_space_position_in_display,
+// ssc_event_format_is_known and ssc_copy_pointer_display touch no state and may be called anywhere.
 
 // Call once, before anything else. `eventTag` is written into every event the core posts, so taps can tell
 // them from real input. `logSubsystem` names the log the core writes to.
@@ -31,6 +31,9 @@ typedef enum {
 // of bounds, the previous switch is unconfirmed, space info is unavailable, or posting failed
 // (which may leave a partly posted gesture).
 bool ssc_switch(SSCDirection direction);
+
+// The UUID of the display the pointer is on, the one ssc_switch moves. NULL when macOS doesn't name one.
+CFStringRef ssc_copy_pointer_display(void) CF_RETURNS_RETAINED;
 
 // Replaces native horizontal Dock swipes with instant switches.
 void ssc_set_swipe_override(bool enabled);

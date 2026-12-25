@@ -116,7 +116,7 @@ bool ssc_space_position_in_display(CFDictionaryRef display, uint64_t globalActiv
     return true;
 }
 
-static CFStringRef copy_cursor_display_uuid(void) {
+CFStringRef ssc_copy_pointer_display(void) {
     CGEventRef event = CGEventCreate(NULL);
     if (!event) {
         return NULL;
@@ -410,7 +410,7 @@ bool ssc_switch(SSCDirection direction) {
     if (switchDisplay) {
         CFRelease(switchDisplay);
     }
-    switchDisplay = copy_cursor_display_uuid();
+    switchDisplay = ssc_copy_pointer_display();
 
     SSCSpaceInfo info;
     if (!load_space_info(switchDisplay, &info)) {

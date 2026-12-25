@@ -56,7 +56,7 @@ enum DoctorProbe {
     static func run(keyTap: Bool) async -> Result {
         var checks = spaceChecks() + [
             eventFormat(), permissionCalls(), eventTap(), systemShortcuts(), dockWindows(), windowManagerGesture(),
-            windowListTimes(), DockTree.doctorCheck(), systemCommandTab(), directSpaceSwitch(),
+            windowListTimes(), DockTree.doctorCheck(), systemCommandTab(),
             activeMenuBarDisplay()
         ] + WindowTrackingDoctorChecks.all()
         if keyTap { checks.append(listenOnlyKeyTap()) }
@@ -121,15 +121,6 @@ enum DoctorProbe {
             Check(name: "active space is a current space", passed: current.contains(active), detail: "\(active) of \(current.sorted())"),
             spacesOfAWindow(connection, among: listed)
         ]
-    }
-
-    /// Only whether the classes are there with the methods the switch calls: running one would change Space.
-    private static func directSpaceSwitch() -> Check {
-        let exists = DirectSpaceSwitchCallsAreAvailable()
-        let rows = Desktop.spaceRows().map { "\($0.spaces.count) Spaces, \($0.spaces.filter(\.isDesktop).count) of them desktops" }
-        return Check(
-            name: "direct Space switch calls exist", passed: exists,
-            detail: exists ? "three operations. Rows: \(rows.joined(separator: "; "))" : "a class or method is missing or has changed")
     }
 
     private static func spacesOfAWindow(_ connection: CGSConnectionID, among listed: Set<UInt64>) -> Check {
