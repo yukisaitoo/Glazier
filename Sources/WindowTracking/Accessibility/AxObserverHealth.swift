@@ -37,17 +37,14 @@ enum AxNotificationCapability: CaseIterable, Hashable {
     case mainWindowChanged
     /// **The title, pushed instead of polled.** There is no WindowServer title event, so without this the
     /// title has to be re-read from AX on every order-in, every order-out and every switcher show, and a
-    /// title that changes between two shows is simply stale (`matchSiblings` compares fresh AX tab titles
-    /// against model window titles).
+    /// title that changes between two shows is simply stale.
     ///
     /// It REPLACES per-app polling rather than adding to it, and was measured to register on every app that
     /// owns user-facing windows.
     case titleChanged
     /// **The app naming its own new window.** The WindowServer's 811 is always first (measured 11/11 on real
     /// apps, by 36-597ms), so 811 remains the primary discovery trigger. AX creation carries what 811 cannot:
-    /// a live `AXUIElement` for the window, which saves the `kAXWindows` acquisition round trip, and
-    /// that element's `AXTabGroup`, readable inside the callback, so a mint is classified as a tab of a known
-    /// group or a standalone window at the instant it appears.
+    /// a live `AXUIElement` for the window, which saves the `kAXWindows` acquisition round trip.
     ///
     /// It means "an AXWindow element came into existence", NOT "a window was created": it also fires when a
     /// retained window is shown again (where the WindowServer emits only an order-in) and when a background

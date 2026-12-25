@@ -26,7 +26,8 @@ enum SwitcherListProbe {
         var tracked = 0
         var startsOn: Entry?
         var list: [Entry] = []
-        var leftOutAsBackgroundTabs: [Entry] = []
+        /// Background tabs, and windows their app has put away.
+        var trackedAndNotListed: [CGWindowID] = []
         var leftOutByAnException: [Entry] = []
         var onScreenButNotListed: [DesktopComparison.SystemWindow] = []
         var isInOrder = false
@@ -35,7 +36,7 @@ enum SwitcherListProbe {
 
     static func run() async -> Result {
         guard Desktop.start() else { return Result() }
-        await DesktopModelProbe.settleWithTabs()
+        await DesktopModelProbe.settleAndRescan()
         return read()
     }
 
@@ -49,7 +50,7 @@ enum SwitcherListProbe {
         result.tracked = windows.count
         result.list = list.map(describe)
         result.startsOn = SwitcherListResolver.startIndex(in: list, hasFrontmostApp: result.hasFrontmostApp).map { describe(list[$0]) }
-        result.leftOutAsBackgroundTabs = windows.filter(\.isInactiveTab).map(describe)
+        result.trackedAndNotListed = Desktop.unlistedWindows.keys.sorted()
         result.leftOutByAnException = windows.filter { isHidden($0.bundleIdentifier, exceptions) }.map(describe)
         let listed = Set(list.map(\.id)), ownProcess = ProcessInfo.processInfo.processIdentifier
         result.onScreenButNotListed = DesktopModelProbe.systemWindows().filter { window in
@@ -71,8 +72,7 @@ enum SwitcherListProbe {
     private static func describe(_ window: DesktopWindow) -> Entry {
         let states = [
             window.isMinimized ? "minimised" : nil, window.isFullscreen ? "full screen" : nil,
-            window.isOfHiddenApp ? "app hidden" : nil, window.isInactiveTab ? "background tab" : nil,
-            window.tabSiblingIDs.isEmpty ? nil : "\(window.tabSiblingIDs.count) tabs"
+            window.isOfHiddenApp ? "app hidden" : nil
         ]
         return Entry(
             id: window.id, app: window.appName ?? window.bundleIdentifier ?? "process \(window.processID)", title: window.title,

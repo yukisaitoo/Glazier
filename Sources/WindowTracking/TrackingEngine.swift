@@ -9,7 +9,7 @@ import PrivateAPI
 /// the types beside them. A comment here adds what only the engine knows.
 @MainActor
 public enum TrackingEngine {
-    /// One tracked window, as values. An app with no window has no record. Neither has a window the engine holds
+    /// One tracked window, as values. A background tab has no record. Neither has a window the engine holds
     /// to be gone though macOS still lists it, nor one whose app has ended its element and taken it off screen,
     /// which is closed to the user before the engine is sure of it.
     public struct WindowRecord: Sendable, Equatable {
@@ -23,10 +23,8 @@ public enum TrackingEngine {
         public let isMinimized: Bool
         public let isFullscreen: Bool
         public let isOfHiddenApp: Bool
-        public let isInactiveTab: Bool
         public let focusRank: Int
         public let creationOrder: Int
-        public let tabSiblingIDs: [CGWindowID]
         public let offeredCommands: Set<WindowCommand>
         public let dockBadge: String?
     }
@@ -87,7 +85,7 @@ public enum TrackingEngine {
             return false
         }
         isStarted = true
-        TrackingHooks.windowsChanged = { stale, _ in
+        TrackingHooks.windowsChanged = { stale in
             WindowThumbnails.refreshAsync(stale, .refreshUiAfterExternalEvent)
             MainActor.assumeIsolated { onChange(.windows) }
         }
@@ -131,19 +129,23 @@ public enum TrackingEngine {
         Windows.list.compactMap(record)
     }
 
+    public static func unlistedWindows() -> [CGWindowID: pid_t] {
+        let unlisted = Windows.list.filter { record($0) == nil }
+        return Dictionary(unlisted.map { ($0.cgWindowId, $0.application.pid) }) { first, _ in first }
+    }
+
     public static func window(_ windowID: CGWindowID) -> WindowRecord? {
         Windows.byWindowId[windowID].flatMap(record)
     }
 
     private static func record(_ window: Window) -> WindowRecord? {
-        guard !window.isWindowlessApp, !window.isPhantom, let windowID = window.cgWindowId,
-            !window.tracked.isClosingOffScreen(appHidden: window.application.isHidden) else { return nil }
+        guard !window.isPhantom, !window.tracked.isClosingOffScreen(appHidden: window.application.isHidden) else { return nil }
         return WindowRecord(
-            windowID: windowID, processID: window.application.pid, bundleIdentifier: window.application.bundleIdentifier,
+            windowID: window.cgWindowId, processID: window.application.pid, bundleIdentifier: window.application.bundleIdentifier,
             appName: window.application.localizedName, title: window.title, frame: window.frame, spaceIDs: window.spaceIds,
             isMinimized: window.isMinimized, isFullscreen: window.isFullscreen, isOfHiddenApp: window.isHidden,
-            isInactiveTab: window.isTabbed, focusRank: window.lastFocusOrder, creationOrder: window.creationOrder,
-            tabSiblingIDs: window.tabbedSiblingWids ?? [], offeredCommands: commands(window.offeredButtons),
+            focusRank: window.lastFocusOrder, creationOrder: window.creationOrder,
+            offeredCommands: commands(window.offeredButtons),
             dockBadge: window.application.dockLabel)
     }
 
@@ -168,13 +170,10 @@ public enum TrackingEngine {
         return true
     }
 
-    /// Call when a list of windows is about to be shown to the user. From the first call on, the order in which
-    /// windows were focused is the user's own history, and the guess made at launch from how windows are stacked
-    /// is no longer redone. During a Space change the Spaces are read again first: one round trip to the window
+    /// Call when a list of windows is about to be shown to the user. During a Space change the Spaces are read again first: one round trip to the window
     /// server on this thread, so that the list is not built against the Space being left.
     public static func prepareToShow() {
         guard isStarted else { return }
-        Windows.endStartupOrderSeeding()
         if WindowServerEvents.inSpaceTransition { Spaces.refresh() }
     }
 

@@ -13,13 +13,9 @@ class Application: NSObject {
     var executableURL: URL?
     /// The text of the red badge on the app's Dock icon, as last read: an unread count, most often.
     var dockLabel: String?
-    /// Mirrors of the two `NSRunningApplication` properties this class reads repeatedly. Reading either one
-    /// off `runningApplication` triggers a full LaunchServices dynamic-property refresh, and
-    /// `canShowWindowlessPlaceholder` reads both of them per call. Both are KVO-compliant, so the observers
-    /// below keep these exact instead of re-fetching. Seeded before `ensureAxUiElement()`, which reads
-    /// `activationPolicy` during `init`.
+    /// A mirror of the `NSRunningApplication` property. Reading that one triggers a full LaunchServices
+    /// dynamic-property refresh. It is KVO-compliant, so the observer below keeps this exact.
     private(set) var activationPolicy: NSApplication.ActivationPolicy
-    private(set) var isTerminated: Bool
     var focusedWindow: Window? = nil
     /// The tracking pipeline's identity for this process, so a late teardown cannot hit a replacement that
     /// reused the pid (`AxObserverRegistry.processExited`).
@@ -41,7 +37,6 @@ class Application: NSObject {
             localizedName: runningApplication.localizedName,
             isHidden: runningApplication.isHidden)
         activationPolicy = runningApplication.activationPolicy
-        isTerminated = runningApplication.isTerminated
         bundleURL = runningApplication.bundleURL
         executableURL = runningApplication.executableURL
         debugId = "(pid:\(state.pid) \(state.bundleIdentifier ?? bundleURL?.absoluteString ?? executableURL?.absoluteString ?? state.localizedName))"
@@ -61,12 +56,7 @@ class Application: NSObject {
             observeMirror(\.activationPolicy) { [weak self] app, _ in
                 guard let self else { return }
                 self.activationPolicy = app.activationPolicy
-                if self.canShowWindowlessPlaceholder() { self.addWindowlessWindowIfNeeded() }
-                else { self.removeWindowlessAppWindow() }
                 self.ensureAxUiElement()
-            },
-            observeMirror(\.isTerminated) { [weak self] app, _ in
-                self?.isTerminated = app.isTerminated
             },
         ].compactMap { $0 }
     }
@@ -104,43 +94,9 @@ class Application: NSObject {
 
     func ensureAxUiElement() {
         // The app-level observer registry owns semantic notifications. This element is the separate handle
-        // used for discovery reads (subrole/title/tabs), the focused-window seed, and window actions.
+        // used for discovery reads (subrole/title), the focused-window seed, and window actions.
         if activationPolicy != .prohibited && axUiElement == nil {
             axUiElement = AXUIElementCreateApplication(self.pid)
         }
-    }
-
-    /// Adds the placeholder row that stands for an app with no window, and holds the app's place in the focus order.
-    /// Nothing is drawn for it: `TrackingEngine.record` leaves it out of every list of windows.
-    @discardableResult
-    func addWindowlessWindowIfNeeded(replacing removed: [TrackedWindow] = []) -> Window? {
-        guard canShowWindowlessPlaceholder() else { return nil }
-        let window = Window(self)
-        Windows.appendWindow(window)
-        var state = TrackedWindowStateBridge.snapshot()
-        state.inheritWindowlessFocus(window.id, replacing: removed)
-        TrackedWindowStateBridge.apply(state)
-        focusedWindow = nil
-        // Logged because the placeholder is added while an app's only window looks phantom, and a missed
-        // removal leaves the app two places in the focus order.
-        Logger.debug { "windowless + \(self.localizedName ?? "?") pid=\(self.pid) (no non-phantom window)" }
-        TrackingHooks.windowsChanged([], false)
-        return window
-    }
-
-    private func canShowWindowlessPlaceholder() -> Bool {
-        let ownWindows = Windows.list.filter { $0.application.pid == state.pid }
-        return WindowlessApplicationResolver.shouldCreate(
-            isRegular: activationPolicy == .regular,
-            isTerminated: isTerminated,
-            hasExistingPlaceholder: ownWindows.contains { $0.isWindowlessApp },
-            hasNonPhantomWindow: ownWindows.contains { !$0.isWindowlessApp && !$0.isPhantom })
-    }
-
-    func removeWindowlessAppWindow() {
-        guard let windowlessAppWindow = (Windows.list.first { $0.isWindowlessApp && $0.application.pid == self.pid }) else { return }
-        Windows.removeWindows([windowlessAppWindow], false)
-        Logger.debug { "windowless - \(self.localizedName ?? "?") pid=\(self.pid)" }
-        TrackingHooks.windowsChanged([], false)
     }
 }

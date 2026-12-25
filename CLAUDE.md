@@ -24,7 +24,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 
 - `docs/architecture.md`: the modules and the two rules (pure decisions, one owner for shared things).
 - `docs/testing.md`: the test tiers, what a failure means, and every script. Use the lowest tier that proves the claim.
-- `docs/window-tracking/`: how the engine tells windows, tabs, focus and Spaces apart. Read the topic's file before you change `WindowTracking`.
+- `docs/window-tracking/`: how the engine tells windows, focus and Spaces apart. Read the topic's file before you change `WindowTracking`.
 - `docs/research/`: facts about macOS the code depends on. Read the relevant file before touching a private API, Accessibility or an event tap.
 - `docs/decisions.md`: the choices that are not obvious from the code, each with its reason.
 - `docs/design.md`: how the UI should look and read.
@@ -38,6 +38,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - Put decision logic in pure code that takes plain values and returns a result or a list of effects. Test it in a sibling test file. System calls go in a thin shell around it.
 - Shared things have one owner. Ask `DesktopModel` for windows and Spaces, and `Input` for hotkeys and event taps. A feature never registers a hotkey, creates a tap or subscribes to window events itself. Private symbols are declared only in `PrivateAPI`. One exception: code on the event tap's thread may read the window server directly, because waiting for the main thread would make input lag. See `docs/architecture.md`.
 - Favour low latency. Reuse objects. Use observer APIs, don't poll. Nothing on the main thread waits on another app.
+- Handle a rare case only once `scripts/report.py` or the owner has seen it. A fault found only by review or simulation is told to the owner and not fixed, unless it can lose the user's work or leave the keyboard or the pointer stuck.
 - Aim for compact code. Use guard clauses to keep the happy path unindented. Don't separate groups of statements inside a method with blank lines: if a block needs a comment to be followable, make it a named method. Don't wrap a single call in a one-caller helper.
 - Folders group files that change together.
 

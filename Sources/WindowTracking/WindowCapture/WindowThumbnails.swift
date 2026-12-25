@@ -68,7 +68,7 @@ enum WindowThumbnails {
     /// captures the un-minimize itself sets off and anything else asking meanwhile. See
     /// docs/window-tracking/captures.md "Coming back from the Dock".
     static func deferCaptureUntilRestoreEnds(_ window: Window) {
-        guard let wid = window.cgWindowId else { return }
+        let wid = window.cgWindowId
         captureIfRestored(window, wid, restoreHolds.begin(wid), after: restoreAnimationDuration, isLastLook: false)
     }
 
@@ -130,7 +130,7 @@ enum WindowThumbnails {
     /// `maxPartialFrameRetries`, then the frame is taken as-is: "smaller than expected" is a heuristic, and a
     /// tile stuck forever on a stale thumbnail would be worse than one that is briefly off.
     static func acceptCapture(_ window: Window, _ contents: CALayerContents, _ area: CGRect?) -> Bool {
-        guard let wid = window.cgWindowId else { return true }
+        let wid = window.cgWindowId
         guard isPartialFrame(window, contents, area) else {
             partialFrameRetries[wid] = nil
             return true
@@ -162,15 +162,15 @@ enum WindowThumbnails {
         guard maxPixelSize.withLock({ $0.width > 0 && $0.height > 0 }) else { return [] }
         var eligibleWindows = [Window]()
         for window in windows {
-            if !window.isWindowlessApp, let cgWindowId = window.cgWindowId, cgWindowId != CGWindowID(bitPattern: -1),
+            if window.cgWindowId != CGWindowID(bitPattern: -1),
                // mid-restore-animation the OS draws the window scaled down; `deferCaptureUntilRestoreEnds`
                // takes the one capture that matters once it is over
-               !restoreHolds.holds(cgWindowId) {
+               !restoreHolds.holds(window.cgWindowId) {
                 eligibleWindows.append(window)
             }
         }
         guard !eligibleWindows.isEmpty else { return [] }
         WindowCaptureScreenshots.oneTimeScreenshots(eligibleWindows, source, prioritizedIds: prioritizedIds)
-        return Set(eligibleWindows.compactMap { $0.cgWindowId })
+        return Set(eligibleWindows.map(\.cgWindowId))
     }
 }

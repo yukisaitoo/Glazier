@@ -27,7 +27,6 @@ struct WindowEventReducerConfirmedCloseTests {
             var state = state()
             let effects = WindowEventReducer.reduce(&state, input)
             #expect(effects.contains(.removeWindow(Self.front)), "\(input)")
-            #expect(state.window(Self.front)?.lifecycle == .confirmedClosed, "\(input)")
             #expect(effects.contains(.applyFocus(Self.next)), "\(input)")
             #expect(state.window(Self.next)?.lastFocusOrder == 0, "\(input)")
         }

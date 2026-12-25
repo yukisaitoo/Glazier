@@ -49,19 +49,11 @@ enum ReducerInput: Equatable {
     /// appended the window to the snapshot; the reducer owns the decisions that follow.
     /// `isOrderedIn` comes from the same WindowServer row the discovery was discriminated on — the bit has
     /// no other way in at launch, where every window arrives through here and no order event ever fires for
-    /// windows that were already open. An adopted inactive tab is forced FALSE for the same reason its Space
-    /// is (`adoptedAsInactiveTab`): we already know it is a background tab, and its row is stale. So is a
-    /// window ordered out while its discovery was in flight.
-    /// `tabGroup` bundles the tab titles and the group token, both from the SAME AX read (the token is the
-    /// element the titles were read out of), so a replayed decision sees the read exactly as the live one did.
+    /// windows that were already open.
     case discoveryLanded(wid: CGWindowID, accepted: Bool, newlyTracked: Bool,
-                         adoptedAsInactiveTab: Bool, spaceMembership: SpaceMembershipObservation,
-                         isOrderedIn: Bool, tabGroup: TabGroupObservation)
-    /// The apply-side of `Applications.refreshWindowTitleAndTabs` (title/main already applied by the shell;
-    /// `changedSoFar` = whether they changed): the reducer owns the tab reconcile. Carries NO minimized
-    /// fact — that comes from the WindowServer query (`WsWindowState.minimizedTag`).
-    case titleAndTabsRead(wid: CGWindowID, tabGroup: TabGroupObservation,
-                          reconcileTabs: Bool, changedSoFar: Bool)
+                         spaceMembership: SpaceMembershipObservation, isOrderedIn: Bool)
+    /// The shell read a new title and has written it (`Applications.refreshWindowTitle`, `applyObservedTitle`).
+    case titleChanged(wid: CGWindowID)
     /// A batched WS state query landed (`Applications.updateWindowStatesViaWindowServer`).
     case windowServerStateRead([WsWindowSnapshot])
     /// The off-main Spaces re-query landed (`Applications.syncSpacesState`): the per-window Space map, and whether the
@@ -96,22 +88,9 @@ enum ReducerInput: Equatable {
     /// The two CGS window lists the rescan fetched (visible excludes the `.invisible1/.invisible2` tags,
     /// all includes them) — the phantom-detection pass (`Applications.refreshWindowsViaWindowServer`).
     case cgsWindowListsRead(visible: Set<CGWindowID>, all: Set<CGWindowID>, queried: Set<CGWindowID>)
-    /// Screen stacking, top-most first, from the blocking off-main CGS query made as windows are discovered at
-    /// launch, until the first summon (`Windows.reseedZOrderDuringStartup`). The order to fall back on for windows
-    /// Glazier has never seen focused.
-    case zOrderRead(widsTopFirst: [CGWindowID])
-
     /// **The attention model committed a real-window decision.** A click naming its target, or an app answering which
     /// of its windows it considers focused. Glazier's own switch is not on that list, and physical events never are.
-    /// `wid` is where attention lands: the tile the user ends up on. `observed` is the window the provider actually
-    /// named, which differs when that window is a background TAB: that the app named a different member is precisely
-    /// the tab switch. Carrying both lets the representative move to the named tab before the order does.
-    case attentionCommitted(wid: CGWindowID, observed: CGWindowID, at: TimeInterval)
-
-    // timer checks firing
-    case holdReleaseCheck(wid: CGWindowID, attempt: Int)
-    case dragOutCheck(wid: CGWindowID, previousRepWid: CGWindowID, attempt: Int)
-    case standaloneTabCheck(wid: CGWindowID, siblingWid: CGWindowID, attempt: Int)
+    case attentionCommitted(wid: CGWindowID, at: TimeInterval)
 }
 
 extension ReducerInput {
@@ -120,11 +99,9 @@ extension ReducerInput {
     var invalidatedWindowStateReads: Set<CGWindowID> {
         switch self {
         case .windowOrderedIn(let wid, _, _), .windowOrderedOut(let wid, _), .windowDestroyed(let wid),
-             .spaceMembershipChanged(let wid, _, _, _, _), .discoveryLanded(let wid, _, _, _, _, _, _),
-             .livenessConfirmedDead(let wid):
+             .spaceMembershipChanged(let wid, _, _, _, _), .discoveryLanded(let wid, _, _, _, _),
+             .livenessConfirmedDead(let wid), .attentionCommitted(let wid, _):
             return [wid]
-        case .attentionCommitted(let wid, let observed, _):
-            return [wid, observed]
         default:
             return []
         }

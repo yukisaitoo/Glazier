@@ -11,7 +11,7 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
 
     private func landed(_ state: inout TrackedWindowState, accepted: Bool) {
         _ = WindowEventReducer.reduce(&state, .discoveryLanded(wid: 7, accepted: accepted, newlyTracked: false,
-            adoptedAsInactiveTab: false, spaceMembership: .unavailable, isOrderedIn: true, tabGroup: .unknown))
+            spaceMembership: .unavailable, isOrderedIn: true))
     }
 
     func testFrameByFrameRejectedPopupDiscoversOncePerSecond() {
@@ -129,13 +129,13 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     private static let incoming: CGWindowID = 11
 
     /// Finder Cmd+T up to the moment attention names the new tab: the tab is created and joins the Space
-    /// untracked, the tab it replaced leaves it (held), and attention admits the new wid from its row.
+    /// untracked, the tab it replaced leaves it, and attention admits the new wid from its row.
     private func cmdTAdmittedOnAttention(spaceIds: [UInt64] = [1],
                                          others: [TrackedWindow] = []) -> TrackedWindowState {
         var state = TrackedWindowState()
         state.windows = [trackedWindow(Self.outgoing, Self.finderPid, order: 0, isOrderedIn: true)] + others
-        state.apps[Self.finderPid] = TrackedApp(state: ApplicationState(pid: Self.finderPid,
-            bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false), isActive: true)
+        state.apps[Self.finderPid] = ApplicationState(pid: Self.finderPid,
+            bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false)
         state.frontmostPid = Self.finderPid
         state.visibleSpaces = [1]
         reduce(&state, 1, .windowCreated(wid: Self.incoming, now: 1, inSpaceTransition: false))
@@ -157,99 +157,45 @@ final class WindowEventReducerDiscoveryTests: XCTestCase {
     @discardableResult
     private func landed(_ state: inout TrackedWindowState, _ now: TimeInterval, spaceIds: [UInt64] = [1]) -> [ReducerEffect] {
         reduce(&state, now, .discoveryLanded(wid: Self.incoming, accepted: true, newlyTracked: false,
-            adoptedAsInactiveTab: false, spaceMembership: .known(spaceIds), isOrderedIn: !spaceIds.isEmpty,
-            tabGroup: .standalone))
-    }
-
-    /// Finder Cmd+T with the app naming the new tab before its discovery: attention admits the wid from its
-    /// WindowServer row, so the landing is not `newlyTracked`. It must still consume the handover recorded
-    /// while the wid was untracked, or the edge and inheritance stay keyed on a tracked wid.
-    func testAnAttentionAdmittedTabConsumesItsHandoverWhenDiscoveryLands() {
-        var state = cmdTAdmittedOnAttention()
-        XCTAssertNotNil(state.carried.pendingHandoverEdge[Self.incoming], "precondition: the edge waits for the wid")
-        landed(&state, 1.1)
-        XCTAssertEqual(state.window(Self.incoming)?.replacedWid, Self.outgoing)
-        XCTAssertEqual(state.window(Self.outgoing)?.replacedByWid, Self.incoming)
-        XCTAssertEqual(Set(state.groups.siblingWids(of: Self.incoming) ?? []), [Self.outgoing, Self.incoming])
-        XCTAssertNil(state.carried.pendingHandoverEdge[Self.incoming])
-        XCTAssertNil(state.carried.pendingGroupInheritance[Self.incoming])
-        XCTAssertNil(state.carried.pendingFocusPromotion[Self.incoming])
-        XCTAssertFalse(state.carried.recentlyCreated.contains(Self.incoming))
-    }
-
-    /// Attention admits a window whose row is not on screen yet with no Space; that is not a leave, so the
-    /// handover still applies when the landing finds it on the Space.
-    func testAnAttentionAdmittedTabWithNoSpaceYetStillTakesItsHandover() {
-        var state = cmdTAdmittedOnAttention(spaceIds: [])
-        reduce(&state, 1.05, .windowOrderedIn(wid: Self.incoming, now: 1.05, inSpaceTransition: false))
-        landed(&state, 1.1)
-        XCTAssertEqual(state.window(Self.incoming)?.replacedWid, Self.outgoing)
-        XCTAssertEqual(Set(state.groups.siblingWids(of: Self.incoming) ?? []), [Self.outgoing, Self.incoming])
-    }
-
-    /// The same tab, superseded by the next one before its discovery lands: tracked by then, it left its Space
-    /// through the tracked branch, so the landing must drop what it gathered rather than front a background tab.
-    func testAnAttentionAdmittedTabSupersededBeforeItsLandingIsNotFronted() {
-        var state = cmdTAdmittedOnAttention()
-        reduce(&state, 1.2, .spaceMembershipChanged(wid: 12, spaceId: 1, added: true, now: 1.2, inSpaceTransition: false))
-        reduce(&state, 1.21, .spaceMembershipChanged(wid: Self.incoming, spaceId: 1, added: false, now: 1.21,
-                                                     inSpaceTransition: false))
-        XCTAssertNotNil(state.carried.pendingFocusPromotion[Self.incoming], "precondition: the tracked leave drained nothing")
-        let order = state.window(Self.incoming)?.lastFocusOrder
-        landed(&state, 1.5, spaceIds: [])
-        XCTAssertEqual(state.window(Self.incoming)?.lastFocusOrder, order)
-        XCTAssertNil(state.carried.pendingFocusPromotion[Self.incoming])
-        XCTAssertNil(state.carried.pendingHandoverEdge[Self.incoming])
-        XCTAssertNil(state.carried.pendingGroupInheritance[Self.incoming])
-        // Dropped, and not used up: used, they would leave the same entries gone.
-        XCTAssertNil(state.window(Self.incoming)?.replacedWid)
-        XCTAssertNil(state.window(Self.outgoing)?.replacedByWid)
-        XCTAssertNil(state.groups.siblingWids(of: Self.incoming))
+            spaceMembership: .known(spaceIds), isOrderedIn: !spaceIds.isEmpty))
     }
 
     /// Attention placed the new tab when the app named it; the user then moved to another app's window. The
-    /// tab's landing after that groups it but does not take the front back.
+    /// tab's landing after that does not take the front back.
     func testALateLandingOfAnAttentionAdmittedTabDoesNotRetakeTheFront() {
         let other: CGWindowID = 20, otherPid: pid_t = 43
         var state = cmdTAdmittedOnAttention(others: [trackedWindow(other, otherPid, order: 1,
             position: CGPoint(x: 500, y: 300), isOrderedIn: true)])
-        state.apps[otherPid] = TrackedApp(state: ApplicationState(pid: otherPid, bundleIdentifier: "com.apple.Terminal",
-            localizedName: "Terminal", isHidden: false), isActive: false)
-        reduce(&state, 1.05, .attentionCommitted(wid: Self.incoming, observed: Self.incoming, at: 1.05))
-        reduce(&state, 1.3, .attentionCommitted(wid: other, observed: other, at: 1.3))
+        state.apps[otherPid] = ApplicationState(pid: otherPid, bundleIdentifier: "com.apple.Terminal",
+            localizedName: "Terminal", isHidden: false)
+        reduce(&state, 1.05, .attentionCommitted(wid: Self.incoming, at: 1.05))
+        reduce(&state, 1.3, .attentionCommitted(wid: other, at: 1.3))
         let effects = landed(&state, 1.6)
         XCTAssertEqual(state.mruFrontWid, other)
         XCTAssertFalse(effects.contains(.applyFocus(Self.incoming)))
-        XCTAssertEqual(Set(state.groups.siblingWids(of: Self.incoming) ?? []), [Self.outgoing, Self.incoming])
     }
 
-    /// The new tab is discovered only after the user has moved to another app. It takes over its group, and keeps
-    /// the place in the focus order it had when it appeared.
+    /// The new tab is discovered only after the user has moved to another app.
     func testATabLandingLateStaysBehindWhatWasFocusedSince() {
         let other: CGWindowID = 20, otherPid: pid_t = 43
         var state = cmdTAdmittedOnAttention(others: [trackedWindow(other, otherPid, order: 1,
             position: CGPoint(x: 500, y: 300), isOrderedIn: true)])
-        state.apps[otherPid] = TrackedApp(state: ApplicationState(pid: otherPid, bundleIdentifier: "com.apple.Terminal",
-            localizedName: "Terminal", isHidden: false), isActive: false)
-        // attention stamped the outgoing tab's focus after its settle delay, later than the new tab's join
-        state.windows[state.windowIndex(Self.outgoing)!].focusedAt = 1.2
+        state.apps[otherPid] = ApplicationState(pid: otherPid, bundleIdentifier: "com.apple.Terminal",
+            localizedName: "Terminal", isHidden: false)
         state.windows.removeAll { $0.wid == Self.incoming }
-        reduce(&state, 1.3, .attentionCommitted(wid: other, observed: other, at: 1.3))
+        reduce(&state, 1.3, .attentionCommitted(wid: other, at: 1.3))
         state.windows.append(trackedWindow(Self.incoming, Self.finderPid, order: 2, isOrderedIn: true))
         reduce(&state, 1.6, .discoveryLanded(wid: Self.incoming, accepted: true, newlyTracked: true,
-            adoptedAsInactiveTab: false, spaceMembership: .known([1]), isOrderedIn: true, tabGroup: .standalone))
+            spaceMembership: .known([1]), isOrderedIn: true))
         XCTAssertEqual(state.mruFrontWid, other)
-        XCTAssertEqual(Set(state.groups.siblingWids(of: Self.incoming) ?? []), [Self.outgoing, Self.incoming])
-        XCTAssertEqual(state.groups.groupId(of: Self.incoming).flatMap { state.groups.representativeByGroup[$0] },
-                       Self.incoming)
     }
 
     /// Attention admits a window from its row without the ordered-in bit. Its landing carries it.
     private func landingOnAnAdmittedWindow(_ prepare: (inout TrackedWindowState) -> Void = { _ in }) -> Bool? {
         var state = TrackedWindowState()
         state.windows = [trackedWindow(Self.incoming, Self.finderPid, order: 0)]
-        state.apps[Self.finderPid] = TrackedApp(state: ApplicationState(pid: Self.finderPid,
-            bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false), isActive: true)
+        state.apps[Self.finderPid] = ApplicationState(pid: Self.finderPid,
+            bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false)
         state.visibleSpaces = [1]
         prepare(&state)
         landed(&state, 2)

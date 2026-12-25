@@ -3,14 +3,13 @@ import Foundation
 
 /// Which windows the switcher lists, in what order, and where the selection starts.
 public enum SwitcherListResolver {
-    /// Every tracked window but the background tabs, which their window stands for, and the windows of an app
-    /// the exceptions hide. Minimised windows, windows of hidden apps, full screen windows and windows on other
-    /// Spaces are all listed. The order is by app name, then title, as Finder sorts names, then the older window
-    /// first: it never follows which window was used last, so a window keeps its place while the list is open.
+    /// Every window but those of an app the exceptions hide. Minimised windows, windows of hidden apps, full screen
+    /// windows and windows on other Spaces are all listed. The order is by app name, then title, as Finder sorts names,
+    /// then the older window first: it never follows which window was used last, so a window keeps its place while the
+    /// list is open.
     public static func list(of windows: [DesktopWindow], exceptions: [AppException]) -> [DesktopWindow] {
-        windows.filter { window in
-            !window.isInactiveTab && !AppExceptionPolicy.hidesFromSwitcher(bundleID: window.bundleIdentifier, exceptions: exceptions)
-        }.sorted(by: isOrderedBefore)
+        windows.filter { !AppExceptionPolicy.hidesFromSwitcher(bundleID: $0.bundleIdentifier, exceptions: exceptions) }
+            .sorted(by: isOrderedBefore)
     }
 
     /// The window the user is on, so that opening the switcher and picking at once changes nothing: the listed

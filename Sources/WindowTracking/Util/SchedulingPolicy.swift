@@ -291,65 +291,6 @@ struct AxCallBook<Call> {
     }
 }
 
-/// May we search this app's elements for the inactive tabs its AXTabGroup named but we hold no window for
-/// (`InactiveTabDiscovery.scan`)? Three tries for each requester (the window whose tab bar named the tabs) and
-/// situation (the untracked titles plus the app's window count). Why three, and why per window:
-/// docs/window-tracking/calls.md "Searching an app's elements by number".
-struct InactiveTabScanPolicy {
-    static let maxAttemptsPerSituation = 3
-
-    private struct Record {
-        let pid: pid_t
-        let situation: String
-        var attempts = 0
-        /// Where the next sweep resumes (`AxTraversalPolicy.scanStart`): from the same place it would inspect exactly
-        /// the ids that have already failed.
-        var cursor: UInt64?
-    }
-
-    private var records = [CGWindowID: Record]()
-
-    func shouldScan(for requester: CGWindowID, situation: String) -> Bool {
-        attempts(for: requester, situation: situation) < Self.maxAttemptsPerSituation
-    }
-
-    func attempts(for requester: CGWindowID, situation: String) -> Int {
-        record(requester, situation)?.attempts ?? 0
-    }
-
-    func cursor(for requester: CGWindowID, situation: String) -> UInt64? {
-        record(requester, situation)?.cursor
-    }
-
-    /// `sweptTo`: where the sweep stopped, nil when there was nothing to sweep for.
-    ///
-    /// Only a fruitless attempt spends budget. A scan that ADOPTED something made progress, and the next sweep starts
-    /// over from the anchor: the window set moved, and the adopted tab is among the windows tracked by then.
-    ///
-    /// A sweep stops as soon as it has as many title matches as there are untracked tabs, and some can be parked on
-    /// ANOTHER window of the app. The cursor steps over those: they are that window's tabs, and its own sweep, with a
-    /// cursor of its own, starts from the same anchor and finds them.
-    mutating func finished(for requester: CGWindowID, pid: pid_t, situation: String, adopted: Int, sweptTo: UInt64?) {
-        guard adopted == 0 else { return records[requester] = nil }
-        var record = record(requester, situation) ?? Record(pid: pid, situation: situation)
-        record.attempts += 1
-        record.cursor = sweptTo ?? record.cursor
-        records[requester] = record
-    }
-
-    mutating func forget(pid: pid_t) {
-        records = records.filter { $0.value.pid != pid }
-    }
-
-    mutating func keep(only tracked: Set<CGWindowID>) {
-        records = records.filter { tracked.contains($0.key) }
-    }
-
-    private func record(_ requester: CGWindowID, _ situation: String) -> Record? {
-        records[requester].flatMap { $0.situation == situation ? $0 : nil }
-    }
-}
-
 /// May the inventory sweep search for this surface's element AGAIN (`Applications.refreshWindowsViaWindowServer`)?
 /// Three tries for each situation, which is the version of the owning app's window set
 /// (`Windows.appWindowSetVersion`): an app that is still building its accessibility tree at launch moves it
@@ -391,7 +332,7 @@ enum SurfaceAcquisitionPolicy {
     /// from 0 does not get to.
     static func traversalStart(attemptsSpent: Int, lowestKnownId: UInt64?) -> UInt64 {
         guard attemptsSpent == 1 else { return 0 }
-        return AxTraversalPolicy.scanStart(cursor: nil, lowestKnownId: lowestKnownId)
+        return AxTraversalPolicy.scanStart(lowestKnownId: lowestKnownId)
     }
 }
 
@@ -406,11 +347,10 @@ enum AxTraversalPolicy {
     static let scanMargin: UInt64 = 4000
 
     /// Where a sweep starts decides whether it finds anything, because it covers a window of the id space and never
-    /// the space: a margin below the app's lowest known element, or where the last fruitless try stopped. The inactive
-    /// tabs we are missing are usually OLDER than the active tab that named them, hence below. The measurements are in
+    /// the space: a margin below the app's lowest known element. An app numbers
+    /// a window's element when it makes the window, so its windows lie close together. The measurements are in
     /// docs/window-tracking/calls.md "Searching an app's elements by number".
-    static func scanStart(cursor: UInt64?, lowestKnownId: UInt64?) -> UInt64 {
-        if let cursor { return cursor }
+    static func scanStart(lowestKnownId: UInt64?) -> UInt64 {
         guard let anchor = lowestKnownId else { return 0 }
         return anchor > scanMargin ? anchor - scanMargin : 0
     }

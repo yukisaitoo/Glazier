@@ -54,7 +54,7 @@ class WindowCaptureScreenshots {
         var order = [CGWindowID]()
         let candidatesByPid = childCandidatesByPid(Set(windowsToScreenshot.map { $0.application.pid }))
         for window in windowsToScreenshot {
-            guard let wid = window.cgWindowId else { continue }
+            let wid = window.cgWindowId
             guard let size = window.size else {
                 noPicture([wid])
                 continue
@@ -253,7 +253,7 @@ class WindowCaptureScreenshots {
             // and hide new failures from the logs.
             guard let cgImage = output?.sdrImage, error == nil else {
                 Logger.error { "\(window.debugId) noImage:\(output == nil) error:\(error)" }
-                return noPicture([window.cgWindowId].compactMap { $0 })
+                return noPicture([window.cgWindowId])
             }
             deliver(window, source, .cgImage(cgImage), area)
         }
@@ -265,7 +265,7 @@ class WindowCaptureScreenshots {
             guard let window else { return }
             guard let sampleBuffer, error == nil else {
                 Logger.error { "\(window.debugId) noSampleBuffer:\(sampleBuffer == nil) error:\(error)" }
-                return noPicture([window.cgWindowId].compactMap { $0 })
+                return noPicture([window.cgWindowId])
             }
             // The status never refuses a frame (docs/window-tracking/captures.md). One saying no frame was generated
             // is logged, so a real capture can show whether refusing it would be safe.
@@ -274,7 +274,7 @@ class WindowCaptureScreenshots {
             }
             guard let pixelBuffer = sampleBuffer.imageBuffer else {
                 Logger.error { "\(window.debugId) no pixelBuffer" }
-                return noPicture([window.cgWindowId].compactMap { $0 })
+                return noPicture([window.cgWindowId])
             }
             deliver(window, source, .pixelBuffer(pixelBuffer), area)
         }

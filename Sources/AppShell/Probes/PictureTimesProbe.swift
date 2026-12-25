@@ -43,7 +43,7 @@ enum PictureTimesProbe {
         // A Dock preview's picture box, in the pixels of a Retina display.
         Desktop.pictureDemand.setMaxPixelSize(CGSize(width: 560, height: 360), for: .dockPreviews)
         Desktop.pictureDemand.setOpen(true, for: .dockPreviews)
-        let byApp = Dictionary(grouping: Desktop.windows.filter { !$0.isInactiveTab }, by: \.processID)
+        let byApp = Dictionary(grouping: Desktop.windows, by: \.processID)
         for windows in byApp.values.sorted(by: { $0.count > $1.count }) {
             var times = AppTimes(app: windows[0].appName ?? "process \(windows[0].processID)", windows: windows.count)
             for _ in 0..<rounds {

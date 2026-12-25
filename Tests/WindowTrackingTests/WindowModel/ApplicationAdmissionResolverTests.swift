@@ -105,25 +105,3 @@ final class ApplicationPidResolverTests: XCTestCase {
         XCTAssertNil(ApplicationPidResolver.resolve(discoveredPid: 0, reportedPid: 0))
     }
 }
-
-final class WindowlessApplicationResolverTests: XCTestCase {
-    private func accepts(isRegular: Bool = false, isTerminated: Bool = false,
-                         hasPlaceholder: Bool = false, hasWindow: Bool = false) -> Bool {
-        WindowlessApplicationResolver.shouldCreate(isRegular: isRegular, isTerminated: isTerminated,
-            hasExistingPlaceholder: hasPlaceholder, hasNonPhantomWindow: hasWindow)
-    }
-
-    func testRegularWindowlessApplicationGetsPlaceholder() {
-        XCTAssertTrue(accepts(isRegular: true))
-    }
-
-    func testAccessoryApplicationNeverGetsPlaceholder() {
-        XCTAssertFalse(accepts())
-    }
-
-    func testExistingPlaceholderRealWindowAndTerminationPreventPlaceholder() {
-        XCTAssertFalse(accepts(isRegular: true, hasPlaceholder: true))
-        XCTAssertFalse(accepts(isRegular: true, hasWindow: true))
-        XCTAssertFalse(accepts(isRegular: true, isTerminated: true))
-    }
-}

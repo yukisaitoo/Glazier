@@ -75,7 +75,7 @@ extension AXUIElement {
     }
 
     /// This element's exact AXUIElementID: it anchors a brute-force sweep near an app's windows instead of at
-    /// id 0 (`AxTraversalPolicy.scanStart`), and is the tab-group token (`tabGroupObservation`).
+    /// id 0 (`AxTraversalPolicy.scanStart`).
     ///
     /// **Private layout.** Reads an undocumented field at offset 0x20 of the private `__AXUIElement` struct: a
     /// CFData whose first 8 bytes are taken as the id. The type and length checks only filter a nil or foreign
@@ -180,25 +180,6 @@ extension AXUIElement {
         return try app.attributes([kAXFocusedWindowAttribute], pid: pid).focusedWindow
     }
 
-    private func walkChildren(pageSize: Int, pid: pid_t, mayRead: () -> Bool,
-                              visit: (AXUIElement) -> Bool?) -> AxChildrenTraversal.Result {
-        AxChildrenTraversal.walk(pageSize: pageSize, mayRead: mayRead, count: {
-            Self.onCorrectThread(pid: pid) {
-                var count: CFIndex = 0
-                guard AXUIElementGetAttributeValueCount(self, kAXChildrenAttribute as CFString, &count) == .success,
-                      count >= 0 else { return nil }
-                return Int(count)
-            }
-        }, page: { offset, amount in
-            Self.onCorrectThread(pid: pid) {
-                var values: CFArray?
-                guard AXUIElementCopyAttributeValues(self, kAXChildrenAttribute as CFString, offset, amount, &values) == .success,
-                      let values else { return nil }
-                return Self.onlyElements(values)
-            }
-        }, visit: visit)
-    }
-
     /// `as?` to a CoreFoundation type is not checked at runtime: it succeeds on any object. The app answering an AX
     /// call chooses what it answers with, so an element's type has to be checked by hand before it is used as one.
     private static func onlyElements(_ value: CFTypeRef) -> [AXUIElement]? {
@@ -257,7 +238,7 @@ extension AXUIElement {
     }
 
     /// Build an element per AXUIElementID for `pid` from a remote token (`_AXUIElementCreateWithRemoteToken`: the only
-    /// way to reach elements the app omits from `kAXWindows`, including other-Space windows and inactive OS tabs) and
+    /// way to reach elements the app omits from `kAXWindows`, including other-Space windows) and
     /// hand it to `inspect`, until `inspect` returns true or the budget elapses. IPC per id, off the main thread only.
     ///
     /// A wall-clock budget is the bound, not an id ceiling, so a scan covers a window of ids and never the space. It
@@ -318,74 +299,6 @@ extension AXUIElement {
         windowsByBruteForce(pid, [wid], from: 0).found[wid]
     }
 
-    /// Find untracked standard windows whose title is one of `titles` — the only way to reach an INACTIVE OS
-    /// TAB's window, which is absent from every per-Space CGS list (so normal discovery misses it) yet still reachable
-    /// through the remote token. A tracked window's child elements resolve to its (excluded) wid, so they're
-    /// skipped before the subrole read; only untracked wids pay for it. Returns each match's wid + element +
-    /// title; stops once `titles.count` are found.
-    ///
-    /// `from` / the returned `nextId` let successive attempts RESUME (see `bruteForceElements`); this scan is
-    /// retried per window (`InactiveTabScanPolicy`), and the caller owns the cursor.
-    static func untrackedWindowsByBruteForce(_ pid: pid_t, excluding: Set<CGWindowID>, matching titles: [String],
-                                             from startId: AXUIElementID)
-                                             -> (found: [(CGWindowID, AXUIElement, String)], nextId: AXUIElementID) {
-        var seen = Set<CGWindowID>()
-        var result = [(CGWindowID, AXUIElement, String)]()
-        let titleSet = Set(titles)
-        let nextId = bruteForceElements(pid, from: startId) { candidate, mayStartIpc in
-            guard mayStartIpc(), let wid = try? candidate.cgWindowId(), wid != 0,
-                  !excluding.contains(wid), !seen.contains(wid), mayStartIpc(),
-                  let a = try? candidate.attributes([kAXSubroleAttribute, kAXTitleAttribute]),
-                  a.subrole == kAXStandardWindowSubrole, let title = a.title, titleSet.contains(title) else { return false }
-            seen.insert(wid)
-            result.append((wid, candidate, title))
-            return result.count >= titles.count
-        }
-        return (result, nextId)
-    }
-
-    private static let tabGroupDirectChildPageSize = 64
-    private static let tabButtonPageSize = 128
-    private static let tabGroupTraversalBudgetMs: Double = 250
-
-    /// Query the window's AXTabGroup child to detect OS-level tabs. Foreign AX arrays use bounded pages; an incomplete
-    /// page, failed child read, or expired traversal is `.unknown`, never `.standalone`, because silence from a
-    /// partial tree must not dissolve a group the app did not actually deny.
-    ///
-    /// **DIRECT children only, deliberately, and fullscreen windows are therefore not read here.** Finder and Script
-    /// Editor list a fullscreen tab bar's AXGroup as a child, Terminal and TextEdit do not (it lives in a separate
-    /// NSToolbarFullScreenWindow that no downward walk reaches, only a coordinate hit-test). Do not descend one level:
-    /// a fullscreen active that can suddenly read its tabs reaches `matchSiblings`, where nothing stops it claiming a
-    /// windowed window's tab. Fullscreen grouping is the geometry path's job. See docs/window-tracking/tabs.md "Full
-    /// screen".
-    ///
-    /// Returns the tab TITLES and the group's own identity (`TabGroupToken`). The BUTTONS are deliberately not kept:
-    /// they are rebuilt by ordinary tab operations and each reports the SELECTED window's wid rather than its own.
-    func tabGroupObservation(pid: pid_t) -> TabGroupObservation {
-        let timer = LightweightTimer()
-        let mayRead = { !timer.hasElapsed(milliseconds: Self.tabGroupTraversalBudgetMs) }
-        var observation = TabGroupObservation.unknown
-        var complete = true
-        let result = walkChildren(pageSize: Self.tabGroupDirectChildPageSize, pid: pid, mayRead: mayRead) { child in
-            guard let role = try? child.attributes([kAXRoleAttribute], pid: pid).role else {
-                complete = false
-                return false
-            }
-            guard role == "AXTabGroup" else { return false }
-            var titles = [String]()
-            let tabs = child.walkChildren(pageSize: Self.tabButtonPageSize, pid: pid, mayRead: mayRead) { tab in
-                guard let attributes = try? tab.attributes([kAXSubroleAttribute, kAXTitleAttribute], pid: pid)
-                    else { return nil }
-                if attributes.subrole == "AXTabButton" { titles.append(attributes.title ?? "") }
-                return false
-            }
-            if tabs == .complete {
-                observation = titles.count >= 2 ? .group(titles: titles, token: child.id()) : .standalone
-            }
-            return true
-        }
-        return result == .complete && complete ? .standalone : observation
-    }
 }
 
 /// Actions

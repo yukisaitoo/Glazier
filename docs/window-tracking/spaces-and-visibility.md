@@ -47,12 +47,13 @@ There are two such rows of numbers, one for which Spaces exist and one for which
 
 ## Phantom windows
 
-A phantom is a window that macOS lists and its app does not mean to show. There are two kinds, and the window server states both outright:
+A phantom is a window that macOS has and the user cannot see. There are three kinds, and the window server states each outright:
 
 | Kind | Made by | How it shows |
 | --- | --- | --- |
 | Not on screen | Electron apps that hide a window instead of closing it: Slack, Joplin, Sprig. WeChat, Teams and DingTalk do the same | The on-screen bit is off |
 | Fully transparent | Outlook's reminders | Alpha is 0 |
+| A background tab | Every window with tabs | Off screen and on no Space, see docs/window-tracking/tabs.md |
 
 Accessibility lists the transparent kind as an ordinary window.
 
@@ -67,15 +68,6 @@ The order of the questions is in `PhantomWindowDetector`. The verdict of the ful
 
 - **Being focused proves a window real,** and clears the latch at once. A change of focus does not start the full check, and the answer of the one that runs when the switcher opens lands after the panel is up. Without this, the window just focused could be missing.
 - **A transparent window on screen is looked at again,** up to four times. That is how a window looks while it fades: Finder fades the window a tab is dragged out of, and no event says when the fade is over.
-
-**Tabs are asked about as a group.** A background tab is on no Space by nature. While its group has a claim to the screen, no member is a phantom. If no member has one, each is judged alone, so the leftovers of a dead Finder tab can go.
-
-Known gaps:
-
-- A Space lent by another tab counts as a claim. The members of a dead group can go on lending each other one, so its tile stays. Why ignoring lent Spaces is no cure is on `TabGroupsTable.hasScreenClaim`.
-- A member that got such a Space, lost its latch by it and then leaves the group is shown until the next full check.
-
-An app whose last window goes gets a placeholder, and loses it when a real window is back. It keeps the app's place in the focus order. Glazier never lists it.
 
 ## Minimising and coming back
 
@@ -95,14 +87,10 @@ Restored through Accessibility instead, the app's answer changes after about 35 
 
 - **It does not change the focus order.** An app can bring a window back while the user is in another. The window moves up when its app says it has focus.
 - **It redraws an open switcher.** Minimising from the switcher leaves it open, so the window comes back on a tile the user is looking at, and nothing else about the event would redraw it.
-- **The whole group follows.** Background tabs copy the state of the tab in front.
 - **A window found while it is on its way back** carries the stale bit too. So coming on screen is remembered for windows not tracked yet. The price: one that is minimised between coming on screen and being found counts as not minimised for some 500 ms, until it leaves the screen.
 
 No test can notice if macOS changes these times. Measure them again after a macOS update.
 
-## The on-screen bit has to reach the tab rules
+## Where the on-screen bit is set
 
-An on-screen window is nobody's background tab, and that rule is only as good as the bit. It is set in four places: when a window comes on or goes off screen, when the window server is asked about it, when it is found (no event ever comes for windows that were open before Glazier), and when it leaves its last Space. Two traps:
-
-- Moves and resizes take the same path as coming on screen. They must not be read as "went off screen". Entering full screen is a storm of resizes, and just when the rule is needed.
-- A known background tab is found with an old row, which is not to be believed.
+An on-screen window is never a phantom, and that rule is only as good as the bit. It is set in four places: when a window comes on or goes off screen, when the window server is asked about it, when it is found (no event ever comes for windows that were open before Glazier), and when it leaves its last Space. Moves and resizes take the same path as coming on screen, and must not be read as "went off screen": entering full screen is a storm of resizes.

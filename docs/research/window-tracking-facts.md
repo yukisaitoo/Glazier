@@ -9,7 +9,7 @@ Most were measured by the AltTab fork, and nobody has repeated that in this proj
 `_AXUIElementGetWindow` gives the window number of an Accessibility element. There is no call for the other direction: no routine, no attribute that takes a number, and the token an element can be built from holds a number private to the app, not the window's. So the element of a window an app does not list is found by trying element numbers one by one, or it arrives with a notification.
 
 - **Checked:** Not checked here. AltTab read it on macOS 26 in the disassembly. About 30 other ways to ask were tried and all failed.
-- **Used by:** `AXUIElement.windowsByBruteForce`, `InactiveTabDiscovery`. See docs/window-tracking/calls.md "Searching an app's elements by number".
+- **Used by:** `AXUIElement.windowsByBruteForce`. See docs/window-tracking/calls.md "Searching an app's elements by number".
 
 ## The window server names a change by number
 
@@ -52,6 +52,16 @@ A row has two sets of bits. In `attributes`, `0x2` means on screen. In `tags`, b
 
 - **Checked:** Not checked here. AltTab measured it on macOS 26, 2026-08-04, by walking windows of TextEdit, Chrome, Finder and a test program through each state, and tabs of Finder and Terminal. The positions are undocumented. Compare them again on a new major macOS.
 - **Used by:** `WsWindowState`. `WsWindowStateTests` holds the decoding to these values and cannot notice if macOS moves them.
+
+## Only the tab in front has a Space
+
+A window with tabs is one window for each tab. The tab in front is on the window's Space. Every other tab is on none, off screen and with `spaceTypeMask` 0. That stays so while the window is minimised and while its app is hidden: the tab in front goes off screen and keeps its Space. When it closes, the next tab joins the Space.
+
+A switch takes one tab off the Space and puts the other on it, in either order. The two were seen in one look at the windows most of the time, and once 240 ms apart.
+
+- **Checked:** By hand, 27.2, 2026-12-24. A throwaway app without a Dock icon, with one window of three tabs and one of two (`addTabbedWindow`), read `CGSCopySpacesForWindows` and the window server's row of each tab: after switching tabs, minimised at 0.1 and 1.1 seconds, restored, hidden at 0.1 and 0.7 seconds, shown again, with the front tab closed, and with the front tab moved to a window of its own. And Terminal with several tabs, through some ten switches in ordinary use, looked at ten times a second. Not checked: full screen, and a window moved to another Space, where AltTab notes that the background tabs may stay on the old one.
+- **Used by:** `PhantomWindowDetector`. See docs/window-tracking/tabs.md.
+- **Recheck when:** the switcher shows a tab as a window of its own, or lacks a minimised window.
 
 ## An empty list of Spaces does not say why
 

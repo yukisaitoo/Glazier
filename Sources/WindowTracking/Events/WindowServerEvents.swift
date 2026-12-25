@@ -49,12 +49,9 @@ class WindowServerEvents {
         center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
             if let app = runningApp(note), let pid = Applications.knownPid(app) {
                 Applications.frontmostPid = pid
-                let frontmostApp = Applications.findOrCreate(pid)
+                let isTracked = Applications.findOrCreate(pid) != nil
                 TrackedWindowStateBridge.dispatch(.appActivated(pid: pid, now: ProcessInfo.processInfo.systemUptime))
-                if let frontmostApp {
-                    _ = frontmostApp.addWindowlessWindowIfNeeded()
-                    TrackingHooks.focusedWindowChanged()
-                }
+                if isTracked { TrackingHooks.focusedWindowChanged() }
                 // An app the user just went to is worth one more subscription attempt if its earlier ones
                 // were refused: it is demonstrably alive and it is the app whose semantics matter next.
                 AxObserverRegistry.shared.recover(pid, .processBecameFrontmost)
@@ -180,8 +177,8 @@ class WindowServerEvents {
     }
 
     /// An untracked window of ours (the switcher panel is never acquired) must not pass for one arriving:
-    /// a window being created or joining the visible Space is what the reducer reads as a new tab on its way
-    /// (`shouldHoldVisibleThroughDiscovery`), and the switcher panel joins every Space the instant it shows.
+    /// an untracked window joining the visible Space is what the reducer reads as a tab the user went to, and the
+    /// switcher panel joins every Space the instant it shows.
     /// The ones Glazier tracks (Settings) still get their Space-membership changes.
     private static func isOwnWindow(_ wid: CGWindowID) -> Bool {
         NSApp.windows.contains { $0.windowNumber == Int(wid) }
@@ -212,7 +209,7 @@ class WindowServerEvents {
         // Timestamped so a capture can place the hide/unhide against the per-window AX end it races.
         Logger.debug { "appVisibility \(app.runningApplication.bundleIdentifier ?? "?") hidden=\(hidden)" }
         app.isHidden = hidden
-        TrackingHooks.windowsChanged(Windows.list.filter { $0.application.pid == pid }, false)
+        TrackingHooks.windowsChanged(Windows.list.filter { $0.application.pid == pid })
     }
 
     private static func requestNotifications() {
@@ -264,7 +261,7 @@ class WindowServerEvents {
     /// in flight, before AX accepted it. What's left to drop is a wid neither listed, inventoried nor tracked.
     static func pruneSubscriptions(_ alive: Set<CGWindowID>) {
         let before = wsWindows.count
-        let tracked = Set(Windows.list.compactMap { $0.cgWindowId })
+        let tracked = Set(Windows.list.map(\.cgWindowId))
         wsWindows.formIntersection(alive.union(tracked).union(WindowSurfaceInventory.byWindowId.keys))
         let dropped = before - wsWindows.count
         if dropped > 0 { Logger.debug { "pruned \(dropped) dead subscriptions (\(wsWindows.count) left)" } }

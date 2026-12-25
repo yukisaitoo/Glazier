@@ -3,13 +3,6 @@ import Cocoa
 class Windows {
     static var list = [Window]()
     private(set) static var byWindowId = [CGWindowID: Window]()
-    /// wids of tabs that just backgrounded (Space-less) as a new tab took over, kept visible through the
-    /// gap until the new tab is discovered and groups them — so the group never drops to zero tiles (the
-    /// "window vanishes → app icon → window" gap). The derived `Window.isPhantom` reports a held wid
-    /// non-phantom. The reducer inserts on a backgrounding 1326 right after a create or a recent untracked
-    /// visible-Space join (`TabGroupResolver.shouldHoldVisibleThroughDiscovery`); cleared on a timeout, on
-    /// removal, or once the wid becomes a real background tab (`isTabbed`, hidden anyway).
-    static var windowsHeldVisibleForTab = Set<CGWindowID>()
     private struct SurfaceRetirement {
         let surface: TrackedWindowState.RetiredSurface
         let pid: pid_t
@@ -21,44 +14,6 @@ class Windows {
     }
     private static var surfaceRetirements = [SurfaceRetirement]()
     private static let surfaceRetirementLifetime: TimeInterval = 2
-
-    // MARK: - Startup order seeding
-
-    /// Coalesces the startup re-seeds. A launch discovers windows in bursts and the stacking query BLOCKS,
-    /// so this is one seed at the head of a burst plus one trailing seed when it stops, not one per window.
-    private static let startupZOrderThrottler = Throttler(delayInMs: 250)
-
-    /// Whether the order is still only the startup guess. True until the user first summons, after which
-    /// their own focus history is the order and stacking has no business touching it.
-    private static var startupOrderIsAGuess = true
-
-    /// **The startup guess, re-made as windows turn up.**
-    ///
-    /// Glazier launches into a desktop it did not watch being built, so it has no focus history and has to
-    /// guess; screen stacking is that guess. It is re-made per discovery rather than once on a timer: the
-    /// startup inventory is asynchronous (measured 2026-08-25: it lands ~280ms after a one-second timer), so a
-    /// single early guess ranks an empty model. It is never made on the first summon either: its answer lands
-    /// after that summon's first render, and the user watches the list re-order under them.
-    static func reseedZOrderDuringStartup() {
-        guard startupOrderIsAGuess else { return }
-        startupZOrderThrottler.throttleOrProceed { seedOrderFromZOrder() }
-    }
-
-    /// The user has summoned: from here the order is theirs, not a guess about a past we did not watch.
-    static func endStartupOrderSeeding() {
-        startupOrderIsAGuess = false
-    }
-
-    /// Seeds the MRU from window z-order (top-most first) for the windows Glazier never saw focused. The
-    /// reducer's `.zOrderRead` branch writes it into the `focusedAt` tiebreak only — a real focus is
-    /// knowledge, stacking is a guess. The query BLOCKS, hence the off-main scheduler; an answer
-    /// landing after the first summon is discarded by the `startupOrderIsAGuess` re-check.
-    private static func seedOrderFromZOrder() {
-        CgsCallScheduler.windowsInSpaces(Spaces.visibleSpaces) { wids in   // `thenMain`: already on main
-            guard startupOrderIsAGuess, let wids else { return }
-            TrackedWindowStateBridge.dispatch(.zOrderRead(widsTopFirst: wids))
-        }
-    }
 
     static func findOrCreate(_ windowAxUiElement: AXUIElement, _ raw: WsRawWindow, _ app: Application,
                              _ semantic: SemanticSurface, _ isFullscreen: Bool,
@@ -73,7 +28,7 @@ class Windows {
         let decision = WindowAdmissionResolver.resolve(PhysicalSurface(raw), semantic, evidence: evidence)
         guard decision.isDestination else {
             logAdmission(decision, raw, app)
-            if let existing { removeWindows([existing], true) }
+            if let existing { removeWindows([existing]) }
             return (nil, false)
         }
         if let window = existing {
@@ -95,8 +50,8 @@ class Windows {
             return (window, false)
         }
         if let replaced {
-            if let oldWid = replaced.cgWindowId { retireSurfaceForReplacement(oldWid) }
-            removeWindows([replaced], false)
+            retireSurfaceForReplacement(replaced.cgWindowId)
+            removeWindows([replaced])
         }
         let window = Window(windowAxUiElement, app, wid, semantic.title, isFullscreen, isMinimized,
             raw.bounds.origin, raw.bounds.size, .axVerified, evidence)
@@ -112,14 +67,13 @@ class Windows {
     /// discoverable, so neither acceptance nor rejection latches for the lifetime of a WID.
     @discardableResult
     static func reevaluateAdmission(_ window: Window, _ semantic: SemanticSurface) -> Bool {
-        guard let wid = window.cgWindowId,
-              let raw = WindowSurfaceInventory.raw(wid) else { return true }
+        guard let raw = WindowSurfaceInventory.raw(window.cgWindowId) else { return true }
         let decision = WindowAdmissionResolver.resolve(PhysicalSurface(raw), semantic,
             evidence: window.admissionEvidence)
         window.semanticSurface = semantic
         logAdmission(decision, raw, window.application)
         guard decision.isDestination else {
-            removeWindows([window], true)
+            removeWindows([window])
             return false
         }
         return true
@@ -142,9 +96,7 @@ class Windows {
     /// physical state while AX acquisition catches up.
     ///
     /// **Only for a window a click, Glazier, or an app focus notification named**, never for every unresolved
-    /// WindowServer row: a background native tab exposes no AX window element at all, and tracking it would hide it
-    /// from the inactive-tab brute force, which goes looking only for untracked windows. Gating on "is the app
-    /// unresponsive" doesn't help: at cold start apps legitimately answer `cannotComplete` for a moment.
+    /// WindowServer row: most of those are no windows, and only accessibility can say so.
     ///
     /// Parentage is resolved first. Size cannot veto an interaction the user actually performed; placement does,
     /// because an app key-focuses its own HUD exactly as it focuses a window
@@ -167,8 +119,8 @@ class Windows {
             WsWindowState.isFullscreen(raw), WsWindowState.isMinimized(raw),
             raw.bounds.origin, raw.bounds.size, .attentionCandidate, .attention)
         // `Window.init` assumes the current Space. A raw row that is neither visible nor minimized must start
-        // Space-less instead, or the tab matcher treats that guess as on-screen evidence: attention can name a
-        // tab that a later tab already sent to the background (a Cmd+T burst resolves focus late).
+        // Space-less instead, or it would be listed on that guess: attention can name a tab that a later tab already
+        // sent to the background (a Cmd+T burst resolves focus late).
         if !WsWindowState.isVisible(raw) && !WsWindowState.isMinimized(raw) { window.setSpacesAndScreen([]) }
         appendWindow(window)
         logAdmission(decision, raw, app)
@@ -188,11 +140,11 @@ class Windows {
     /// changes as they arrive, where the inventory only refreshes a row on a full scan or a targeted query.
     private static func describedSurfaces(pid: pid_t) -> [PhysicalSurface] {
         list.compactMap { window in
-            guard window.application.pid == pid, window.axUiElement != nil, let wid = window.cgWindowId,
+            guard window.application.pid == pid, window.axUiElement != nil,
                   let position = window.position, let size = window.size else { return nil }
-            return PhysicalSurface(wid: wid, bounds: CGRect(origin: position, size: size),
+            return PhysicalSurface(wid: window.cgWindowId, bounds: CGRect(origin: position, size: size),
                 level: WindowAdmissionResolver.normalLevel, isVisible: isShowing(window),
-                isFullscreen: window.tracked.genuineIsFullscreen)
+                isFullscreen: window.isFullscreen)
         }
     }
 
@@ -205,13 +157,13 @@ class Windows {
     /// at one unchanged app window set.
     ///
     /// **Only an admission with no element is dropped.** A window described even once is not held on attention, so an
-    /// app that wedges LATER keeps every window it had. Not permanent either: any window or tab change of the app asks
+    /// app that wedges LATER keeps every window it had. Not permanent either: any window the app gains or loses asks
     /// again, and the app's own focus notification re-admits the surface.
     static func dropUndescribedAttentionAdmission(_ wid: CGWindowID) {
         guard let window = byWindowId[wid], window.axUiElement == nil,
               window.admissionEvidence == .attention, window.axStatus == .attentionCandidate else { return }
         Logger.debug { "surface not admitted \(window.application.debugId) wid:\(wid) reason:neverDescribed" }
-        removeWindows([window], true)
+        removeWindows([window])
     }
 
     /// AX finally answered for a window that was kept on WindowServer evidence alone. Nothing about the
@@ -219,7 +171,6 @@ class Windows {
     static func promoteVerified(_ wid: CGWindowID) {
         guard let window = byWindowId[wid], window.axStatus != .axVerified else { return }
         window.axStatus = .axVerified
-        window.application.removeWindowlessAppWindow()
     }
 
     /// Exact attention named this window, so it is shown on that evidence rather than waiting for AX
@@ -231,10 +182,8 @@ class Windows {
         window.admissionEvidence = .attention
     }
 
-    /// Bumped whenever an app gains or loses a window. A tab open, close, tear-off or merge all move it, so
-    /// it is what `TabReadPolicy` compares against to decide whether a window's tab grouping may be stale —
-    /// a monotonic version rather than a window count, because closing one tab and opening another between
-    /// two shows leaves the count unchanged.
+    /// Bumped whenever an app gains or loses a window: a new situation, in which a surface its app gave no element for
+    /// may be asked about again (`SurfaceAcquisitionPolicy`).
     private(set) static var appWindowSetVersion = [pid_t: UInt64]()
 
     static func bumpAppWindowSetVersion(_ pid: pid_t) {
@@ -249,12 +198,8 @@ class Windows {
         window.lastFocusOrder = list.count
         list.append(window)
         bumpAppWindowSetVersion(window.application.pid)
-        if let wid = window.cgWindowId {
-            byWindowId[wid] = window
-            WindowServerEvents.subscribe(wid)
-            // The new-window MRU promotion (consuming `pendingFocusPromotion` /
-            // `recentlyCreated`) is the reducer's `.discoveryLanded` branch.
-        }
+        byWindowId[window.cgWindowId] = window
+        WindowServerEvents.subscribe(window.cgWindowId)
     }
 
     /// Capture continuity facts without retaining the old `Window`. A WindowServer destroy can be a shell
@@ -263,11 +208,8 @@ class Windows {
         let now = ProcessInfo.processInfo.systemUptime
         pruneSurfaceRetirements(now: now)
         guard let window = byWindowId[wid], let element = window.axUiElement else { return }
-        let members = TabGroups.siblingWids(of: wid) ?? [wid]
-        let representative = TabGroups.groupId(of: wid).flatMap { TabGroups.representativeByGroup[$0] }
         let surface = TrackedWindowState.RetiredSurface(wid: wid, focusedAt: window.focusedAt,
-            focusRank: window.lastFocusOrder,
-            creationOrder: window.creationOrder, groupMembers: members, groupRepresentative: representative)
+            focusRank: window.lastFocusOrder, creationOrder: window.creationOrder)
         surfaceRetirements.append(SurfaceRetirement(surface: surface, pid: window.application.pid, element: element,
             expiresAt: now + surfaceRetirementLifetime, thumbnail: window.thumbnail, capturedArea: window.capturedArea,
             wasFocusedWindow: window.application.focusedWindow === window))
@@ -288,37 +230,32 @@ class Windows {
         pruneSurfaceRetirements(now: ProcessInfo.processInfo.systemUptime)
         guard let i = surfaceRetirements.firstIndex(where: {
             $0.pid == window.application.pid && CFEqual($0.element, element)
-        }), let newWid = window.cgWindowId else { return }
+        }) else { return }
+        let newWid = window.cgWindowId
         let retirement = surfaceRetirements.remove(at: i)
         window.thumbnail = retirement.thumbnail
         window.capturedArea = retirement.capturedArea
         var state = TrackedWindowStateBridge.snapshot()
-        let inherited = state.inheritRetiredSurface(newWid, from: retirement.surface,
+        let restoresFocus = state.inheritRetiredSurface(newWid, from: retirement.surface,
             mayRestoreFocus: retirement.wasFocusedWindow && window.application.focusedWindow == nil)
         TrackedWindowStateBridge.apply(state)
         // Not restored, the app's `focusedWindow` stays nil until its next focused-window read (on activation).
-        if inherited.restoresFocus { window.application.focusedWindow = window }
-        for line in inherited.logs { Logger.debug { line } }
+        if restoresFocus { window.application.focusedWindow = window }
         Logger.debug { "surface continuity #\(retirement.surface.wid)→#\(newWid) pid=\(retirement.pid)" }
     }
 
-    static func removeWindows(_ windows: [Window], _ addWindowlessWindowIfNeeded: Bool) {
-        let removed = windows.map { $0.tracked }
+    static func removeWindows(_ windows: [Window]) {
         for w in windows {
-            if w.application.focusedWindow === w {
-                w.application.focusedWindow = nil
-            }
-            if let wid = w.cgWindowId {
-                Applications.dropWindowStateReads([wid])
-                AxObserverRegistry.noteTrackedElement(pid: w.application.pid, wid: wid, element: nil)
-                byWindowId.removeValue(forKey: wid)
-                TrackedWindowStateBridge.carried.dropRemovedWindow(wid)
-                AttentionEngine.windowInvalidated(wid)
-                windowsHeldVisibleForTab.remove(wid)
-                // deliberately no `WindowServerEvents.unsubscribe`: leaving the model doesn't mean the wid is
-                // gone from the WindowServer, and a wid that comes back only announces itself through the
-                // per-window events that opt-in carries.
-            }
+            let wid = w.cgWindowId
+            if w.application.focusedWindow === w { w.application.focusedWindow = nil }
+            Applications.dropWindowStateReads([wid])
+            AxObserverRegistry.noteTrackedElement(pid: w.application.pid, wid: wid, element: nil)
+            byWindowId.removeValue(forKey: wid)
+            TrackedWindowStateBridge.carried.dropRemovedWindow(wid)
+            AttentionEngine.windowInvalidated(wid)
+            // deliberately no `WindowServerEvents.unsubscribe`: leaving the model doesn't mean the wid is
+            // gone from the WindowServer, and a wid that comes back only announces itself through the
+            // per-window events that opt-in carries.
         }
         // By identity, not by rank: a duplicate rank, or a window that is not in the list, must never take an
         // innocent window with it.
@@ -331,7 +268,7 @@ class Windows {
         }
         // Drop the cached `SCWindow` for any window we're removing. Otherwise the array
         // grows over time as new shareable-content refreshes leave stale entries behind.
-        let removedWids = Set(windows.compactMap { $0.cgWindowId })
+        let removedWids = Set(windows.map(\.cgWindowId))
         if !removedWids.isEmpty {
             BackgroundWork.screenshotsQueue.addOperation {
                 WindowCaptureScreenshots.cachedSCWindows.withLock { $0.removeAll { removedWids.contains($0.windowID) } }
@@ -339,18 +276,12 @@ class Windows {
         }
         for w in windows {
             bumpAppWindowSetVersion(w.application.pid)
-            if let wid = w.cgWindowId {
-                AxCallScheduler.shared.removeEntries(withPrefix: "wid-\(wid)-")
-                Applications.titleThrottler.removeEntry(withKey: "\(wid)-title")
-                Applications.forgetTabRead(wid)
-                Applications.forgetAcquisitionFailure(wid)
-                WindowThumbnails.forgetWindow(wid)
-                TabGroups.remove(wid, reason: "windowRemoved")
-            }
+            let wid = w.cgWindowId
+            AxCallScheduler.shared.removeEntries(withPrefix: "wid-\(wid)-")
+            Applications.titleThrottler.removeEntry(withKey: "\(wid)-title")
+            Applications.forgetAcquisitionFailure(wid)
+            WindowThumbnails.forgetWindow(wid)
         }
-        if addWindowlessWindowIfNeeded {
-            windows.forEach { $0.application.addWindowlessWindowIfNeeded(replacing: removed) }
-        }
-        TrackingHooks.windowsChanged([], false)
+        TrackingHooks.windowsChanged([])
     }
 }

@@ -10,7 +10,7 @@ The switcher and the Dock previews show a picture of each window. ScreenCaptureK
 | Why not for all | Fails with `SCStreamError` -3811 for a full screen window whose Space is not showing, and for a background tab. It does work for minimised windows, windows on another Space, windows partly off the screen, and a full screen window whose Space is showing | Makes and destroys a capture stream on each call. On some Macs this leaks window server memory until macOS logs the user out |
 | Gives back | A copied image, a little faster at our sizes | A shared surface, faster only for large pictures |
 
-- **A background tab cannot be captured.** `captureScreenshot` gives the same -3811 for one: measured by the fork on macOS 27 with Terminal tabs, where the front tab worked. So a tab's picture is taken while it is in front. Here only the error has been seen, for Terminal windows, without a look at whether they were tabs.
+- **A background tab cannot be captured.** `captureScreenshot` gives the same -3811 for one: measured by the fork on macOS 27 with Terminal tabs, where the front tab worked. Here only the error has been seen, for Terminal windows, without a look at whether they were tabs.
 - **After a failure nothing is tried again.** The known cause is a window caught on its way into full screen. It keeps its old picture and the next refresh picks the right call. Falling back to the other call would bring the streams back unnoticed.
 - **A frame's status never makes us refuse it.** `captureSampleBuffer` may call a good frame idle for a full screen window on a Space that is not showing, which is the one case it is there for. Odd ones are logged at debug level.
 

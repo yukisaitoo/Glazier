@@ -13,9 +13,7 @@ struct WindowEventReducerInstantSwitchTests {
     private func state() -> TrackedWindowState {
         var state = TrackedWindowState()
         state.windows = [trackedWindow(Self.tracked, Self.pid, order: 0)]
-        state.apps[Self.pid] = TrackedApp(
-            state: ApplicationState(pid: Self.pid, bundleIdentifier: "com.apple.TextEdit", localizedName: "TextEdit", isHidden: false),
-            isActive: true)
+        state.apps[Self.pid] = ApplicationState(pid: Self.pid, bundleIdentifier: "com.apple.TextEdit", localizedName: "TextEdit", isHidden: false)
         state.visibleSpaces = [1]
         state.frontmostPid = Self.pid
         return state
@@ -64,7 +62,7 @@ struct WindowEventReducerInstantSwitchTests {
         #expect(WindowEventReducer.reduce(&state, .spaceTransitionEnded).isEmpty)
     }
 
-    /// The whole course through the runner, which checks the reducer's standing invariants after every step:
+    /// The whole course through the runner:
     /// an instant switch to Space 2, a window opened there 0.2 seconds later, and its discovery landing.
     @Test func aWindowOpenedRightAfterAnInstantSwitchEndsUpTracked() {
         let runner = TestReducerRunner(initial: state())
@@ -78,12 +76,11 @@ struct WindowEventReducerInstantSwitchTests {
         runner.run([
             .track(trackedWindow(Self.born, Self.pid, order: 1, spaceIds: [1], isOrderedIn: false)),
             .input(.discoveryLanded(
-                wid: Self.born, accepted: true, newlyTracked: true, adoptedAsInactiveTab: false, spaceMembership: .known([2]),
-                isOrderedIn: true, tabGroup: .standalone))
+                wid: Self.born, accepted: true, newlyTracked: true, spaceMembership: .known([2]),
+                isOrderedIn: true))
         ])
         #expect(runner.state.window(Self.born)?.spaceIds == [2])
         #expect(runner.state.window(Self.born)?.isOrderedIn == true)
-        #expect(runner.violations.isEmpty)
     }
 
     /// With an instant switch the old Space's windows can leave and the new Space's arrive before the Space-change

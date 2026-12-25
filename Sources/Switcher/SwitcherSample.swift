@@ -45,7 +45,7 @@ public enum SwitcherSample {
                 id: CGWindowID(9_000 + index), processID: processID, bundleIdentifier: nil, appName: app,
                 title: index < all.count ? title : "\(title) \(index / all.count + 1)",
                 frame: CGRect(origin: CGPoint(x: 80, y: 60), size: sizes[index % sizes.count]), spaceIDs: [1],
-                isMinimized: index % 4 == 3, isFullscreen: false, isOfHiddenApp: false, isInactiveTab: false,
+                isMinimized: index % 4 == 3, isFullscreen: false, isOfHiddenApp: false,
                 focusRank: (index + count - 1) % count, creationOrder: index)
             window.dockBadge = badges[app]
             return window

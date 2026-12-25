@@ -12,15 +12,21 @@ struct SwitcherSelection: Equatable, Sendable {
     private(set) var index: Int?
     private(set) var windowID: CGWindowID?
     private(set) var isUsersPick = false
-    private var heirs: Heirs?
+    private var closing: Closing?
 
-    /// Who takes the selection over if the window an action was aimed at leaves the list, as the list stood when
-    /// the key was pressed. When the front app's window closes, the app focuses another of its windows, and the
-    /// news of that can come before or after the news of the closing. Following IDs through both orders ends on
-    /// different windows, so the heir is decided beforehand.
-    private struct Heirs: Equatable, Sendable {
-        let lost: CGWindowID
-        let candidates: [CGWindowID]
+    /// The tile a close was aimed at. When the window has tabs, only the one in front closes, and the next tab comes up as
+    /// a new tile of the same app in the same place. It takes the selection over, or pressing the key again would close
+    /// another window.
+    private struct Closing: Equatable, Sendable {
+        let window: DesktopWindow
+        let listed: Set<CGWindowID>
+
+        /// The height is left out: a window whose last but one tab closes loses its tab bar.
+        func isSucceeded(by other: DesktopWindow) -> Bool {
+            guard !listed.contains(other.id), other.processID == window.processID, let new = other.frame, let old = window.frame
+            else { return false }
+            return new.origin == old.origin && new.width == old.width
+        }
     }
 
     /// Brings the selection in line with the list as it is now. Call when the switcher opens and whenever the
@@ -28,15 +34,15 @@ struct SwitcherSelection: Equatable, Sendable {
     mutating func reconcile(with list: [DesktopWindow], hasFrontmostApp: Bool) {
         guard !list.isEmpty else { return self = SwitcherSelection() }
         guard isUsersPick, let windowID else {
-            heirs = nil
             return select(SwitcherListResolver.startIndex(in: list, hasFrontmostApp: hasFrontmostApp) ?? 0, in: list)
         }
-        if let found = list.firstIndex(where: { $0.id == windowID }) { return select(found, in: list) }
-        let inherited = heirs.flatMap { heirs in
-            heirs.lost == windowID ? heirs.candidates.lazy.compactMap { id in list.firstIndex { $0.id == id } }.first : nil
+        // Asked at every change, since the next tab can come a moment after the closed one has gone.
+        if let successor = closing.flatMap({ list.firstIndex(where: $0.isSucceeded) }) {
+            closing = nil
+            return select(successor, in: list)
         }
-        // With no heir, the tile that now has the place the lost one had, or the last tile.
-        select(inherited ?? min(index ?? 0, list.count - 1), in: list)
+        // A window that is gone leaves the selection to the tile that now has its place, or the last tile.
+        select(list.firstIndex { $0.id == windowID } ?? min(index ?? 0, list.count - 1), in: list)
     }
 
     /// Moves to the next tile (`by` 1) or the one before (-1), around the end of the list to its other end. A move
@@ -53,21 +59,16 @@ struct SwitcherSelection: Equatable, Sendable {
     mutating func pick(_ index: Int, in list: [DesktopWindow]) {
         guard list.indices.contains(index) else { return }
         isUsersPick = true
-        heirs = nil
+        closing = nil
         select(index, in: list)
     }
 
     /// Call before an action that may take the selected window out of the list: close, minimise, full screen,
-    /// quit. The selection becomes the user's choice, and its heirs are noted. `closesOneTab` is for closing a
-    /// window that is one tab of several: the window stays, shown by another of its tabs, which inherits first.
-    /// Then come the tiles after it, then the ones before it, nearest first.
-    mutating func commitToAction(in list: [DesktopWindow], closesOneTab: Bool) {
+    /// quit. The selection becomes the user's choice.
+    mutating func commitToAction(in list: [DesktopWindow], closes: Bool) {
         guard let index, list.indices.contains(index) else { return }
         isUsersPick = true
-        let window = list[index]
-        let shown = Set(list.map(\.id))
-        let tabs = closesOneTab ? window.tabSiblingIDs.filter { $0 != window.id && !shown.contains($0) } : []
-        heirs = Heirs(lost: window.id, candidates: tabs + list[(index + 1)...].map(\.id) + list[..<index].reversed().map(\.id))
+        closing = closes ? Closing(window: list[index], listed: Set(list.map(\.id))) : nil
     }
 
     private mutating func select(_ index: Int, in list: [DesktopWindow]) {

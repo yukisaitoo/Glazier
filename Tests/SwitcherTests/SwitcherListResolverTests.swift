@@ -7,12 +7,12 @@ import TestSupport
 @Suite struct SwitcherListResolverTests {
     private func window(
         _ id: CGWindowID, app: String? = "Notes", bundle: String? = "com.example.notes", title: String = "", rank: Int = 0,
-        created: Int = 0, minimised: Bool = false, fullScreen: Bool = false, hiddenApp: Bool = false, inactiveTab: Bool = false,
+        created: Int = 0, minimised: Bool = false, fullScreen: Bool = false, hiddenApp: Bool = false,
         spaces: [UInt64] = [4]
     ) -> DesktopWindow {
         .madeUp(
             id, bundleIdentifier: bundle, appName: app, title: title, spaceIDs: spaces, isMinimized: minimised, isFullscreen: fullScreen,
-            isOfHiddenApp: hiddenApp, isInactiveTab: inactiveTab, focusRank: rank, creationOrder: created)
+            isOfHiddenApp: hiddenApp, focusRank: rank, creationOrder: created)
     }
 
     private func ids(_ windows: [DesktopWindow], exceptions: [AppException] = []) -> [CGWindowID] {
@@ -41,10 +41,6 @@ import TestSupport
 
     @Test func anAppWithNoNameSortsFirst() {
         #expect(ids([window(1, app: "Finder"), window(2, app: nil)]) == [2, 1])
-    }
-
-    @Test func aBackgroundTabIsLeftOut() {
-        #expect(ids([window(1, title: "A"), window(2, title: "B", inactiveTab: true)]) == [1])
     }
 
     @Test func minimisedHiddenFullScreenAndOtherSpaceWindowsAreListed() {

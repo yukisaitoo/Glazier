@@ -4,16 +4,11 @@ import XCTest
 final class AxTraversalPolicyTests: XCTestCase {
     /// The sweep starts a margin below a window we already track, not at 0 (see `AxTraversalPolicy.scanStart`).
     func testTheSweepStartsNearTheAppsOwnElementsNotAtZero() {
-        XCTAssertEqual(AxTraversalPolicy.scanStart(cursor: nil, lowestKnownId: 31130), 27130)
+        XCTAssertEqual(AxTraversalPolicy.scanStart(lowestKnownId: 31130), 27130)
         // ...and low anchors floor at 0 rather than wrapping around the UInt64 space
-        XCTAssertEqual(AxTraversalPolicy.scanStart(cursor: nil, lowestKnownId: 500), 0)
+        XCTAssertEqual(AxTraversalPolicy.scanStart(lowestKnownId: 500), 0)
         // nothing tracked yet ⇒ nothing to anchor on
-        XCTAssertEqual(AxTraversalPolicy.scanStart(cursor: nil, lowestKnownId: nil), 0)
-    }
-
-    /// the cursor from a fruitless attempt wins over the anchor
-    func testARetryResumesWhereTheLastSweepStopped() {
-        XCTAssertEqual(AxTraversalPolicy.scanStart(cursor: 18585, lowestKnownId: 31130), 18585)
+        XCTAssertEqual(AxTraversalPolicy.scanStart(lowestKnownId: nil), 0)
     }
 
     func testTraversalReachesHighIdsWhileTimeRemains() {

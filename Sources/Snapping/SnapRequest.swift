@@ -5,7 +5,7 @@ import DesktopModel
 /// on the main thread when it was asked for.
 struct SnapRequest: Sendable {
     let windowID: CGWindowID
-    /// The window's tabs, as for `SnapHistory`.
+    /// The background tabs of the window's app, as for `SnapHistory`.
     var tabs: [CGWindowID] = []
     let layout: SnapLayout
     /// The display to snap on, for a window dragged to an edge of it. Nil for the display the window is on.

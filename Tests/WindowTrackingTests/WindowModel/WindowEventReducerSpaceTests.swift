@@ -16,10 +16,8 @@ final class WindowEventReducerSpaceTests: XCTestCase {
         var s = TrackedWindowState()
         s.windows = [trackedWindow(Self.widA, Self.pid, order: 0),
                      trackedWindow(Self.widB, Self.pid, order: 1, spaceIds: [2])]
-        s.apps[Self.pid] = TrackedApp(
-            state: ApplicationState(pid: Self.pid, bundleIdentifier: "com.apple.TextEdit",
-                                    localizedName: "TextEdit", isHidden: false),
-            isActive: true)
+        s.apps[Self.pid] = ApplicationState(pid: Self.pid, bundleIdentifier: "com.apple.TextEdit",
+                                    localizedName: "TextEdit", isHidden: false)
         s.visibleSpaces = [1]
         s.frontmostPid = Self.pid
         return s
@@ -47,7 +45,6 @@ final class WindowEventReducerSpaceTests: XCTestCase {
         let effects = WindowEventReducer.reduce(&s, .spaceChangeSettled)
         XCTAssertTrue(effects.contains(.refreshSpacesTopologyAndSync))
         XCTAssertTrue(effects.contains(.queryWindowServerState(wids: [Self.widA, Self.widB])))
-        XCTAssertTrue(effects.contains(.checkShortcutsForFocusedWindow))
         XCTAssertTrue(effects.contains { if case .refreshUi = $0 { return true } else { return false } })
         XCTAssertFalse(effects.contains(.refreshSpacesTopology),
                        "the settled pass owns the full refresh; emitting the leading edge's cheap read too "
@@ -79,7 +76,7 @@ final class WindowEventReducerSpaceTests: XCTestCase {
             _ = WindowEventReducer.reduce(&s, .spacesSynced(windowToSpaces: [Self.widA: [1], Self.widB: []],
                 queried: Set(queried), answered: Set(answered), placedByWindowServer: [], topologyChanged: false))
             XCTAssertEqual(s.window(Self.widB)?.spaceIds, [2], "queried \(queried), answered \(answered)")
-            XCTAssertFalse(s.isPhantom(s.windows[1]))
+            XCTAssertFalse(s.windows[1].isPhantom)
         }
     }
 
@@ -96,15 +93,15 @@ final class WindowEventReducerSpaceTests: XCTestCase {
     }
 
     /// The other half, which must keep working: a wid the pass DID ask about, answered `[]`, and the
-    /// WindowServer does not place either. THAT is CGS answering "no Space", and it is what retires a group's
-    /// dead members and hands a closed window to the sweep, so neither skip above may swallow it.
+    /// WindowServer does not place either. THAT is CGS answering "no Space", and it is what hides a background tab and
+    /// hands a closed window to the sweep, so neither skip above may swallow it.
     func testAnExplicitEmptyAnswerWipesAQueriedWindow() {
         var s = state()
         _ = WindowEventReducer.reduce(&s, .spacesSynced(
             windowToSpaces: [Self.widA: [1], Self.widB: []], queried: [Self.widA, Self.widB],
             answered: [Self.widA, Self.widB], placedByWindowServer: [], topologyChanged: false))
         XCTAssertEqual(s.window(Self.widB)?.spaceIds, [])
-        XCTAssertTrue(s.isPhantom(s.windows[1]))
+        XCTAssertTrue(s.windows[1].isPhantom)
     }
 
     // MARK: - D. An empty Space answer is not evidence on its own
@@ -120,7 +117,7 @@ final class WindowEventReducerSpaceTests: XCTestCase {
             windowToSpaces: [Self.widA: [1], Self.widB: []], queried: [Self.widA, Self.widB],
             answered: [Self.widA, Self.widB], placedByWindowServer: [Self.widB], topologyChanged: false))
         XCTAssertEqual(s.window(Self.widB)?.spaceIds, [2], "the last CGS-reported membership, not a guess")
-        XCTAssertFalse(s.isPhantom(s.windows[1]))
+        XCTAssertFalse(s.windows[1].isPhantom)
     }
 
     /// The contradiction must not resurrect a window CGS places somewhere new: a real answer always wins over
@@ -152,7 +149,7 @@ final class WindowEventReducerSpaceTests: XCTestCase {
             queried: [Self.widA, Self.widB], answered: [Self.widA, Self.widB], placedByWindowServer: [],
             topologyChanged: false))
         XCTAssertEqual(s.windows.map { $0.spaceIds }, before.map { $0.spaceIds })
-        XCTAssertFalse(s.windows.contains { s.isPhantom($0) })
+        XCTAssertFalse(s.windows.contains(where: \.isPhantom))
     }
 
     /// **Swipes faster than the animation.** Each one starts a transition while the last is still running, so
@@ -171,8 +168,7 @@ final class WindowEventReducerSpaceTests: XCTestCase {
     // MARK: - F. A window admitted on attention learns its Space when its discovery lands
 
     private func discoveryLanded(_ wid: CGWindowID, spaceIds: [UInt64]) -> ReducerInput {
-        .discoveryLanded(wid: wid, accepted: true, newlyTracked: false, adoptedAsInactiveTab: false,
-                         spaceMembership: .known(spaceIds), isOrderedIn: true, tabGroup: .standalone)
+        .discoveryLanded(wid: wid, accepted: true, newlyTracked: false, spaceMembership: .known(spaceIds), isOrderedIn: true)
     }
 
     /// Without the membership, the app confirming the close is read as out of scope and the window is kept.
@@ -205,28 +201,5 @@ final class WindowEventReducerSpaceTests: XCTestCase {
         var s = state()
         let effects = WindowEventReducer.reduce(&s, discoveryLanded(Self.widA, spaceIds: [1]))
         XCTAssertFalse(effects.contains(.queryWindowServerState(wids: [Self.widA])))
-    }
-
-    // MARK: - H. A member that left a fullscreen group lends the group nothing
-
-    /// A tab dragged out of a fullscreen window onto its own fullscreen Space still carries the membership
-    /// until normalize unlinks it. It is a separate window by then, so the remaining representative, still
-    /// waiting for its own capture, must not borrow its pixels.
-    func testARepresentativeDoesNotBorrowTheThumbnailOfAMemberThatLeft() {
-        let frame = (size: CGSize(width: 1440, height: 900), position: CGPoint.zero)
-        var rep = trackedWindow(1, Self.pid, order: 0, spaceIds: [2],
-            size: frame.size, position: frame.position, isOrderedIn: true)
-        rep.isFullscreen = true
-        rep.hasThumbnail = false
-        var departed = trackedWindow(2, Self.pid, order: 1, spaceIds: [3],
-            size: frame.size, position: frame.position)
-        departed.isFullscreen = true
-        var s = state()
-        s.windows = [rep, departed]
-        s.visibleSpaces = [2]
-        s.formGroup([2, 1], representative: 1, reason: "fixture")
-        let effects = WindowEventReducer.reconcile(&s)
-        XCTAssertNil(s.groups.groupId(of: 2), "precondition: normalize unlinked the departed member")
-        XCTAssertFalse(effects.contains(.copyThumbnail(from: 2, to: 1)), "effects were \(effects)")
     }
 }

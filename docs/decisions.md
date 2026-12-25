@@ -14,6 +14,7 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | Swift 6 mode for every module but `WindowTracking`, which stays in Swift 5 mode. | Its threading is tuned by hand and measured. |
 | `WindowTracking` is Glazier's own code and is not kept close to the AltTab fork's text. | Glazier has taken the fork's place, so few fixes will come from there. Each one is ported by hand, from what it does. |
 | New tests in Swift Testing. Tests carried from AltTab stay XCTest. | Both run under `swift test`, and rewriting carried tests buys nothing. |
+| A rare case gets code only once `scripts/report.py` or the owner has seen it. | Reviews and simulations find such cases without end, and their code brings faults of its own. |
 | One app. The live checks run in a test copy of it with the same bundle ID, built by `scripts/build.sh --test`, which only starts with `--probe` or `--preview`. | A second app with its own bundle ID needs its own permissions and settings and can act on the same keys. The test copy keeps the tooling out of the app in use. |
 | The app writes one line to macOS's log for each thing the user did, with how it ended. No titles and no typed keys, no file of its own, and nothing until the action is over. | Everyday use shows real faults that a staged check does not, and nobody has to perform for it. This is a record and not test tooling, so it may be in the app in use. |
 | Nothing lets another process run an action in the app. | An app that holds Accessibility should not take orders from other processes. |
@@ -75,5 +76,6 @@ The choices that shaped Glazier and are not obvious from the code, each with its
 | Dock previews work with the switcher off, and their settings stay on its page. | Someone who wants macOS's Command Tab may still want them. They share the app exceptions with the switcher, and a page of their own would hold two settings. |
 | Running the same app twice is not supported in Dock previews: both of its icons show the windows of one copy. | It is too rare, and what can be read from the Dock does not say which copy an icon stands for. |
 | Q leaves Finder alone. | A quit Finder takes the desktop's icons with it until it is opened again. |
+| A background tab is told by its Space alone, and nobody works out which tabs belong together. Right after a new tab opens, its window is missing for about a quarter of a second. | macOS gives only the tab in front a Space. AltTab's grouping took some 3,000 lines, and each of its mistakes hid a real window. |
 | A click in the moment before the switcher can be seen picks nothing. | It would act on a window the user has not been shown. Keys typed ahead do count, since they do not depend on where a tile is. |
 | Dock previews follow the pointer with a global monitor that runs only while a preview is up. | It adds no event tap and polls nothing. |

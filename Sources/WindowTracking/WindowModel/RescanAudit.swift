@@ -33,12 +33,9 @@ enum RescanAudit {
         }
     }
 
-    /// What the model holds of each window's Spaces and is sure of.
+    /// What the model holds of each window's Spaces.
     static func heldSpaces() -> [CGWindowID: [UInt64]] {
-        Dictionary(Windows.list.compactMap { window in
-            guard let wid = window.cgWindowId, !window.isTabbed, !window.spaceIsBorrowed else { return nil }
-            return (wid, window.spaceIds)
-        }) { first, _ in first }
+        Dictionary(Windows.list.map { ($0.cgWindowId, $0.spaceIds) }) { first, _ in first }
     }
 
     static func spacesLanded(_ answered: [CGWindowID: [UInt64]], asked: [CGWindowID: [UInt64]]) {
@@ -50,10 +47,9 @@ enum RescanAudit {
     private static var canJudge: Bool { !WindowServerEvents.inSpaceTransition && !ScreenLockEvents.isScreenLocked }
 
     private static func held() -> [RescanAuditPolicy.Held] {
-        Windows.list.compactMap { window in
-            guard let wid = window.cgWindowId, !window.isWindowlessApp else { return nil }
-            return .init(wid: wid, frame: window.frame, isOnScreen: window.isOrderedIn, isMinimized: window.isMinimized,
-                         isBackgroundTab: window.isTabbed)
+        // A window on no Space is a background tab, and the window server sends no events for one.
+        Windows.list.filter { !$0.spaceIds.isEmpty }.map { window in
+            .init(wid: window.cgWindowId, frame: window.frame, isOnScreen: window.isOrderedIn, isMinimized: window.isMinimized)
         }
     }
 

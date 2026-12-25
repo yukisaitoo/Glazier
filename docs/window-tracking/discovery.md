@@ -14,7 +14,8 @@ So the window server says that something is there, and Accessibility says whethe
 | An event | A surface is created, comes on screen, is resized, moves or joins a Space | The Spaces in front |
 | A sweep | At launch, when the switcher opens, after a wake or an unlock | Every Space |
 | Focus | The user clicks a window or an app names it | That one window, known by its window server row until Accessibility describes it |
-| The search for tabs | A tab bar names a tab that no window stands for | Background tabs of one window, see docs/window-tracking/tabs.md |
+
+A background tab is on no Space, so none of these reaches it until the user goes to it (docs/window-tracking/tabs.md).
 
 The app's own list of windows is asked first. It leaves out windows on other Spaces, except the app's key and main window (docs/research/window-tracking-facts.md "An app lists the windows of the Spaces in front, and its key and main window"). Asking for all three at once costs one round trip, so those two come for free. That saves the sweep one window per app at best. Minimised windows and those of hidden apps are on the list anyway. For the rest there is only the slow way, see docs/window-tracking/calls.md "Searching an app's elements by number".
 
@@ -24,8 +25,8 @@ The app's own list of windows is asked first. It leaves out windows on other Spa
 
 Things that follow from the table:
 
-- A window that opens in the background on another Space waits for the next sweep, usually the next time the switcher opens. Its element does arrive with the created notification, but is only kept for two seconds and used once the window is found by another way. Using it at once is not safe: a background tab can be missing from the app's list for the same reason, and would come in without the special care for tabs.
-- Focus may stand in for Accessibility only because it names one window. Tracking every surface that has no element would take background tabs for windows, and the search for tabs would then not look for them.
+- A window that opens in the background on another Space waits for the next sweep, usually the next time the switcher opens. Its element does arrive with the created notification, but is only kept for two seconds and used once the window is found by another way.
+- Focus may stand in for Accessibility only because it names one window. Most surfaces that have no element are no windows.
 - A window known by focus alone is dropped again when three searches have not found an element for it. One that was described once is never dropped for that reason, so an app that hangs later keeps its windows.
 - A window that is found with no size is asked about again. An app can create it at 0 × 0 and size it a millisecond later, while nobody is listening to it yet.
 
@@ -81,7 +82,7 @@ Titles can have several lines: Telegram uses the beginning of a post, and Warp a
 
 ## The sweep and the events must not undo each other
 
-`WindowSurfaceInventory` holds every surface, listed or not, because tabs and attached windows can only be judged by looking at all of them. A sweep takes time, and events go on meanwhile. So a sweep gets a number when it starts, and every change a later one. When it lands:
+`WindowSurfaceInventory` holds every surface, listed or not, because attached windows can only be judged by looking at all of them. A sweep takes time, and events go on meanwhile. So a sweep gets a number when it starts, and every change a later one. When it lands:
 
 - a row that changed since stays,
 - a row that was removed since does not come back, and neither does one of an app that has quit,
@@ -106,14 +107,13 @@ What else can explain that a window is missing from its app's list (`MissingWind
 - The screen is locked. Every app lists nothing then. Once, locking the Mac took every window off the list within a second.
 - A Space changed since the question, so nobody knows which Spaces the list is about. Both cases are asked again later.
 - The app is hidden.
-- **The window is a background tab.** Those are never on the list. A tab counts as closed only on a positive sign: the bar of a tab beside it lost one and does not name it any more, or no window on the group's Spaces carries the group's tab bar. If any other tab of the group still lives, the group is not closed.
 
 While this is being settled, a window that has also left the screen is not listed. To the user it is closed, and switching right after closing a Slack window must not offer it. One that is still on screen stays. If nothing can be settled, it is listed as before.
 
-**An app that is too busy to answer** is asked for up to a minute, because it will send nothing more. Not for tabs: the two ways of asking would hand a tab back and forth.
+**An app that is too busy to answer** is asked for up to a minute, because it will send nothing more.
 
-**A window closed while it was already off screen** sends nothing at all. It is found by its silence when the switcher opens. For apps that announce titles only a few windows are asked each time, so it can take several openings. Asking about every window each time would be quicker, and costs a round trip to the app and a turn of the main thread for each window while the switcher is open. Until then its old frame also misleads the search for tabs.
+**A window closed while it was already off screen** sends nothing at all. It is found by its silence when the switcher opens. For apps that announce titles only a few windows are asked each time, so it can take several openings. Asking about every window each time would be quicker, and costs a round trip to the app and a turn of the main thread for each window while the switcher is open.
 
-**A closed surface that comes back under a new number** hands on its place in the order, its picture and its group, if the new one has the very same element and arrives within two seconds. It does not get the front back if the user has focused anything since.
+**A closed surface that comes back under a new number** hands on its place in the order and its picture, if the new one has the very same element and arrives within two seconds. It does not get the front back if the user has focused anything since.
 
 If an app keeps both the element and the surface of a closed window and says nothing, no question can find out. That is the limit.

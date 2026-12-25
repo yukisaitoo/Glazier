@@ -38,25 +38,12 @@ The one read that is retried although the app refused it is the second opinion o
 
 ## Searching an app's elements by number
 
-Some windows cannot be asked for: a window on another Space, and a background tab. See docs/research/window-tracking-facts.md "No call turns a window number into an element". What is left is to try element numbers one by one and ask each "which window are you in?". That is a sweep.
+A window on another Space cannot be asked for. See docs/research/window-tracking-facts.md "No call turns a window number into an element". What is left is to try element numbers one by one and ask each "which window are you in?". That is a sweep.
 
 - **A sweep is bounded by time, 250 ms, and not by a highest number.** Numbers have 64 bits and a long-running app's windows sit at high, scattered ones. One sweep covers some 9,700 numbers.
 - **Where it starts decides whether it finds anything.** Three sweeps from 0 covered 0 to 30,000 and found nothing, while Finder's windows sat at about 31,000. An element is numbered when its window is made, so an app's windows lie close together. A sweep starts 4,000 below the lowest window already known.
-- **A sweep that found nothing goes on where it stopped.** Restarting at the same place failed 31 times in a row.
-- **Three tries for one situation, then no more until something changes.** One try is too few: an app that has just started has not built its elements yet. With one try, 82 reads named missing tabs and none was found, against 57 found in a run whose first try happened to land. Unlimited tries are no better, because finding nothing is ordinary: Finder destroys a background tab's window, so its tab bar names tabs that have none.
-
-Two searches share this and differ in what they count as a situation:
-
-| | Background tabs (`InactiveTabScanPolicy`) | Windows on other Spaces (`SurfaceAcquisitionPolicy`) |
-| --- | --- | --- |
-| Looks for | The tabs a tab bar names that no tracked window stands for | Windows the window server lists that have no element yet |
-| Budget belongs to | The window whose tab bar named them | The surface, and all of one app's share one sweep |
-| Situation | The missing titles and the app's number of windows | The version of the app's set of windows |
-| Starts from | The anchor, then where the last try stopped | 0, then the anchor, then 0 again |
-
-The budget for tabs belongs to a window and not to the app because two tabbed windows would overwrite each other's record on every turn, and neither would reach its limit or keep its place. With one place kept per app, two Finder windows of three tabs each came up as two windows of one tab.
-
-The second search tries 0 as well because a window can be older than every known one. Firefox's only window sat at number 43, under descendants numbered up to 14,000. The search routinely finds nothing: on a desktop with four windows, twelve surfaces without an element were none of them windows (the Dock, Spotlight, Control Center and the like).
+- **Three tries for one situation, then no more until something changes** (`SurfaceAcquisitionPolicy`). The situation is the app's set of windows. One try is too few: an app that has just started has not built its elements yet. Unlimited tries are no better, because finding nothing is ordinary: on a desktop with four windows, twelve surfaces without an element were none of them windows (the Dock, Spotlight, Control Center and the like).
+- **One sweep looks for all of an app's missing windows.** The tries start from 0, then from below the lowest known window, then from 0 again, because a window can be older than every known one. Firefox's only window sat at number 43, under descendants numbered up to 14,000.
 
 Only the search is limited, never an event. A surface that moves or comes to the front is looked at again through the cheap route. And the records are dropped, or not made, when they would mean nothing: while the screen is locked every app lists no windows, and an app that starts answering after a silence gets a fresh budget. Otherwise waking the Mac would write off every window that had no element yet.
 

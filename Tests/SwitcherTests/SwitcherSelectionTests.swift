@@ -5,8 +5,8 @@ import Testing
 import TestSupport
 
 @Suite struct SwitcherSelectionTests {
-    private func window(_ id: CGWindowID, rank: Int = 9, tabs: [CGWindowID] = []) -> DesktopWindow {
-        .madeUp(id, focusRank: rank, tabSiblingIDs: tabs)
+    private func window(_ id: CGWindowID, rank: Int = 9, pid: pid_t = 500, x: CGFloat = 0, height: CGFloat = 600) -> DesktopWindow {
+        .madeUp(id, processID: pid, frame: CGRect(x: x, y: 40, width: 800, height: height), focusRank: rank)
     }
 
     private func opened(on list: [DesktopWindow]) -> SwitcherSelection {
@@ -81,20 +81,20 @@ import TestSupport
         #expect(selection.windowID == 2 && selection.isUsersPick)
     }
 
-    @Test func afterAWindowIsClosedTheNextTileInherits() {
+    @Test func afterAWindowIsClosedTheTileInItsPlaceIsSelected() {
         let list = [window(1, rank: 0), window(2), window(3)]
         var selection = opened(on: list)
-        selection.commitToAction(in: list, closesOneTab: false)
+        selection.commitToAction(in: list, closes: true)
         selection.reconcile(with: [window(2), window(3)], hasFrontmostApp: true)
         #expect(selection.windowID == 2)
     }
 
-    @Test func theHeirIsTheSameWhicheverNewsComesFirst() {
+    @Test func theNextTileIsTheSameWhicheverNewsComesFirst() {
         // The front app's window closes and the app focuses its other window. The focus can be heard first.
         let list = [window(10, rank: 0), window(11, rank: 1), window(20, rank: 2)]
         var removalFirst = opened(on: list), focusFirst = opened(on: list)
-        removalFirst.commitToAction(in: list, closesOneTab: false)
-        focusFirst.commitToAction(in: list, closesOneTab: false)
+        removalFirst.commitToAction(in: list, closes: true)
+        focusFirst.commitToAction(in: list, closes: true)
         removalFirst.reconcile(with: [window(11, rank: 1), window(20, rank: 2)], hasFrontmostApp: true)
         removalFirst.reconcile(with: [window(11, rank: 0), window(20, rank: 1)], hasFrontmostApp: true)
         focusFirst.reconcile(with: [window(10, rank: 1), window(11, rank: 0), window(20, rank: 2)], hasFrontmostApp: true)
@@ -103,56 +103,49 @@ import TestSupport
         #expect(focusFirst.windowID == 11)
     }
 
-    @Test func withNothingAfterItTheTileBeforeInherits() {
+    @Test func withNothingAfterItTheTileBeforeIsSelected() {
         let list = [window(1), window(2), window(3, rank: 0)]
         var selection = opened(on: list)
-        selection.commitToAction(in: list, closesOneTab: false)
+        selection.commitToAction(in: list, closes: true)
         selection.reconcile(with: [window(1), window(2)], hasFrontmostApp: true)
         #expect(selection.windowID == 2)
     }
 
-    /// Three windows go at once, as when their app quits. The tile now in the lost one's place would be 5 or 7.
-    @Test func whenSeveralWindowsGoTheNearestOneLeftInherits() {
-        let list = [window(1), window(2), window(3, rank: 0), window(4), window(5)]
-        var selection = opened(on: list)
-        selection.commitToAction(in: list, closesOneTab: false)
-        selection.reconcile(with: [window(4), window(5)], hasFrontmostApp: true)
-        #expect(selection.windowID == 4)
-        let short = Array(list.prefix(3))
-        selection = opened(on: short)
-        selection.commitToAction(in: short, closesOneTab: false)
-        selection.reconcile(with: [window(1), window(2), window(7)], hasFrontmostApp: true)
-        #expect(selection.windowID == 2)
-    }
-
     @Test func closingOneTabHandsTheSelectionToTheTabThatNowShowsTheWindow() {
-        let list = [window(1), window(2, rank: 0, tabs: [2, 8, 9]), window(3)]
-        var selection = opened(on: list)
-        selection.commitToAction(in: list, closesOneTab: true)
-        selection.reconcile(with: [window(1), window(3), window(8, tabs: [8, 9])], hasFrontmostApp: true)
-        #expect(selection.windowID == 8)
+        let list = [window(1), window(2, rank: 0, x: 90), window(3)]
+        var together = opened(on: list), late = opened(on: list)
+        together.commitToAction(in: list, closes: true)
+        late.commitToAction(in: list, closes: true)
+        // Two tabs were left of three, or one, and then the window has no tab bar.
+        let after = [window(1), window(3), window(8, x: 90, height: 572)]
+        together.reconcile(with: after, hasFrontmostApp: true)
+        #expect(together.windowID == 8)
+        late.reconcile(with: [window(1), window(3)], hasFrontmostApp: true)
+        #expect(late.windowID == 3)
+        late.reconcile(with: after, hasFrontmostApp: true)
+        #expect(late.windowID == 8)
     }
 
-    @Test func minimisingAWindowWithTabsDoesNotHandItToATab() {
-        let list = [window(1), window(2, rank: 0, tabs: [2, 8]), window(3)]
+    /// Windows snapped to one place, or opened there by another app, are not the closed window's next tab.
+    @Test func closingHandsTheSelectionToNoOtherWindow() {
+        let list = [window(1, x: 90), window(2, rank: 0, x: 90), window(3)]
         var selection = opened(on: list)
-        selection.commitToAction(in: list, closesOneTab: false)
-        selection.reconcile(with: [window(1), window(3), window(8)], hasFrontmostApp: true)
+        selection.commitToAction(in: list, closes: true)
+        selection.reconcile(with: [window(1, x: 90), window(3), window(7, pid: 9, x: 90), window(8, x: 30)], hasFrontmostApp: true)
         #expect(selection.windowID == 3)
     }
 
-    @Test func aMoveByTheUserForgetsTheHeirs() {
-        let list = [window(1, rank: 0), window(2), window(3)]
+    @Test func aMoveByTheUserEndsTheWaitForTheNextTab() {
+        let list = [window(1), window(2, rank: 0, x: 90), window(3)]
         var selection = opened(on: list)
-        selection.commitToAction(in: list, closesOneTab: false)
-        selection.step(by: 1, in: list, isRepeat: false)
-        selection.step(by: -1, in: list, isRepeat: false)
-        // Window 1 is selected again and goes. What was noted for it was forgotten, so the tile in its place is selected.
-        selection.reconcile(with: [window(7), window(2), window(3)], hasFrontmostApp: true)
-        #expect(selection.windowID == 7)
+        selection.commitToAction(in: list, closes: true)
+        selection.reconcile(with: [window(1), window(3)], hasFrontmostApp: true)
+        selection.pick(0, in: [window(1), window(3)])
+        selection.reconcile(with: [window(1), window(3), window(8, x: 90)], hasFrontmostApp: true)
+        #expect(selection.windowID == 1)
     }
 
-    @Test func aWindowThatGoesWithNoHeirsLeavesTheSelectionInItsPlace() {
+    @Test func aWindowThatGoesLeavesTheSelectionInItsPlace() {
         let list = [window(1), window(2), window(3)]
         var selection = opened(on: list)
         selection.pick(1, in: list)

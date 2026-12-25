@@ -106,11 +106,10 @@ final class CoalescedWorkTests: XCTestCase {
         XCTAssertEqual(ReducerInput.windowDestroyed(wid: 1).invalidatedWindowStateReads, [1])
         XCTAssertEqual(ReducerInput.livenessConfirmedDead(wid: 1).invalidatedWindowStateReads, [1])
         XCTAssertEqual(ReducerInput.discoveryLanded(wid: 1, accepted: true, newlyTracked: true,
-            adoptedAsInactiveTab: false, spaceMembership: .known([2]), isOrderedIn: true,
-            tabGroup: .unknown).invalidatedWindowStateReads, [1])
+            spaceMembership: .known([2]), isOrderedIn: true).invalidatedWindowStateReads, [1])
         XCTAssertEqual(ReducerInput.spaceMembershipChanged(wid: 1, spaceId: 2, added: true,
             now: 1, inSpaceTransition: true).invalidatedWindowStateReads, [1])
-        XCTAssertEqual(ReducerInput.attentionCommitted(wid: 1, observed: 2, at: 1).invalidatedWindowStateReads, [1, 2])
+        XCTAssertEqual(ReducerInput.attentionCommitted(wid: 1, at: 1).invalidatedWindowStateReads, [1])
         XCTAssertTrue(ReducerInput.windowMovedOrResized(wid: 1, inSpaceTransition: false).invalidatedWindowStateReads.isEmpty)
     }
 
@@ -123,7 +122,7 @@ final class CoalescedWorkTests: XCTestCase {
         queue.runNext()
         XCTAssertEqual(coalescer.invalidate([1, 2]), [1])
         XCTAssertEqual(coalescer.invalidate([1]), [])
-        XCTAssertTrue(ReducerInput.attentionCommitted(wid: 1, observed: 1, at: 1).leavesItsWindowsUnread)
+        XCTAssertTrue(ReducerInput.attentionCommitted(wid: 1, at: 1).leavesItsWindowsUnread)
         XCTAssertTrue(ReducerInput.spaceMembershipChanged(wid: 1, spaceId: 2, added: true, now: 1,
                                                           inSpaceTransition: false).leavesItsWindowsUnread)
         XCTAssertFalse(ReducerInput.windowDestroyed(wid: 1).leavesItsWindowsUnread)
@@ -154,16 +153,11 @@ final class CoalescedWorkTests: XCTestCase {
 
     private func visibilityState(_ visible: Bool) -> TrackedWindowState {
         var state = TrackedWindowState()
-        var window = TrackedWindow(id: "wid-1", wid: 1, pid: 42, title: "A",
-            size: CGSize(width: 800, height: 600), position: .zero,
-            spaceIds: [1], spaceIsBorrowed: false,
-            isFullscreen: false, isFullscreenMirrored: false, isMinimized: false,
-            isWindowlessApp: false, cgsPhantomLatch: false, lastFocusOrder: 0,
-            creationOrder: 0, hasThumbnail: true)
+        var window = trackedWindow(1, 42, order: 0)
         window.isOrderedIn = visible
         state.windows = [window]
-        state.apps[42] = TrackedApp(state: ApplicationState(pid: 42, bundleIdentifier: "test.app",
-            localizedName: "Test", isHidden: false), isActive: true)
+        state.apps[42] = ApplicationState(pid: 42, bundleIdentifier: "test.app",
+            localizedName: "Test", isHidden: false)
         state.visibleSpaces = [1]
         state.frontmostPid = 42
         return state

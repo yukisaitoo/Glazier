@@ -16,7 +16,7 @@ class ScreensEvents {
             // A display that comes back can have its Space under a new number (`SleepWakeEvents`), and every window
             // on it still holds the old one.
             Applications.syncSpacesState()
-            TrackingHooks.windowsChanged(Windows.list, false)
+            TrackingHooks.windowsChanged(Windows.list)
             DockEvents.dockMayHaveRebuiltList(settling: true)
             Logger.info { "screens:\(NSScreen.screens.map { ($0.cachedUuid() ?? "nil" as CFString, $0.frame) })" }
             Logger.info { "currentSpace:\(Spaces.currentSpaceIndex) (id:\(Spaces.currentSpaceId)) spaces:\(Spaces.screenSpacesMap)" }

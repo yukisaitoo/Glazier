@@ -73,12 +73,7 @@ enum AttentionModel {
         }
     }
 
-    /// A repeat names the same window AND lands on the same tile. The tile alone is not enough: the order is
-    /// written to the window the app named (the reducer's `semanticTab` rule), so a different window behind
-    /// the same tile is a move. A tab just moved to a window of its own is named while its old group still
-    /// lists it, so the fact records the old group's tile; the user's switch to that group then names the
-    /// tile the fact already holds, and comparing tiles alone would leave the moved window first in the order
-    /// (`testANewWindowNamedBehindTheTileThatHoldsTheFrontMovesTheFront`).
+    /// A repeat names the same window AND lands on the same one: a sheet that is named after its window is a new fact.
     private static func repeats(_ before: FocusedWindowFact?, _ observed: WindowIdentity,
                                 _ target: WindowIdentity) -> Bool {
         before?.target == target && before?.observed == observed

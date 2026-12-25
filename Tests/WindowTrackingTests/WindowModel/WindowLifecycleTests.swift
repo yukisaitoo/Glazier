@@ -12,12 +12,10 @@ final class WindowLifecycleTests: XCTestCase {
     private func state(_ windows: [TrackedWindow], frontmost: pid_t) -> TrackedWindowState {
         var s = TrackedWindowState()
         s.windows = windows
-        s.apps[Self.reaperPid] = TrackedApp(state: ApplicationState(pid: Self.reaperPid,
-            bundleIdentifier: "com.cockos.reaper", localizedName: "REAPER", isHidden: false),
-            isActive: frontmost == Self.reaperPid)
-        s.apps[Self.finderPid] = TrackedApp(state: ApplicationState(pid: Self.finderPid,
-            bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false),
-            isActive: frontmost == Self.finderPid)
+        s.apps[Self.reaperPid] = ApplicationState(pid: Self.reaperPid,
+            bundleIdentifier: "com.cockos.reaper", localizedName: "REAPER", isHidden: false)
+        s.apps[Self.finderPid] = ApplicationState(pid: Self.finderPid,
+            bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false)
         s.frontmostPid = frontmost
         s.visibleSpaces = [1]
         return s
@@ -27,82 +25,29 @@ final class WindowLifecycleTests: XCTestCase {
 
     func testAxNodeReplacementAlwaysKeepsTheWindow() {
         XCTAssertEqual(AxElementEndPolicy.decide(ax: .foundReplacement, surfacePresent: false,
-            isTabbed: false, groupShrank: false, groupGone: false, axQueryCoversWindow: true, appHidden: false), .replacementFound)
+            axQueryCoversWindow: true, appHidden: false), .replacementFound)
     }
 
     func testAxDestroyAndWindowServerAbsenceConfirmClose() {
         XCTAssertEqual(AxElementEndPolicy.decide(ax: .noAnswer, surfacePresent: false,
-            isTabbed: true, groupShrank: false, groupGone: false, axQueryCoversWindow: false, appHidden: false), .confirmedClosed)
+            axQueryCoversWindow: false, appHidden: false), .confirmedClosed)
     }
 
     func testRetainedSurfaceDoesNotShieldSemanticClose() {
         XCTAssertEqual(AxElementEndPolicy.decide(ax: .absent, surfacePresent: true,
-            isTabbed: false, groupShrank: false, groupGone: false, axQueryCoversWindow: true, appHidden: false), .confirmedClosed)
+            axQueryCoversWindow: true, appHidden: false), .confirmedClosed)
     }
 
-    func testWholeTabGroupCloseConfirmsWhenNoPublishedWindowHostsTheGroup() {
+    func testAnAbsenceTheListDoesNotCoverRemainsPending() {
         XCTAssertEqual(AxElementEndPolicy.decide(ax: .absent, surfacePresent: true,
-            isTabbed: true, groupShrank: false, groupGone: true, axQueryCoversWindow: true, appHidden: false), .confirmedClosed)
-        XCTAssertEqual(AxElementEndPolicy.decide(ax: .noAnswer, surfacePresent: true,
-            isTabbed: true, groupShrank: false, groupGone: true, axQueryCoversWindow: true, appHidden: false), .inconclusive)
+            axQueryCoversWindow: false, appHidden: false), .inconclusive)
     }
 
     func testHiddenAppAbsenceRemainsPending() {
         XCTAssertEqual(AxElementEndPolicy.decide(ax: .absent, surfacePresent: true,
-            isTabbed: false, groupShrank: false, groupGone: false, axQueryCoversWindow: true, appHidden: true), .inconclusive)
-        XCTAssertEqual(AxElementEndPolicy.decide(ax: .absent, surfacePresent: true,
-            isTabbed: true, groupShrank: true, groupGone: true, axQueryCoversWindow: true, appHidden: true), .inconclusive)
+            axQueryCoversWindow: true, appHidden: true), .inconclusive)
         XCTAssertEqual(AxElementEndPolicy.decide(ax: .absent, surfacePresent: false,
-            isTabbed: false, groupShrank: false, groupGone: false, axQueryCoversWindow: true, appHidden: true), .confirmedClosed)
-    }
-
-    func testAmbiguousTabAndOutOfScopeAbsencesRemainPending() {
-        XCTAssertEqual(AxElementEndPolicy.decide(ax: .absent, surfacePresent: true,
-            isTabbed: true, groupShrank: false, groupGone: false, axQueryCoversWindow: true, appHidden: false), .inconclusive)
-        XCTAssertEqual(AxElementEndPolicy.decide(ax: .absent, surfacePresent: true,
-            isTabbed: false, groupShrank: false, groupGone: false, axQueryCoversWindow: false, appHidden: false), .inconclusive)
-        XCTAssertEqual(AxElementEndPolicy.decide(ax: .absent, surfacePresent: true,
-            isTabbed: true, groupShrank: true, groupGone: false, axQueryCoversWindow: true, appHidden: false), .confirmedClosed)
-    }
-
-    /// A background tab adopted by inactive-tab discovery and never selected has no tab count of its own.
-    /// Its element ends while it lives (an app rebuilding its tree) and the app rebuilt its `AXTabGroup` too,
-    /// so no published window names the old group token. A live sibling must still be asked and keep it,
-    /// or `groupGone` alone condemns a live tab.
-    func testATabWithoutItsOwnCountStillAsksItsSiblings() {
-        let evidence = AxElementEndPolicy.siblingEvidence(siblings: [2, 3], previousTabCount: nil, endedTitle: "a",
-            siblingTitles: ["b", "c"]) { wid in
-            (present: wid == 3, tabTitles: nil)
-        }
-        XCTAssertTrue(evidence.mayLive)
-        XCTAssertFalse(evidence.shrank)
-    }
-
-    func testAShrinkIsJudgedAgainstTheTabsOwnCount() {
-        XCTAssertTrue(evidence(count: 3, bar: ["b", "c"]).shrank)
-        XCTAssertFalse(evidence(count: 3, bar: ["b", "c", "d"]).shrank)
-        XCTAssertFalse(evidence(count: nil, bar: ["b"]).shrank)
-        XCTAssertFalse(AxElementEndPolicy.siblingEvidence(siblings: [2], previousTabCount: 3, endedTitle: "a",
-            siblingTitles: ["b"]) { _ in (false, nil) }.mayLive)
-    }
-
-    /// Tab "a" was last in front when there were three tabs. The third has closed since, and then the app rebuilds
-    /// "a"'s element. The smaller bar is about the third tab.
-    func testAShorterBarThatStillNamesTheTabIsNoShrink() {
-        XCTAssertFalse(evidence(count: 3, bar: ["a", "b"]).shrank)
-        XCTAssertTrue(evidence(count: 3, bar: ["b"]).shrank)
-    }
-
-    func testATabOfTheSameNameDoesNotStandInForAClosedOne() {
-        XCTAssertTrue(evidence(count: 3, bar: ["a", "b"], siblingTitles: ["a", "b"]).shrank)
-        XCTAssertFalse(evidence(count: 4, bar: ["a", "a", "b"], siblingTitles: ["a", "b"]).shrank)
-        XCTAssertTrue(evidence(ended: "", count: 3, bar: ["", "b"]).shrank)
-    }
-
-    private func evidence(ended: String = "a", count: Int?, bar: [String],
-                          siblingTitles: [String] = ["b"]) -> (mayLive: Bool, shrank: Bool) {
-        AxElementEndPolicy.siblingEvidence(siblings: [2], previousTabCount: count, endedTitle: ended,
-                                           siblingTitles: siblingTitles) { _ in (true, bar) }
+            axQueryCoversWindow: true, appHidden: true), .confirmedClosed)
     }
 
     /// The app was busy when asked once whether the window still exists, and its surface is one the app keeps.
@@ -114,20 +59,13 @@ final class WindowLifecycleTests: XCTestCase {
         XCTAssertFalse(asksAgain(.replacementFound, nil))
     }
 
-    func testATabOrAWindowAlreadyAskedAboutIsNotAskedAgain() {
-        XCTAssertFalse(asksAgain(.inconclusive, .noAnswer, isTabbed: true))
+    func testAWindowAlreadyAskedAboutIsNotAskedAgain() {
         XCTAssertFalse(asksAgain(.inconclusive, .noAnswer, isAskedAgainAlready: true))
     }
 
-    private func asksAgain(_ verdict: AxElementEndVerdict, _ ax: AxElementEndAvailability?, isTabbed: Bool = false,
+    private func asksAgain(_ verdict: AxElementEndVerdict, _ ax: AxElementEndAvailability?,
                            isAskedAgainAlready: Bool = false) -> Bool {
-        AxElementEndPolicy.asksAgain(verdict, ax: ax, isTabbed: isTabbed, isAskedAgainAlready: isAskedAgainAlready)
-    }
-
-    /// A tab is judged on its group's evidence before AX coverage is consulted: coverage governs non-tab windows.
-    func testATabCloseDoesNotNeedAxCoverage() {
-        XCTAssertEqual(AxElementEndPolicy.decide(ax: .absent, surfacePresent: true,
-            isTabbed: true, groupShrank: true, groupGone: false, axQueryCoversWindow: false, appHidden: false), .confirmedClosed)
+        AxElementEndPolicy.asksAgain(verdict, ax: ax, isAskedAgainAlready: isAskedAgainAlready)
     }
 
     // MARK: lifecycle transitions in the reducer
@@ -136,7 +74,6 @@ final class WindowLifecycleTests: XCTestCase {
         var s = state([trackedWindow(Self.reaperMainWid, Self.reaperPid, "Main", order: 0)],
             frontmost: Self.reaperPid)
         let effects = WindowEventReducer.reduce(&s, .windowDestroyed(wid: Self.reaperMainWid))
-        XCTAssertEqual(s.window(Self.reaperMainWid)?.lifecycle, .surfaceEnded)
         let retirement = try XCTUnwrap(effects.firstIndex(of: .retireSurface(Self.reaperMainWid)))
         let removal = try XCTUnwrap(effects.firstIndex(of: .removeWindow(Self.reaperMainWid)))
         XCTAssertLessThan(retirement, removal)
@@ -146,12 +83,12 @@ final class WindowLifecycleTests: XCTestCase {
         var s = state([trackedWindow(Self.reaperMainWid, Self.reaperPid, "Main", order: 0)],
             frontmost: Self.reaperPid)
         let effects = WindowEventReducer.reduce(&s, .axElementEnded(wid: Self.reaperMainWid))
-        XCTAssertEqual(s.window(Self.reaperMainWid)?.lifecycle, .axElementEnded)
+        XCTAssertEqual(s.window(Self.reaperMainWid)?.isAxElementEnded, true)
         XCTAssertTrue(effects.contains(.reconcileAxElementEnd(Self.reaperMainWid)))
         XCTAssertFalse(effects.contains(.removeWindow(Self.reaperMainWid)))
         _ = WindowEventReducer.reduce(&s, .axElementReconciled(
             wid: Self.reaperMainWid, verdict: .inconclusive))
-        XCTAssertEqual(s.window(Self.reaperMainWid)?.lifecycle, .replacementPending)
+        XCTAssertEqual(s.window(Self.reaperMainWid)?.isAxElementEnded, false)
     }
 
     func testAxElementEndHidesTheWindowOnlyOnceItLeftTheScreen() {
@@ -185,12 +122,11 @@ final class WindowLifecycleTests: XCTestCase {
         _ = WindowEventReducer.reduce(&s, .axElementEnded(wid: Self.reaperMainWid))
         let healed = WindowEventReducer.reduce(&s, .axElementReconciled(
             wid: Self.reaperMainWid, verdict: .replacementFound))
-        XCTAssertEqual(s.window(Self.reaperMainWid)?.lifecycle, .alive)
+        XCTAssertEqual(s.window(Self.reaperMainWid)?.isAxElementEnded, false)
         XCTAssertFalse(healed.contains(.removeWindow(Self.reaperMainWid)))
         _ = WindowEventReducer.reduce(&s, .axElementEnded(wid: Self.reaperMainWid))
         let closed = WindowEventReducer.reduce(&s, .axElementReconciled(
             wid: Self.reaperMainWid, verdict: .confirmedClosed))
-        XCTAssertEqual(s.window(Self.reaperMainWid)?.lifecycle, .confirmedClosed)
         XCTAssertTrue(closed.contains(.removeWindow(Self.reaperMainWid)))
     }
 }

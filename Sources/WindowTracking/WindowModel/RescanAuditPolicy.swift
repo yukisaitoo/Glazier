@@ -12,8 +12,6 @@ enum RescanAuditPolicy {
         var frame: CGRect?
         var isOnScreen = false
         var isMinimized = false
-        /// A background tab. The window server sends no events for one, so its facts are not expected to hold.
-        var isBackgroundTab = false
     }
 
     enum Fault: Hashable {
@@ -50,7 +48,6 @@ enum RescanAuditPolicy {
 
     static func differences(_ held: [Held], rows: [CGWindowID: WsRawWindow]) -> [Fault] {
         held.compactMap { window in
-            guard !window.isBackgroundTab else { return nil }
             guard let row = rows[window.wid] else { return .gone(window.wid) }
             let isOnScreen = WsWindowState.isVisible(row)
             // The minimized bit is late to clear when a window comes back, and the model waits for it on purpose.

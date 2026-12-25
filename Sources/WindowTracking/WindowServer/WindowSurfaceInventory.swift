@@ -83,8 +83,8 @@ enum CaptureArea {
 }
 
 /// Main-thread inventory of every WindowServer surface from the latest all-Space snapshot. Keeping this
-/// separate from `Windows.byWindowId` is essential: a physical background-tab row is not yet a tracked
-/// switch destination and must not prevent inactive-tab AX adoption from looking for it.
+/// separate from `Windows.byWindowId` is essential: most surfaces are no window to switch to, and what is known of them
+/// decides about the ones that are.
 enum WindowSurfaceInventory {
     private(set) static var byWindowId = [CGWindowID: WsRawWindow]()
     private static var mutationSequence: UInt64 = 0
@@ -147,14 +147,6 @@ enum WindowSurfaceInventory {
         lastMutation = lastMutation.filter { $0.value > issuedAt }
         lastProcessRemoval = lastProcessRemoval.filter { $0.value > issuedAt }
     }
-
-    /// The visible surfaces of one process, for the callers that need to reason about an app's own window
-    /// layout. Returns nil before the first full sweep rather than a misleadingly short list.
-    static func visibleSurfaces(pid: pid_t) -> [WsRawWindow]? {
-        guard hasFullSnapshot else { return nil }
-        return byWindowId.values.filter { $0.pid == pid && WsWindowState.isVisible($0) }
-    }
-
     /// Stamp a targeted query when it is issued, before it leaves main. Each needs one `endQuery`, whatever its answer.
     static func beginQuery() -> UInt64 {
         mutationSequence += 1

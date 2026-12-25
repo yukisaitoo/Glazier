@@ -51,7 +51,7 @@ enum DesktopModelProbe {
         }
         defer { clickTap.map(taps.remove) }
         if started {
-            await settleWithTabs()
+            await settleAndRescan()
         }
         let waited = clock.now - began
         let windows = Desktop.windows, system = systemWindows()
@@ -80,7 +80,7 @@ enum DesktopModelProbe {
 
     /// `settle`, then a second inventory, as a feature would ask for one before it shows windows: it finds the tabs
     /// that the first look at their window came too early for.
-    static func settleWithTabs() async {
+    static func settleAndRescan() async {
         await settle()
         Desktop.rescan()
         try? await Task.sleep(for: .milliseconds(1500))
@@ -89,7 +89,7 @@ enum DesktopModelProbe {
     private static func describe(_ window: DesktopWindow) -> ModelWindow {
         let states = [
             window.isMinimized ? "minimised" : nil, window.isFullscreen ? "full screen" : nil,
-            window.isOfHiddenApp ? "app hidden" : nil, window.isInactiveTab ? "inactive tab" : nil
+            window.isOfHiddenApp ? "app hidden" : nil
         ]
         return ModelWindow(
             id: window.id, app: window.bundleIdentifier ?? "process \(window.processID)", title: window.title, frame: window.frame,
@@ -102,7 +102,9 @@ enum DesktopModelProbe {
         let parents = parentIDs(of: listed.compactMap { $0[kCGWindowNumber as String] as? CGWindowID })
         return listed.compactMap { window in
             guard let id = window[kCGWindowNumber as String] as? CGWindowID, let pid = window[kCGWindowOwnerPID as String] as? pid_t,
-                let frame = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })
+                let frame = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),
+                // The window manager has surfaces with no frame, and JSON has no word for that.
+                !frame.isNull
             else { return nil }
             let isRegular = regularApps[pid] ?? (NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular)
             regularApps[pid] = isRegular

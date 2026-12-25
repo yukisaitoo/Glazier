@@ -37,7 +37,7 @@ class AxObserverRegistry {
     private static let trackedElements = Locked<[pid_t: [CGWindowID: AXUIElement]]>([:])
 
     /// Whether this app pushes its title changes, so a title-only AX read for one of its windows is work
-    /// the notification has already done (`Applications.refreshWindowTitleAndTabs`).
+    /// the notification has already done (`Applications.refreshWindowTitle`).
     static func deliversTitles(_ pid: pid_t) -> Bool {
         titleCapablePids.withLock { $0[pid] != nil }
     }
@@ -374,7 +374,7 @@ class AxObserverRegistry {
     /// (`AxTitleNotificationPolicy`).
     ///
     /// Every read goes through `withoutRetry`: a retry would re-ask a question that has moved on, and
-    /// `TabReadPolicy`'s rolling cursor re-reads the title for anything this missed. The per-key hold in
+    /// `Applications.reviewExistingWindows` re-reads the title for anything this missed. The per-key hold in
     /// `AxCallScheduler` plus the per-wid throttle on the apply side bound an app that renames its window
     /// continuously.
     ///
@@ -438,28 +438,14 @@ class AxObserverRegistry {
 
     /// **The app says a window element now exists.** WindowServer 811 remains the primary physical trigger;
     /// this also prompts idempotent discovery for what 811 does not emit (a retained window shown again, a
-    /// background tab selected for the first time) and hands over the live element plus the window's tab
-    /// group, both read in one scheduled block. For an already-tracked wid it only refreshes those facts.
+    /// background tab selected for the first time) and hands over the live element. For an already-tracked wid it only refreshes that.
     private func windowCreated(_ process: ProcessGeneration, _ element: AXUIElement) {
         AxCallScheduler.shared.schedule(key: Self.perElementKey("axobs-created", process.pid, element),
                                         context: "axSemantics", pid: process.pid) {
             let wid = try element.cgWindowId(pid: process.pid)
             guard wid != 0 else { return }
-            // The `AXTabGroup` read inside the delivery is the group's identity: every window of a native tab
-            // group hands out the same element while it is the selected tab, and it is readable at the instant
-            // the OS announces the window (measured on Finder, Terminal and TextEdit).
-            //
-            // **Not gated on the app's known tab capability, deliberately**, here or on `AXMainWindowChanged`
-            // (`resolveWid`). The walk costs a bounded child-count + child-page pair, then one round trip per
-            // child, which IS the expense `TabReadPolicy` rations — but what it rations is the per-show pass
-            // doing this for every tracked window on every summon, hundreds of trips per press. Here it is one
-            // window, on a real user action, and `AxCallScheduler`'s per-key dedup collapses a burst. A "this
-            // app has shown tabs before" gate would never open for an app that had no tabs when Glazier
-            // started, so the tabs it opens later would never be read here.
-            let group = element.tabGroupObservation(pid: process.pid)
             DispatchQueue.main.async {
-                Applications.applyObservedWindowCreated(wid: wid, pid: process.pid, element: element,
-                    tabGroup: group)
+                Applications.applyObservedWindowCreated(wid: wid, pid: process.pid, element: element)
             }
         }
     }
@@ -467,8 +453,7 @@ class AxObserverRegistry {
     /// **Every notification arrives holding a live window element, so offer it rather than drop it.** For a window on
     /// another Space this is the only way to its element short of a sweep. The wid was just read off this same
     /// element, so the binding is proven. `Applications.applyObservedElement` decides, including the role check that
-    /// keeps a descendant out of `Window.axUiElement`. `windowCreated` is not routed through here because it hands its
-    /// element over whole, with the tab group it read.
+    /// keeps a descendant out of `Window.axUiElement`. `windowCreated` is not routed through here: it also finds the window.
     ///
     /// The mirror check keeps the ordinary notification off the main queue: almost every window already has an
     /// element.
@@ -491,29 +476,15 @@ class AxObserverRegistry {
                             order: UInt64) {
         // **Keyed per capability, not per pid.** `AxCallScheduler` keeps one pending block per key, and
         // focused-window and main-window changes arrive together on almost every switch, so a shared key
-        // would let the focus read swallow the main-window one and the tab-group read only it performs.
+        // would let one read swallow the other, which can name another window.
         AxCallScheduler.shared.schedule(key: "axobs-wid-\(process.pid)-\(capability.logName)",
                                         context: "axSemantics", pid: process.pid) {
             let wid = try element.cgWindowId(pid: process.pid)
             Self.offerElement(process, wid, element, source: capability.logName)
-            // Before the tab read below, which can take a quarter of a second: a focus answer that waited for it
-            // would be stamped as newer than what the user did meanwhile.
             self.onAxThread {
                 // The process may have died, or been replaced by a new generation, while the read was out.
                 guard self.observers[process.pid]?.process == process else { return }
                 self.publishSemantic(process, wid, order: order)
-            }
-            // **The tab switch, carrying its group.** `AXMainWindowChanged` is what the OS emits when the
-            // selected tab changes, and the element it hands over answers for its `AXTabGroup` right here —
-            // the group's own identity, rather than the arrival-time pairing plus title matching the reducer
-            // otherwise reconstructs it from. Read in the same scheduled block as the wid so a switch costs
-            // one trip to the app.
-            if capability == .mainWindowChanged {
-                let group = element.tabGroupObservation(pid: process.pid)
-                DispatchQueue.main.async {
-                    Applications.applyObservedTabGroup(wid: wid, pid: process.pid,
-                        observation: group, source: "axMainWindow")
-                }
             }
         }
     }
@@ -550,8 +521,7 @@ class AxObserverRegistry {
     /// **A scheduler key for a notification whose payload is ONE WINDOW.** `AxCallScheduler` holds a single
     /// pending block per key and overwrites it, so a pid-wide key does not coalesce a burst from one app — it
     /// runs the first delivery and the last and DROPS everything between, each of which named a different
-    /// window. Five Finder tabs created in the same millisecond is the ordinary shape of a Cmd+T burst, and it
-    /// is exactly the case where the tab group each callback carries is worth most.
+    /// window. Five Finder tabs created in the same millisecond is the ordinary shape of a Cmd+T burst.
     ///
     /// The element POINTER is a discriminator, not an identity (see `resolveWid`). Two pointers for one window
     /// give two keys and run the block twice, which is harmless because every consumer is idempotent; what

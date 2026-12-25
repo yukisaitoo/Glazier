@@ -18,10 +18,10 @@ struct SemanticAttentionOffer: Equatable {
 /// below return an empty array.
 struct AttentionDriver {
     /// Resolves the facts the model needs but a reducer input does not carry. Closures because the live
-    /// answers come from `Applications`/`TabGroups`, and tests supply their own.
+    /// answers come from `Applications`, and tests supply their own.
     struct Context {
         let generation: (pid_t) -> ProcessGeneration
-        /// the wid that stands for this window in the switcher — itself, or its tab group's representative
+        /// the wid that stands for this window in the switcher: itself, or the window a sheet hangs on
         let representativeOf: (CGWindowID) -> CGWindowID?
         /// the app that is frontmost RIGHT NOW, from the model rather than from observed transitions
         let frontmostPid: () -> pid_t?
@@ -30,12 +30,10 @@ struct AttentionDriver {
         let answerPending: (pid_t) -> Bool
     }
 
-    /// What the model decided, and the window it decided about before the tab mapping was applied.
+    /// What the model decided.
     struct Outcome: Equatable {
         /// the window to put in front, or nil when nothing should move
         var wid: CGWindowID?
-        /// the window the provider NAMED, before the tab mapping — see `ReducerInput.attentionCommitted`
-        var observedWid: CGWindowID?
         /// the one factless activation that needs an off-main `kAXFocusedWindow` read
         var readPid: pid_t?
     }
@@ -52,15 +50,14 @@ struct AttentionDriver {
     /// One reducer dispatch, decided.
     mutating func decide(_ input: ReducerInput, context: Context) -> Outcome {
         var result = reduceAttention(translate(input, context))
-        let observed = Self.namedWindow(in: input) ?? result.observedWid
-        if case let .appActivated(pid, _) = input, let observed, result.wid != nil {
+        if case let .appActivated(pid, _) = input, let observed = result.observedWid, result.wid != nil {
             if let representative = context.representativeOf(observed) {
                 result.wid = representative
             } else {
                 result = reduceAttention([.windowInvalidated(observed), .frontProcessChanged(context.generation(pid))])
             }
         }
-        return Outcome(wid: result.wid, observedWid: observed, readPid: result.readProcess?.pid)
+        return Outcome(wid: result.wid, readPid: result.readProcess?.pid)
     }
 
     /// The sequence a click arrived under, taken before it may wait for its window's discovery, so an answer
@@ -74,7 +71,7 @@ struct AttentionDriver {
         let identity = self.identity(wid, register(pid, context), context)
         let result = reduceAttention([.named(.click, observed: identity.observed,
             representative: identity.representative, sequence)])
-        return Outcome(wid: result.wid, observedWid: wid, readPid: nil)
+        return Outcome(wid: result.wid, readPid: nil)
     }
 
     /// Stamp an AX answer at ingress. Settling may delay when it is reduced, but never redates it. It
@@ -111,27 +108,18 @@ struct AttentionDriver {
     mutating func decideSemantic(_ offer: SemanticAttentionOffer, context: Context) -> Outcome {
         syncFrontmost(context)
         guard context.generation(offer.process.pid) == offer.process else {
-            return Outcome(wid: nil, observedWid: offer.wid, readPid: nil)
+            return Outcome(wid: nil, readPid: nil)
         }
         let identity = self.identity(offer.wid, offer.process, context)
         let result = reduceAttention([.named(.app, observed: identity.observed,
             representative: identity.representative, offer.sequence)])
-        return Outcome(wid: result.wid, observedWid: offer.wid, readPid: nil)
+        return Outcome(wid: result.wid, readPid: nil)
     }
 
     mutating func processExited(_ generation: ProcessGeneration) {
         readIssuedAt[generation] = nil
         pendingSemantic[generation.pid] = nil
         _ = AttentionModel.reduce(&attention, .processExited(generation))
-    }
-
-    /// The window an input NAMED, where it names one. A tab switch arrives as an app naming one of its
-    /// background tabs, and that wid is the whole signal — see `ReducerInput.attentionCommitted`.
-    private static func namedWindow(in input: ReducerInput) -> CGWindowID? {
-        switch input {
-        case let .axFocusedWindowRead(_, wid, _): return wid
-        default: return nil
-        }
     }
 
     /// The reducer's vocabulary, expressed in the model's.
@@ -157,11 +145,10 @@ struct AttentionDriver {
         case let .windowDestroyed(wid), let .livenessConfirmedDead(wid):
             return [.windowInvalidated(wid)]
         case .windowFocused, .windowOrderedIn, .windowOrderedOut, .windowCreated,
-             .windowMovedOrResized, .zOrderRead, .spaceMembershipChanged,
-             .spaceTransitionStarted, .spaceChangeSettled, .spaceTransitionEnded, .discoveryLanded, .titleAndTabsRead,
+             .windowMovedOrResized, .spaceMembershipChanged,
+             .spaceTransitionStarted, .spaceChangeSettled, .spaceTransitionEnded, .discoveryLanded, .titleChanged,
              .windowServerStateRead, .spacesSynced, .cgsWindowListsRead,
              .axElementEnded, .axElementReconciled,
-             .holdReleaseCheck, .dragOutCheck, .standaloneTabCheck,
              // committed output coming back through the bridge, which the model never treats as evidence
              .attentionCommitted:
             return []

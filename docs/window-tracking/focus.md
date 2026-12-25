@@ -1,15 +1,13 @@
 # Focus
 
-"Which window did the user use last?" decides where the switcher starts, which tab stands for its window, what a snap acts on, and what the Dock previews show first. The answer is one list, the focus order, with the current window first.
+"Which window did the user use last?" decides where the switcher starts, what a snap acts on, and what the Dock previews show first. The answer is one list, the focus order, with the current window first.
 
 Focus is hard to read because macOS moves far more windows to the front than the user does. And it is hard to set, because no single call puts another app's window in front.
 
 ## Only two things may move a window to the front of the order
 
 - **An attention decision.** The user clicked a window, or an app said which of its windows has focus.
-- **A repair.** The first window closed and something has to take its place, or a tab group shows another tab. That is no claim about the user.
-
-An app that is only known by its placeholder, having no windows, also moves up when it becomes active. Glazier does not list it.
+- **A repair.** The first window closed and something has to take its place, or another tab of the app in front came forward. That is no claim about the user.
 
 **Glazier's own switch is not on the list.** Picking a window asks macOS to focus it. The order moves when macOS says it happened. If the order moved at once and the focus did not take, nothing would ever put it right: the app that kept the focus has no reason to say anything.
 
@@ -52,7 +50,6 @@ This settles most disputes by itself. A late answer from an app the user has lef
 - **"Nobody has said" is an answer.** Activating an app that has never named a window asks it once (at most 250 ms). If it does not know, the order stays as it is. The last confirmed window is a duller answer than a guess from what lies on top, and a safer one.
 - **The question keeps the time it was asked at.** If the app has spoken for itself meanwhile, that is newer and stays.
 - **After Glazier's own switch, the app's old answer is not used.** The activation it causes arrives first, and what the app last said is the window being left. Using it would put that window on top. The answer that is on its way moves the front, even if it names the window that was known already.
-- **The same tile is not always a repeat.** A tab that was just given a window of its own is still named on its old group's tile. Going back to that group must count as a move.
 - **What an app said is forgotten** when the process ends, when the window is gone, or when the window is minimised and another one took its place in front. Otherwise the app naming it again would look like a repeat.
 
 An app that was in front before Glazier started never becomes active in Glazier's eyes. So the app in front is also read from the model before each answer is weighed.
@@ -72,16 +69,12 @@ One case cannot be seen by anyone: a click on another window of an app that is i
 **macOS never moves focus to another app because a window closed.** So the next window of the *same* app takes the front, and not the next one in the order. After a REAPER dialog closed, the order put a Finder window first that had been left minutes before, and nothing corrected it: focusing the window that already has focus sends no event.
 
 - If the app has no other window, nothing is moved.
-- Minimised windows, background tabs and phantoms do not count, since the user cannot see them.
+- Minimised windows and phantoms, background tabs among them, do not count, since the user cannot see them.
 - Minimising the first window is the same case. Minimising one of an app in the background is not.
 
 **A new window does not take the front by being born.** Otherwise an app that finishes starting behind the user, or a burst of new windows, would take it. If it really has focus, its app says so.
 
 **App Exposé** shows all windows of the app again around the click that picks one, before or after it. Only the picked one moves.
-
-## The app names a background tab
-
-That is what a tab switch looks like from here. The tab becomes the one its group shows, and then the group moves to the front. See docs/window-tracking/tabs.md for how a tab that is not in a group yet is joined to one at this moment.
 
 ## Two switches at once
 

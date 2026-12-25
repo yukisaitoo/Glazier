@@ -166,9 +166,9 @@ final class SwitcherPresenter {
     }
 
     /// Call before a command that may take the selected window out of the list. The selection then stays with
-    /// that window, and goes to a neighbour chosen now if the window goes. Returns the window, if one is selected.
-    func commitToAction(closesOneTab: Bool) -> DesktopWindow? {
-        selection.commitToAction(in: list, closesOneTab: closesOneTab)
+    /// that window, and goes to a neighbour if the window goes. Returns the window, if one is selected.
+    func commitToAction(closes: Bool) -> DesktopWindow? {
+        selection.commitToAction(in: list, closes: closes)
         return selectedWindow
     }
 

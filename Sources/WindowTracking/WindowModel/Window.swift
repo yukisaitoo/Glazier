@@ -2,32 +2,24 @@ import Cocoa
 import PrivateAPI
 
 /// Live switch destination. WindowServer surfaces which are not destinations remain in
-/// `WindowSurfaceInventory`; native tabs are grouped into logical destinations by `TabGroups`.
+/// `WindowSurfaceInventory`. A native tab is a window of its own, and one in the background is a phantom (`isPhantom`).
 @dynamicMemberLookup
 class Window {
     private static var globalCreationCounter = Int.zero
     private typealias FocusTarget = (wid: CGWindowID, pid: pid_t, element: AXUIElement?, isMinimized: Bool)
 
     /// **The single backing record for every fact the reducer owns** (`TrackedWindow`), held as ONE value so
-    /// the bridge moves it whole: `TrackedWindowStateBridge.snapshot` reads it and `adopt(_:)` takes the
+    /// the bridge moves it whole: `TrackedWindowStateBridge.snapshot` reads it and `apply` writes the
     /// reduced one back. A field added to `TrackedWindow` therefore crosses in both directions by
     /// construction; a field-by-field copy cannot promise that.
     ///
-    /// Read the derived `isPhantom`, never `cgsPhantomLatch` (see its member below). Nor may `hasThumbnail` be
-    /// written: it mirrors `thumbnail`.
+    /// Read the derived `isPhantom`, never `cgsPhantomLatch` (see its member below).
     var tracked: TrackedWindow
-    var cgWindowId: CGWindowID? {
-        get { tracked.wid }
-        set { tracked.wid = newValue }
-    }
+    var cgWindowId: CGWindowID { tracked.wid }
     /// Shell-owned, so deliberately NOT in `tracked`: it records how this destination was acquired (AX vs
-    /// attention), which no reducer rule or kernel decides on. The AX init always sets it; the default only
-    /// reaches the windowless-app placeholder, which has no wid, so nothing that reads this status sees it.
-    var axStatus = AxSemanticStatus.axVerified
-    /// The pixels are shell-owned; `tracked.hasThumbnail` is the reducer's view of them, so it mirrors this.
-    var thumbnail: CALayerContents? {
-        didSet { tracked.hasThumbnail = thumbnail != nil }
-    }
+    /// attention), which no reducer rule or kernel decides on.
+    var axStatus: AxSemanticStatus
+    var thumbnail: CALayerContents?
     /// The screen area `thumbnail` shows, when its capture reported one (`CaptureArea`): a sheet hanging past
     /// the window makes it larger than `frame`. Read `thumbnailArea`, which falls back to the frame.
     var capturedArea: CGRect?
@@ -37,14 +29,6 @@ class Window {
         guard let position = self.position, let size = self.size else { return nil }
         return CGRect(origin: position, size: size)
     }
-    /// DERIVED from the `TabGroups` registry (the single owner of group membership): the ordered members of
-    /// this window's group, or nil when it's in none. The registry can't hold a group of one, so the
-    /// `TabWindow` invariant (non-nil ⇒ ≥ 2 members) holds by construction.
-    var tabbedSiblingWids: [CGWindowID]? { cgWindowId.flatMap { TabGroups.siblingWids(of: $0) } }
-    /// DERIVED: a window is an inactive tab exactly when it belongs to a tab group AND is not the group's
-    /// representative (the member the group shows). Never store it as a flag: a stored copy can disagree with
-    /// the registry about which member is shown. Get-only, so no call site can write it back.
-    var isTabbed: Bool { cgWindowId.map { TabGroups.isTabbed($0) } ?? false }
     var isHidden: Bool { application.isHidden }
     var screenId: ScreenUuid?
     var axUiElement: AXUIElement?
@@ -60,30 +44,19 @@ class Window {
 
     /// Forwards every `TrackedWindow` field by name — `window.title` resolves to the backing record,
     /// `window.isFullscreen = true` writes through, so call sites need no per-property boilerplate here.
-    /// `isTabbed`, `isPhantom` and `tabbedSiblingWids` are derived from the registries and have no
-    /// `TrackedWindow` field.
+    /// `isPhantom` is derived and has no `TrackedWindow` field to write.
     subscript<T>(dynamicMember keyPath: WritableKeyPath<TrackedWindow, T>) -> T {
         get { tracked[keyPath: keyPath] }
         set { tracked[keyPath: keyPath] = newValue }
     }
 
-    /// Take the reduced record whole — the write half of the bridge (`TrackedWindowStateBridge.apply`).
-    /// `hasThumbnail` is the one field re-derived instead of adopted (see `thumbnail`): the reducer setting it
-    /// true states an INTENT that the `copyThumbnail` effect fulfils after this runs, and may not (the source
-    /// window can be gone by then).
-    func adopt(_ record: TrackedWindow) {
-        tracked = record
-        tracked.hasThumbnail = thumbnail != nil
-    }
-
     /// `axUiElement` is optional for an exact-attention destination whose app has not answered yet.
     init(_ axUiElement: AXUIElement?, _ application: Application, _ wid: CGWindowID, _ title: String?, _ isFullscreen: Bool, _ isMinimized: Bool, _ position: CGPoint?, _ size: CGSize?, _ axStatus: AxSemanticStatus, _ admissionEvidence: AdmissionEvidence) {
-        tracked = TrackedWindow(id: "wid-\(wid)", wid: wid, pid: application.pid, spaceIds: [CGSSpaceID.max])
+        tracked = TrackedWindow(wid: wid, pid: application.pid)
         self.axUiElement = axUiElement
         self.admissionEvidence = admissionEvidence
         self.application = application
         self.axStatus = axStatus
-        self.lifecycle = axUiElement == nil ? .unverified : .alive
         refreshFromSnapshot(title, size, position, isFullscreen, isMinimized)
         // Default a new window to the current Space rather than fetching its Space here: that fetch is a
         // blocking CGS call and `Window.init` runs on the main thread. A brand-new window is on the
@@ -95,25 +68,12 @@ class Window {
         debugId = "\(self.application.debugId) (wid:\(wid) title:\(self.title))"
         Window.globalCreationCounter += 1
         self.creationOrder = Window.globalCreationCounter
-        application.removeWindowlessAppWindow()
         // ensure the app's AXUIElement exists for on-demand reads + window actions (it's skipped at app init
         // for ineligible apps; having a window means the app is eligible now)
         application.ensureAxUiElement()
         checkIfFocused()
         // debug, not info: the reducer's `.discoveryLanded` line names a new window with the facts a report
         // needs, and this one only repeats it
-        Logger.debug { self.debugId }
-    }
-
-    init(_ application: Application) {
-        tracked = TrackedWindow(id: "pid-\(application.pid)", wid: nil, pid: application.pid,
-            spaceIds: [CGSSpaceID.max], isWindowlessApp: true)
-        admissionEvidence = .discovery
-        self.application = application
-        self.title = bestEffortTitle(nil)
-        Window.globalCreationCounter += 1
-        self.creationOrder = Window.globalCreationCounter
-        debugId = "\(application.debugId) (title:\(self.title))"
         Logger.debug { self.debugId }
     }
 
@@ -130,15 +90,9 @@ class Window {
         self.position = position
         self.isFullscreen = isFullscreen
         self.isMinimized = isMinimized
-        self.isFullscreenMirrored = false
     }
 
-    /// See `TrackedWindow.isPhantom(app:held:groups:spaceIdsOf:)`. Runs for every window on every show, so
-    /// it reads the live registries in place rather than building a `TrackedWindowState`.
-    var isPhantom: Bool {
-        tracked.isPhantom(app: application.state, held: Windows.windowsHeldVisibleForTab, groups: TabGroups.table,
-            spaceIdsOf: { Windows.byWindowId[$0]?.spaceIds })
-    }
+    var isPhantom: Bool { tracked.isPhantom }
 
     /// Get-only on purpose: shadows the writable `TrackedWindow` field, which only the reducer sets. Never
     /// read this as the user-facing phantom; that's the derived `isPhantom` above.
@@ -147,7 +101,7 @@ class Window {
     func isEqualRobust(_ otherWindowAxUiElement: AXUIElement, _ otherWindowWid: CGWindowID?) -> Bool {
         // the window can be deallocated by the OS, in which case its `CGWindowID` will be `-1`
         // we check for equality both on the AXUIElement, and the CGWindowID, in order to catch all scenarios
-        return otherWindowAxUiElement == axUiElement || (cgWindowId != nil && cgWindowId != CGWindowID(bitPattern: -1) && otherWindowWid == cgWindowId)
+        return otherWindowAxUiElement == axUiElement || (cgWindowId != CGWindowID(bitPattern: -1) && otherWindowWid == cgWindowId)
     }
 
     /// Swap this window's cached AXUIElement for a fresher one (same wid). Some apps silently rebuild a
@@ -155,7 +109,7 @@ class Window {
     /// would hit a dead node; swap in the freshly-resolved element.
     func rebindAxElement(_ fresh: AXUIElement) {
         axUiElement = fresh
-        self.lifecycle = .alive
+        self.isAxElementEnded = false
         mirrorAxElementForDestroyMatching()
     }
 
@@ -164,8 +118,7 @@ class Window {
     /// time, so `CFEqual` against what we cached is the identity, and a window missing from the mirror simply
     /// falls back to the WindowServer's order-out.
     private func mirrorAxElementForDestroyMatching() {
-        guard let wid = cgWindowId else { return }
-        AxObserverRegistry.noteTrackedElement(pid: application.pid, wid: wid, element: axUiElement)
+        AxObserverRegistry.noteTrackedElement(pid: application.pid, wid: cgWindowId, element: axUiElement)
     }
 
     func refreshThumbnail(_ screenshot: CALayerContents, _ area: CGRect?) {
@@ -174,26 +127,22 @@ class Window {
         guard WindowThumbnails.acceptCapture(self, screenshot, area) else { return }
         thumbnail = screenshot
         capturedArea = area
-        if let cgWindowId { TrackingHooks.pictureArrived(cgWindowId) }
+        TrackingHooks.pictureArrived(cgWindowId)
     }
 
     /// Which window buttons the window's tile shows. Display only: the commands keep their own checks, so a
     /// shortcut still reaches a window whose tile hides the button. Buttons never read count as offered.
     var offeredButtons: TitleBarButtons {
         let offered = semanticSurface?.titleBarButtons ?? .all
-        var shown = TitleBarButtons()
-        if canBeClosed() && offered.contains(.close) { shown.insert(.close) }
-        if canBeMinDeminOrFullscreened() { shown.formUnion(offered.intersection([.minimize, .fullscreen])) }
-        return shown
+        return takesCommands ? offered : []
     }
 
-    /// Closing presses the window's AX close button, so it needs an element too; see `canBeMinDeminOrFullscreened`.
-    func canBeClosed() -> Bool {
-        return !self.isWindowlessApp && (axUiElement != nil || ownWindow() != nil)
-    }
+    /// Every one of these commands is an AX call on the window. A window kept on WindowServer evidence alone has no
+    /// element to send it to, so it fails safely with a beep.
+    private var takesCommands: Bool { axUiElement != nil || ownWindow() != nil }
 
     func close() {
-        guard canBeClosed() else {
+        guard takesCommands else {
             NSSound.beep()
             return
         }
@@ -227,15 +176,8 @@ class Window {
         // CGWindow. The switcher reflects OS state, never a predicted one.
     }
 
-    /// Every one of these commands is an AX write. A window kept on WindowServer evidence alone has no
-    /// element to write to, so it fails safely with the same beep an ineligible window gets rather than
-    /// force-unwrapping nil.
-    func canBeMinDeminOrFullscreened() -> Bool {
-        return !self.isWindowlessApp && !self.isTabbed && (axUiElement != nil || ownWindow() != nil)
-    }
-
     func minDemin() {
-        guard canBeMinDeminOrFullscreened() else {
+        guard takesCommands else {
             NSSound.beep()
             return
         }
@@ -261,7 +203,7 @@ class Window {
     }
 
     func toggleFullscreen() {
-        guard canBeMinDeminOrFullscreened() else {
+        guard takesCommands else {
             NSSound.beep()
             return
         }
@@ -278,7 +220,6 @@ class Window {
 
     /// `onFronted` runs on main once step 1 has fronted the target.
     func focus(_ onFronted: @escaping () -> Void = {}) {
-        guard let cgWindowId else { return }
         if let ownWindow = ownWindow() {
             // Our windows are only ordered out when closed, and stay listed until the phantom verdict lands.
             // Ordering one front would reopen what the user just dismissed.
@@ -483,12 +424,10 @@ class Window {
         if let axTitle, !axTitle.isEmpty {
             return axTitle
         }
-        if let cgWindowId {
-            if let row = WindowSurfaceInventory.raw(cgWindowId) {
-                if !row.title.isEmpty { return row.title }
-            } else if let cgTitle = cgWindowId.title(), !cgTitle.isEmpty {
-                return cgTitle
-            }
+        if let row = WindowSurfaceInventory.raw(cgWindowId) {
+            if !row.title.isEmpty { return row.title }
+        } else if let cgTitle = cgWindowId.title(), !cgTitle.isEmpty {
+            return cgTitle
         }
         return application.localizedName ?? ""
     }
@@ -496,7 +435,7 @@ class Window {
     /// Only for a window the reducer has not seen yet (`init`, `Windows.findOrCreateCandidate`); every later Space
     /// answer goes through `TrackedWindowState.applyWindowSpaces`.
     func setSpacesAndScreen(_ answer: [CGSSpaceID]) {
-        tracked.setSpaces(answer, activeTabSpaces: activeTabSibling()?.spaceIds)
+        tracked.spaceIds = answer
         updateScreenId()
     }
 
@@ -513,7 +452,7 @@ class Window {
                 return screenSpaces.contains { self.spaceIds.contains($0) }
             }
         } else {
-            if let windowRect = referenceWindowForTabbedWindow()?.frame {
+            if let windowRect = frame {
                 var screenFrameInQuartzCoordinates = screen.frame
                 screenFrameInQuartzCoordinates.origin.y = NSMaxY(NSScreen.screens[0].frame) - NSMaxY(screen.frame)
                 return windowRect.intersects(screenFrameInQuartzCoordinates)
@@ -522,22 +461,8 @@ class Window {
         return true
     }
 
-    private func referenceWindowForTabbedWindow() -> Window? {
-        // if the window is tabbed, we can't know its position/size before it's focused, so we use the currently
-        // visible window-tab. Its data will match the tabbed window's
-        // fallback to the focusedWindow
-        self.isTabbed ? (activeTabSibling() ?? application.focusedWindow) : self
-    }
-
-    private func activeTabSibling() -> Window? {
-        cgWindowId.flatMap { TabGroups.table.activeTabSibling(of: $0) }.flatMap { Windows.byWindowId[$0] }
-    }
-
     private func ownWindow() -> NSWindow? {
-        if application.pid == getpid(), let cgWindowId {
-            return NSApp.window(withWindowNumber: Int(cgWindowId))
-        }
-        return nil
+        application.pid == getpid() ? NSApp.window(withWindowNumber: Int(cgWindowId)) : nil
     }
 
     /// Seed the per-app focused-window fact after discovery. An app already frontmost when Glazier starts has
@@ -557,10 +482,16 @@ class Window {
                 // This shell cache feeds actions and shortcut checks; the attention model independently owns
                 // whether the per-app fact moves the visible front.
                 app.focusedWindow = window
-                guard let wid = window.cgWindowId else { return }
-                TrackedWindowStateBridge.dispatch(.axFocusedWindowRead(pid: app.pid, wid: wid,
+                TrackedWindowStateBridge.dispatch(.axFocusedWindowRead(pid: app.pid, wid: window.cgWindowId,
                     viaActivationRead: false))
             }
         }
     }
+}
+
+/// Which source currently backs a tracked switch destination. Unresolved/rejected physical surfaces live in
+/// `WindowSurfaceInventory`, not in the user-facing `Windows` collection.
+enum AxSemanticStatus: Equatable {
+    case axVerified
+    case attentionCandidate
 }

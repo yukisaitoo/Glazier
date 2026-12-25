@@ -59,8 +59,7 @@ import Testing
         #expect(Policy.differences(held(), rows: away) == [.onScreen(1, held: true)])
     }
 
-    @Test func backgroundTabsAndMinimisedWindowsAreLeftOut() {
-        #expect(Policy.differences(held { $0.isBackgroundTab = true }, rows: [:]).isEmpty)
+    @Test func minimisedWindowsAreLeftOut() {
         #expect(Policy.differences(held { $0.isMinimized = true }, rows: rows(1, .zero)).isEmpty)
         #expect(Policy.differences(held(), rows: rows(1, .zero, tags: WsWindowState.minimizedTag)).isEmpty)
     }

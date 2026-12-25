@@ -32,11 +32,9 @@ final class AttentionDriverTests: XCTestCase {
         for input: ReducerInput in [.windowFocused(wid: 5, now: 1),
                                     .windowOrderedIn(wid: 5, now: 1, inSpaceTransition: false),
                                     .windowOrderedOut(wid: 5, inSpaceTransition: false),
-                                    .zOrderRead(widsTopFirst: [5]),
                                     .spacesSynced(windowToSpaces: [5: [1]], queried: [5], answered: [5],
                                                   placedByWindowServer: [], topologyChanged: true),
-                                    .discoveryLanded(wid: 5, accepted: true, newlyTracked: true, adoptedAsInactiveTab: false,
-                                                     spaceMembership: .known([1]), isOrderedIn: true, tabGroup: .unknown)] {
+                                    .discoveryLanded(wid: 5, accepted: true, newlyTracked: true, spaceMembership: .known([1]), isOrderedIn: true)] {
             let outcome = driver.decide(input, context: context())
             XCTAssertNil(outcome.wid, "\(input) moved the front")
             XCTAssertNil(outcome.readPid)
@@ -101,8 +99,7 @@ final class AttentionDriverTests: XCTestCase {
         XCTAssertNil(outcome.readPid)
     }
 
-    /// The model keeps the wid the app actually named, not only the tab representative that existed then.
-    /// On a later activation the current group mapping is applied, so regrouping cannot stale the cache.
+    /// The model keeps the wid the app actually named, and not only the window that stood for it then.
     func testCachedFactUsesTheCurrentRepresentative() {
         var driver = AttentionDriver()
         activated(&driver, pid)
@@ -112,7 +109,6 @@ final class AttentionDriverTests: XCTestCase {
         let outcome = driver.decide(.appActivated(pid: pid, now: 2),
             context: context(representatives: [8: 4]))
         XCTAssertEqual(outcome.wid, 4)
-        XCTAssertEqual(outcome.observedWid, 8)
         XCTAssertNil(outcome.readPid)
     }
 
@@ -201,15 +197,13 @@ final class AttentionDriverTests: XCTestCase {
         XCTAssertEqual(answer.wid, 5)
     }
 
-    /// An app that answers with a background tab names the tile that stands for it, since that is what the
-    /// switcher draws.
-    func testAnAnswerMapsThroughTheTabRepresentative() {
+    /// An app that answers with a sheet names the window it hangs on, since that is what the switcher draws.
+    func testAnAnswerMapsThroughTheRepresentative() {
         var driver = AttentionDriver()
         activated(&driver, pid)
         let outcome = driver.decide(.axFocusedWindowRead(pid: pid, wid: 8, viaActivationRead: false),
             context: context(representatives: [8: 3]))
         XCTAssertEqual(outcome.wid, 3)
-        XCTAssertEqual(outcome.observedWid, 8, "the tile is what moves; the wid the app named is reported")
     }
 
     // MARK: settling an app's answers

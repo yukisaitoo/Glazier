@@ -13,7 +13,7 @@ import XCTest
 ///
 ///   - `carried` — the one field with no live-model home. Its own properties are parked wholesale by the
 ///     bridge, so anything nested inside it is safe by construction. New reducer memory belongs in there.
-///   - `projections` — rebuilt from the live model on every snapshot (`Windows.list`, `TabGroups.table`,
+///   - `projections` — rebuilt from the live model on every snapshot (`Windows.list`,
 ///     the `Spaces` topology…). Safe because the model, not the struct, is the source of truth.
 ///   - `perDispatch` — deliberately fresh each input. Only `now`, which is stamped by the shell.
 ///
@@ -25,7 +25,7 @@ final class TrackedWindowStateFieldsTests: XCTestCase {
     /// it back in `apply()` only if the reducer mutates it and the live model owns the result (`apps` and
     /// `visibleSpaces` are snapshot-only).
     private static let projections: Set<String> = [
-        "windows", "apps", "groups", "held", "visibleSpaces", "frontmostPid",
+        "windows", "apps", "visibleSpaces", "frontmostPid",
     ]
 
     /// Stamped fresh per dispatch, on purpose.

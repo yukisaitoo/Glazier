@@ -5,12 +5,10 @@ import TestSupport
 
 struct LastFocusedWindowResolverTests {
     private func window(
-        _ id: CGWindowID, rank: Int, pid: pid_t = 500, spaces: [UInt64] = [4], minimised: Bool = false, hiddenApp: Bool = false,
-        inactiveTab: Bool = false
+        _ id: CGWindowID, rank: Int, pid: pid_t = 500, spaces: [UInt64] = [4], minimised: Bool = false, hiddenApp: Bool = false
     ) -> DesktopWindow {
         .madeUp(
-            id, processID: pid, spaceIDs: spaces, isMinimized: minimised, isOfHiddenApp: hiddenApp, isInactiveTab: inactiveTab,
-            focusRank: rank)
+            id, processID: pid, spaceIDs: spaces, isMinimized: minimised, isOfHiddenApp: hiddenApp, focusRank: rank)
     }
 
     private func resolve(_ windows: [DesktopWindow]) -> CGWindowID? {
@@ -29,7 +27,6 @@ struct LastFocusedWindowResolverTests {
         let behind = window(15, rank: 5)
         #expect(resolve([window(10, rank: 0, minimised: true), behind]) == 15)
         #expect(resolve([window(11, rank: 0, hiddenApp: true), behind]) == 15)
-        #expect(resolve([window(12, rank: 0, inactiveTab: true), behind]) == 15)
         #expect(resolve([window(13, rank: 0, spaces: [44]), behind]) == 15)
     }
 

@@ -13,24 +13,13 @@ enum WindowCloseConfirmation {
     private struct PendingAxEndReconciliation {
         let token: UInt64
         let pid: pid_t
-        let isTabbed: Bool
-        let groupWids: [CGWindowID]
-        let previousTabCount: Int?
-        let title: String
-        let siblingTitles: [String]
-        /// `MissingWindowPolicy.listCoversGroup`
-        let isBackstop: Bool
-        let groupTokens: Set<TabGroupToken>
-        /// When the app was asked, and whether its list covers the window and its group with the Spaces in front then.
+        /// When the app was asked, and whether its list covers the window with the Spaces in front then.
         var askedAt: TimeInterval = 0
         var axQueryCoversWindow = false
-        var axQueryCoversGroup = false
         var ax: AxElementEndAvailability?
         /// The app's answer was void, and `absenceCounts` has arranged the next question.
         var isAskedAgainAlready = false
         var freshElement: AXUIElement?
-        var groupShrank = false
-        var groupGone = false
         var surfacePresent: Bool?
     }
     private static var axEndSequence: UInt64 = 0
@@ -87,16 +76,12 @@ enum WindowCloseConfirmation {
     ///
     /// A window CLOSED while it was already ordered out emits no second order-out, so nothing here is armed for it,
     /// and Finder's retained surface is even ordered back IN when the app comes back (measured on macOS 26: hide
-    /// Finder, close its window, unhide). Such a corpse draws a tile for the rest of the session, and its stale frame
-    /// makes `BruteForceWindowMatch.isPlausibleInactiveTab` reject every tab the app opens over it.
-    /// `Applications.refreshWindowTitleAndTabs` probes it the same way (`confirmClosedAfterNoAnswer`) when the app
-    /// does not answer for its element in the per-show review. Of a title-pushing app, that review messages only the
-    /// windows `TabReadPolicy` elects.
+    /// Finder, close its window, unhide). Such a corpse draws a tile until `Applications.reviewExistingWindows` probes it
+    /// the same way (`confirmClosedAfterNoAnswer`).
     static func removeIfClosedAfterOrderOut(_ window: Window) {
         // An AX destroy usually leads this surface's order-out, so consume that one correlated duplicate.
         // Delivery for another window — or an old delivery for this one — cannot disable the fallback.
-        guard let wid = window.cgWindowId,
-              AxObserverRegistry.shouldProbeAfterOrderOut(pid: window.application.pid, wid: wid,
+        guard AxObserverRegistry.shouldProbeAfterOrderOut(pid: window.application.pid, wid: window.cgWindowId,
                 at: ProcessInfo.processInfo.systemUptime) else { return }
         removeIfClosed(window)
     }
@@ -111,25 +96,12 @@ enum WindowCloseConfirmation {
 
     /// Reconcile an app-side node end against an independently queried WindowServer surface. A replacement
     /// AX node heals in place; physical absence confirms a close; retained Electron surfaces are retired only
-    /// when AX positively omits a non-tab, current-Space window. Tabs and other-Space AX absences remain
-    /// pending unless a positive group shrink, or the group's disappearance from every published window,
-    /// corroborates them (`AxElementEndPolicy`).
-    /// `isBackstop`: asked for a tab whose element stopped answering, by the liveness probe.
-    static func reconcileAxElementEnd(_ wid: CGWindowID, isBackstop: Bool = false) {
+    /// when AX positively omits a window its list would hold (`AxElementEndPolicy`).
+    static func reconcileAxElementEnd(_ wid: CGWindowID) {
         guard let window = Windows.byWindowId[wid] else { return }
         axEndSequence += 1
         let token = axEndSequence
-        let groupWids = TabGroups.siblingWids(of: wid) ?? [wid]
-        let previousTabCount = window.tabGroupObservation.titles?.count
-            ?? (window.tabCount > 1 ? window.tabCount : nil)
-            // A tab that was never selected has no count of its own. As the backstop, fewer tabs than the group has
-            // members means one of them is gone, and this one no longer answers.
-            ?? (isBackstop ? groupWids.count : nil)
-        pendingAxEnds[wid] = PendingAxEndReconciliation(token: token, pid: window.application.pid,
-            isTabbed: groupWids.count > 1, groupWids: groupWids,
-            previousTabCount: previousTabCount, title: window.title,
-            siblingTitles: groupWids.filter { $0 != wid }.compactMap { Windows.byWindowId[$0]?.title }, isBackstop: isBackstop,
-            groupTokens: Set(groupWids.compactMap { TabGroups.table.tokenByWid[$0] }))
+        pendingAxEnds[wid] = PendingAxEndReconciliation(token: token, pid: window.application.pid)
         DispatchQueue.main.asyncAfter(deadline: .now() + axEndQueryDelay) {
             guard pendingAxEnds[wid]?.token == token else { return }
             queryAxElementEnd(wid: wid, token: token)
@@ -145,58 +117,17 @@ enum WindowCloseConfirmation {
         pending.askedAt = ProcessInfo.processInfo.systemUptime
         pending.axQueryCoversWindow = MissingWindowPolicy.listCovers(window.spaceMembershipObservation,
                                                                      visibleSpaces: Spaces.visibleSpaces)
-        pending.axQueryCoversGroup = MissingWindowPolicy.listCoversGroup(
-            pending.groupWids.compactMap { Windows.byWindowId[$0]?.spaceMembershipObservation },
-            visibleSpaces: Spaces.visibleSpaces, isBackstop: pending.isBackstop)
         pendingAxEnds[wid] = pending
         AxCallScheduler.shared.schedule(key: "wid-\(wid)-ax-end", pid: pending.pid) { [pending] in
             let outcome = WindowElementAcquisition.outcome(for: wid, pid: pending.pid,
                 route: .currentSpaceViaApplicationWindows)
-            let siblings = outcome == .absent ? pending.groupWids.filter { $0 != wid } : []
-            let (siblingMayLive, groupShrank) = AxElementEndPolicy.siblingEvidence(siblings: siblings,
-                previousTabCount: pending.previousTabCount, endedTitle: pending.title,
-                siblingTitles: pending.siblingTitles) { siblingWid in
-                let sibling = WindowElementAcquisition.outcome(for: siblingWid, pid: pending.pid,
-                                                                route: .currentSpaceViaApplicationWindows)
-                guard pending.previousTabCount != nil, case let .found(element) = sibling,
-                      case .group(let titles, _) = element.tabGroupObservation(pid: pending.pid) else {
-                    return (sibling != .absent, nil)
-                }
-                return (true, titles)
-            }
-            // Every tracked member absent is not yet a close: a tab created a moment ago can be the group's
-            // active tab before discovery lands, and it is the only member the app publishes. So ask the app
-            // whether any window it publishes still carries the group's identity.
-            let groupGone = outcome == .absent && pending.isTabbed && !siblingMayLive && pending.axQueryCoversGroup
-                && (pending.isBackstop || !pending.groupTokens.isEmpty)
-                && !appHostsTabGroup(pid: pending.pid, tokens: pending.groupTokens)
             let sessionIsLocked = outcome == .absent && ScreenLockEvents.sessionIsLocked()
             DispatchQueue.main.async {
-                receiveAxElementEnd(wid: wid, token: token, outcome: outcome, sessionIsLocked: sessionIsLocked,
-                                    groupShrank: groupShrank, groupGone: groupGone)
+                receiveAxElementEnd(wid: wid, token: token, outcome: outcome, sessionIsLocked: sessionIsLocked)
             }
             // The answer is given, and `axEndAnswerBudget` leaves no time for a second one.
             if outcome == .busy { throw AxError.appUnresponsiveDoNotRetry }
         }
-    }
-
-    /// Whether a window the app publishes (`kAXWindows` on the current Space, plus its key and main window on
-    /// any Space) still names one of these `AXTabGroup` elements, or has any tab bar at all when none is known.
-    /// Silence from the app counts as "still hosted": only a positive answer may condemn.
-    private static func appHostsTabGroup(pid: pid_t, tokens: Set<TabGroupToken>) -> Bool {
-        let app = AXUIElementCreateApplication(pid)
-        guard let published = AXUIElement.onCorrectThread(pid: pid, { try? app.windowsIncludingKeyAndMain() }) else {
-            return true
-        }
-        for window in published {
-            switch window.tabGroupObservation(pid: pid) {
-                case .unknown: return true
-                case .standalone: continue
-                case .group(_, let token):
-                    if tokens.isEmpty || token.map(tokens.contains) == true { return true }
-            }
-        }
-        return false
     }
 
     private static func querySurfaceEnd(wid: CGWindowID, token: UInt64) {
@@ -207,8 +138,7 @@ enum WindowCloseConfirmation {
     }
 
     private static func receiveAxElementEnd(wid: CGWindowID, token: UInt64,
-                                            outcome: WindowElementAcquisition.Outcome, sessionIsLocked: Bool,
-                                            groupShrank: Bool, groupGone: Bool) {
+                                            outcome: WindowElementAcquisition.Outcome, sessionIsLocked: Bool) {
         guard var pending = pendingAxEnds[wid], pending.token == token else { return }
         switch outcome {
         case .found(let element):
@@ -219,8 +149,6 @@ enum WindowCloseConfirmation {
             pending.isAskedAgainAlready = true
         case .absent:
             pending.ax = .absent
-            pending.groupShrank = groupShrank
-            pending.groupGone = groupGone
         case .busy, .noAnswer: pending.ax = .noAnswer
         }
         pendingAxEnds[wid] = pending
@@ -240,7 +168,6 @@ enum WindowCloseConfirmation {
         // Read at decision time: the AX destroy can lead the app-hide notification.
         let appHidden = Windows.byWindowId[wid]?.application.isHidden ?? false
         let verdict = AxElementEndPolicy.decide(ax: ax, surfacePresent: surfacePresent,
-            isTabbed: pending.isTabbed, groupShrank: pending.groupShrank, groupGone: pending.groupGone,
             axQueryCoversWindow: pending.axQueryCoversWindow, appHidden: appHidden)
         commitAxElementEnd(wid: wid, pending: pending, verdict: verdict)
     }
@@ -256,20 +183,20 @@ enum WindowCloseConfirmation {
                                            verdict: AxElementEndVerdict) {
         // The evidence behind the verdict, so a capture says WHICH fact condemned or kept the window
         Logger.debug { "axEnd #\(wid) verdict=\(verdict) ax=\(pending.ax.map { "\($0)" } ?? "pending") "
-            + "surface=\(pending.surfacePresent.map { "\($0)" } ?? "pending") tabbed=\(pending.isTabbed) "
-            + "shrank=\(pending.groupShrank) gone=\(pending.groupGone) "
+            + "surface=\(pending.surfacePresent.map { "\($0)" } ?? "pending") "
             + "hidden=\(Windows.byWindowId[wid]?.application.isHidden ?? false)" }
         pendingAxEnds[wid] = nil
         if let fresh = pending.freshElement { Windows.byWindowId[wid]?.rebindAxElement(fresh) }
         if verdict == .confirmedClosed { confirmedClosed.insert(wid) }
         TrackedWindowStateBridge.dispatch(.axElementReconciled(wid: wid, verdict: verdict))
-        guard AxElementEndPolicy.asksAgain(verdict, ax: pending.ax, isTabbed: pending.isTabbed,
+        guard AxElementEndPolicy.asksAgain(verdict, ax: pending.ax,
             isAskedAgainAlready: pending.isAskedAgainAlready) else { return }
         Windows.byWindowId[wid].map(removeIfClosed)
     }
 
     private static func removeIfClosed(_ window: Window) {
-        guard let axWindow = window.axUiElement, let wid = window.cgWindowId else { return }
+        guard let axWindow = window.axUiElement else { return }
+        let wid = window.cgWindowId
         let pid = window.application.pid
         // One key for every entry point, so that they collapse into one read, and an app that rebuilds elements in a burst pays once.
         AxCallScheduler.shared.schedule(key: "wid-\(wid)-liveness", pid: pid) {
@@ -314,13 +241,9 @@ enum WindowCloseConfirmation {
         DispatchQueue.main.async {
             guard case let .found(fresh) = outcome else {
                 guard let window = Windows.byWindowId[wid], absenceCounts(wid, askedAt: askedAt) else { return }
-                switch MissingWindowPolicy.verdict(window.spaceMembershipObservation, visibleSpaces: Spaces.visibleSpaces,
-                    appHidden: window.application.isHidden, isTabbed: TabGroups.siblingWids(of: wid) != nil) {
-                case .closed: break
-                case .keep:
-                    Logger.debug { "liveness #\(wid) verdict=absentButOutOfScope — kept" }
-                    return
-                case .askTheTabGroup: return reconcileAxElementEnd(wid, isBackstop: true)
+                guard MissingWindowPolicy.verdict(window.spaceMembershipObservation, visibleSpaces: Spaces.visibleSpaces,
+                    appHidden: window.application.isHidden) == .closed else {
+                    return Logger.debug { "liveness #\(wid) verdict=absentButOutOfScope — kept" }
                 }
                 // Remember the verdict, or the inventory sweep re-acquires this very wid a beat later:
                 // CGS keeps listing it and the app can still hand back an element for it (see

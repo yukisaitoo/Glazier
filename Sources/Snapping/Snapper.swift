@@ -31,7 +31,7 @@ public final class Snapper {
         _ window: DesktopWindow, to layout: SnapLayout, cyclesSizes: Bool, then report: @escaping @MainActor @Sendable (SnapReport) -> Void
     ) {
         run(SnapRequest(
-            windowID: window.id, tabs: window.tabSiblingIDs, layout: layout, displays: Desktop.displays, cyclesSizes: cyclesSizes,
+            windowID: window.id, tabs: backgroundTabs(of: window), layout: layout, displays: Desktop.displays, cyclesSizes: cyclesSizes,
             bundleIdentifier: window.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn), on: window, then: report)
     }
 
@@ -39,7 +39,7 @@ public final class Snapper {
     /// next of the cycle.
     func snap(_ window: DesktopWindow, draggedTo layout: SnapLayout, on display: DesktopDisplay) {
         run(SnapRequest(
-            windowID: window.id, tabs: window.tabSiblingIDs, layout: layout, display: display, displays: Desktop.displays,
+            windowID: window.id, tabs: backgroundTabs(of: window), layout: layout, display: display, displays: Desktop.displays,
             cyclesSizes: false,
             bundleIdentifier: window.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn, isDrag: true), on: window)
     }
@@ -55,7 +55,7 @@ public final class Snapper {
             report(ended)
         }
         guard !window.isFullscreen else { return end(request.report(.fullScreen)) }
-        history.keep(only: Set(Desktop.windows.map(\.id)))
+        history.keep(only: Set(Desktop.windows.map(\.id)).union(Desktop.unlistedWindows.keys))
         let isTracked = Desktop.act(on: window.id) { [history] access in
             // The app in front stays in front while Mission Control is up, so a snap would move a window that is
             // not where it looks to be.
@@ -68,12 +68,16 @@ public final class Snapper {
 
     /// A drag has begun to move a window: one that was where a snap had left it gets back the size it had before.
     func giveBackSize(to press: DragSnapPolicy.Press) {
-        let dragged = Desktop.window(press.windowID), tabs = dragged?.tabSiblingIDs ?? []
+        let dragged = Desktop.window(press.windowID), tabs = dragged.map(backgroundTabs) ?? []
         let restoresFlag = EnhancedUserInterfacePolicy.restores(
             bundleIdentifier: dragged?.bundleIdentifier, assistiveTechnologyIsOn: assistiveTechnologyIsOn)
         Desktop.act(on: press.windowID) { [history] window in
             FrameWriter.giveBackSize(to: window, draggedFrom: press, tabs: tabs, history: history, restoresFlag: restoresFlag)
         }
+    }
+
+    private func backgroundTabs(of window: DesktopWindow) -> [CGWindowID] {
+        Desktop.unlistedWindows.filter { $0.value == window.processID }.keys.sorted()
     }
 
     private var assistiveTechnologyIsOn: Bool {
@@ -82,6 +86,6 @@ public final class Snapper {
 
     /// The window is no longer where its last snap left it.
     func forgetSnap(of windowID: CGWindowID) {
-        history.forget(windowID, tabs: Desktop.window(windowID)?.tabSiblingIDs ?? [])
+        history.forget(windowID)
     }
 }

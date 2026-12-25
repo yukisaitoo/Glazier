@@ -22,12 +22,10 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
     private func state(_ windows: [TrackedWindow], frontmost: pid_t) -> TrackedWindowState {
         var s = TrackedWindowState()
         s.windows = windows
-        s.apps[Self.chromePid] = TrackedApp(state: ApplicationState(pid: Self.chromePid,
-            bundleIdentifier: "com.google.Chrome", localizedName: "Google Chrome", isHidden: false),
-            isActive: frontmost == Self.chromePid)
-        s.apps[Self.finderPid] = TrackedApp(state: ApplicationState(pid: Self.finderPid,
-            bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false),
-            isActive: frontmost == Self.finderPid)
+        s.apps[Self.chromePid] = ApplicationState(pid: Self.chromePid,
+            bundleIdentifier: "com.google.Chrome", localizedName: "Google Chrome", isHidden: false)
+        s.apps[Self.finderPid] = ApplicationState(pid: Self.finderPid,
+            bundleIdentifier: "com.apple.finder", localizedName: "Finder", isHidden: false)
         s.frontmostPid = frontmost
         s.visibleSpaces = [1]
         return s
@@ -89,7 +87,6 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         let runner = TestReducerRunner(initial: desktop())
         runner.run(dockRestoreSteps())
         XCTAssertEqual(minimized(runner.state, Self.restoredWid), false)
-        XCTAssertTrue(runner.violations.isEmpty, runner.violations.joined(separator: "\n"))
     }
 
     // MARK: - B. Clearing the flag moves nothing
@@ -185,34 +182,10 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         XCTAssertEqual(runner.deferredCaptures, [], "nothing was animating: \(runner.deferredCaptures)")
     }
 
-    // MARK: - D. The group half
-
-    /// Inactive tabs mirror their active tab's minimized state, so restoring a TABBED window has to re-derive
-    /// the group or its background tabs stay flagged minimized behind a window that is plainly on screen.
-    /// That mirroring is why the un-minimize runs `reconcile` rather than just writing the field.
-    func testRestoringATabbedWindowClearsTheFlagOnItsInactiveTabs() {
-        let backgroundTabWid: CGWindowID = 30719
-        var initial = desktop()
-        // a background tab: same frame as its active tab, on no Space (CGS lists no background tab anywhere)
-        initial.windows.append(chromeWindow(backgroundTabWid, order: 3, spaceIds: []))
-        initial.formGroup([Self.restoredWid, backgroundTabWid], representative: Self.restoredWid,
-            reason: "fixture")
-        let runner = TestReducerRunner(initial: initial)
-        runner.run([.input(.windowOrderedOut(wid: Self.restoredWid, inSpaceTransition: false)),
-                    .input(.windowServerStateRead([snapshot(Self.restoredWid, isMinimized: true)])),
-                    .input(.windowServerStateRead([snapshot(backgroundTabWid, isMinimized: true)])),
-                    .input(.windowOrderedIn(wid: Self.restoredWid, now: 6.0, inSpaceTransition: false))])
-        XCTAssertEqual(minimized(runner.state, Self.restoredWid), false)
-        XCTAssertEqual(minimized(runner.state, backgroundTabWid), false,
-            "the inactive tab must follow its active tab out of the minimized state")
-    }
-
-    // MARK: - E. The on-screen bit that tab-grouping reads
+    // MARK: - D. The on-screen bit
     //
     // One test for each path that can move the bit.
 
-    /// The rule it feeds lives in `TabGroupResolver` (an on-screen window is nobody's background tab); here
-    /// we only prove the fact reaches it.
     func testOrderInSetsTheOnScreenBitAndOrderOutClearsIt() {
         var s = state([chromeWindow(1, order: 0)], frontmost: Self.chromePid)
         _ = WindowEventReducer.reduce(&s, .windowOrderedIn(wid: 1, now: 10, inSpaceTransition: false))
@@ -253,30 +226,12 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
     }
 
     /// Discovery seeds it from the same WindowServer row it discriminated the window on. At cold start no
-    /// order event ever fires for a window that was already open, so without this seed the rule is unarmed
-    /// exactly when a whole desktop of same-frame windows arrives at once.
+    /// order event ever fires for a window that was already open, so without this seed every one of them would read as off screen.
     func testDiscoverySeedsTheOnScreenBit() {
         var s = state([chromeWindow(1, order: 0)], frontmost: Self.chromePid)
         _ = WindowEventReducer.reduce(&s, .discoveryLanded(wid: 1, accepted: true, newlyTracked: true,
-            adoptedAsInactiveTab: false, queriedSpaceIds: [1], isOrderedIn: true, tabTitles: nil, tabGroupToken: nil))
+            spaceMembership: .known([1]), isOrderedIn: true))
         XCTAssertTrue(s.windows[0].isOrderedIn)
-    }
-
-    /// ...except for a window discovery already knows is a background tab: its row is stale, and we know the
-    /// answer. Same reasoning as the Space it is forced to give up.
-    func testAnAdoptedInactiveTabIsNeverSeededOnScreen() {
-        var s = state([chromeWindow(1, order: 0)], frontmost: Self.chromePid)
-        _ = WindowEventReducer.reduce(&s, .discoveryLanded(wid: 1, accepted: true, newlyTracked: true,
-            adoptedAsInactiveTab: true, queriedSpaceIds: [1], isOrderedIn: true, tabTitles: nil, tabGroupToken: nil))
-        XCTAssertFalse(s.windows[0].isOrderedIn)
-    }
-
-    /// The projection is the last link in the chain: the kernels see `TabWindow`, so a bit the projection
-    /// drops is a bit the rule never reads, and no kernel test can tell.
-    func testTheKernelProjectionCarriesTheOnScreenBit() {
-        var s = state([chromeWindow(1, order: 0)], frontmost: Self.chromePid)
-        _ = WindowEventReducer.reduce(&s, .windowOrderedIn(wid: 1, now: 10, inSpaceTransition: false))
-        XCTAssertTrue(s.tabWindow(s.windows[0]).isOrderedIn)
     }
 
     /// A minimized window that is not tracked, restored from the Dock: its order-in asks for discovery,
@@ -291,7 +246,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         discovered.isMinimized = true
         s.windows.append(discovered)
         _ = WindowEventReducer.reduce(&s, .discoveryLanded(wid: Self.restoredWid, accepted: true, newlyTracked: true,
-            adoptedAsInactiveTab: false, spaceMembership: .known([1]), isOrderedIn: false, tabGroup: .standalone))
+            spaceMembership: .known([1]), isOrderedIn: false))
         XCTAssertEqual(minimized(s, Self.restoredWid), false)
         XCTAssertFalse(s.carried.orderedInUntracked.contains(Self.restoredWid))
     }
@@ -303,7 +258,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         discovered.isMinimized = true
         s.windows.append(discovered)
         _ = WindowEventReducer.reduce(&s, .discoveryLanded(wid: Self.restoredWid, accepted: true, newlyTracked: true,
-            adoptedAsInactiveTab: false, spaceMembership: .known([1]), isOrderedIn: false, tabGroup: .standalone))
+            spaceMembership: .known([1]), isOrderedIn: false))
         XCTAssertEqual(minimized(s, Self.restoredWid), true)
     }
 
@@ -316,7 +271,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         _ = WindowEventReducer.reduce(&s, .windowOrderedIn(wid: Self.restoredWid, now: 10, inSpaceTransition: false))
         s.windows[s.windowIndex(Self.restoredWid)!].isMinimized = true
         _ = WindowEventReducer.reduce(&s, .discoveryLanded(wid: Self.restoredWid, accepted: true, newlyTracked: false,
-            adoptedAsInactiveTab: false, spaceMembership: .known([1]), isOrderedIn: false, tabGroup: .standalone))
+            spaceMembership: .known([1]), isOrderedIn: false))
         XCTAssertEqual(minimized(s, Self.restoredWid), false)
     }
 
@@ -330,7 +285,7 @@ final class WindowEventReducerMinimizeTests: XCTestCase {
         discovered.isMinimized = true
         s.windows.append(discovered)
         _ = WindowEventReducer.reduce(&s, .discoveryLanded(wid: Self.restoredWid, accepted: true, newlyTracked: true,
-            adoptedAsInactiveTab: false, spaceMembership: .known([1]), isOrderedIn: false, tabGroup: .standalone))
+            spaceMembership: .known([1]), isOrderedIn: false))
         let effects = WindowEventReducer.reduce(&s, .windowOrderedOut(wid: Self.restoredWid, inSpaceTransition: false))
         XCTAssertTrue(effects.contains(.queryWindowServerState(wids: [Self.restoredWid])))
         _ = WindowEventReducer.reduce(&s, .windowServerStateRead([snapshot(Self.restoredWid, isMinimized: true)]))

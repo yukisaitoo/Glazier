@@ -6,12 +6,12 @@ import TestSupport
 
 @Suite struct AppWindowsListResolverTests {
     private func window(
-        _ id: CGWindowID, pid: pid_t = 1, focus: Int = 0, creation: Int = 0, isMinimized: Bool = false, isTab: Bool = false,
+        _ id: CGWindowID, pid: pid_t = 1, focus: Int = 0, creation: Int = 0, isMinimized: Bool = false,
         spaces: [UInt64] = [10], appHidden: Bool = false
     ) -> DesktopWindow {
         .madeUp(
             id, processID: pid, title: "\(id)", spaceIDs: spaces, isMinimized: isMinimized, isOfHiddenApp: appHidden,
-            isInactiveTab: isTab, focusRank: focus, creationOrder: creation)
+            focusRank: focus, creationOrder: creation)
     }
 
     private func list(
@@ -25,18 +25,14 @@ import TestSupport
         #expect(list([window(1)], pid: 9).isEmpty)
     }
 
-    @Test func aTabThatIsNotShowingIsLeftOut() {
-        #expect(list([window(1), window(2, focus: 1, isTab: true)]) == [1])
-    }
-
     @Test func windowsOnEverySpaceAreListedUnlessOnlyTheCurrentOneIsAskedFor() {
         let windows = [window(1, spaces: [10]), window(2, focus: 1, spaces: [20])]
         #expect(list(windows) == [1, 2])
         #expect(list(windows, currentSpaceOnly: true) == [1])
     }
 
-    @Test func aMinimisedWindowIsKeptThoughItHasNoSpace() {
-        let windows = [window(1), window(2, focus: 1, isMinimized: true, spaces: [])]
+    @Test func aMinimisedWindowIsKeptWhateverSpaceItIsSaidToBeOn() {
+        let windows = [window(1), window(2, focus: 1, isMinimized: true, spaces: [20])]
         #expect(list(windows, currentSpaceOnly: true) == [1, 2])
     }
 

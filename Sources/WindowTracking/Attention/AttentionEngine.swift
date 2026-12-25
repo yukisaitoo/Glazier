@@ -19,40 +19,33 @@ class AttentionEngine {
     /// or waiters stamped with it would be dropped as if the process had relaunched.
     private static var lazilyAssigned = Set<pid_t>()
 
-    struct DispatchOutcome {
-        var attention: (wid: CGWindowID, observed: CGWindowID)? = nil
-        var readPid: pid_t? = nil
-    }
-
     /// A dispatch just ran. Returns the window the attention model decided to put in front, for the bridge to
     /// apply inside the same dispatch (`TrackedWindowStateBridge.dispatch`).
     @discardableResult
-    static func dispatched(_ input: ReducerInput) -> DispatchOutcome {
+    static func dispatched(_ input: ReducerInput) -> AttentionDriver.Outcome {
         if case let .axFocusedWindowRead(pid, wid, viaActivationRead) = input,
            Windows.byWindowId[WindowSurfaceInventory.representativeWid(wid)] == nil {
             guard viaActivationRead else {
                 let offer = driver.stampSemantic(pid: pid, wid: wid, context: context())
                 withRepresentedWindow(wid, pid: pid, success: { applySemanticFocus(offer) })
-                return DispatchOutcome()
+                return AttentionDriver.Outcome()
             }
             // Its answer is already stamped, with the sequence the read was issued at.
             withRepresentedWindow(wid, pid: pid, success: { TrackedWindowStateBridge.dispatch(input) }) {
                 TrackedWindowStateBridge.dispatch(.axFocusedWindowReadFailed(pid: pid))
             }
-            return DispatchOutcome()
+            return AttentionDriver.Outcome()
         }
         let outcome = driver.decide(input, context: context())
-        guard let target = outcome.wid else { return DispatchOutcome(attention: nil, readPid: outcome.readPid) }
-        Windows.promoteAttentionEvidence(outcome.observedWid ?? target)
-        return DispatchOutcome(attention: (target, outcome.observedWid ?? target), readPid: outcome.readPid)
+        if let wid = outcome.wid { Windows.promoteAttentionEvidence(wid) }
+        return outcome
     }
 
     /// Commit an attention decision that did not arrive as a reducer input — a click, or an app answering
     /// through its own AX observer.
-    private static func commit(_ wid: CGWindowID, observed: CGWindowID?) {
-        Windows.promoteAttentionEvidence(observed ?? wid)
-        TrackedWindowStateBridge.dispatch(.attentionCommitted(wid: wid, observed: observed ?? wid,
-            at: ProcessInfo.processInfo.systemUptime))
+    private static func commit(_ wid: CGWindowID) {
+        Windows.promoteAttentionEvidence(wid)
+        TrackedWindowStateBridge.dispatch(.attentionCommitted(wid: wid, at: ProcessInfo.processInfo.systemUptime))
     }
 
     /// See `AttentionDriver.windowInvalidated`.
@@ -116,7 +109,7 @@ class AttentionEngine {
         }
         let outcome = driver.decideSemantic(offer, context: context())
         guard let target = outcome.wid else { return }
-        commit(target, observed: outcome.observedWid)
+        commit(target)
     }
 
     // MARK: the click channel
@@ -140,7 +133,7 @@ class AttentionEngine {
         Windows.promoteAttentionEvidence(wid)
         let outcome = driver.decideDirected(pid: pid, wid: wid, sequence: sequence, context: context())
         guard let target = outcome.wid else { return }
-        commit(target, observed: outcome.observedWid)
+        commit(target)
     }
 
     private struct RepresentationWaiter {
@@ -208,10 +201,8 @@ class AttentionEngine {
         AttentionDriver.Context(
             generation: { ProcessGeneration(pid: $0, generation: generation(of: $0)) },
             representativeOf: { wid in
-                let physicalRepresentative = WindowSurfaceInventory.representativeWid(wid)
-                guard Windows.byWindowId[physicalRepresentative] != nil else { return nil }
-                return TabGroups.groupId(of: physicalRepresentative).flatMap { TabGroups.representativeByGroup[$0] }
-                    ?? physicalRepresentative
+                let representative = WindowSurfaceInventory.representativeWid(wid)
+                return Windows.byWindowId[representative] == nil ? nil : representative
             },
             frontmostPid: { Applications.frontmostPid },
             answerPending: { FocusIntents.shared.isAwaitingAnswer(from: $0) })

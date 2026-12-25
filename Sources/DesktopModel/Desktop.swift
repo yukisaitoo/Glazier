@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import WindowTracking
 
-/// One window, as plain values. An app with no window has none, and neither has a window the tracking holds
-/// to be gone or closing though macOS still lists it.
+/// One window, as plain values. macOS keeps each tab as a window of its own, and only the tab its window shows is one
+/// here. A window the tracking holds to be gone or closing is none, though macOS still lists it.
 public struct DesktopWindow: Sendable, Equatable {
     public let id: CGWindowID
     public let processID: pid_t
@@ -17,14 +17,10 @@ public struct DesktopWindow: Sendable, Equatable {
     public let isMinimized: Bool
     public let isFullscreen: Bool
     public let isOfHiddenApp: Bool
-    /// A tab that is not the one its window shows. macOS keeps such a tab as a window of its own.
-    public let isInactiveTab: Bool
     /// 0 for the window focused last, counting up.
     public let focusRank: Int
     /// Counts up with each window the tracking comes to know, so the older of two windows has the lower number.
     public let creationOrder: Int
-    /// Every window of the tab group this one belongs to, itself included. Empty for a window with no tabs.
-    public let tabSiblingIDs: [CGWindowID]
     /// The commands the window's own title bar offers a button for, or would take without one.
     public var offeredCommands = Set(Command.allCases)
     /// The text of the red badge on the app's Dock icon, as `Desktop.refreshDockBadges` last read it.
@@ -40,8 +36,8 @@ public struct DesktopWindow: Sendable, Equatable {
 
     public init(
         id: CGWindowID, processID: pid_t, bundleIdentifier: String?, appName: String? = nil, title: String, frame: CGRect?,
-        spaceIDs: [UInt64], isMinimized: Bool, isFullscreen: Bool, isOfHiddenApp: Bool, isInactiveTab: Bool, focusRank: Int,
-        creationOrder: Int = 0, tabSiblingIDs: [CGWindowID] = []
+        spaceIDs: [UInt64], isMinimized: Bool, isFullscreen: Bool, isOfHiddenApp: Bool, focusRank: Int,
+        creationOrder: Int = 0
     ) {
         self.id = id
         self.processID = processID
@@ -53,18 +49,16 @@ public struct DesktopWindow: Sendable, Equatable {
         self.isMinimized = isMinimized
         self.isFullscreen = isFullscreen
         self.isOfHiddenApp = isOfHiddenApp
-        self.isInactiveTab = isInactiveTab
         self.focusRank = focusRank
         self.creationOrder = creationOrder
-        self.tabSiblingIDs = tabSiblingIDs
     }
 
     init(_ record: TrackingEngine.WindowRecord) {
         self.init(
             id: record.windowID, processID: record.processID, bundleIdentifier: record.bundleIdentifier, appName: record.appName,
             title: record.title, frame: record.frame, spaceIDs: record.spaceIDs, isMinimized: record.isMinimized,
-            isFullscreen: record.isFullscreen, isOfHiddenApp: record.isOfHiddenApp, isInactiveTab: record.isInactiveTab,
-            focusRank: record.focusRank, creationOrder: record.creationOrder, tabSiblingIDs: record.tabSiblingIDs)
+            isFullscreen: record.isFullscreen, isOfHiddenApp: record.isOfHiddenApp, focusRank: record.focusRank,
+            creationOrder: record.creationOrder)
         offeredCommands = Set(Command.allCases.filter { record.offeredCommands.contains($0.engineCommand) })
         dockBadge = record.dockBadge
     }
@@ -215,6 +209,10 @@ public enum Desktop {
         TrackingEngine.windows().map(DesktopWindow.init)
     }
 
+    /// The windows that are tracked and left out of `windows`, with their processes: background tabs, and windows their
+    /// app has put away.
+    public static var unlistedWindows: [CGWindowID: pid_t] { TrackingEngine.unlistedWindows() }
+
     /// One tracked window, without building the whole list.
     public static func window(_ id: CGWindowID) -> DesktopWindow? {
         TrackingEngine.window(id).map(DesktopWindow.init)
@@ -312,7 +310,7 @@ public enum Desktop {
     /// Asks a tracked window's app to close it, to put it in the Dock or take it out, or to make it full screen or
     /// not. Nothing on this thread waits for the app. A window in full screen leaves it first and is closed or
     /// minimised a second later. The system beeps for a window that cannot take the command: one whose app has not
-    /// answered for it yet, or a tab that is not showing, for the two toggles. `windows` changes when macOS says the
+    /// answered for it yet. `windows` changes when macOS says the
     /// window has. False, with nothing done, when the window is not tracked.
     @discardableResult
     public static func perform(_ command: DesktopWindow.Command, on id: CGWindowID) -> Bool {

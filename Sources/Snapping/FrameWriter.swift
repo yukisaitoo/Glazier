@@ -34,7 +34,7 @@ enum FrameWriter {
     /// Gives a window that a drag has just taken out of its layout the size it had before it was snapped. It keeps
     /// its top left corner unless that would leave the pointer off it. Nothing is done for a window that was not
     /// where a snap had left it when the button went down.
-    /// `tabs` are the tabs of the window, as for `SnapHistory`.
+    /// `tabs` are the background tabs of the window's app, as for `SnapHistory`.
     static func giveBackSize(
         to window: some SnapWindow, draggedFrom press: DragSnapPolicy.Press, tabs: [CGWindowID] = [], history: SnapHistory,
         restoresFlag: Bool

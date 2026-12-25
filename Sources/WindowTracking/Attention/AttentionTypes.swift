@@ -31,6 +31,6 @@ enum AttentionWriteSource: Equatable {
     /// the attention reducer committed a decision — the only source that may claim the user moved
     case attentionReducer
     /// the order had to change for a reason that is not about the user: the front window closed and
-    /// something must take its place, or a tab group's representative changed
+    /// something must take its place, or a tab came forward that its app has not named yet
     case structuralRepair
 }
