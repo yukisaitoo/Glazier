@@ -10,20 +10,28 @@ import Cocoa
 /// Focus answers go to `AttentionEngine.axSemanticFocus`; see docs/window-tracking/focus.md for how they reach the focus
 /// order.
 ///
-/// Threading: `observers` and `health` belong to `BackgroundWork.axSemanticsThread` and are only touched there.
+/// Threading: `apps` belongs to `BackgroundWork.axSemanticsThread` and is only touched there.
 /// Callbacks arrive on that thread and hand any IPC to `AxCallScheduler`, so a wedged app stalls its own bounded call
 /// and not the runloop every other app's notifications arrive on.
 class AxObserverRegistry {
     static let shared = AxObserverRegistry()
 
-    private var observers = [pid_t: ObserverEntry]()
-    private var health = AxObserverHealthState()
-    /// The pids whose observer currently holds a live `titleChanged` subscription. `health` belongs to the
+    private struct App {
+        let process: ProcessGeneration
+        let element: AXUIElement
+        var observer: AXObserver?
+        var subscriptions = AxSubscriptions()
+        /// A round of subscribing is under way, or a timer for the next one runs.
+        var isAsking = false
+    }
+
+    private var apps = [pid_t: App]()
+    /// The pids whose observer currently holds a live `titleChanged` subscription. `apps` belongs to the
     /// AX thread, but the decision "may this window's title read be skipped" is taken on main, on the event
     /// path, so the one bit main needs is mirrored here. An app missing from it is simply read the old way,
     /// which is why losing an entry can never lose a title.
     private static let titleCapablePids = Locked<[pid_t: Bool]>([:])
-    /// `AxProcessObserverHealth.hasAnswered`, mirrored for the same reason.
+    /// `AxSubscriptions.hasAnswered`, mirrored for the same reason.
     private static let answeredPids = Locked<Set<pid_t>>([])
 
     private static let destroyCorrelations = Locked<[pid_t: AxDestroyCorrelation]>([:])
@@ -125,13 +133,6 @@ class AxObserverRegistry {
     /// Per process, the place in that count of the last notification whose window was published.
     private var publishedFocusOrder = [pid_t: UInt64]()
 
-    private struct ObserverEntry {
-        let process: ProcessGeneration
-        let observer: AXObserver
-        let element: AXUIElement
-        let observerGeneration: UInt64
-    }
-
     /// Glazier's own process is excluded: a same-process AX read runs AppKit on the CALLING thread, and this
     /// provider's whole point is to do that work off-main. `AXUIElement.onCorrectThread` exists for the reads
     /// we cannot avoid; an observer we can simply not create.
@@ -146,131 +147,84 @@ class AxObserverRegistry {
     /// by pid alone would then kill the live observer of the new process.
     func processExited(_ pid: pid_t, generation: UInt64) {
         onAxThread {
-            guard self.health.entries[pid]?.process.generation == generation else { return }
+            guard self.apps[pid]?.process.generation == generation else { return }
             self.teardown(pid)
         }
     }
 
-    /// Re-probe triggers. A trigger changes HEALTH only: it can start a subscription attempt, and it
-    /// can never turn an ambiguous WindowServer event into focus.
-    func recover(_ pid: pid_t, _ trigger: AxRecoveryTrigger) {
-        onAxThread { self.recoverOnAxThread(pid, trigger) }
+    /// The user came to this app, so it is alive: worth asking again for what it has not granted. It does nothing while
+    /// nothing is owed or a timer runs.
+    func recover(_ pid: pid_t) {
+        onAxThread { self.apps[pid].map { self.askForWhatIsOwed($0.process) } }
     }
 
-    private func recoverOnAxThread(_ pid: pid_t, _ trigger: AxRecoveryTrigger) {
-        guard let process = health.entries[pid]?.process else { return }
-        guard observers[pid] != nil else { return startObserverCreation(process) }
-        guard AxObserverHealth.reduce(&health, .recover(process, at: Self.now())) == .recoveryStarted else { return }
-        Logger.debug { "axobs pid=\(pid) recovering (\(trigger))" }
-        subscribeAll(process)
-        publishHealth(process)
-    }
-
-    /// Every process at once, for a system-wide event. Cheap: `.recover` refuses anything not in an expired
-    /// cooldown, so a wake costs one pass over the table and a subscription attempt only where one is owed.
-    func recoverAll(_ trigger: AxRecoveryTrigger) {
-        onAxThread {
-            for pid in self.health.entries.keys { self.recoverOnAxThread(pid, trigger) }
-        }
+    /// Every process at once, after a wake or an unlock.
+    func recoverAll() {
+        onAxThread { self.apps.values.forEach { self.askForWhatIsOwed($0.process) } }
     }
 
     // MARK: registration
 
     private func register(_ process: ProcessGeneration) {
-        let decision = AxObserverHealth.reduce(&health, .processStarted(process))
-        if case let .processGenerationReplaced(previous) = decision {
-            releaseObserver(previous.pid)
-            Self.forgetTrackedElements(pid: previous.pid)
-            Self.destroyCorrelations.withLock { $0[previous.pid] = nil }
-        }
-        guard decision != .duplicateProcess else { return }
-        startObserverCreation(process)
+        guard apps[process.pid]?.process != process else { return }
+        teardown(process.pid)
+        apps[process.pid] = App(process: process, element: AXUIElementCreateApplication(process.pid))
+        askForWhatIsOwed(process)
     }
 
-    private func startObserverCreation(_ process: ProcessGeneration) {
-        let decision = AxObserverHealth.reduce(&health, .beginObserverCreation(process, at: Self.now()))
-        guard case let .observerCreationStarted(generation) = decision else { return }
-        createObserver(process, generation: generation)
-    }
-
-    private func createObserver(_ process: ProcessGeneration, generation: UInt64) {
-        let entry = makeObserver(process, generation: generation)
-        let decision = AxObserverHealth.reduce(&health, .observerCreationResult(process,
-            observerGeneration: generation, succeeded: entry != nil, at: Self.now()))
-        guard let entry, decision == .observerReady else {
-            if case let .observerCreationRetry(at) = decision { scheduleObserverCreationRetry(process, at) }
-            publishHealth(process)
-            return
+    /// One round: everything owed, in one block. It ends at the first call the app is too busy for, since each further
+    /// one would hold the worker for another second.
+    private func askForWhatIsOwed(_ process: ProcessGeneration) {
+        guard let app = apps[process.pid], app.process == process, !app.isAsking, !app.subscriptions.owed.isEmpty else { return }
+        apps[process.pid]?.isAsking = true
+        guard let observer = app.observer ?? createObserver(process) else { return roundEnded(process, nil, [:]) }
+        let owed = AxNotificationCapability.allCases.filter(app.subscriptions.owed.contains)
+        let refcon = UnsafeMutableRawPointer(bitPattern: UInt(process.pid))
+        AxCallScheduler.shared.schedule(key: "axobs-\(process.pid)-subscribe", context: "axSemantics", pid: process.pid) {
+            var answers = [AxNotificationCapability: AxSubscriptions.Answer]()
+            var isBusy = false
+            for capability in owed where !isBusy {
+                let result = app.element.addNotification(observer, capability.notificationName, refcon)
+                answers[capability] = Self.answer(from: result)
+                isBusy = result == .cannotComplete
+                if answers[capability] != .subscribed {
+                    Logger.debug { "axobs pid=\(process.pid) \(capability.logName) refused \(result.rawValue)" }
+                }
+            }
+            self.onAxThread { [answers] in self.roundEnded(process, observer, answers) }
+            // The scheduler hears what the result says of the app. The retry is `AxSubscriptions`'s.
+            if isBusy { throw AxError.appUnresponsiveDoNotRetry }
+            if !answers.values.contains(.subscribed) { throw AxError.noAnswer }
         }
-        observers[process.pid] = entry
-        installSource(entry)
-        subscribeAll(process)
-        publishHealth(process)
     }
 
     /// The observer is checked, never force-unwrapped: `AXObserverCreate` does return nil, for a process
     /// that is already gone.
-    private func makeObserver(_ process: ProcessGeneration, generation: UInt64) -> ObserverEntry? {
-        var observer: AXObserver?
-        guard AXObserverCreate(process.pid, Self.callback, &observer) == .success, let observer else { return nil }
-        return ObserverEntry(process: process, observer: observer,
-            element: AXUIElementCreateApplication(process.pid), observerGeneration: generation)
+    ///
+    /// **`.commonModes`, and added once per fresh observer.** A source added in the default mode alone stops delivering
+    /// while a scroll or a menu tracking loop is up.
+    private func createObserver(_ process: ProcessGeneration) -> AXObserver? {
+        var created: AXObserver?
+        guard AXObserverCreate(process.pid, Self.callback, &created) == .success, let observer = created,
+              let runLoop = BackgroundWork.axSemanticsThread?.runLoop else { return nil }
+        CFRunLoopAddSource(runLoop, AXObserverGetRunLoopSource(observer), .commonModes)
+        apps[process.pid]?.observer = observer
+        return observer
     }
 
-    private func scheduleObserverCreationRetry(_ process: ProcessGeneration,
-                                               _ deadline: MonotonicTimestamp) {
-        BackgroundWork.axSemanticsThread?.asyncAfter(Self.delay(until: deadline)) {
-            self.startObserverCreation(process)
-        }
-    }
-
-    /// **`.commonModes`, and added once per fresh observer** (each comes from `makeObserver`). A source added
-    /// in the default mode alone stops delivering while a scroll or a menu tracking loop is up.
-    private func installSource(_ entry: ObserverEntry) {
-        guard let runLoop = BackgroundWork.axSemanticsThread?.runLoop else { return }
-        CFRunLoopAddSource(runLoop, AXObserverGetRunLoopSource(entry.observer), .commonModes)
-    }
-
-    private func subscribeAll(_ process: ProcessGeneration) {
-        for capability in AxNotificationCapability.allCases {
-            subscribe(process, capability)
-        }
-    }
-
-    private func subscribe(_ process: ProcessGeneration, _ capability: AxNotificationCapability) {
-        let begun = AxObserverHealth.reduce(&health, .beginSubscription(process, capability))
-        guard case let .subscriptionStarted(observerGeneration) = begun,
-              let entry = observers[process.pid], entry.process == process else { return }
-        let refcon = Self.packRefcon(pid: process.pid, observerGeneration: observerGeneration)
-        AxCallScheduler.shared.schedule(key: "axobs-\(process.pid)-\(capability.logName)",
-                                        context: "axSemantics", pid: process.pid) {
-            let result = entry.element.addNotification(entry.observer, capability.notificationName, refcon)
-            if result != .success && result != .notificationAlreadyRegistered {
-                Logger.debug { "axobs pid=\(process.pid) \(capability.logName) refused \(result.rawValue)" }
-            }
-            self.onAxThread {
-                self.applySubscriptionResult(process, observerGeneration, capability, Self.error(from: result))
-            }
-            // The scheduler hears what the result says of the app. The retry is `AxObserverHealth`'s.
-            switch result {
-            case .cannotComplete: throw AxError.appUnresponsiveDoNotRetry
-            case .success, .notificationAlreadyRegistered, .notificationUnsupported: break
-            default: throw AxError.noAnswer
-            }
-        }
-    }
-
-    private func applySubscriptionResult(_ process: ProcessGeneration, _ observerGeneration: UInt64,
-                                         _ capability: AxNotificationCapability,
-                                         _ error: AxObserverError?) {
-        let hadAnswered = health.entry(for: process)?.hasAnswered ?? false
-        let decision = AxObserverHealth.reduce(&health, .subscriptionResult(process,
-            observerGeneration: observerGeneration, capability, error: error, at: Self.now()))
-        publishHealth(process)
+    private func roundEnded(_ process: ProcessGeneration, _ observer: AXObserver?,
+                            _ answers: [AxNotificationCapability: AxSubscriptions.Answer]) {
+        // The process may have died, or been replaced by a new generation, while the round was out.
+        guard var app = apps[process.pid], app.process == process, app.observer === observer else { return }
+        let hadAnswered = app.subscriptions.hasAnswered
+        let next = app.subscriptions.roundEnded(answers)
+        app.isAsking = false
+        apps[process.pid] = app
+        publish(app)
         // **Rescan when an app first ANSWERS, not each time we ask it.** That is the moment its windows may be
         // acquirable at last. An app that is silent for good is asked again on every retry, and a whole-machine rescan
-        // for each try is what this avoids. An observer rebuild re-subscribes an app already answering.
-        if !hadAnswered, decision == .capabilitySubscribed {
+        // for each try is what this avoids.
+        if !hadAnswered, app.subscriptions.hasAnswered {
             DispatchQueue.main.async {
                 // The rescan is owed a fresh surface budget or it cannot act on what this moment just
                 // taught it: the inventory sweep's give-up is keyed to the app's window set, so the
@@ -280,51 +234,33 @@ class AxObserverRegistry {
                 Applications.manuallyRefreshAllWindows()
             }
         }
-        switch decision {
-        case let .retryScheduled(at): scheduleRetry(process, at)
-        case .observerRebuildRequired, .observerRebuildDeferred, .observerReleasedUntilTrigger: rebuild(process, decision)
-        default: break
+        switch next {
+        case .nothingOwed: break
+        case .waitForATrigger(let releasesObserver): if releasesObserver { releaseObserver(process.pid) }
+        case let .ask(delay, withNewObserver):
+            if withNewObserver { releaseObserver(process.pid) }
+            apps[process.pid]?.isAsking = true
+            BackgroundWork.axSemanticsThread?.asyncAfter(delay) {
+                guard self.apps[process.pid]?.process == process else { return }
+                self.apps[process.pid]?.isAsking = false
+                self.askForWhatIsOwed(process)
+            }
         }
     }
 
-    /// The retry budget lives in the pure policy; this only obeys the deadline it returned.
-    ///
-    /// **The cooldown has to be RELEASED before another attempt is possible.** A capability sitting in
-    /// `.cooldown` refuses `beginSubscription`, so this goes through `.recover` rather than calling
-    /// `subscribe` directly.
-    private func scheduleRetry(_ process: ProcessGeneration, _ deadline: MonotonicTimestamp) {
-        BackgroundWork.axSemanticsThread?.asyncAfter(Self.delay(until: deadline)) {
-            guard AxObserverHealth.reduce(&self.health, .recover(process, at: Self.now())) == .recoveryStarted
-            else { return }
-            self.subscribeAll(process)
-            self.publishHealth(process)
-        }
-    }
-
-    /// An element that outlived its window (Electron and Zoom replace one without sending a destroy) makes
-    /// every later call return `.invalidUIElement`. The cure is a new observer generation, not a retry; the
-    /// policy decides whether it is created now, after a cooldown, or not until the next trigger.
-    private func rebuild(_ process: ProcessGeneration, _ decision: AxObserverHealthDecision) {
-        releaseObserver(process.pid)
-        dropQueuedSubscriptions(process.pid)
-        if case let .observerRebuildRequired(generation) = decision { createObserver(process, generation: generation) }
-        if case let .observerRebuildDeferred(until) = decision { scheduleObserverCreationRetry(process, until) }
-    }
-
-    /// The old observer's subscription calls not yet started would message the app through a released
-    /// observer, holding the pid's scheduler slots, for results the generation check then ignores.
-    private func dropQueuedSubscriptions(_ pid: pid_t) {
-        AxCallScheduler.shared.removeEntries(withPrefix: "axobs-\(pid)-")
+    private func publish(_ app: App) {
+        if app.subscriptions.hasAnswered { Self.answeredPids.withLock { _ = $0.insert(app.process.pid) } }
+        Self.setTitleCapability(app.process.pid, app.subscriptions.subscribed.contains(.titleChanged))
     }
 
     // MARK: teardown
 
     /// **Synchronous invalidation**, runloop source included (see the type doc).
     private func teardown(_ pid: pid_t) {
-        guard let process = health.entries[pid]?.process else { return }
-        _ = AxObserverHealth.reduce(&health, .teardown(process))
+        guard apps[pid] != nil else { return }
         releaseObserver(pid)
-        dropQueuedSubscriptions(pid)
+        apps[pid] = nil
+        AxCallScheduler.shared.removeEntries(withPrefix: "axobs-\(pid)-")
         publishedFocusOrder[pid] = nil
         Self.answeredPids.withLock { _ = $0.remove(pid) }
         Self.forgetTrackedElements(pid: pid)
@@ -341,33 +277,31 @@ class AxObserverRegistry {
 
     private func releaseObserver(_ pid: pid_t) {
         Self.setTitleCapability(pid, false)
-        guard let entry = observers.removeValue(forKey: pid) else { return }
+        guard let observer = apps[pid]?.observer else { return }
+        apps[pid]?.observer = nil
         guard let runLoop = BackgroundWork.axSemanticsThread?.runLoop else { return }
-        CFRunLoopRemoveSource(runLoop, AXObserverGetRunLoopSource(entry.observer), .commonModes)
+        CFRunLoopRemoveSource(runLoop, AXObserverGetRunLoopSource(observer), .commonModes)
     }
 
     // MARK: callbacks
 
-    private static let callback: AXObserverCallback = { _, element, notification, refcon in
-        guard let (pid, observerGeneration) = unpackRefcon(refcon),
-              let capability = AxNotificationCapability(notificationName: notification as String) else { return }
-        shared.handle(pid, observerGeneration, capability, element)
+    /// The process travels in the refcon rather than being asked for over IPC on every delivery.
+    private static let callback: AXObserverCallback = { observer, element, notification, refcon in
+        guard let refcon, let capability = AxNotificationCapability(notificationName: notification as String) else { return }
+        shared.handle(pid_t(UInt(bitPattern: refcon)), observer, capability, element)
     }
 
     /// Runs on the observer thread. It makes no AX call itself: each edge's reads go to `AxCallScheduler`, so a
     /// wedged app cannot hold this runloop. What each edge reads is on `refreshTitle`, `windowCreated` and
     /// `resolveWid`.
-    private func handle(_ pid: pid_t, _ observerGeneration: UInt64, _ capability: AxNotificationCapability,
+    private func handle(_ pid: pid_t, _ observer: AXObserver, _ capability: AxNotificationCapability,
                         _ element: AXUIElement) {
-        guard let entry = observers[pid], entry.observerGeneration == observerGeneration else { return }
-        let decision = AxObserverHealth.reduce(&health, .callback(entry.process,
-            observerGeneration: observerGeneration, capability))
-        guard decision == .callbackAccepted else { return }
-        guard capability != .titleChanged else { return refreshTitle(entry.process, element) }
-        guard capability != .elementDestroyed else { return windowDestroyed(entry.process, element) }
-        guard capability != .windowCreated else { return windowCreated(entry.process, element) }
+        guard let app = apps[pid], app.observer === observer else { return }
+        guard capability != .titleChanged else { return refreshTitle(app.process, element) }
+        guard capability != .elementDestroyed else { return windowDestroyed(app.process, element) }
+        guard capability != .windowCreated else { return windowCreated(app.process, element) }
         focusNotifications += 1
-        resolveWid(entry.process, element, capability: capability, order: focusNotifications)
+        resolveWid(app.process, element, capability: capability, order: focusNotifications)
     }
 
     /// **The title, straight from the app that changed it.** Only a window's own element speaks for the window
@@ -438,7 +372,8 @@ class AxObserverRegistry {
 
     /// **The app says a window element now exists.** WindowServer 811 remains the primary physical trigger;
     /// this also prompts idempotent discovery for what 811 does not emit (a retained window shown again, a
-    /// background tab selected for the first time) and hands over the live element. For an already-tracked wid it only refreshes that.
+    /// background tab selected for the first time) and hands over the live element. For an already-tracked wid it only
+    /// refreshes that.
     private func windowCreated(_ process: ProcessGeneration, _ element: AXUIElement) {
         AxCallScheduler.shared.schedule(key: Self.perElementKey("axobs-created", process.pid, element),
                                         context: "axSemantics", pid: process.pid) {
@@ -483,7 +418,7 @@ class AxObserverRegistry {
             Self.offerElement(process, wid, element, source: capability.logName)
             self.onAxThread {
                 // The process may have died, or been replaced by a new generation, while the read was out.
-                guard self.observers[process.pid]?.process == process else { return }
+                guard self.apps[process.pid]?.process == process else { return }
                 self.publishSemantic(process, wid, order: order)
             }
         }
@@ -495,27 +430,11 @@ class AxObserverRegistry {
         DispatchQueue.main.async { AttentionEngine.axSemanticFocus(pid: process.pid, wid: wid) }
     }
 
-    private func publishHealth(_ process: ProcessGeneration) {
-        guard let entry = health.entry(for: process) else { return }
-        if entry.hasAnswered { Self.answeredPids.withLock { _ = $0.insert(process.pid) } }
-        Self.setTitleCapability(process.pid, entry.capabilities.contains(.titleChanged))
-    }
-
     // MARK: plumbing
 
     private func onAxThread(_ block: @escaping () -> Void) {
         guard let thread = BackgroundWork.axSemanticsThread else { return }
         thread.async(block)
-    }
-
-    private static func now() -> MonotonicTimestamp {
-        MonotonicTimestamp(rawValue: DispatchTime.now().uptimeNanoseconds)
-    }
-
-    private static func delay(until deadline: MonotonicTimestamp) -> TimeInterval {
-        let now = Self.now().rawValue
-        guard deadline.rawValue > now else { return 0 }
-        return Double(deadline.rawValue - now) / 1_000_000_000
     }
 
     /// **A scheduler key for a notification whose payload is ONE WINDOW.** `AxCallScheduler` holds a single
@@ -530,31 +449,15 @@ class AxObserverRegistry {
         "\(prefix)-\(pid)-\(UInt(bitPattern: ObjectIdentifier(element)))"
     }
 
-    /// Process identity travels in the refcon rather than being asked for over IPC on every delivery. The
-    /// observer generation rides with it so a callback from a rebuilt observer is recognisably stale.
-    private static func packRefcon(pid: pid_t, observerGeneration: UInt64) -> UnsafeMutableRawPointer? {
-        let packed = UInt(UInt32(bitPattern: pid)) << 32 | UInt(observerGeneration & 0xFFFF_FFFF)
-        return UnsafeMutableRawPointer(bitPattern: packed)
-    }
-
-    private static func unpackRefcon(_ refcon: UnsafeMutableRawPointer?) -> (pid_t, UInt64)? {
-        guard let refcon else { return nil }
-        let packed = UInt(bitPattern: refcon)
-        return (pid_t(Int32(bitPattern: UInt32(packed >> 32))), UInt64(packed & 0xFFFF_FFFF))
-    }
-
-    /// nil when the notification is subscribed.
-    ///
     /// `kAXErrorAPIDisabled` (-25211) is a busy app, not a lost permission: several processes answer it on a
     /// machine with Accessibility granted (measured). Glazier losing its own permission restarts the process
     /// (`PermissionChangePolicy`), so no per-app result is ever treated as global.
-    private static func error(from result: AXError) -> AxObserverError? {
+    private static func answer(from result: AXError) -> AxSubscriptions.Answer {
         switch result {
-        case .success, .notificationAlreadyRegistered: return nil
-        case .notificationUnsupported, .notImplemented: return .unsupported
-        case .cannotComplete, .apiDisabled: return .cannotComplete
-        case .invalidUIElement, .invalidUIElementObserver: return .invalidObserver
-        default: return .failure
+        case .success, .notificationAlreadyRegistered: .subscribed
+        case .notificationUnsupported, .notImplemented: .unsupported
+        case .invalidUIElement, .invalidUIElementObserver: .invalidObserver
+        default: .refused
         }
     }
 }

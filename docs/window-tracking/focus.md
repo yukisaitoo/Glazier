@@ -80,16 +80,11 @@ One case cannot be seen by anyone: a click on another window of an app that is i
 
 Bringing a window of another app to the front takes several calls, in `Window.focus()`. Only one of them puts the app in front (`_SLPSSetFrontProcessWithOptions`). The others, the click that makes the window key and the raise, only move the window in the stack. Bringing the window out of the Dock and the raise are Accessibility calls, so each can wait a second for a busy app, and finding a renewed element takes up to 1.25 seconds more. The user switches again in 200 ms.
 
-So two switches can run at once and finish in either order. When the older one's raise lands last, the menu bar belongs to the new app while the old app's window lies on top.
+So two switches can run at once and finish in either order. **Only the newest may go on:** each switch checks before each step (`FocusIntentPolicy`). A window of Glazier's own also ends what is under way.
 
-`FocusIntentPolicy` keeps them apart:
+A call to another process cannot be taken back. So when an app hangs just as it is brought forward and the user picks another window within that second, the old app's window can land on top of the new one. Nothing repairs that, and picking again does.
 
-- **Only the newest may go on.** Each switch checks before each step.
-- **An older one that has already moved something owes a repair.** A call to another process cannot be taken back, so the newest window is brought forward again. It owes nothing if it moved nothing yet, if it aims at the same window, or if the newest switch is more than a second old: by then the user may have chosen something else.
-- **One repair for each switch, not one for each late step.** A repair is not a new switch, so it cannot cause another repair.
-- **A window of Glazier's own** also ends what is under way, with nothing to repair.
-- **A window coming out of the Dock** is the one step before anything has moved, so it owes nothing. Repairing it is useless: macOS is still drawing it out of the Dock and draws it on top afterwards. It would take a repair after the animation, which this is not.
-- **The Space that was left is always put right** once the app was brought forward, also by an older switch.
+**The Space that was left is always put right** once the app was brought forward, also by an older switch.
 
 ## Hearing where the focus landed
 
@@ -110,7 +105,5 @@ So the stack is read once, 150 ms after the switch. If an ordinary, visible wind
 
 Left as they are. Each needs two switches into the same app, or a race inside one window server call, and no report shows one.
 
-- A repair is not followed up. If the app still names the window before it, that is believed.
 - An answer names an app and not the switch it belongs to. "No focused window" to an older switch ends the wait of a newer one into the same app.
-- A newer switch that starts between the decision to repair and the repair can leave the menu bar with the repaired app.
 - A switch that waits for a free worker is dropped if its window goes away meanwhile.

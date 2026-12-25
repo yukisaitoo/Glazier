@@ -5,7 +5,6 @@ import XCTest
 final class FocusIntentPolicyTests: XCTestCase {
     private let safari: pid_t = 500
     private let terminal: pid_t = 600
-    private let finder: pid_t = 700
 
     func testDeferredRaiseRequiresTheSameNativeFocusAtExecution() {
         XCTAssertTrue(FocusOutcomePolicy.mayRaise(1, safari, frontPid: safari, focusedWid: 1,
@@ -74,71 +73,6 @@ final class FocusIntentPolicyTests: XCTestCase {
         XCTAssertTrue(policy.mayProceed(generations.last!))
     }
 
-    /// **The case a bail alone misses.** Safari's raise was posted before Terminal was ever requested, and a
-    /// posted event cannot be recalled: it lands late and puts Safari back on top of Terminal. The stale
-    /// operation has to re-assert the current intent on its way out.
-    func testASupersededOpThatAlreadyReorderedAsksForARepair() {
-        var policy = FocusIntentPolicy()
-        let first = policy.request(wid: 1, pid: safari, now: 0)
-        policy.noteReordered(first, now: 0.01)
-        let second = policy.request(wid: 2, pid: terminal, now: 0.2)
-        let repair = policy.finish(first, wid: 1, now: 0.5)
-        XCTAssertEqual(repair?.generation, second, "the stale raise landed and nothing re-asserted the switch")
-        XCTAssertEqual(repair?.wid, 2)
-        XCTAssertEqual(repair?.pid, terminal)
-    }
-
-    /// It stopped at a checkpoint before fronting or raising anything, so the screen is already right and a
-    /// repair would be a redundant re-front.
-    func testASupersededOpThatNeverReorderedAsksForNoRepair() {
-        var policy = FocusIntentPolicy()
-        let first = policy.request(wid: 1, pid: safari, now: 0)
-        _ = policy.request(wid: 2, pid: terminal, now: 0.2)
-        XCTAssertNil(policy.finish(first, wid: 1, now: 0.5))
-    }
-
-    /// The ordinary single switch: nobody overtook it, so it owes nothing.
-    func testTheCurrentOpAsksForNoRepair() {
-        var policy = FocusIntentPolicy()
-        let only = policy.request(wid: 1, pid: safari, now: 0)
-        policy.noteReordered(only, now: 0.01)
-        XCTAssertNil(policy.finish(only, wid: 1, now: 0.02))
-    }
-
-    /// Past the horizon the user has had a second to click somewhere themselves. Re-asserting then would take
-    /// the front away from them, which is worse than the stale raise it repairs.
-    func testARepairIsRefusedOnceTheIntentIsStale() {
-        var policy = FocusIntentPolicy()
-        let first = policy.request(wid: 1, pid: safari, now: 0)
-        policy.noteReordered(first, now: 0.01)
-        _ = policy.request(wid: 2, pid: terminal, now: 0.2)
-        XCTAssertNil(policy.finish(first, wid: 1, now: 0.2 + FocusIntentPolicy.repairHorizon + 0.01))
-    }
-
-    /// Both stale operations clobbered the same intent, and the first repair already re-asserted it.
-    func testTwoStaleOpsProduceOneRepair() {
-        var policy = FocusIntentPolicy()
-        let first = policy.request(wid: 1, pid: safari, now: 0)
-        policy.noteReordered(first, now: 0.01)
-        let second = policy.request(wid: 2, pid: terminal, now: 0.1)
-        policy.noteReordered(second, now: 0.11)
-        _ = policy.request(wid: 3, pid: safari, now: 0.2)
-        XCTAssertNotNil(policy.finish(first, wid: 1, now: 0.5))
-        XCTAssertNil(policy.finish(second, wid: 2, now: 0.6), "the intent was re-asserted twice for one clobber")
-    }
-
-    /// An operation reports its outcome once: a second `finish` for the same generation owes nothing, not even to a
-    /// switch asked for since, which no repair has covered yet.
-    func testAnOperationReportsItsOutcomeOnce() {
-        var policy = FocusIntentPolicy()
-        let first = policy.request(wid: 1, pid: safari, now: 0)
-        policy.noteReordered(first, now: 0.01)
-        _ = policy.request(wid: 2, pid: terminal, now: 0.2)
-        XCTAssertNotNil(policy.finish(first, wid: 1, now: 0.5))
-        _ = policy.request(wid: 3, pid: finder, now: 0.55)
-        XCTAssertNil(policy.finish(first, wid: 1, now: 0.6))
-    }
-
     /// The generation is per request, not per window: holding the shortcut through a window and back still
     /// leaves the older operation superseded.
     func testARepeatedFocusOfTheSameWindowStillSupersedes() {
@@ -149,42 +83,12 @@ final class FocusIntentPolicyTests: XCTestCase {
         XCTAssertTrue(policy.mayProceed(second))
     }
 
-    /// Its late raise lands on the very window the newest intent wants on top. Re-fronting would be work for
-    /// a screen that is already right, and a synthetic mouse-down posted into an app for nothing.
-    func testAStaleOpAimedAtTheCurrentTargetAsksForNoRepair() {
-        var policy = FocusIntentPolicy()
-        let first = policy.request(wid: 1, pid: safari, now: 0)
-        policy.noteReordered(first, now: 0.01)
-        _ = policy.request(wid: 1, pid: safari, now: 0.2)
-        XCTAssertNil(policy.finish(first, wid: 1, now: 0.5))
-    }
-
-    /// **What "one repair per intent" is allowed to swallow.** Terminal's operation fronted at 0.03 and its
-    /// raise did not land until 0.6, after Safari's repair at 0.3 — so that repair covers the front and not
-    /// the raise, and Terminal still owes one. Stamping only the first touch reads 0.03 here, decides the
-    /// repair already covered it, and leaves Terminal's window on top of Finder.
-    func testTheLastTouchIsWhatTheOneRepairRuleCompares() {
-        var policy = FocusIntentPolicy()
-        let first = policy.request(wid: 1, pid: safari, now: 0)
-        policy.noteReordered(first, now: 0.01)
-        let second = policy.request(wid: 2, pid: terminal, now: 0.02)
-        policy.noteReordered(second, now: 0.03)
-        _ = policy.request(wid: 3, pid: finder, now: 0.1)
-        XCTAssertNotNil(policy.finish(first, wid: 1, now: 0.3))
-        policy.noteReordered(second, now: 0.6)
-        XCTAssertEqual(policy.finish(second, wid: 2, now: 0.65)?.wid, 3,
-                       "the raise landed after the repair that was supposed to cover it, and nothing re-asserted")
-    }
-
-    /// Glazier's own window and a windowless app: `Window.focus()` gets there with no target wid, so pending
-    /// operations must stop even though there is nothing to re-assert them to.
-    func testSupersedingWithoutATargetStopsPendingOpsAndOwesNoRepair() {
+    /// Glazier's own window, which AppKit brings forward.
+    func testSupersedingWithoutATargetStopsPendingOps() {
         var policy = FocusIntentPolicy()
         let pending = policy.request(wid: 1, pid: safari, now: 0)
-        policy.noteReordered(pending, now: 0.01)
         policy.supersede()
-        XCTAssertFalse(policy.mayProceed(pending), "an operation kept acting after a focus it cannot repair to")
-        XCTAssertNil(policy.finish(pending, wid: 1, now: 0.3))
+        XCTAssertFalse(policy.mayProceed(pending))
         XCTAssertNil(policy.awaitedAnswer(now: 0.3),
                      "supersede() must drop the awaited answer: no app is asked about a switch that was abandoned")
     }
@@ -227,7 +131,7 @@ final class FocusIntentPolicyTests: XCTestCase {
         XCTAssertFalse(policy.answeredTooEarly(pid: terminal, wid: 2, attempt: 0, now: 0.01))
         XCTAssertFalse(policy.answeredTooEarly(pid: safari, wid: nil, attempt: 0, now: 0.01))
         XCTAssertFalse(policy.answeredTooEarly(pid: safari, wid: 2, attempt: 0,
-                                               now: FocusIntentPolicy.repairHorizon + 0.01))
+                                               now: FocusIntentPolicy.horizon + 0.01))
         policy.heardBack(pid: safari)
         XCTAssertFalse(policy.answeredTooEarly(pid: safari, wid: 2, attempt: 0, now: 0.02))
     }
@@ -242,26 +146,26 @@ final class FocusIntentPolicyTests: XCTestCase {
         XCTAssertEqual(try FocusIntentPolicy.focusedWindowAnswer { CGWindowID(1) }, 1)
     }
 
-    /// An operation that bailed before its read never answers, so the wait expires on the same horizon a
-    /// repair does rather than leaving every later activation of that app waiting on it.
+    /// An operation that bailed before its read never answers, so the wait expires at the
+    /// horizon rather than leaving every later activation of that app waiting on it.
     func testAnUnansweredSwitchStopsBeingAwaitedAtTheHorizon() {
         var policy = FocusIntentPolicy()
         _ = policy.request(wid: 1, pid: safari, now: 0)
-        XCTAssertNotNil(policy.awaitedAnswer(now: FocusIntentPolicy.repairHorizon))
-        XCTAssertNil(policy.awaitedAnswer(now: FocusIntentPolicy.repairHorizon + 0.01))
+        XCTAssertNotNil(policy.awaitedAnswer(now: FocusIntentPolicy.horizon))
+        XCTAssertNil(policy.awaitedAnswer(now: FocusIntentPolicy.horizon + 0.01))
     }
 
     /// A busy app blocks the un-minimize step for most of the AX timeout, so the read and its rereads land
-    /// near or past a horizon counted from the request. Counted from the last z-order touch, a stale reread
+    /// near or past a horizon counted from the request. Counted from the last step, a stale reread
     /// is still asked again instead of walking the left window up the order.
-    func testTheWaitRunsFromTheLastZOrderTouchNotTheRequest() {
+    func testTheWaitRunsFromTheLastStepNotTheRequest() {
         var policy = FocusIntentPolicy()
         let slow = policy.request(wid: 1, pid: safari, now: 0)
-        policy.noteReordered(slow, now: 0.95)
+        policy.noteStep(slow, now: 0.95)
         XCTAssertTrue(policy.answeredTooEarly(pid: safari, wid: 2, attempt: 1, now: 1.07))
         XCTAssertEqual(policy.awaitedAnswer(now: 1.07)?.wid, 1, "attention would reuse the left window's answer")
         _ = policy.request(wid: 3, pid: safari, now: 1.1)
-        policy.noteReordered(slow, now: 1.2)
+        policy.noteStep(slow, now: 1.2)
         XCTAssertNil(policy.awaitedAnswer(now: 2.15), "a superseded operation's touch extended the newer wait")
         XCTAssertNotNil(policy.awaitedAnswer(now: 2.05))
     }
@@ -271,8 +175,8 @@ final class FocusIntentPolicyTests: XCTestCase {
     func testTheWaitRunsFromTheReadAfterARaiseThatTimedOut() {
         var policy = FocusIntentPolicy()
         let slow = policy.request(wid: 1, pid: safari, now: 0)
-        policy.noteReordered(slow, now: 0.01)
-        policy.noteAsked(slow, now: 2.3)
+        policy.noteStep(slow, now: 0.01)
+        policy.noteStep(slow, now: 2.3)
         XCTAssertTrue(policy.answeredTooEarly(pid: safari, wid: 2, attempt: 1, now: 2.4))
     }
 }

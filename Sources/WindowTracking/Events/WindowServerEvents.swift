@@ -54,7 +54,7 @@ class WindowServerEvents {
                 if isTracked { TrackingHooks.focusedWindowChanged() }
                 // An app the user just went to is worth one more subscription attempt if its earlier ones
                 // were refused: it is demonstrably alive and it is the app whose semantics matter next.
-                AxObserverRegistry.shared.recover(pid, .processBecameFrontmost)
+                AxObserverRegistry.shared.recover(pid)
                 DockEvents.dockMayHaveRebuiltList()
             }
         }

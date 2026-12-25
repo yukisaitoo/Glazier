@@ -266,28 +266,23 @@ class Window {
     /// - 4: cross-Space only, restore the origin Space's front process (snapshotted by the caller).
     ///
     /// This queue runs 4 operations at once, and steps 0 and 3 can each block for 1s, so each step is skipped once a
-    /// newer focus exists, and a superseded operation that already moved the z-order re-asserts the newer intent on
-    /// its way out: docs/window-tracking/focus.md "Two switches at once". The target is captured on main; AX work
+    /// newer focus exists: docs/window-tracking/focus.md "Two switches at once". The target is captured on main; AX work
     /// cannot read state that the main-thread reducer adopts.
     private func applyFocus(_ target: FocusTarget, _ generation: FocusGeneration, _ originSpaceId: CGSSpaceID, _ originFrontPid: pid_t?, _ onFronted: @escaping () -> Void) {
         guard FocusIntents.shared.mayProceed(generation) else { return }
         if target.isMinimized, let element = target.element {
             try? element.setAttribute(kAXMinimizedAttribute, false)
         }
-        // Step 0 is the only step that blocks BEFORE this operation has touched the screen, so a supersede
-        // caught here owes no repair: one would re-front while macOS is still animating the window out of the
-        // Dock, and the restore draws over it afterwards (measured).
         guard FocusIntents.shared.mayProceed(generation) else { return }
         var psn = ProcessSerialNumber()
         GetProcessForPID(target.pid, &psn)
         _SLPSSetFrontProcessWithOptions(&psn, target.wid, UInt32(kCPSUserGenerated))
-        FocusIntents.shared.noteReordered(generation)
+        FocusIntents.shared.noteStep(generation)
         DispatchQueue.main.async(execute: onFronted)
         makeKeyAndRaise(target, generation, &psn)
         restoreOriginSpaceFront(originSpaceId, originFrontPid, target.pid)
-        repairIfSuperseded(generation, target.wid)
         guard FocusIntents.shared.mayProceed(generation) else { return }
-        FocusIntents.shared.noteAsked(generation)
+        FocusIntents.shared.noteStep(generation)
         DispatchQueue.main.async { FocusedWindowReads.afterFocusing(target.pid) }
         verifyNotCovered(target, generation)
     }
@@ -296,7 +291,7 @@ class Window {
     /// order is read once the switch has settled, and only the raise is repeated: step 1 has landed, and step 2's
     /// synthetic click must not be posted twice. See docs/window-tracking/focus.md "Checking that it worked".
     private func verifyNotCovered(_ target: FocusTarget, _ generation: FocusGeneration) {
-        let deadline = ProcessInfo.processInfo.systemUptime + FocusIntentPolicy.repairHorizon
+        let deadline = ProcessInfo.processInfo.systemUptime + FocusIntentPolicy.horizon
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
             CgsCallScheduler.run { [weak self] in
                 guard let self, FocusIntents.shared.mayProceed(generation) else { return }
@@ -325,7 +320,6 @@ class Window {
                   current: FocusIntents.shared.mayProceed(generation),
                   now: ProcessInfo.processInfo.systemUptime, deadline: deadline) else { return }
         let raised = raise(focused, generation)
-        repairIfSuperseded(generation, wid)
         // The log distinguishes a repaired switch from one that landed on its first raise.
         if raised { Logger.warning { "focus verification: raised #\(wid) again over another app's window" } }
     }
@@ -344,7 +338,7 @@ class Window {
     private func makeKeyAndRaise(_ target: FocusTarget, _ generation: FocusGeneration, _ psn: inout ProcessSerialNumber) {
         guard FocusIntents.shared.mayProceed(generation) else { return }
         makeKeyWindow(&psn, target.wid)
-        FocusIntents.shared.noteReordered(generation)
+        FocusIntents.shared.noteStep(generation)
         guard FocusIntents.shared.mayProceed(generation) else { return }
         raiseHealingStaleElement(target, generation)
     }
@@ -365,11 +359,9 @@ class Window {
         }
     }
 
-    /// A raise reports the touch only when it lands: a `.invalidUIElement` no-op moved nothing, and stamping
-    /// it would make a repair look owed for a screen this operation never changed.
     private func raise(_ element: AXUIElement, _ generation: FocusGeneration) -> Bool {
         guard element.raiseWindow() == .success else { return false }
-        FocusIntents.shared.noteReordered(generation)
+        FocusIntents.shared.noteStep(generation)
         return true
     }
 
@@ -382,19 +374,6 @@ class Window {
         var originPsn = ProcessSerialNumber()
         GetProcessForPID(originFrontPid, &originPsn)
         SLSSpaceSetFrontPSN(CGS_CONNECTION, originSpaceId, originPsn)
-    }
-
-    /// A z-order call can land after a newer focus already switched. Re-assert the newer intent. The wid goes in so
-    /// the policy can tell a stale operation aiming at the SAME window, which owes nothing. Steps 1 and 2 only: step 3
-    /// would need that window's AX element, and `Windows` is main-thread state.
-    private func repairIfSuperseded(_ generation: FocusGeneration, _ wid: CGWindowID) {
-        guard let intent = FocusIntents.shared.finish(generation, wid: wid) else { return }
-        var psn = ProcessSerialNumber()
-        GetProcessForPID(intent.pid, &psn)
-        _SLPSSetFrontProcessWithOptions(&psn, intent.wid, UInt32(kCPSUserGenerated))
-        makeKeyWindow(&psn, intent.wid)
-        Logger.debug { "focus repair: re-asserting #\(intent.wid) over the late \(wid)" }
-        DispatchQueue.main.async { FocusedWindowReads.afterFocusing(intent.pid) }
     }
 
     /// The AX title, or the WindowServer's read live when AX has none. Called OFF-main, next to the AX read

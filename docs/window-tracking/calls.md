@@ -1,6 +1,6 @@
 # Calls to other apps
 
-Almost everything window tracking wants to know, it has to ask another process. Asking is slow, and the other side may be hung. This file says how the asking is organised so that one stuck app never holds up the rest. The rules that concern a single function are in its comment: `AxCallScheduler`, `CgsCallScheduler`, `BackgroundWork` and the pure types in `SchedulingPolicy.swift` and `AxObserverHealth.swift`.
+Almost everything window tracking wants to know, it has to ask another process. Asking is slow, and the other side may be hung. This file says how the asking is organised so that one stuck app never holds up the rest. The rules that concern a single function are in its comment: `AxCallScheduler`, `CgsCallScheduler`, `BackgroundWork` and the pure types in `SchedulingPolicy.swift` and `AxSubscriptions.swift`.
 
 ## One hung app never holds up the others
 
@@ -51,11 +51,10 @@ Only the search is limited, never an event. A surface that moves or comes to the
 
 Each app gets one Accessibility observer, on the app element, with five notifications: focused window, main window, title, window created, element destroyed. There is none per window. **Never subscribe to "focused UI element changed":** it harmed JetBrains apps, LibreOffice and MATLAB. A notification more costs almost nothing: the first one on a process takes about 25 ms, each further one about 0.1 ms.
 
-A subscription can be refused. Each of the five then goes its own way, so a refused one never costs the others:
+All that is owed is asked for in one call to the pool, which ends at the first notification the app is too busy for. So a hung app costs one second and not five. What was refused is asked for again on one schedule for the whole app (`AxSubscriptions`):
 
 - **Not supported:** never asked again.
-- **Busy:** four quick tries from 100 to 800 ms, then waits that double from 1 second to 256, some 8.5 minutes in all. That is long enough for a login item that is still starting. After that only the user coming back to the app, a wake or an unlock asks again, so a silent app costs an idle Mac nothing. "API disabled" counts as busy too: some apps answer it although Accessibility is granted.
-- **The observer outlived what it named:** it is rebuilt. The first rebuild is immediate and further ones wait, since some apps answer every new observer with a dead element.
-- **Anything else:** straight to the long waits.
+- **Busy, or any other refusal:** after 0.1, 0.2, 0.4 and 0.8 seconds, then waits that double from 1 second to 256, some 8.5 minutes in all. That is long enough for a login item that is still starting. After that only the user coming back to the app, a wake or an unlock asks again, so a silent app costs an idle Mac nothing. "API disabled" counts as busy too: some apps answer it although Accessibility is granted.
+- **The observer outlived what it named:** the next round makes a new one and asks for everything again. The schedule goes on, since some apps answer every new observer with a dead element.
 
 The first time an app answers at all, every window is looked for again. Only the first time: with six silent apps on a Mac, one full search for each try came to 903 in 55 minutes.

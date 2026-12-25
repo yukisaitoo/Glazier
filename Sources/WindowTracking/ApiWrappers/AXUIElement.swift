@@ -27,9 +27,8 @@ extension AXUIElement {
     /// **The only place `AXObserverAddNotification` is called.**
     ///
     /// `subscribeToNotification` below collapses every failure into a Bool or a throw, which suits its
-    /// callers and does not suit `AxObserverRegistry`, whose health policy keys on the exact `AXError` (a
-    /// per-notification `notificationUnsupported` must not mark the whole observer unhealthy). Both shapes
-    /// go through here.
+    /// callers and does not suit `AxObserverRegistry`, whose retries depend on the exact `AXError`. Both shapes go
+    /// through here.
     ///
     /// Measured cost: ~25ms for the FIRST call to a process (the accessibility handshake), and ~0.1ms for
     /// every further registration on the same observer and element. So the total time spent here tracks how

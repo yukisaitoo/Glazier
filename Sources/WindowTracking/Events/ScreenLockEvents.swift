@@ -39,7 +39,7 @@ class ScreenLockEvents {
     @objc private static func handleUnlocked() {
         Logger.info { "" }
         isScreenLocked = false
-        AxObserverRegistry.shared.recoverAll(.unlock)
+        AxObserverRegistry.shared.recoverAll()
         WindowCloseConfirmation.screenUnlocked()
         // Whatever the OS reported while the screen was dark was measured on apps publishing zero windows;
         // re-enumerate now that they answer again, instead of waiting for the next summon's throttled pass.

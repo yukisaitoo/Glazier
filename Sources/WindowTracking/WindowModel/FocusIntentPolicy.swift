@@ -18,7 +18,7 @@ struct FocusOutcomePolicy {
     }
 
     /// Re-read at the execution boundary: a native click or Cmd-Tab does not create a Glazier generation.
-    /// Unknown focus and work delayed past `FocusIntentPolicy.repairHorizon` are not grounds for moving another
+    /// Unknown focus and work delayed past `FocusIntentPolicy.horizon` are not grounds for moving another
     /// window.
     static func mayRaise(_ targetWid: CGWindowID, _ targetPid: pid_t, frontPid: pid_t?, focusedWid: CGWindowID?,
                          current: Bool, now: TimeInterval, deadline: TimeInterval) -> Bool {
@@ -38,17 +38,16 @@ struct FocusOutcomePolicy {
 
 /// **Which of several in-flight focus operations may still touch the screen.** `Window.focus()` puts the whole
 /// activate-key-raise sequence on a shared queue and returns without waiting, so two quick switches are two concurrent
-/// operations that finish in any order. Checking here before each step stops an older one; one that already moved the
-/// z-order owes a repair, which re-asserts the current intent. See docs/window-tracking/focus.md "Two switches at
-/// once".
+/// operations that finish in any order. Checking here before each step stops an older one. See
+/// docs/window-tracking/focus.md "Two switches at once".
 ///
 /// This is that rule as a pure function; `FocusIntents` holds it behind a lock and `Window.focus()` does the actual
 /// calls.
 struct FocusIntentPolicy {
     /// The process-wide AX messaging timeout (`AXUIElement.globalMessagingTimeoutInSeconds`), which is the
-    /// longest a stale operation can plausibly have been blocked. Past it, the front the user is looking at is
-    /// more likely one they chose than one Glazier owes them.
-    static let repairHorizon: TimeInterval = 1
+    /// longest a step can plausibly have been blocked. Past it, the front the user is looking at is more likely one they
+    /// chose than one Glazier owes them.
+    static let horizon: TimeInterval = 1
 
     struct Intent {
         let generation: FocusGeneration
@@ -63,21 +62,12 @@ struct FocusIntentPolicy {
     /// (`FocusedWindowReads.afterFocusing`), what the app would say about its focused window is about the window the
     /// user is LEAVING. Readers go through `awaitedAnswer`, and none writes the order from the request either.
     private var awaited: Intent?
-    /// When each live operation LAST moved the z-order — every such call reports, so the newest stamp is
-    /// the one the one-repair rule compares against. Absent means the operation bailed before touching
-    /// anything.
-    private var reorderedAt = [FocusGeneration: TimeInterval]()
-    /// When `current` was last re-asserted, so a second stale operation whose last touch predates it owes
-    /// nothing.
-    private var repairedAt: TimeInterval?
-
     /// A focus was asked for. It supersedes whatever was pending.
     mutating func request(wid: CGWindowID, pid: pid_t, now: TimeInterval) -> FocusGeneration {
         let generation = FocusGeneration(rawValue: nextGeneration)
         nextGeneration += 1
         current = Intent(generation: generation, wid: wid, pid: pid, at: now)
         awaited = current
-        repairedAt = nil
         return generation
     }
 
@@ -88,12 +78,11 @@ struct FocusIntentPolicy {
         awaited = nil
     }
 
-    /// Bounded by `repairHorizon`, like a repair and for the same reason: an operation that bailed before its
-    /// read never answers at all, and past that horizon what the app says is more likely the user's own doing.
-    /// It runs from the operation's last z-order touch or its read (`noteReordered`, `noteAsked`), not the
+    /// Bounded by `horizon`: an operation that bailed before its read never answers at all, and past that horizon what
+    /// the app says is more likely the user's own doing. It runs from the operation's last step (`noteStep`), not the
     /// request; why is in docs/window-tracking/focus.md.
     func awaitedAnswer(now: TimeInterval) -> Intent? {
-        guard let awaited, now - awaited.at <= Self.repairHorizon else { return nil }
+        guard let awaited, now - awaited.at <= Self.horizon else { return nil }
         return awaited
     }
 
@@ -117,12 +106,10 @@ struct FocusIntentPolicy {
         do { return try read() } catch AxError.appUnresponsive { throw AxError.appUnresponsive } catch { return nil }
     }
 
-    /// A focus that this policy cannot re-assert took over: `Window.focus()` also lands on our own window,
-    /// which AppKit fronts. Pending operations still have to stop, so they are superseded with nothing to repair to.
+    /// `Window.focus()` also lands on our own window, which AppKit fronts. Pending operations still have to stop.
     mutating func supersede() {
         current = nil
         awaited = nil
-        repairedAt = nil
     }
 
     /// May the operation stamped `generation` run its next step?
@@ -130,36 +117,11 @@ struct FocusIntentPolicy {
         current?.generation == generation
     }
 
-    /// The operation stamped `generation` moved the target in the z-order, by fronting it, making it key, or
-    /// raising it. Only such an operation can owe a repair. Called after EVERY one of those calls, not just
-    /// the first: the raise can land a second after the front, and the one-repair rule below compares against
-    /// when the operation last touched anything.
-    mutating func noteReordered(_ generation: FocusGeneration, now: TimeInterval) {
-        reorderedAt[generation] = now
-        restartWait(generation, now: now)
-    }
-
-    /// The operation stamped `generation` is asking where focus landed. A raise that times out stamps no touch,
-    /// so this can come seconds after the last one.
-    mutating func noteAsked(_ generation: FocusGeneration, now: TimeInterval) {
-        restartWait(generation, now: now)
-    }
-
-    private mutating func restartWait(_ generation: FocusGeneration, now: TimeInterval) {
+    /// The operation stamped `generation` moved its target in the z-order, or is asking where focus landed. A step can
+    /// land seconds after the request, when the app was too busy for it.
+    mutating func noteStep(_ generation: FocusGeneration, now: TimeInterval) {
         guard let awaited, awaited.generation == generation else { return }
         self.awaited = Intent(generation: generation, wid: awaited.wid, pid: awaited.pid, at: now)
-    }
-
-    /// The operation stamped `generation`, which was focusing `wid`, is done. Returns the intent to
-    /// re-assert, or nil.
-    mutating func finish(_ generation: FocusGeneration, wid: CGWindowID, now: TimeInterval) -> Intent? {
-        guard let touchedAt = reorderedAt.removeValue(forKey: generation) else { return nil }
-        guard let current, current.generation != generation else { return nil }
-        guard current.wid != wid else { return nil }
-        guard now - current.at <= Self.repairHorizon else { return nil }
-        guard touchedAt > (repairedAt ?? -.greatestFiniteMagnitude) else { return nil }
-        repairedAt = now
-        return current
     }
 }
 
@@ -188,16 +150,8 @@ class FocusIntents {
         withPolicy { $0.mayProceed(generation) }
     }
 
-    func noteReordered(_ generation: FocusGeneration) {
-        withPolicy { $0.noteReordered(generation, now: ProcessInfo.processInfo.systemUptime) }
-    }
-
-    func noteAsked(_ generation: FocusGeneration) {
-        withPolicy { $0.noteAsked(generation, now: ProcessInfo.processInfo.systemUptime) }
-    }
-
-    func finish(_ generation: FocusGeneration, wid: CGWindowID) -> FocusIntentPolicy.Intent? {
-        withPolicy { $0.finish(generation, wid: wid, now: ProcessInfo.processInfo.systemUptime) }
+    func noteStep(_ generation: FocusGeneration) {
+        withPolicy { $0.noteStep(generation, now: ProcessInfo.processInfo.systemUptime) }
     }
 
     func heardBack(pid: pid_t) {

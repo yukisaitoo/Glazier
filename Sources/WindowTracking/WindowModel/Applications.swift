@@ -62,7 +62,7 @@ class Applications {
     /// Every verdict the sweep reached about one process, dropped. Its two callers are the two moments a
     /// verdict about that process stops meaning anything: it exited, or it started answering accessibility
     /// after answering nothing, which is the moment its windows may be acquirable at last
-    /// (`AxObserverRegistry.applySubscriptionResult`).
+    /// (`AxObserverRegistry.roundEnded`).
     static func forgetAcquisitionFailures(pid: pid_t) {
         failedAcquisitions = failedAcquisitions.filter { $0.value.pid != pid }
     }

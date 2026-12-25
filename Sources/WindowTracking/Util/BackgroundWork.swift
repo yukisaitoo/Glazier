@@ -75,8 +75,8 @@ class BackgroundWork {
             threadStartSemaphore.wait()
         }
 
-        /// Run `block` on this thread. State owned by a RunLoop thread (`AxObserverRegistry`'s observers and
-        /// health, on `axSemanticsThread`) has no lock around it, so other threads have to hop instead of
+        /// Run `block` on this thread. State owned by a RunLoop thread (`AxObserverRegistry`'s apps, on
+        /// `axSemanticsThread`) has no lock around it, so other threads have to hop instead of
         /// touching it in place.
         func async(_ block: @escaping () -> Void) {
             CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue, block)
