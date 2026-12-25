@@ -94,9 +94,18 @@ public final class SpaceSwitcher {
             return
         }
         onWillSwitch()
+        Self.bringForwardOnArrival(window.processID, at: jump.space)
         let waiting = WaitingJump(jump: jump, focus: focus)
         waitingJump = waiting
         postStep(of: waiting)
+    }
+
+    /// Otherwise the app last used on that Space comes forward for a moment, and counts as used just before the picked
+    /// one. See docs/research/spaces.md "A Space brings its own front app forward on arrival".
+    private static func bringForwardOnArrival(_ processID: pid_t, at space: UInt64) {
+        var serialNumber = ProcessSerialNumber()
+        guard ProcessSerialNumberForPID(processID, &serialNumber) == noErr else { return }
+        SLSSpaceSetFrontPSN(CGSMainConnectionID(), space, serialNumber)
     }
 
     private func postStep(of waiting: WaitingJump) {

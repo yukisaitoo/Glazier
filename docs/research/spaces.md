@@ -78,6 +78,13 @@ One swipe moves one Space, whatever its progress or velocity. Several sent at on
 - **Used by:** `SpaceSwitcher.jump`, `SpaceJumpResolver`.
 - **Recheck when:** the log has `jump to Space` lines that end in `notAnnounced`.
 
+## A Space brings its own front app forward on arrival
+
+macOS remembers the front app of each Space and activates it as a switch lands, about 15 ms before the notification of the Space change. An app fronted after that is the second to come forward, and the first counts as used just before it. `SLSSpaceSetFrontPSN` on the Space, before the swipe, names the app to bring forward. So a jump names the picked window's app, and no other comes forward. On a jump of several Spaces the ones in between still bring theirs.
+
+- **Checked:** By hand, 27.3.1, 2026-12-25, with Code and Terminal on one Space and Firefox alone on another. From Firefox, Terminal was picked while Code was the last app used on its Space. `/usr/bin/log stream --level debug --predicate 'subsystem == "com.yukisaitoo.Glazier"'` had `appActivated | mru bump` for Code and then for Terminal, and with the call for Terminal alone. Then 48 picks back and forth, 24 of them with 0.3 seconds to the next look: all landed, in 48 ms at the median and 66 at worst, with the picked window in front. Not checked: a jump of several Spaces.
+- **Used by:** `SpaceSwitcher.jump`.
+
 ## Fronting a window on another Space makes macOS run its own animated switch
 
 `_SLPSSetFrontProcessWithOptions` on a window in another Space makes macOS slide there. Afterwards the Space that was left can show the wrong front app, which `SLSSpaceSetFrontPSN` repairs. Don't run the repair when no Space was left: AltTab saw it bring the previous app forward again and undo the focus. So a jump reads the Spaces afresh before it focuses the window.
