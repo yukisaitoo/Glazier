@@ -29,7 +29,7 @@ One menu bar app for macOS 27 that snaps windows, switches windows and switches 
 - `docs/decisions.md`: the choices that are not obvious from the code, each with its reason.
 - `docs/design.md`: how the UI should look and read.
 - `docs/parity.md`: which features of the three source apps are in Glazier and which are not.
-- `docs/upstream.md`: where code came from.
+- `docs/upstream.md`: the commits Glazier started from, and which modules hold code from which project.
 
 ## Code
 
@@ -71,5 +71,5 @@ A fact about macOS goes in `docs/research/`, in the same commit as the code that
 ## Identity
 
 - Bundle ID `com.yukisaitoo.Glazier`. Signed with the `Local Self-Signed` certificate, hardened runtime, no sandbox, not notarized.
-- Code carried over from another project stays in the modules `docs/upstream.md` names for it. Record every port there and keep `NOTICES.md` current.
+- Code carried over from another project stays in the modules `docs/upstream.md` names for it. Update that list when a port adds a module, and keep `NOTICES.md` current. Don't record single files or commits.
 - No file in the repo holds an absolute path.

@@ -4,7 +4,7 @@ Glazier is licensed under the GNU General Public License, version 3. The full te
 
 Copyright (C) 2026 yukisaitoo.
 
-Glazier is a modified, merged work built on the three projects below. `docs/upstream.md` records the exact commits and which parts of Glazier came from which project. Glazier's changes to that code date from December 2026 on. The parts that came from Rectangle and InstantSpaceSwitcher are under the MIT licences below, and the combined work is distributed under GPL-3.0.
+Glazier is a modified, merged work built on the three projects below, changed from December 2026 on. `docs/upstream.md` lists which parts came from where.
 
 ## AltTab
 

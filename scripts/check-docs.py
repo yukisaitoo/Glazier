@@ -14,8 +14,6 @@ LINK = re.compile(r"\]\(([^)#:]+)(?:#[^)]*)?\)")
 NAMED_TEST = re.compile(r"`(?:\w+\.)?(test[A-Z]\w+)`|`(\w+Tests)(?:\.(?!swift`)(\w+)|\.swift)?`|\(test: (\w+)(?:\.(\w+))?")
 # Docs of the source apps, which the research notes name as evidence.
 OF_A_SOURCE_APP = re.compile(r"^src/|^AGENTS\.md$|Specs\.md$")
-# This file tells where code came from, so it names files and tests of other projects.
-NAMES_OTHER_PROJECTS = "docs/upstream.md"
 
 
 def text_files(*folders):
@@ -49,7 +47,7 @@ def find_doc(name, source):
 def problems(path, tests):
     text, where = path.read_text(), path.relative_to(ROOT)
     flat = unwrapped(text)
-    if str(where) == NAMES_OTHER_PROJECTS or path == pathlib.Path(__file__).resolve():
+    if path == pathlib.Path(__file__).resolve():
         return
     for name, title in DOC_REFERENCE.findall(flat):
         doc = find_doc(name, path)
