@@ -382,6 +382,44 @@ final class TestScenarioSimulatorTests: XCTestCase {
         }
     }
 
+    // MARK: - known faults (docs/window-tracking/simulator.md "Known faults")
+
+    /// States the right behaviour of a rule that is wrong today. It fails once the rule is right: then drop the wrapping.
+    private func assertKnownFault(_ whatGoesWrong: String, _ scenario: TestScenario, _ os: TestOsBehaviour,
+                                  requireCompleteGroups: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        let options = XCTExpectedFailure.Options()
+        options.issueMatcher = { $0.compactDescription.contains(whatGoesWrong) }
+        XCTExpectFailure(whatGoesWrong, options: options) {
+            assertCorrect(scenario, os, requireCompleteGroups: requireCompleteGroups, file: file, line: line)
+        }
+    }
+
+    func testKnownFaultANewTabHidesTheOtherWindowAtItsFrame() {
+        assertKnownFault("showed 0 tiles", [.newWindow(pid: 1), .openTab(window: 0), .newWindow(pid: 1), .openTab(window: 1), .show],
+                         .init(stacksWindows: true))
+    }
+
+    func testKnownFaultATabFoundAtLaunchIsFiledUnderTheOtherWindowAtItsFrame() {
+        assertKnownFault("spans 2 real windows", [.show, .show],
+                         .init(stacksWindows: true, preexisting: [.init(pid: 1, tabs: 3), .init(pid: 1, tabs: 3)]))
+    }
+
+    func testKnownFaultALateTabReadTakesTheTabsOfASameTitledWindowOnAnotherDesktop() {
+        assertKnownFault("spans 2 real windows", [.show, .show, .openTab(window: 0), .show],
+                         .init(duplicateTitles: true, stacksWindows: true,
+                               preexisting: [.init(pid: 1, tabs: 3), .init(pid: 1, tabs: 3, desktop: 1)]))
+    }
+
+    func testKnownFaultABackgroundTabKeepsItsOldSpaceAfterAFullscreenSwitch() {
+        assertKnownFault("NOT at a fixed point", [.show, .show, .enterFullscreen(window: 0), .switchTab(window: 0, tab: 0), .show],
+                         .init(preexisting: [.init(pid: 1, tabs: 3)]))
+    }
+
+    func testKnownFaultATabLeftBeforeItWasFoundBecomesTheTile() {
+        assertKnownFault("must be exactly", [.show, .switchTab(window: 0, tab: 0), .switchTab(window: 0, tab: 1), .show],
+                         .init(preexisting: [.init(pid: 1, tabs: 2)]))
+    }
+
     // MARK: - the generator (random scenarios, shrunk to a minimal repro)
 
     /// The seeds the sweep and the two guards of its scenarios share.

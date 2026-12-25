@@ -102,7 +102,7 @@ At the end of a scenario the simulator also counts windows and tiles. During it,
 
 A number always gives the same scenario, so a fixed range of them runs as an ordinary test. The behaviour of the Mac is drawn along with the actions: two desktops, equal titles, and up to three windows that were there first, some in full screen. The random scenarios want complete groups too. Only actions a user could perform are made, also while shrinking.
 
-**Windows at one frame are left out of them,** because some of them fail there today. Named scenarios have the cases that work.
+**Windows at one frame are left out of them,** because the known faults below would stop every run. Named scenarios have the cases that work.
 
 `knownFailingSeeds` should stay empty. After any change to `scenario(seed:)`, work it out anew, since each number then stands for another scenario. A fix whose scenario still fails for another reason needs a test of its own: a known failure is skipped whole.
 
@@ -131,3 +131,15 @@ Watching a window from its birth is the one case in which a rule built on histor
 - **Bursts of Space events,** as Mission Control sends them. Many joins and leaves on one Space make pairing ambiguous, and that has never been run.
 - **The tabs of a minimised window that was there first.** Nobody has measured whether they carry the mark for minimised. If they do not, a tab of one can be filed under another window of the app: the minimised window is left out of the count, and the tab then fits the other window's. To see it: two windows with two tabs each, one of them minimised between the first and the second time the switcher is shown.
 - Not modelled: dragging a tab out, closing a window, moving a window in Mission Control, several displays, hidden apps, and the tabs of apps other than Finder and Terminal. Dragging one tab between two groups was never captured whole: a tab lands in a window only if dropped exactly on its bar, and in TextEdit Command T opens the fonts.
+
+## Known faults
+
+Each has a test that says what should happen and is expected to fail (`testKnownFault…` in `TestScenarioSimulatorTests`). It turns red when the fault is gone. All were found by the simulator, and none has been seen on a Mac.
+
+| What goes wrong | When | Where |
+| --- | --- | --- |
+| **A window has no tile** until the new tab is found | Two windows of an app at one frame, one with tabs, and a new tab opens in the other | `TabGroupResolver.resolveGroup` folds the outgoing tab into the neighbour. Its successor is not known yet, so the handover does not speak |
+| **A tab is filed under the wrong window,** for good. Selecting it leaves the other window without a tile for a moment | Two windows at one frame on one desktop with three tabs each when Glazier starts. Not in Terminal, whose tabs are not found by title | `resolveGroup`: the count vouches for each window alone. `matchByTitle` then never takes a tab from a group that is on screen |
+| **Tabs of two windows change places** | The same on two desktops with equal titles, when a tab opens and a read of the old tab's bar lands late | `matchByTitle`: the check for a window at the same frame on another Space asks for the reader's own Space, and that is a lent one by then |
+| **The tile is the wrong tab** until the window has focus again | The user goes to a tab nobody has seen yet and back before it is found | `inheritGroupOnArrival` makes the late tab the one shown, though the old one is on screen again |
+| A hidden tab keeps the note of its old Space until the next event. Nothing shows | A window with three tabs goes full screen and changes tabs, and the leave arrives before the join | `makeActiveTabRepresentative` does not settle the group |
